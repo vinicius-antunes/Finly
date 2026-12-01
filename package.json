@@ -9,8 +9,9 @@
     "lint": "eslint src",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:e2e": "python3 tests/browser.py && python3 tests/advanced.py && python3 tests/accessibility.py",
-    "sync:catalog": "node scripts/sync-catalog.mjs"
+    "test:e2e": "python3 tests/browser.py && python3 tests/advanced.py && python3 tests/accessibility.py && python3 tests/gallery.py",
+    "sync:catalog": "node scripts/sync-catalog.mjs",
+    "gallery:update": "python3 scripts/update-gallery.py"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

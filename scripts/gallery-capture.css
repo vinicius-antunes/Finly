@@ -1,0 +1,99 @@
+#capture-root {
+  width: 960px;
+}
+.capture-stage {
+  display: grid;
+  align-items: center;
+  padding: 68px 84px;
+  width: 960px;
+  height: 600px;
+  background: #111714;
+}
+.capture-stage .design-surface {
+  font-size: 23px;
+}
+.capture-stage .demo-form,
+.capture-stage .button-demo {
+  font-size: 20px;
+  padding: 24px;
+}
+.capture-stage .design-surface [data-slot="button"] {
+  font-size: 20px;
+  min-height: 52px;
+}
+.capture-stage .money-card {
+  min-height: 230px;
+  padding: 32px;
+}
+.capture-stage .money-card .value {
+  font-size: 50px;
+}
+.capture-stage .money-card small,
+.capture-stage .positive {
+  font-size: 16px;
+}
+.capture-stage .chart {
+  height: 390px;
+  font-size: 16px;
+}
+.capture-stage .pattern-demo {
+  height: 410px;
+}
+.capture-themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 960px;
+  min-height: 560px;
+}
+.capture-theme {
+  padding: 54px 36px;
+  font-size: 22px;
+}
+.capture-theme h2 {
+  font-size: 32px;
+  margin-bottom: 24px;
+}
+.capture-theme p {
+  font-size: 20px;
+}
+.capture-theme [data-slot="card"] {
+  padding: 20px;
+}
+.capture-theme [data-slot="button"] {
+  font-size: 19px;
+}
+.capture-swatches {
+  display: flex;
+  gap: 12px;
+  margin-top: 28px;
+}
+.capture-swatches span {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.capture-stage [data-slot="button"][data-variant="default"],
+.capture-theme [data-slot="button"][data-variant="default"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.capture-stage [data-slot="button"][data-variant="outline"] {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+.capture-stage .button-demo {
+  justify-content: center;
+  gap: 24px;
+}
+.capture-stage .button-demo [data-slot="button"] {
+  min-height: 76px;
+  padding: 16px 32px;
+  font-size: 34px;
+}
+
+/* Keep the original pointer-driven layer visible over the capture surface. */
+.capture-stage .magic-demo .money-card {
+  background: transparent;
+}

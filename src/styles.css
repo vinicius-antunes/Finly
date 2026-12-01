@@ -956,78 +956,6 @@ i {
   background: #172015;
   min-width: 0;
 }
-.catalog-thumb {
-  height: 137px;
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(ellipse at center, #2e4426, #1a2817);
-  overflow: hidden;
-  border-bottom: 1px solid #2b3e23;
-}
-.catalog-thumb > span {
-  color: #a4bd90;
-}
-.catalog-thumb > span > svg:not([width]) {
-  width: 150px;
-}
-.catalog-thumb > em {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  font-size: 7px;
-  letter-spacing: 0.5px;
-  font-style: normal;
-  border: 1px solid #49623a;
-  padding: 2px 5px;
-  border-radius: 3px;
-  background: #1e3017;
-  color: #a8c78f;
-}
-.catalog-thumb > button {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  color: #9cb487;
-}
-.catalog-thumb > button.favorited {
-  color: #cee8a3;
-}
-.thumb-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid #566e42;
-  background: linear-gradient(120deg, #32482b, #21351c);
-  padding: 14px;
-  border-radius: 8px;
-  width: 150px;
-  box-shadow: 0 12px 30px #070d0633;
-  transform: rotate(-5deg);
-}
-.thumb-card > i {
-  display: block;
-  width: 15px;
-  height: 4px;
-  background: #a0be7f;
-  border-radius: 2px;
-}
-.thumb-card b {
-  font-size: 11px;
-  color: #d7e8c7;
-  font-weight: 400;
-}
-.thumb-card small {
-  font-size: 7px;
-  color: #8eab76;
-}
-.thumb-orb {
-  display: block;
-  width: 130px;
-  height: 80px;
-  border-radius: 50%;
-  filter: blur(14px);
-  background: radial-gradient(ellipse, #92b67580, #8db46a20, transparent);
-}
 .tile-info {
   padding: 13px;
 }
@@ -2221,9 +2149,6 @@ i {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  .catalog-thumb {
-    height: 112px;
-  }
   .tile-info {
     padding: 10px;
   }
@@ -2247,25 +2172,6 @@ i {
   }
   .search {
     flex-basis: 100%;
-  }
-  .section-caption > span:last-child {
-    display: none;
-  }
-  .catalog-thumb > em {
-    font-size: 6px;
-    left: 6px;
-    top: 8px;
-  }
-  .catalog-thumb > button {
-    right: 7px;
-    top: 8px;
-  }
-  .thumb-card {
-    width: 115px;
-    padding: 10px;
-  }
-  .thumb-card b {
-    font-size: 9px;
   }
   .featured {
     padding: 12px;

@@ -1,4 +1,11 @@
 import fs from "node:fs";
+import { writeGalleryReport } from "./gallery-report.mjs";
+
+if (process.argv.includes("--gallery-report")) {
+  writeGalleryReport(JSON.parse(fs.readFileSync("src/data/catalog.json", "utf8")));
+  process.exit(0);
+}
+
 const sources = {
   shadcn: [
     "https://raw.githubusercontent.com/shadcn-ui/ui/main/apps/v4/public/r/index.json",
@@ -39,7 +46,7 @@ for (const [source, [url, license]] of Object.entries(sources)) {
       const r = await fetch(url);
       if (!r.ok) throw Error(r.status);
       const d = await r.json();
-      if (!d.items?.length) throw Error("empty");
+      if (!(Array.isArray(d) ? d : d.items)?.length) throw Error("empty");
       fs.writeFileSync(file, JSON.stringify(d, null, 2));
       status = "synchronized";
     } catch (e) {
@@ -181,6 +188,7 @@ for (const name of ["sidebar", "card-spotlight", "stateful-button"])
     reference: "URLs oficiais indicadas no pedido",
   });
 fs.writeFileSync("src/data/catalog.json", JSON.stringify(rows));
+writeGalleryReport(rows);
 fs.writeFileSync(
   "docs/catalog-sync.json",
   JSON.stringify(

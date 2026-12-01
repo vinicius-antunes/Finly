@@ -57,25 +57,24 @@ import {
 } from "./model";
 import { Demo, Surface, Background, FinlyPreview, Boundary } from "./Demo";
 import { Button } from "./components/ui/button";
+import { GalleryThumbnail, GalleryDetail } from "./gallery/GalleryPreview";
+import { galleryImage, type GalleryEntry } from "./gallery/metadata";
+import { mapThemeTokens } from "./gallery/theme";
 const catalog = catalogData as unknown as Entry[];
-type Entry = {
-  id: string;
-  name: string;
-  source: string;
+type Entry = GalleryEntry & {
   category: string;
-  description: string;
   official: string;
-  demo: string;
-  code: string;
   install: string | null;
   dependencies: string[];
-  license: string;
   availability: string;
   status: string;
-  component: string | null;
   reference: string;
   cssVars?: { light?: Record<string, string>; dark?: Record<string, string> };
 };
+
+const galleryCatalog = [...catalog].sort(
+  (a, b) => Number(Boolean(galleryImage(b))) - Number(Boolean(galleryImage(a))),
+);
 const nav = [
   ["overview", "Visão geral", LayoutDashboard],
   ["library", "Biblioteca", Shapes],
@@ -390,41 +389,23 @@ function Inspector() {
 function Tile({
   entry: e,
   onCompare,
+  onOpen,
   compared = false,
 }: {
   entry: Entry;
   onCompare: (e: Entry) => void;
+  onOpen: (entry: Entry, trigger: HTMLButtonElement) => void;
   compared?: boolean;
 }) {
   const s = useLab();
   return (
-    <article className="catalog-tile">
-      <div className={"catalog-thumb thumb-" + e.category}>
-        <span>
-          {e.category === "Gráficos" ? (
-            <svg viewBox="0 0 200 80">
-              <path
-                d="M0 70 Q30 10 60 42 T120 20 T200 5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              />
-            </svg>
-          ) : e.category === "Cards" ? (
-            <span className="thumb-card">
-              <i />
-              <b>Interface, com intenção.</b>
-              <small>Referência do catálogo</small>
-            </span>
-          ) : e.category === "Backgrounds" ? (
-            <span className="thumb-orb" />
-          ) : (
-            <Shapes size={32} />
-          )}
-        </span>
+    <article className="catalog-tile" data-catalog-id={e.id}>
+      <div className="catalog-thumb">
+        <GalleryThumbnail entry={e} onOpen={(trigger) => onOpen(e, trigger)} />
         <em>{e.status === "integrated" ? "Integrado" : "Referência"}</em>
         <button
           aria-label={"Favoritar " + e.name}
+          aria-pressed={s.favorites.includes(e.id)}
           className={s.favorites.includes(e.id) ? "favorited" : ""}
           onClick={() => s.favorite(e.id)}
         >
@@ -438,7 +419,14 @@ function Tile({
         <small>
           {e.source} <span>↗</span>
         </small>
-        <h3>{e.name}</h3>
+        <h3>
+          <button
+            type="button"
+            onClick={(event) => onOpen(e, event.currentTarget)}
+          >
+            {e.name}
+          </button>
+        </h3>
         <p>{e.description}</p>
         <div className="tile-meta">
           <span>
@@ -464,7 +452,8 @@ function Tile({
             variant="outline"
             onClick={() => {
               s.add(e.component!);
-              s.message("Componente adicionado ao playground.");
+              if (s.items.length < 24)
+                s.message("Componente adicionado ao playground.");
             }}
           >
             Adicionar ao playground <Plus size={13} />
@@ -482,9 +471,15 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
     [availability, setAvailability] = useState("all"),
     [page, setPage] = useState(0),
     [comparison, setComparison] = useState<Entry[]>([]);
+  const [detail, setDetail] = useState<{
+    entry: Entry;
+    trigger: HTMLButtonElement;
+  }>();
+  const openDetail = (entry: Entry, trigger: HTMLButtonElement) =>
+    setDetail({ entry, trigger });
   const filtered = useMemo(
     () =>
-      catalog.filter(
+      galleryCatalog.filter(
         (e) =>
           (!favoritesOnly || s.favorites.includes(e.id)) &&
           (source === "all" || e.source === source) &&
@@ -492,12 +487,18 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
           (availability === "all" ||
             (availability === "integrated"
               ? e.status === "integrated"
-              : e.availability === availability)) &&
-          (e.name + " " + e.description)
+              : availability === "with-preview"
+                ? Boolean(galleryImage(e))
+                : e.availability === availability)) &&
+          (e.name + " " + e.description + " " + e.originalId)
             .toLowerCase()
             .includes(q.toLowerCase()),
       ),
     [q, source, category, availability, s.favorites, favoritesOnly],
+  );
+  const currentPage = Math.min(
+    page,
+    Math.max(0, Math.ceil(filtered.length / 24) - 1),
   );
   function compare(e: Entry) {
     setComparison((c) =>
@@ -539,7 +540,15 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
             "Disponibilidade",
             availability,
             setAvailability,
-            ["all", "free", "premium", "restricted", "unknown", "integrated"],
+            [
+              "all",
+              "free",
+              "premium",
+              "restricted",
+              "unknown",
+              "integrated",
+              "with-preview",
+            ],
           ],
         ].map(([label, value, set, options]) => (
           <select
@@ -553,7 +562,11 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
           >
             {(options as string[]).map((v) => (
               <option key={v} value={v}>
-                {v === "all" ? String(label) : v}
+                {v === "all"
+                  ? String(label)
+                  : v === "with-preview"
+                    ? "Com prévia incluída"
+                    : v}
               </option>
             ))}
           </select>
@@ -561,16 +574,17 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
       </div>
       <div className="section-caption">
         <span>
-          {filtered.length} componentes <i>· snapshots locais</i>
+          {filtered.length} componentes{" "}
+          <i>· {filtered.filter(galleryImage).length} com prévia incluída</i>
         </span>
-        <span>Referências reais. Integrações revisadas.</span>
       </div>
       <div className="catalog-grid">
-        {filtered.slice(page * 24, page * 24 + 24).map((e) => (
+        {filtered.slice(currentPage * 24, currentPage * 24 + 24).map((e) => (
           <Tile
             key={e.id}
             entry={e}
             onCompare={compare}
+            onOpen={openDetail}
             compared={comparison.some((c) => c.id === e.id)}
           />
         ))}
@@ -581,19 +595,39 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
         </div>
       )}
       <div className="pagination">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+        <button
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+        >
           Anterior
         </button>
         <span>
-          {page + 1} / {Math.max(1, Math.ceil(filtered.length / 24))}
+          {currentPage + 1} / {Math.max(1, Math.ceil(filtered.length / 24))}
         </span>
         <button
-          disabled={(page + 1) * 24 >= filtered.length}
-          onClick={() => setPage(page + 1)}
+          disabled={(currentPage + 1) * 24 >= filtered.length}
+          onClick={() => setPage(currentPage + 1)}
         >
           Próxima
         </button>
       </div>
+      {detail && (
+        <GalleryDetail
+          key={detail.entry.id}
+          entry={detail.entry}
+          trigger={detail.trigger}
+          onClose={() => setDetail(undefined)}
+          onAdd={
+            detail.entry.component
+              ? () => {
+                  const count = useLab.getState().items.length;
+                  s.add(detail.entry.component!);
+                  return useLab.getState().items.length > count;
+                }
+              : undefined
+          }
+        />
+      )}
       {comparison.length > 0 && (
         <section className="comparison">
           <header>
@@ -604,6 +638,12 @@ function Catalog({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
             {comparison.map((e) => (
               <article key={e.id}>
                 <b>{e.name}</b>
+                <div className="gallery-compare">
+                  <GalleryThumbnail
+                    entry={e}
+                    onOpen={(trigger) => openDetail(e, trigger)}
+                  />
+                </div>
                 <p>
                   {e.source} · {e.license}
                 </p>
@@ -1254,26 +1294,7 @@ export default function App() {
                         );
                         const vars = entry?.cssVars?.[themeMode];
                         if (!entry || !vars) return;
-                        const map: Record<string, string> = {
-                          background: "background",
-                          foreground: "text",
-                          card: "card",
-                          popover: "popover",
-                          primary: "primary",
-                          secondary: "surface",
-                          "muted-foreground": "muted",
-                          border: "border",
-                          input: "input",
-                          ring: "focus",
-                          sidebar: "sidebar",
-                          "chart-1": "chart",
-                          "chart-2": "chartSecondary",
-                        };
-                        const tokens = Object.fromEntries(
-                          Object.entries(vars)
-                            .filter(([k]) => k in map)
-                            .map(([k, v]) => [map[k], v]),
-                        );
+                        const tokens = mapThemeTokens(vars);
                         s.importTheme(
                           "TweakCN · " + entry.name + " · " + themeMode,
                           tokens,

@@ -1,0 +1,56 @@
+{
+  "shadcn": {
+    "total": 65,
+    "withImage": 5,
+    "withoutImage": 60,
+    "interactive": 3,
+    "official": 2,
+    "demoCapture": 3,
+    "themeCapture": 0
+  },
+  "reactbits": {
+    "total": 1278,
+    "withImage": 0,
+    "withoutImage": 1278,
+    "interactive": 0,
+    "official": 0,
+    "demoCapture": 0,
+    "themeCapture": 0
+  },
+  "magicui": {
+    "total": 259,
+    "withImage": 3,
+    "withoutImage": 256,
+    "interactive": 3,
+    "official": 0,
+    "demoCapture": 3,
+    "themeCapture": 0
+  },
+  "tweakcn": {
+    "total": 36,
+    "withImage": 36,
+    "withoutImage": 0,
+    "interactive": 0,
+    "official": 0,
+    "demoCapture": 0,
+    "themeCapture": 36
+  },
+  "recharts": {
+    "total": 72,
+    "withImage": 7,
+    "withoutImage": 65,
+    "interactive": 7,
+    "official": 0,
+    "demoCapture": 7,
+    "themeCapture": 0
+  },
+  "aceternity": {
+    "total": 3,
+    "withImage": 0,
+    "withoutImage": 3,
+    "interactive": 0,
+    "official": 0,
+    "demoCapture": 0,
+    "themeCapture": 0
+  }
+}
