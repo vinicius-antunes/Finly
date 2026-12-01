@@ -1,0 +1,3375 @@
+{
+  "desktop": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "coarsePointer": false,
+    "layout": {
+      ".workspace-top": [
+        {
+          "text": "FINLY / Visão geral\nArmazenamento local\n1",
+          "x": 110.4,
+          "y": 0,
+          "w": 1279.2,
+          "h": 83,
+          "bottom": 83,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".breadcrumbs": [
+        {
+          "text": "FINLY / Visão geral",
+          "x": 110.4,
+          "y": 31.3,
+          "w": 1057,
+          "h": 19.5,
+          "bottom": 50.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "1px",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-heading h1": [
+        {
+          "text": "Visão geral",
+          "x": 110.4,
+          "y": 122,
+          "w": 157,
+          "h": 37.5,
+          "bottom": 159.5,
+          "font": "30px",
+          "weight": "700",
+          "lineHeight": "37.5px",
+          "tracking": "-0.3px",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-subtitle": [
+        {
+          "text": "Resumo das suas finanças",
+          "x": 110.4,
+          "y": 159.5,
+          "w": 157,
+          "h": 18,
+          "bottom": 177.5,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "18px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".finance-field label": [
+        {
+          "text": "Mês de referência",
+          "x": 1021.9,
+          "y": 115,
+          "w": 200,
+          "h": 19.6,
+          "bottom": 134.6,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 1021.9,
+          "y": 142.6,
+          "w": 200,
+          "h": 42,
+          "bottom": 184.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-header-actions > button": [
+        {
+          "text": "Novo lançamento",
+          "x": 1237.9,
+          "y": 142.6,
+          "w": 151.7,
+          "h": 42,
+          "bottom": 184.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px 17.28px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".notification-bell": [
+        {
+          "text": "1",
+          "x": 1347.6,
+          "y": 20,
+          "w": 42,
+          "h": 42,
+          "bottom": 62,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "10px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-balance": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00",
+          "x": 110.4,
+          "y": 196.6,
+          "w": 417.1,
+          "h": 252.8,
+          "bottom": 449.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-balance>strong": [
+        {
+          "text": "R$ 91,67",
+          "x": 131.9,
+          "y": 271,
+          "w": 374.1,
+          "h": 41.6,
+          "bottom": 312.6,
+          "font": "32px",
+          "weight": "700",
+          "lineHeight": "41.6px",
+          "tracking": "normal",
+          "color": "oklch(0.8786 0.216 155.299)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-balance-bottom span": [
+        {
+          "text": "Saldo atual registrado",
+          "x": 131.9,
+          "y": 371.1,
+          "w": 124.6,
+          "h": 19.8,
+          "bottom": 390.9,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Margem de segurança",
+          "x": 379.3,
+          "y": 371.1,
+          "w": 126.7,
+          "h": 19.8,
+          "bottom": 390.9,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-reserve": [
+        {
+          "text": "Reserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar referências →",
+          "x": 541.5,
+          "y": 196.6,
+          "w": 312.8,
+          "h": 252.8,
+          "bottom": 449.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-reserve>strong": [
+        {
+          "text": "R$ 485,00",
+          "x": 563,
+          "y": 272.7,
+          "w": 269.8,
+          "h": 36.4,
+          "bottom": 309.1,
+          "font": "28px",
+          "weight": "700",
+          "lineHeight": "36.4px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".monthly-spending": [
+        {
+          "text": "Gastos mensais\n\nÚltimos seis meses de referência · despesas registradas\n\njun.\njul.\nago.\nset.\nout.\nnov.\nGastos por mês de referência, em reais\nMês de referência\tGastos\n2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n",
+          "x": 868.3,
+          "y": 196.6,
+          "w": 521.3,
+          "h": 252.8,
+          "bottom": 449.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".monthly-bars": [
+        {
+          "text": "jun.\njul.\nago.\nset.\nout.\nnov.",
+          "x": 889.8,
+          "y": 295.9,
+          "w": 478.3,
+          "h": 132,
+          "bottom": 427.9,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "16px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator": [
+        {
+          "text": "Fatura do cartão\nR$ 93,33\nParcialmente paga\nVer detalhes →",
+          "x": 110.4,
+          "y": 463.4,
+          "w": 309.3,
+          "h": 189.5,
+          "bottom": 653,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Despesas fora do cartão\nR$ 170,00\nPago R$ 80,00 · pendente R$ 90,00\nVer detalhes →",
+          "x": 433.7,
+          "y": 463.4,
+          "w": 309.3,
+          "h": 189.5,
+          "bottom": 653,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Entradas recebidas\nR$ 435,00\nReceitas previstas R$ 1.050,00. Salário recebido substitui a previsão\nVer detalhes →",
+          "x": 757,
+          "y": 463.4,
+          "w": 309.3,
+          "h": 189.5,
+          "bottom": 653,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Reembolsos a receber\nR$ 50,00\n2 pendentes\nVer detalhes →",
+          "x": 1080.3,
+          "y": 463.4,
+          "w": 309.3,
+          "h": 189.5,
+          "bottom": 653,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "20.5px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-indicator h3": [
+        {
+          "text": "Fatura do cartão",
+          "x": 163.9,
+          "y": 484.9,
+          "w": 115.3,
+          "h": 19.6,
+          "bottom": 504.5,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Despesas fora do cartão",
+          "x": 487.2,
+          "y": 484.9,
+          "w": 213.3,
+          "h": 19.6,
+          "bottom": 504.5,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Entradas recebidas",
+          "x": 810.5,
+          "y": 484.9,
+          "w": 234.3,
+          "h": 19.6,
+          "bottom": 504.5,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Reembolsos a receber",
+          "x": 1133.8,
+          "y": 484.9,
+          "w": 150.2,
+          "h": 19.6,
+          "bottom": 504.5,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator strong": [
+        {
+          "text": "R$ 93,33",
+          "x": 163.9,
+          "y": 512.5,
+          "w": 115.3,
+          "h": 31.2,
+          "bottom": 543.7,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 170,00",
+          "x": 487.2,
+          "y": 512.5,
+          "w": 213.3,
+          "h": 31.2,
+          "bottom": 543.7,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 435,00",
+          "x": 810.5,
+          "y": 512.5,
+          "w": 234.3,
+          "h": 31.2,
+          "bottom": 543.7,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 50,00",
+          "x": 1133.8,
+          "y": 512.5,
+          "w": 150.2,
+          "h": 31.2,
+          "bottom": 543.7,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator small": [
+        {
+          "text": "Parcialmente paga",
+          "x": 163.9,
+          "y": 549.7,
+          "w": 115.3,
+          "h": 21.4,
+          "bottom": 571.1,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Pago R$ 80,00 · pendente R$ 90,00",
+          "x": 487.2,
+          "y": 549.7,
+          "w": 213.3,
+          "h": 21.4,
+          "bottom": 571.1,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Receitas previstas R$ 1.050,00. Salário recebido substitui a previsão",
+          "x": 810.5,
+          "y": 549.7,
+          "w": 234.3,
+          "h": 42.9,
+          "bottom": 592.6,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "2 pendentes",
+          "x": 1133.8,
+          "y": 549.7,
+          "w": 150.2,
+          "h": 21.4,
+          "bottom": 571.1,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator button": [
+        {
+          "text": "Ver detalhes →",
+          "x": 163.9,
+          "y": 571.1,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 610,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 487.2,
+          "y": 571.1,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 610,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 810.5,
+          "y": 592.6,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 631.5,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 1133.8,
+          "y": 571.1,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 610,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-middle-grid": [
+        {
+          "text": "Comprometimento do orçamento\nR$ 343,33\n79%\n\nObrigações e margem. A reserva não participa deste cálculo.\n\nAtenção do mês\nFatura em aberto ou a confirmar →\n2 reembolsos pendentes →",
+          "x": 110.4,
+          "y": 667,
+          "w": 1279.2,
+          "h": 194,
+          "bottom": 860.9,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-attention button": [
+        {
+          "text": "Fatura em aberto ou a confirmar →",
+          "x": 778.5,
+          "y": 799.4,
+          "w": 221.4,
+          "h": 40,
+          "bottom": 839.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "2 reembolsos pendentes →",
+          "x": 1075.3,
+          "y": 799.4,
+          "w": 181.2,
+          "h": 40,
+          "bottom": 839.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".budget-amount span": [
+        {
+          "text": "79%",
+          "x": 686.7,
+          "y": 737.1,
+          "w": 34.8,
+          "h": 24,
+          "bottom": 761.1,
+          "font": "16px",
+          "weight": "400",
+          "lineHeight": "24px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".executive-dashboard": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00\nReserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar refer",
+          "x": 110.4,
+          "y": 196.6,
+          "w": 1279.2,
+          "h": 664.3,
+          "bottom": 860.9,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ]
+    },
+    "horizontalOverflow": false,
+    "scrollHeight": 905,
+    "canvas": 1,
+    "chartValues": "2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n2026-09\tR$ 127,65\n2026-10\tR$ 101,90\n2026-11\tR$ 263,33",
+    "axe": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              ".home-balance > h2"
+            ],
+            [
+              ".tone-positive"
+            ],
+            [
+              ".home-balance > p"
+            ],
+            [
+              ".home-balance-bottom > div:nth-child(1) > span"
+            ],
+            [
+              ".home-balance-bottom > div:nth-child(1) > strong"
+            ],
+            [
+              ".home-balance-bottom > div:nth-child(2) > span"
+            ],
+            [
+              ".home-balance-bottom > div:nth-child(2) > strong"
+            ],
+            [
+              ".home-reserve > h2"
+            ],
+            [
+              ".home-reserve > strong"
+            ],
+            [
+              ".home-reserve > p"
+            ],
+            [
+              "strong[data-testid=\"goal-reserve\"]"
+            ],
+            [
+              ".home-reserve > .dark\\:hover\\:bg-accent\\/50.hover\\:bg-accent[data-variant=\"ghost\"]"
+            ],
+            [
+              ".monthly-spending > h2"
+            ],
+            [
+              ".monthly-spending > p"
+            ],
+            [
+              "tspan[x=\"46.5\"]"
+            ],
+            [
+              "tspan[x=\"123.5\"]"
+            ],
+            [
+              "tspan[x=\"200.5\"]"
+            ],
+            [
+              "tspan[x=\"277.5\"]"
+            ],
+            [
+              "tspan[x=\"354.5\"]"
+            ],
+            [
+              "tspan[x=\"431.5\"]"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(1) > div > h3"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(1) > div > strong"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(1) > div > small"
+            ],
+            [
+              "button[aria-label=\"Consultar Fatura do cartão\"]"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(2) > div > h3"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(2) > div > strong"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(2) > div > small"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(2) > div > .dark\\:hover\\:bg-accent\\/50.hover\\:bg-accent[data-variant=\"ghost\"]"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(3) > div > h3"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(3) > div > strong"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(3) > div > small"
+            ],
+            [
+              "button[aria-label=\"Consultar Entradas recebidas\"]"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(4) > div > h3"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(4) > div > strong"
+            ],
+            [
+              ".home-indicator.gap-6.rounded-xl:nth-child(4) > div > small"
+            ],
+            [
+              "button[aria-label=\"Consultar Reembolsos a receber\"]"
+            ],
+            [
+              ".home-panel.gap-6.rounded-xl:nth-child(1) > h2"
+            ],
+            [
+              ".budget-amount > strong"
+            ],
+            [
+              ".budget-amount > span"
+            ],
+            [
+              ".home-panel.gap-6.rounded-xl:nth-child(1) > p"
+            ],
+            [
+              ".home-attention > h2"
+            ],
+            [
+              "li:nth-child(1) > .dark\\:hover\\:bg-accent\\/50.hover\\:bg-accent[data-variant=\"ghost\"]"
+            ],
+            [
+              "li:nth-child(2) > .dark\\:hover\\:bg-accent\\/50.hover\\:bg-accent[data-variant=\"ghost\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "monthPopover": {
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 1021.9,
+          "y": 142.6,
+          "w": 200,
+          "h": 42,
+          "bottom": 184.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklab(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-panel": [
+        {
+          "text": "2026\nJan\nFev\nMar\nAbr\nMai\nJun\nJul\nAgo\nSet\nOut\nNov\nDez\nMês atual\nLimpar",
+          "x": 0,
+          "y": -4,
+          "w": 280,
+          "h": 294.3,
+          "bottom": 290.3,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "12px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".month-grid button": [
+        {
+          "text": "Jan",
+          "x": 13,
+          "y": 55.9,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 94.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Fev",
+          "x": 99,
+          "y": 55.9,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 94.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mar",
+          "x": 185,
+          "y": 55.9,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 94.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Abr",
+          "x": 13,
+          "y": 98.8,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 137.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mai",
+          "x": 99,
+          "y": 98.8,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 137.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jun",
+          "x": 185,
+          "y": 98.8,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 137.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jul",
+          "x": 13,
+          "y": 141.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 180.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ago",
+          "x": 99,
+          "y": 141.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 180.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Set",
+          "x": 185,
+          "y": 141.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 180.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Out",
+          "x": 13,
+          "y": 184.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 223.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Nov",
+          "x": 99,
+          "y": 184.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 223.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Dez",
+          "x": 185,
+          "y": 184.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 223.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-footer button": [
+        {
+          "text": "Mês atual",
+          "x": 70.1,
+          "y": 238.4,
+          "w": 78.4,
+          "h": 38.9,
+          "bottom": 277.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Limpar",
+          "x": 148.5,
+          "y": 238.4,
+          "w": 61.4,
+          "h": 38.9,
+          "bottom": 277.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ]
+    },
+    "monthFocusRestored": true,
+    "clearMonth": {
+      "before": "Novembro de 2026",
+      "after": "Novembro de 2026",
+      "routeUnchanged": true,
+      "closed": true
+    },
+    "sidebarExpanded": {
+      "[data-slot=sidebar-container]": [
+        {
+          "text": "Finly\nFINANÇAS COM CLAREZA\nSEU ESPAÇO\nVisão geral\nLançamentos\nFatura do cartão\nParcelas e recorrências\nReembolsos\nPlanejamentos\nConfigurações",
+          "x": 0,
+          "y": 0,
+          "w": 288,
+          "h": 900,
+          "bottom": 900,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-heading": [
+        {
+          "text": "Visão geral\n\nResumo das suas finanças\n\nMês de referência\nNovembro de 2026\nNovo lançamento",
+          "x": 338.4,
+          "y": 115,
+          "w": 1051.2,
+          "h": 69.6,
+          "bottom": 184.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".workspace-top": [
+        {
+          "text": "FINLY / Visão geral\nArmazenamento local\n1",
+          "x": 338.4,
+          "y": 0,
+          "w": 1051.2,
+          "h": 83,
+          "bottom": 83,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      "[data-slot=sidebar-menu-button]": [
+        {
+          "text": "Finly\nFINANÇAS COM CLAREZA",
+          "x": 16,
+          "y": 28,
+          "w": 255,
+          "h": 65.3,
+          "bottom": 93.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Visão geral",
+          "x": 18,
+          "y": 178.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 224.8,
+          "font": "14px",
+          "weight": "650",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.8786 0.216 155.299)",
+          "background": "oklch(0.29 0.015 155)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Lançamentos",
+          "x": 18,
+          "y": 232.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 278.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Fatura do cartão",
+          "x": 18,
+          "y": 286.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 332.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Parcelas e recorrências",
+          "x": 18,
+          "y": 340.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 386.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Reembolsos",
+          "x": 18,
+          "y": 394.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 440.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Planejamentos",
+          "x": 18,
+          "y": 448.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 494.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        },
+        {
+          "text": "Configurações",
+          "x": 18,
+          "y": 502.8,
+          "w": 251,
+          "h": 46,
+          "bottom": 548.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "20.3px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8.64px",
+          "borderRadius": "13px"
+        }
+      ]
+    },
+    "chartTooltip": "julho de 2026\nR$ 154,70",
+    "reducedMotionCanvas": 0,
+    "financialWrites": 0,
+    "pageErrors": [],
+    "contrastOnSolidCard": {
+      "method": "Cores computadas em repouso, convertidas para sRGB e comparadas pela luminância relativa WCAG. Movimento reduzido ativo.",
+      "background": "oklch(0.2568 0.0076 274.653)",
+      "samples": [
+        {
+          "element": ".recharts-cartesian-axis-tick-value",
+          "fill": "rgb(102, 102, 102)",
+          "ratio": 2.73
+        },
+        {
+          "element": ".home-indicator small",
+          "color": "oklch(0.7058 0 0)",
+          "ratio": 6
+        },
+        {
+          "element": ".home-balance-bottom span",
+          "color": "oklch(0.7058 0 0)",
+          "ratio": 6
+        }
+      ]
+    }
+  },
+  "tablet": {
+    "viewport": [
+      768,
+      1024
+    ],
+    "coarsePointer": true,
+    "layout": {
+      ".workspace-top": [
+        {
+          "text": "Alternar menu\nFINLY / Visão geral\n1",
+          "x": 25,
+          "y": 0,
+          "w": 718,
+          "h": 83,
+          "bottom": 83,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "12px 0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".breadcrumbs": [
+        {
+          "text": "FINLY / Visão geral",
+          "x": 73,
+          "y": 31.3,
+          "w": 616,
+          "h": 19.5,
+          "bottom": 50.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "1px",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-heading h1": [
+        {
+          "text": "Visão geral",
+          "x": 25,
+          "y": 115,
+          "w": 147.2,
+          "h": 30,
+          "bottom": 145,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "30px",
+          "tracking": "-0.24px",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-subtitle": [
+        {
+          "text": "Resumo das suas finanças",
+          "x": 25,
+          "y": 145,
+          "w": 147.2,
+          "h": 18,
+          "bottom": 163,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "18px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".finance-field label": [
+        {
+          "text": "Mês de referência",
+          "x": 25,
+          "y": 183,
+          "w": 200,
+          "h": 19.6,
+          "bottom": 202.6,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 25,
+          "y": 210.6,
+          "w": 200,
+          "h": 42,
+          "bottom": 252.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-header-actions > button": [
+        {
+          "text": "Novo lançamento",
+          "x": 241,
+          "y": 210.6,
+          "w": 151.7,
+          "h": 42,
+          "bottom": 252.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px 17.28px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".notification-bell": [
+        {
+          "text": "1",
+          "x": 701,
+          "y": 20,
+          "w": 42,
+          "h": 42,
+          "bottom": 62,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "10px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-balance": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00",
+          "x": 25,
+          "y": 264.6,
+          "w": 352,
+          "h": 218.7,
+          "bottom": 483.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-balance>strong": [
+        {
+          "text": "R$ 91,67",
+          "x": 44,
+          "y": 322,
+          "w": 314,
+          "h": 41.6,
+          "bottom": 363.6,
+          "font": "32px",
+          "weight": "700",
+          "lineHeight": "41.6px",
+          "tracking": "normal",
+          "color": "oklch(0.8786 0.216 155.299)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-balance-bottom span": [
+        {
+          "text": "Saldo atual registrado",
+          "x": 44,
+          "y": 422,
+          "w": 124.6,
+          "h": 19.8,
+          "bottom": 441.8,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Margem de segurança",
+          "x": 231.3,
+          "y": 422,
+          "w": 126.7,
+          "h": 19.8,
+          "bottom": 441.8,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-reserve": [
+        {
+          "text": "Reserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar referências →",
+          "x": 391,
+          "y": 264.6,
+          "w": 352,
+          "h": 218.7,
+          "bottom": 483.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-reserve>strong": [
+        {
+          "text": "R$ 485,00",
+          "x": 410,
+          "y": 324,
+          "w": 314,
+          "h": 36.4,
+          "bottom": 360.4,
+          "font": "28px",
+          "weight": "700",
+          "lineHeight": "36.4px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".monthly-spending": [
+        {
+          "text": "Gastos mensais\n\nÚltimos seis meses de referência · despesas registradas\n\njun.\njul.\nago.\nset.\nout.\nnov.\nGastos por mês de referência, em reais\nMês de referência\tGastos\n2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n",
+          "x": 25,
+          "y": 497.3,
+          "w": 718,
+          "h": 245.8,
+          "bottom": 743.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".monthly-bars": [
+        {
+          "text": "jun.\njul.\nago.\nset.\nout.\nnov.",
+          "x": 44,
+          "y": 594.1,
+          "w": 680,
+          "h": 130,
+          "bottom": 724.1,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "16px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator": [
+        {
+          "text": "Fatura do cartão\nR$ 93,33\nParcialmente paga\nVer detalhes →",
+          "x": 25,
+          "y": 757.1,
+          "w": 352,
+          "h": 159.1,
+          "bottom": 916.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Despesas fora do cartão\nR$ 170,00\nPago R$ 80,00 · pendente R$ 90,00\nVer detalhes →",
+          "x": 391,
+          "y": 757.1,
+          "w": 352,
+          "h": 159.1,
+          "bottom": 916.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Entradas recebidas\nR$ 435,00\nReceitas previstas R$ 1.050,00. Salário recebido substitui a previsão\nVer detalhes →",
+          "x": 25,
+          "y": 930.2,
+          "w": 352,
+          "h": 180.5,
+          "bottom": 1110.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Reembolsos a receber\nR$ 50,00\n2 pendentes\nVer detalhes →",
+          "x": 391,
+          "y": 930.2,
+          "w": 352,
+          "h": 180.5,
+          "bottom": 1110.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-indicator h3": [
+        {
+          "text": "Fatura do cartão",
+          "x": 74,
+          "y": 774.1,
+          "w": 115.3,
+          "h": 19.6,
+          "bottom": 793.7,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Despesas fora do cartão",
+          "x": 440,
+          "y": 774.1,
+          "w": 213.3,
+          "h": 19.6,
+          "bottom": 793.7,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Entradas recebidas",
+          "x": 74,
+          "y": 947.2,
+          "w": 286,
+          "h": 19.6,
+          "bottom": 966.8,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Reembolsos a receber",
+          "x": 440,
+          "y": 947.2,
+          "w": 150.2,
+          "h": 19.6,
+          "bottom": 966.8,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator strong": [
+        {
+          "text": "R$ 93,33",
+          "x": 74,
+          "y": 801.7,
+          "w": 115.3,
+          "h": 31.2,
+          "bottom": 832.9,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 170,00",
+          "x": 440,
+          "y": 801.7,
+          "w": 213.3,
+          "h": 31.2,
+          "bottom": 832.9,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 435,00",
+          "x": 74,
+          "y": 974.8,
+          "w": 286,
+          "h": 31.2,
+          "bottom": 1006,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 50,00",
+          "x": 440,
+          "y": 974.8,
+          "w": 150.2,
+          "h": 31.2,
+          "bottom": 1006,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "31.2px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator small": [
+        {
+          "text": "Parcialmente paga",
+          "x": 74,
+          "y": 838.9,
+          "w": 115.3,
+          "h": 21.4,
+          "bottom": 860.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Pago R$ 80,00 · pendente R$ 90,00",
+          "x": 440,
+          "y": 838.9,
+          "w": 213.3,
+          "h": 21.4,
+          "bottom": 860.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Receitas previstas R$ 1.050,00. Salário recebido substitui a previsão",
+          "x": 74,
+          "y": 1012,
+          "w": 286,
+          "h": 42.9,
+          "bottom": 1054.9,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "2 pendentes",
+          "x": 440,
+          "y": 1012,
+          "w": 150.2,
+          "h": 21.4,
+          "bottom": 1033.5,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator button": [
+        {
+          "text": "Ver detalhes →",
+          "x": 74,
+          "y": 860.4,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 899.2,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 440,
+          "y": 860.4,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 899.2,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 74,
+          "y": 1054.9,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1093.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 440,
+          "y": 1033.5,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1072.3,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-middle-grid": [
+        {
+          "text": "Comprometimento do orçamento\nR$ 343,33\n79%\n\nObrigações e margem. A reserva não participa deste cálculo.\n\nAtenção do mês\nFatura em aberto ou a confirmar →\n2 reembolsos pendentes →",
+          "x": 25,
+          "y": 1124.8,
+          "w": 718,
+          "h": 210.4,
+          "bottom": 1335.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-attention button": [
+        {
+          "text": "Fatura em aberto ou a confirmar →",
+          "x": 410,
+          "y": 1176.2,
+          "w": 155,
+          "h": 51,
+          "bottom": 1227.2,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "2 reembolsos pendentes →",
+          "x": 569,
+          "y": 1176.2,
+          "w": 155,
+          "h": 51,
+          "bottom": 1227.2,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".budget-amount span": [
+        {
+          "text": "79%",
+          "x": 323.2,
+          "y": 1192.4,
+          "w": 34.8,
+          "h": 24,
+          "bottom": 1216.4,
+          "font": "16px",
+          "weight": "400",
+          "lineHeight": "24px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".executive-dashboard": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00\nReserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar refer",
+          "x": 25,
+          "y": 264.6,
+          "w": 718,
+          "h": 1070.6,
+          "bottom": 1335.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ]
+    },
+    "horizontalOverflow": false,
+    "scrollHeight": 1379,
+    "canvas": 1,
+    "chartValues": "2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n2026-09\tR$ 127,65\n2026-10\tR$ 101,90\n2026-11\tR$ 263,33",
+    "axe": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              "tspan[x=\"63.333333333333336\"]"
+            ],
+            [
+              "tspan[x=\"174\"]"
+            ],
+            [
+              "tspan[x=\"284.6666666666667\"]"
+            ],
+            [
+              "tspan[x=\"395.3333333333333\"]"
+            ],
+            [
+              "tspan[x=\"506\"]"
+            ],
+            [
+              "tspan[x=\"616.6666666666667\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "monthPopover": {
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 25,
+          "y": 210.6,
+          "w": 200,
+          "h": 42,
+          "bottom": 252.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-panel": [
+        {
+          "text": "2026\nJan\nFev\nMar\nAbr\nMai\nJun\nJul\nAgo\nSet\nOut\nNov\nDez\nMês atual\nLimpar",
+          "x": 25,
+          "y": 254.6,
+          "w": 280,
+          "h": 294.3,
+          "bottom": 548.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "12px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".month-grid button": [
+        {
+          "text": "Jan",
+          "x": 38,
+          "y": 314.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 353.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Fev",
+          "x": 124,
+          "y": 314.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 353.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mar",
+          "x": 210,
+          "y": 314.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 353.3,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Abr",
+          "x": 38,
+          "y": 357.3,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 396.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mai",
+          "x": 124,
+          "y": 357.3,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 396.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jun",
+          "x": 210,
+          "y": 357.3,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 396.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jul",
+          "x": 38,
+          "y": 400.2,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 439.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ago",
+          "x": 124,
+          "y": 400.2,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 439.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Set",
+          "x": 210,
+          "y": 400.2,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 439.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Out",
+          "x": 38,
+          "y": 443.1,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 482,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Nov",
+          "x": 124,
+          "y": 443.1,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 482,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Dez",
+          "x": 210,
+          "y": 443.1,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 482,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-footer button": [
+        {
+          "text": "Mês atual",
+          "x": 95.1,
+          "y": 497,
+          "w": 78.4,
+          "h": 38.9,
+          "bottom": 535.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Limpar",
+          "x": 173.5,
+          "y": 497,
+          "w": 61.4,
+          "h": 38.9,
+          "bottom": 535.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ]
+    },
+    "monthFocusRestored": true,
+    "sidebarTriggerVisible": true,
+    "sidebarLinkCount": 7,
+    "financialWrites": 0,
+    "pageErrors": []
+  },
+  "mobile": {
+    "viewport": [
+      390,
+      844
+    ],
+    "coarsePointer": true,
+    "layout": {
+      ".workspace-top": [
+        {
+          "text": "Alternar menu\nFINLY / Visão geral\n1",
+          "x": 18,
+          "y": 0,
+          "w": 354,
+          "h": 67,
+          "bottom": 67,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "12px 0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".breadcrumbs": [
+        {
+          "text": "FINLY / Visão geral",
+          "x": 66,
+          "y": 23.3,
+          "w": 252,
+          "h": 19.5,
+          "bottom": 42.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-heading h1": [
+        {
+          "text": "Visão geral",
+          "x": 18,
+          "y": 91,
+          "w": 134.9,
+          "h": 30,
+          "bottom": 121,
+          "font": "24px",
+          "weight": "700",
+          "lineHeight": "30px",
+          "tracking": "-0.24px",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-subtitle": [
+        {
+          "text": "Resumo das suas finanças",
+          "x": 18,
+          "y": 121,
+          "w": 134.9,
+          "h": 16.5,
+          "bottom": 137.5,
+          "font": "11px",
+          "weight": "400",
+          "lineHeight": "16.5px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".finance-field label": [
+        {
+          "text": "Mês de referência",
+          "x": 18,
+          "y": 157.5,
+          "w": 354,
+          "h": 19.6,
+          "bottom": 177.1,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 18,
+          "y": 185.1,
+          "w": 354,
+          "h": 42,
+          "bottom": 227.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-header-actions > button": [
+        {
+          "text": "Novo lançamento",
+          "x": 18,
+          "y": 239.1,
+          "w": 354,
+          "h": 42,
+          "bottom": 281.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px 17.28px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".notification-bell": [
+        {
+          "text": "1",
+          "x": 330,
+          "y": 12,
+          "w": 42,
+          "h": 42,
+          "bottom": 54,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "10px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-balance": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00",
+          "x": 18,
+          "y": 293.1,
+          "w": 354,
+          "h": 218.7,
+          "bottom": 511.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-balance>strong": [
+        {
+          "text": "R$ 91,67",
+          "x": 37,
+          "y": 350.5,
+          "w": 316,
+          "h": 41.6,
+          "bottom": 392.1,
+          "font": "32px",
+          "weight": "700",
+          "lineHeight": "41.6px",
+          "tracking": "normal",
+          "color": "oklch(0.8786 0.216 155.299)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-balance-bottom span": [
+        {
+          "text": "Saldo atual registrado",
+          "x": 37,
+          "y": 450.5,
+          "w": 124.6,
+          "h": 19.8,
+          "bottom": 470.3,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Margem de segurança",
+          "x": 226.3,
+          "y": 450.5,
+          "w": 126.7,
+          "h": 19.8,
+          "bottom": 470.3,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "19.8px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-reserve": [
+        {
+          "text": "Reserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar referências →",
+          "x": 18,
+          "y": 525.8,
+          "w": 354,
+          "h": 205.2,
+          "bottom": 731,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-reserve>strong": [
+        {
+          "text": "R$ 485,00",
+          "x": 37,
+          "y": 585.2,
+          "w": 316,
+          "h": 36.4,
+          "bottom": 621.6,
+          "font": "28px",
+          "weight": "700",
+          "lineHeight": "36.4px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".monthly-spending": [
+        {
+          "text": "Gastos mensais\n\nÚltimos seis meses de referência · despesas registradas\n\njun.\njul.\nago.\nset.\nout.\nnov.\nGastos por mês de referência, em reais\nMês de referência\tGastos\n2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n",
+          "x": 18,
+          "y": 745,
+          "w": 354,
+          "h": 267.3,
+          "bottom": 1012.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "18px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".monthly-bars": [
+        {
+          "text": "jun.\njul.\nago.\nset.\nout.\nnov.",
+          "x": 37,
+          "y": 863.2,
+          "w": 316,
+          "h": 130,
+          "bottom": 993.2,
+          "font": "12px",
+          "weight": "400",
+          "lineHeight": "16px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator": [
+        {
+          "text": "Fatura do cartão\nR$ 93,33\nParcialmente paga\nVer detalhes →",
+          "x": 18,
+          "y": 1026.2,
+          "w": 170,
+          "h": 218.2,
+          "bottom": 1244.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Despesas fora do cartão\nR$ 170,00\nPago R$ 80,00 · pendente R$ 90,00\nVer detalhes →",
+          "x": 202,
+          "y": 1026.2,
+          "w": 170,
+          "h": 218.2,
+          "bottom": 1244.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Entradas recebidas\nR$ 435,00\nReceitas previstas R$ 1.050,00. Salário recebido substitui a previsão\nVer detalhes →",
+          "x": 18,
+          "y": 1258.5,
+          "w": 170,
+          "h": 241.5,
+          "bottom": 1500,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        },
+        {
+          "text": "Reembolsos a receber\nR$ 50,00\n2 pendentes\nVer detalhes →",
+          "x": 202,
+          "y": 1258.5,
+          "w": 170,
+          "h": 241.5,
+          "bottom": 1500,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "16px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".home-indicator h3": [
+        {
+          "text": "Fatura do cartão",
+          "x": 35,
+          "y": 1065.2,
+          "w": 136,
+          "h": 19.6,
+          "bottom": 1084.8,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Despesas fora do cartão",
+          "x": 219,
+          "y": 1065.2,
+          "w": 136,
+          "h": 39.2,
+          "bottom": 1104.4,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Entradas recebidas",
+          "x": 35,
+          "y": 1297.5,
+          "w": 136,
+          "h": 19.6,
+          "bottom": 1317.1,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Reembolsos a receber",
+          "x": 219,
+          "y": 1297.5,
+          "w": 136,
+          "h": 39.2,
+          "bottom": 1336.7,
+          "font": "14px",
+          "weight": "500",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator strong": [
+        {
+          "text": "R$ 93,33",
+          "x": 35,
+          "y": 1092.8,
+          "w": 136,
+          "h": 27.3,
+          "bottom": 1120.1,
+          "font": "21px",
+          "weight": "700",
+          "lineHeight": "27.3px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 170,00",
+          "x": 219,
+          "y": 1112.4,
+          "w": 136,
+          "h": 27.3,
+          "bottom": 1139.7,
+          "font": "21px",
+          "weight": "700",
+          "lineHeight": "27.3px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 435,00",
+          "x": 35,
+          "y": 1325.1,
+          "w": 136,
+          "h": 27.3,
+          "bottom": 1352.4,
+          "font": "21px",
+          "weight": "700",
+          "lineHeight": "27.3px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "R$ 50,00",
+          "x": 219,
+          "y": 1344.7,
+          "w": 136,
+          "h": 27.3,
+          "bottom": 1372,
+          "font": "21px",
+          "weight": "700",
+          "lineHeight": "27.3px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator small": [
+        {
+          "text": "Parcialmente paga",
+          "x": 35,
+          "y": 1126.1,
+          "w": 136,
+          "h": 21.4,
+          "bottom": 1147.6,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Pago R$ 80,00 · pendente R$ 90,00",
+          "x": 219,
+          "y": 1145.7,
+          "w": 136,
+          "h": 42.9,
+          "bottom": 1188.6,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "Receitas previstas R$ 1.050,00. Salário recebido substitui a previsão",
+          "x": 35,
+          "y": 1358.4,
+          "w": 136,
+          "h": 85.8,
+          "bottom": 1444.1,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        },
+        {
+          "text": "2 pendentes",
+          "x": 219,
+          "y": 1378,
+          "w": 136,
+          "h": 21.4,
+          "bottom": 1399.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "21.45px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-indicator button": [
+        {
+          "text": "Ver detalhes →",
+          "x": 35,
+          "y": 1147.6,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1186.4,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 219,
+          "y": 1188.6,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1227.5,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 35,
+          "y": 1444.1,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1483,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ver detalhes →",
+          "x": 219,
+          "y": 1399.4,
+          "w": 91.7,
+          "h": 38.9,
+          "bottom": 1438.3,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px 0px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".home-middle-grid": [
+        {
+          "text": "Comprometimento do orçamento\nR$ 343,33\n79%\n\nObrigações e margem. A reserva não participa deste cálculo.\n\nAtenção do mês\nFatura em aberto ou a confirmar →\n2 reembolsos pendentes →",
+          "x": 18,
+          "y": 1514,
+          "w": 354,
+          "h": 378.8,
+          "bottom": 1892.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".home-attention button": [
+        {
+          "text": "Fatura em aberto ou a confirmar →",
+          "x": 37,
+          "y": 1789.8,
+          "w": 221.4,
+          "h": 40,
+          "bottom": 1829.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "2 reembolsos pendentes →",
+          "x": 37,
+          "y": 1833.8,
+          "w": 181.2,
+          "h": 40,
+          "bottom": 1873.8,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "6px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".budget-amount span": [
+        {
+          "text": "79%",
+          "x": 318.2,
+          "y": 1581.6,
+          "w": 34.8,
+          "h": 24,
+          "bottom": 1605.6,
+          "font": "16px",
+          "weight": "400",
+          "lineHeight": "24px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ],
+      ".executive-dashboard": [
+        {
+          "text": "Saldo projetado\nR$ 91,67\n\n2026-11 · Saldos dos registros, não do banco.\n\nSaldo atual registrado\nR$ 335,00\nMargem de segurança\nR$ 80,00\nReserva protegida\nR$ 485,00\n\nSeparada da projeção. Cofrinhos: R$ 60,00\n\nAjustar refer",
+          "x": 18,
+          "y": 293.1,
+          "w": 354,
+          "h": 1599.7,
+          "bottom": 1892.8,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "0px",
+          "borderRadius": "0px"
+        }
+      ]
+    },
+    "horizontalOverflow": false,
+    "scrollHeight": 1925,
+    "canvas": 0,
+    "chartValues": "2026-06\tR$ 68,00\n2026-07\tR$ 154,70\n2026-08\tR$ 208,85\n2026-09\tR$ 127,65\n2026-10\tR$ 101,90\n2026-11\tR$ 263,33",
+    "axe": {
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "nodes": [
+            [
+              "tspan[x=\"33\"]"
+            ],
+            [
+              "tspan[x=\"83\"]"
+            ],
+            [
+              "tspan[x=\"133\"]"
+            ],
+            [
+              "tspan[x=\"183\"]"
+            ],
+            [
+              "tspan[x=\"233\"]"
+            ],
+            [
+              "tspan[x=\"283\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "monthPopover": {
+      ".month-trigger": [
+        {
+          "text": "Novembro de 2026",
+          "x": 18,
+          "y": 185.1,
+          "w": 354,
+          "h": 42,
+          "bottom": 227.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "19.6px",
+          "tracking": "normal",
+          "color": "oklch(0.7058 0 0)",
+          "background": "oklab(0.3289 -0.000259398 -0.00919634 / 0.3)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-panel": [
+        {
+          "text": "2026\nJan\nFev\nMar\nAbr\nMai\nJun\nJul\nAgo\nSet\nOut\nNov\nDez\nMês atual\nLimpar",
+          "x": 18,
+          "y": 229.9,
+          "w": 280,
+          "h": 294.2,
+          "bottom": 524.1,
+          "font": "13px",
+          "weight": "400",
+          "lineHeight": "19.5px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "oklch(0.2568 0.0076 274.653)",
+          "padding": "12px",
+          "borderRadius": "22.4px"
+        }
+      ],
+      ".month-grid button": [
+        {
+          "text": "Jan",
+          "x": 31,
+          "y": 289.7,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 328.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Fev",
+          "x": 117,
+          "y": 289.7,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 328.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mar",
+          "x": 203,
+          "y": 289.7,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 328.6,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Abr",
+          "x": 31,
+          "y": 332.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 371.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Mai",
+          "x": 117,
+          "y": 332.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 371.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jun",
+          "x": 203,
+          "y": 332.6,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 371.5,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Jul",
+          "x": 31,
+          "y": 375.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 414.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Ago",
+          "x": 117,
+          "y": 375.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 414.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Set",
+          "x": 203,
+          "y": 375.5,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 414.4,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Out",
+          "x": 31,
+          "y": 418.4,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 457.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Nov",
+          "x": 117,
+          "y": 418.4,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 457.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.16 0.02 155)",
+          "background": "oklch(0.8786 0.216 155.299)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Dez",
+          "x": 203,
+          "y": 418.4,
+          "w": 82,
+          "h": 38.9,
+          "bottom": 457.2,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ],
+      ".month-footer button": [
+        {
+          "text": "Mês atual",
+          "x": 88.1,
+          "y": 472.2,
+          "w": 78.4,
+          "h": 38.9,
+          "bottom": 511.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        },
+        {
+          "text": "Limpar",
+          "x": 166.5,
+          "y": 472.2,
+          "w": 61.4,
+          "h": 38.9,
+          "bottom": 511.1,
+          "font": "14px",
+          "weight": "400",
+          "lineHeight": "21px",
+          "tracking": "normal",
+          "color": "oklch(0.9551 0 0)",
+          "background": "rgba(0, 0, 0, 0)",
+          "padding": "8px",
+          "borderRadius": "18.4px"
+        }
+      ]
+    },
+    "monthFocusRestored": true,
+    "sidebarTriggerVisible": true,
+    "sidebarLinkCount": 7,
+    "drawerClosedAfterNavigation": true,
+    "financialWrites": 0,
+    "pageErrors": []
+  }
+}
