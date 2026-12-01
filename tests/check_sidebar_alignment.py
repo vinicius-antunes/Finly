@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'docs/graphite/sidebar-alignment'
 ART.mkdir(parents=True, exist_ok=True)
 BEFORE = '--before' in sys.argv
+expanded_width = 288 if BEFORE else 240
 GEOMETRY = '''() => ['Visão geral','Lançamentos','Planejamentos','Configurações'].map(label => {
   const button = document.querySelector(`a[aria-label="${label}"]`);
   const rect = button.getBoundingClientRect(), icon = button.querySelector('svg').getBoundingClientRect();
@@ -61,7 +62,7 @@ try:
             results[f'{theme}-inactive'] = collapsed(page)
             screenshot(page, f'{prefix}-inactive')
             page.mouse.move(28,220)
-            page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===288")
+            page.wait_for_function("width => document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width === width", arg=expanded_width)
             page.get_by_role('link', name='Planejamentos', exact=True).click()
             page.wait_for_function("document.querySelector('a[aria-label=\"Planejamentos\"]').getAttribute('aria-current')==='page'")
             page.mouse.move(1100,100)
@@ -77,7 +78,7 @@ try:
                     if(sampleAlignment)requestAnimationFrame(sample)}}
                   requestAnimationFrame(sample);''')
                 page.mouse.move(28,220)
-                page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===288")
+                page.wait_for_function("width => document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width === width", arg=expanded_width)
                 expanded = page.evaluate(GEOMETRY)
                 assert all(abs(row['center'] - expanded[0]['center']) < .1 for row in expanded), expanded
                 assert all(not row['textHidden'] for row in expanded)

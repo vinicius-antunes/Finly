@@ -188,7 +188,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile, hoverEnabled, setHovered, setKeyboardFocus } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile, pinnedOpen, hoverEnabled, setHovered, setKeyboardFocus } = useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -238,6 +238,7 @@ function Sidebar({
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
+      data-pinned={pinnedOpen}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
       data-side={side}

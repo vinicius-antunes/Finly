@@ -867,7 +867,9 @@ export function FinanceApp({
       <div className="content">
         <header className="workspace-top">
           <SidebarTrigger className="finance-sidebar-trigger" />
-          <span className="breadcrumbs">FINLY / {title[screen]}</span>
+          <span className="breadcrumbs">
+            {screen === "overview" ? "Finly" : `FINLY / ${title[screen]}`}
+          </span>
           <span className="home-local-status">
             <i /> Armazenamento local
           </span>
@@ -897,22 +899,22 @@ export function FinanceApp({
               <h1 tabIndex={-1}>
                 {screen === "planning" ? "Meus planejamentos" : title[screen]}
               </h1>
-              <p className="muted home-subtitle">
-                {screen === "overview"
-                  ? "Resumo das suas finanças"
-                  : screen === "entries"
+              {screen !== "overview" && (
+                <p className="muted home-subtitle">
+                  {screen === "entries"
                     ? "Busque, confira e organize suas movimentações."
                     : screen === "planning"
                       ? "Organize suas metas e planeje suas próximas conquistas."
                       : "Organize seus registros e referências financeiras."}
-              </p>
+                </p>
+              )}
             </div>
             <div className="home-header-actions">
-              {" "}
               <div className="finance-actions home-toolbar">
                 <Field label="Mês de referência">
                   <MonthPicker
                     type="month"
+                    required
                     value={period}
                     onChange={(e) => {
                       if (e.target.value) setPeriod(e.target.value);

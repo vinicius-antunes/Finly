@@ -10,6 +10,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);page=b.new_page(viewport={'width':1440,'height':1000},locale='pt-BR');page.goto(f'http://127.0.0.1:{server.server_port}/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
   def open():page.get_by_label('Mês de referência',exact=True).click();return page.get_by_role('dialog',name='Selecionar mês e ano',exact=True)
+  d=open();assert d.get_by_role('button',name='Limpar',exact=True).count()==0;page.keyboard.press('Escape')
   for i,m in enumerate(['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],1):
    d=open();d.get_by_role('button',name=f'{m} de 2026',exact=True).click();assert f'competencia=2026-{i:02}' in page.url
   d=open();d.get_by_role('button',name='Próximo ano').click();assert '2026-12' in page.url;d.get_by_role('button',name='Janeiro de 2027',exact=True).click();assert '2027-01' in page.url
