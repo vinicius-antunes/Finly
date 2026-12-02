@@ -61,8 +61,13 @@ export function Simulator({
     }
   }
   return (
-    <section className="planning-simulator">
-      <h2>Simular compra</h2>
+    <section
+      className="planning-simulator planning-panel"
+      aria-labelledby="planning-simulacoes"
+    >
+      <h2 id="planning-simulacoes" tabIndex={-1}>
+        Simular compra
+      </h2>
       <p>
         Simulação não grava lançamentos nem garante disponibilidade bancária.
       </p>
@@ -136,7 +141,12 @@ export function Simulator({
           "indefinido"}{" "}
         meses. Informe um preço menor para simular desconto.
       </p>
-      <div className="planning-table">
+      <div
+        className="planning-table"
+        role="region"
+        aria-label="Alternativas de compra"
+        tabIndex={0}
+      >
         <table aria-label="Comparação das modalidades">
           <thead>
             <tr>
@@ -214,7 +224,12 @@ export function Simulator({
             Gráfico: primeiros 12 meses de referência. Tabela: todas as parcelas
             simuladas.
           </p>
-          <div className="planning-table">
+          <div
+            className="planning-table"
+            role="region"
+            aria-label="Impacto no orçamento por mês"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>

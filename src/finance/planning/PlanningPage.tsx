@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { MagicCard } from "@/components/visual/MagicCard";
+import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { money, type State } from "../model";
 import { balance, type Goal } from "./data";
@@ -7,6 +6,11 @@ import { planningTotals, forecast } from "./rules";
 import { GoalForm } from "./GoalForm";
 import { Movements } from "./Movements";
 import { Simulator } from "./Simulator";
+import "./planning.css";
+
+type PlanningSection =
+  "metas" | "objetivo" | "formulario" | "cofrinho" | "mensal" | "simulacoes";
+
 const statuses = {
   active: "Em andamento",
   paused: "Pausado",
@@ -14,6 +18,22 @@ const statuses = {
   cancelled: "Cancelado",
   archived: "Arquivado",
 };
+function displayValue(value: string | number) {
+  if (typeof value === "number") return value;
+  const groups = value.split(".");
+  return groups.map((group, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {group}
+      {index < groups.length - 1 && "."}
+    </Fragment>
+  ));
+}
+
+function formatDate(date: string) {
+  return date.split("-").reverse().join("/");
+}
+
 export function PlanningPage({
   state,
   period,
@@ -29,19 +49,38 @@ export function PlanningPage({
     [form, setForm] = useState(false),
     [editing, setEditing] = useState(false),
     [filter, setFilter] = useState("active"),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [destination, setDestination] = useState<PlanningSection | null>(null);
   const goals = state.planning?.goals ?? [],
     g = goals.find((x) => x.id === selected),
     totals = planningTotals(state, period);
+  const visibleGoals = goals.filter(
+    (goal) => filter === "all" || goal.status === filter,
+  );
+
+  useEffect(() => {
+    if (!destination) return;
+    document.getElementById(`planning-${destination}`)?.focus();
+    setDestination(null);
+  }, [destination]);
+
+  function openGoal(id: string, section: PlanningSection) {
+    setError("");
+    setSelected(id);
+    setDestination(section);
+  }
   function linkedPurchase(goal: Goal) {
     if (!goal.ledgerPurchaseId) return null;
     const ledger = state.entryLedger;
-    const purchase = ledger?.purchases.find((p) => p.id === goal.ledgerPurchaseId);
-    const operationId = purchase?.installmentIds[0] ?? purchase?.downPaymentEntryId;
+    const purchase = ledger?.purchases.find(
+      (p) => p.id === goal.ledgerPurchaseId,
+    );
+    const operationId =
+      purchase?.installmentIds[0] ?? purchase?.downPaymentEntryId;
     const operation = ledger?.operations.find((o) => o.id === operationId);
     if (!operation) return null;
     return (
-      <p>
+      <p className="planning-purchase">
         Compra vinculada:{" "}
         <button type="button" onClick={() => onOpenOperation(operation.id)}>
           {operation.description}
@@ -64,10 +103,11 @@ export function PlanningPage({
       throw Error("Não foi possível salvar. Dados preservados.");
     setForm(false);
     setEditing(false);
+    if (form || editing) setDestination(g ? "objetivo" : "metas");
   }
   return (
     <div className="planning-page">
-      <div className="planning-summary">
+      <dl className="planning-summary" aria-label="Resumo dos planejamentos">
         {[
           [
             "Objetivos ativos",
@@ -84,22 +124,26 @@ export function PlanningPage({
           ],
           ["Contribuições planejadas", money(totals.planned)],
         ].map(([name, value]) => (
-          <MagicCard key={name} className="planning-stat">
-            <h2>{name}</h2>
-            <strong>{value}</strong>
-          </MagicCard>
+          <div key={name} className="planning-stat">
+            <dt>{name}</dt>
+            <dd>{displayValue(value)}</dd>
+          </div>
         ))}
-      </div>
-      <p>
-        Saldo projetado original: {money(totals.free + totals.allocation)} ·
-        alocação líquida em {period}: {money(totals.allocation)} ·
-        disponibilidade livre estimada: <strong>{money(totals.free)}</strong>.
-      </p>
-      <p className="muted">
-        Estimativa de planejamento, não saldo bancário. Reserva protegida não é
-        origem automática. Saldos históricos não são descontados novamente a
-        cada mês.
-      </p>
+      </dl>
+      <details className="planning-availability">
+        <summary>
+          Disponibilidade livre estimada <strong>{money(totals.free)}</strong>
+        </summary>
+        <p>
+          Saldo projetado original: {money(totals.free + totals.allocation)} ·
+          alocação líquida em {period}: {money(totals.allocation)}.
+        </p>
+        <p className="muted">
+          A estimativa de planejamento difere do saldo bancário. A reserva
+          protegida exige liberação explícita. O cálculo desconta os saldos
+          históricos uma única vez.
+        </p>
+      </details>
       {error && <p role="alert">{error}</p>}
       {form || editing ? (
         <GoalForm
@@ -109,93 +153,152 @@ export function PlanningPage({
           cancel={() => {
             setForm(false);
             setEditing(false);
+            setDestination(g ? "objetivo" : "metas");
           }}
         />
       ) : g ? (
         <>
-          <button onClick={() => setSelected(null)}>
-            Voltar aos planejamentos
-          </button>
-          <h2>{g.name}</h2>
-          {linkedPurchase(g)}
-          <p>
-            {g.note} · Meta {money(g.target)} ·{" "}
-            {g.deadline && `Data desejada: ${g.deadline}`}
-          </p>
-          <button onClick={() => setEditing(true)}>Editar planejamento</button>
-          <label>
-            Situação do objetivo
-            <select
-              aria-label="Situação do objetivo"
-              value={g.status}
-              onChange={(e) => {
-                try {
-                  if (
-                    g.purchaseIds !== undefined &&
-                    e.target.value !== "archived"
-                  )
-                    throw Error("Compra concluída mantém seu histórico");
-                  if (
-                    confirm(
-                      "Alterar situação? Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
-                    )
-                  )
-                    save({ ...g, status: e.target.value as Goal["status"] });
-                } catch (e) {
-                  setError(String(e));
-                }
+          <nav
+            className="planning-sections"
+            aria-label="Seções de Planejamentos"
+          >
+            <button
+              onClick={() => {
+                setError("");
+                setSelected(null);
+                setDestination("metas");
               }}
             >
-              {Object.entries(statuses)
-                .filter(([k]) =>
-                  g.purchaseIds !== undefined
-                    ? ["purchased", "archived"].includes(k)
-                    : k !== "purchased",
-                )
-                .map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <p>
-            Contribuição de {period}:{" "}
-            {g.months[period]
-              ? {
-                  confirmed: "Confirmada",
-                  deferred: "Adiada",
-                  skipped: "Ignorada",
-                }[g.months[period].status]
-              : "Aguardando confirmação"}{" "}
-            · {money(g.monthly)}. Pausa/arquivamento não libera dinheiro.
-          </p>
-          {g.status === "active" && !g.months[period] && (
-            <div>
-              {["deferred", "skipped"].map((status, i) => (
-                <button
-                  key={status}
-                  onClick={() => {
+              Voltar aos planejamentos
+            </button>
+            <button onClick={() => setDestination("cofrinho")}>Cofrinho</button>
+            <button onClick={() => setDestination("mensal")}>
+              Plano mensal
+            </button>
+            <button onClick={() => setDestination("simulacoes")}>
+              Simulações
+            </button>
+          </nav>
+          <section className="planning-panel">
+            <h2 id="planning-objetivo" tabIndex={-1}>
+              {g.name}
+            </h2>
+            {g.note && <p>{g.note}</p>}
+            <dl className="planning-facts">
+              <div>
+                <dt>Valor da meta</dt>
+                <dd>{money(g.target)}</dd>
+              </div>
+              <div>
+                <dt>Data desejada</dt>
+                <dd>
+                  {g.deadline ? formatDate(g.deadline) : "Sem prazo definido"}
+                </dd>
+              </div>
+            </dl>
+            {linkedPurchase(g)}
+            <div className="planning-actions">
+              <button
+                onClick={() => {
+                  setEditing(true);
+                  setDestination("formulario");
+                }}
+              >
+                Editar planejamento
+              </button>
+              <label>
+                Situação do objetivo
+                <select
+                  aria-label="Situação do objetivo"
+                  value={g.status}
+                  onChange={(e) => {
                     try {
-                      save({
-                        ...g,
-                        months: {
-                          ...g.months,
-                          [period]: {
-                            status: status as "deferred" | "skipped",
-                          },
-                        },
-                      });
+                      if (
+                        g.purchaseIds !== undefined &&
+                        e.target.value !== "archived"
+                      )
+                        throw Error("Compra concluída mantém seu histórico");
+                      if (
+                        confirm(
+                          "Alterar situação? Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
+                        )
+                      )
+                        save({
+                          ...g,
+                          status: e.target.value as Goal["status"],
+                        });
                     } catch (e) {
                       setError(String(e));
                     }
                   }}
                 >
-                  {i ? "Ignorar neste mês" : "Adiar contribuição"}
-                </button>
-              ))}
+                  {Object.entries(statuses)
+                    .filter(([k]) =>
+                      g.purchaseIds !== undefined
+                        ? ["purchased", "archived"].includes(k)
+                        : k !== "purchased",
+                    )
+                    .map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                </select>
+              </label>
             </div>
-          )}
+          </section>
+          <section className="planning-panel" aria-labelledby="planning-mensal">
+            <h2 id="planning-mensal" tabIndex={-1}>
+              Plano mensal
+            </h2>
+            <dl className="planning-facts">
+              <div>
+                <dt>Contribuição de {period}</dt>
+                <dd>{money(g.monthly)}</dd>
+              </div>
+              <div>
+                <dt>Situação da contribuição</dt>
+                <dd>
+                  {g.months[period]
+                    ? {
+                        confirmed: "Confirmada",
+                        deferred: "Adiada",
+                        skipped: "Ignorada",
+                      }[g.months[period].status]
+                    : "Aguardando confirmação"}
+                </dd>
+              </div>
+            </dl>
+            <p className="muted">
+              Ao pausar ou arquivar, o valor permanece reservado.
+            </p>
+            {g.status === "active" && !g.months[period] && (
+              <div className="planning-actions">
+                {["deferred", "skipped"].map((status, i) => (
+                  <button
+                    key={status}
+                    onClick={() => {
+                      try {
+                        save({
+                          ...g,
+                          months: {
+                            ...g.months,
+                            [period]: {
+                              status: status as "deferred" | "skipped",
+                            },
+                          },
+                        });
+                      } catch (e) {
+                        setError(String(e));
+                      }
+                    }}
+                  >
+                    {i ? "Ignorar neste mês" : "Adiar contribuição"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
           <Movements key={g.id} goal={g} period={period} save={save} />
           <Simulator
             key={g.id + "sim"}
@@ -208,7 +311,18 @@ export function PlanningPage({
       ) : (
         <>
           <div className="planning-toolbar">
-            <button onClick={() => setForm(true)}>Novo planejamento</button>
+            <h2 id="planning-metas" tabIndex={-1}>
+              Metas
+            </h2>
+            <button
+              className="planning-primary"
+              onClick={() => {
+                setForm(true);
+                setDestination("formulario");
+              }}
+            >
+              Novo planejamento
+            </button>
             <label>
               Mostrar objetivos
               <select
@@ -228,39 +342,58 @@ export function PlanningPage({
             </label>
           </div>
           <div className="planning-goals">
-            {goals
-              .filter((g) => filter === "all" || g.status === filter)
-              .map((g) => {
-                const reserved = balance(g),
-                  remaining = Math.max(0, g.target - reserved),
-                  f = forecast(g, period);
-                return (
-                  <MagicCard className="planning-goal" key={g.id}>
+            {visibleGoals.map((g) => {
+              const reserved = balance(g),
+                remaining = Math.max(0, g.target - reserved),
+                f = forecast(g, period);
+              return (
+                <article className="planning-goal" key={g.id}>
+                  <header className="planning-goal-heading">
                     <span>{g.category}</span>
-                    <h2>{g.name}</h2>
-                    {linkedPurchase(g)}
-                    <strong>
-                      {money(reserved)} <small>de {money(g.target)}</small>
-                    </strong>
-                    <ProgressBar
-                      value={Math.min(100, (reserved / g.target) * 100)}
-                    />
-                    <p>
-                      {Math.round((reserved / g.target) * 100)}% · falta{" "}
-                      {money(remaining)}
-                    </p>
-                    <p>
+                    <span>
                       {g.status === "active" && !remaining
                         ? "Meta atingida"
                         : statuses[g.status]}
-                    </p>
-                    <p>
-                      Estimativa condicional:{" "}
-                      {f.months === null
-                        ? "defina contribuição mensal"
-                        : `${f.months} meses · ${f.period}`}
-                    </p>
-                    <button onClick={() => setSelected(g.id)}>
+                    </span>
+                  </header>
+                  <h3>{g.name}</h3>
+                  <div className="planning-reserved">
+                    <strong>{displayValue(money(reserved))}</strong>
+                    <span>reservados de {displayValue(money(g.target))}</span>
+                  </div>
+                  <ProgressBar
+                    value={Math.min(100, (reserved / g.target) * 100)}
+                    aria-label={`Progresso de ${g.name}`}
+                  />
+                  <p>
+                    {Math.round((reserved / g.target) * 100)}% · falta{" "}
+                    {money(remaining)}
+                  </p>
+                  <dl className="planning-facts">
+                    <div>
+                      <dt>Aporte mensal</dt>
+                      <dd>{money(g.monthly)}</dd>
+                    </div>
+                    <div>
+                      <dt>Prazo desejado</dt>
+                      <dd>
+                        {g.deadline
+                          ? formatDate(g.deadline)
+                          : "Sem prazo definido"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="muted">
+                    Previsão:{" "}
+                    {f.months === null
+                      ? "defina uma contribuição mensal"
+                      : f.months === 0
+                        ? "meta atingida"
+                        : `${f.period} · ${f.months} ${f.months === 1 ? "mês" : "meses"}`}
+                  </p>
+                  {linkedPurchase(g)}
+                  <div className="planning-actions">
+                    <button onClick={() => openGoal(g.id, "cofrinho")}>
                       Gerenciar cofrinho
                     </button>
                     <details>
@@ -269,20 +402,33 @@ export function PlanningPage({
                         onClick={() => {
                           setSelected(g.id);
                           setEditing(true);
+                          setDestination("formulario");
                         }}
                       >
                         Editar objetivo
                       </button>
-                      <button onClick={() => setSelected(g.id)}>
+                      <button onClick={() => openGoal(g.id, "simulacoes")}>
                         Simular compra
                       </button>
                     </details>
-                  </MagicCard>
-                );
-              })}
+                  </div>
+                </article>
+              );
+            })}
           </div>
-          {!goals.length && (
-            <p>Nenhum planejamento. Crie seu primeiro objetivo.</p>
+          {!visibleGoals.length && (
+            <div className="planning-empty" role="status">
+              <strong>
+                {goals.length
+                  ? "Nenhum objetivo nesse filtro"
+                  : "Nenhum planejamento"}
+              </strong>
+              <p>
+                {goals.length
+                  ? "Escolha outra situação em Mostrar objetivos."
+                  : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."}
+              </p>
+            </div>
           )}
         </>
       )}
