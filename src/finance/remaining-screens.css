@@ -1,0 +1,51 @@
+.finance-app :is(.invoice-panel, .credit-activity, .refund-summary, .settings-panel) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invoice-summary, .credit-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin-block: 12px 16px;
+}
+.invoice-summary {
+  align-items: center;
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+}
+.invoice-summary :is(span, p), .credit-facts dt, .credit-summary header span {
+  color: var(--muted-foreground);
+  font-size: .875rem;
+}
+.finance-app .invoice-summary .invoice-total {
+  margin-block: 4px;
+  font-size: clamp(1.375rem, 1rem + 1vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--foreground);
+}
+.credit-summary { padding-block: 12px; border-top: 1px solid var(--border); }
+.credit-summary header { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.credit-summary header h3, .invoice-balances {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: 12px;
+  border-block: 1px solid var(--border);
+}
+.invoice-balances > div:last-child dd { color: var(--primary); }
+.credit-facts dd { margin: 0; }
+.credit-summary .credit-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block-end: 0; }
+.credit-facts dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.ledger-empty { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.finance-app .category-panel .table-scroll:focus-visible,
+.finance-app .contract-table:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.finance-app .settings-tabs { gap: 8px; margin-block: 16px; }
+.settings-panel .entry-catalog details > summary { padding-block: 10px; }
+.settings-panel .catalog-row { margin-block: 0; border-bottom: 1px solid var(--border); padding-block: 8px; }
+.settings-panel .catalog-row strong { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .invoice-summary { grid-template-columns: minmax(0, 1fr); }
+  .credit-summary .credit-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-app .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-app .settings-tabs button { min-height: 40px; }
+}

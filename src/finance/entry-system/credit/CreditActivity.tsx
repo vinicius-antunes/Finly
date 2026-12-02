@@ -10,33 +10,45 @@ export function CreditActivity({
   const l = state.entryLedger;
   if (!l) return null;
   return (
-    <section
-      className="category-panel"
-      style={{ minWidth: 0, overflowWrap: "anywhere" }}
-    >
+    <section className="category-panel credit-activity">
       <h2>
         {settings
           ? "Cartões do novo motor"
           : "Contratos e recorrências do novo motor"}
       </h2>
-      <p>
-        Consulte os contratos e seu histórico. Cadastre em Novo lançamento e use
-        as ações de gerenciamento para corrigir parcelas e recorrências.
-      </p>
+      {!settings && <p>Consulte o histórico de parcelas e recorrências.</p>}
+      {settings && !l.cards.length && (
+        <p className="ledger-empty">
+          Nenhum cartão cadastrado. Abra Gerenciar cartões para adicionar um.
+        </p>
+      )}
       {settings ? (
         l.cards.map((c) => (
-          <article key={c.id}>
-            <h3>{c.name}</h3>
-            <p>
-              {c.archived ? "Arquivado" : "Ativo"} · fechamento{" "}
-              {c.closingDay ?? "a configurar"} · vencimento{" "}
-              {c.dueDay ?? "a configurar"} · dia do fechamento:{" "}
-              {c.onClosingDay === "current"
-                ? "fatura atual"
-                : c.onClosingDay === "next"
-                  ? "próxima fatura"
-                  : "a configurar"}
-            </p>
+          <article className="credit-summary" key={c.id}>
+            <header>
+              <h3>{c.name}</h3>
+              <span>{c.archived ? "Arquivado" : "Ativo"}</span>
+            </header>
+            <dl className="credit-facts">
+              <div>
+                <dt>Fechamento</dt>
+                <dd>{c.closingDay ?? "A configurar"}</dd>
+              </div>
+              <div>
+                <dt>Vencimento</dt>
+                <dd>{c.dueDay ?? "A configurar"}</dd>
+              </div>
+              <div>
+                <dt>Compra no fechamento</dt>
+                <dd>
+                  {c.onClosingDay === "current"
+                    ? "Fatura atual"
+                    : c.onClosingDay === "next"
+                      ? "Próxima fatura"
+                      : "A configurar"}
+                </dd>
+              </div>
+            </dl>
           </article>
         ))
       ) : (

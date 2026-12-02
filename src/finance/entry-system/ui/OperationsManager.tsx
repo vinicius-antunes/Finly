@@ -116,14 +116,24 @@ export function OperationsManager({
           .map((i) => {
             const b = invoiceBalance(l, i.id);
             return (
-              <section key={i.id} className="category-panel">
+              <section key={i.id} className="category-panel invoice-panel">
                 <h2>
                   {l.cards.find((c) => c.id === i.cardId)?.name} · {i.period}
                 </h2>
-                <p>
-                  Total {money(b.total)} · Pago {money(b.paid)} · Pendente{" "}
-                  {money(b.remaining)}
-                </p>
+                <dl className="credit-facts invoice-balances">
+                  <div>
+                    <dt>Total</dt>
+                    <dd>{money(b.total)}</dd>
+                  </div>
+                  <div>
+                    <dt>Pago</dt>
+                    <dd>{money(b.paid)}</dd>
+                  </div>
+                  <div>
+                    <dt>Pendente</dt>
+                    <dd>{money(b.remaining)}</dd>
+                  </div>
+                </dl>
                 <Button variant="outline" onClick={() => setInvoice(i.id)}>
                   Gerenciar pagamentos da fatura
                 </Button>

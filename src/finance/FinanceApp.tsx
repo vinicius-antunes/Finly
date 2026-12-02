@@ -1,3 +1,4 @@
+import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { StoragePanel } from "./receipts/StoragePanel";
@@ -775,9 +776,15 @@ export function FinanceApp({
   const title = Object.fromEntries(
     destinations.map((d) => [d.id, d.label]),
   ) as Record<Screen, string>;
-  function rows(es: Entry[]) {
+  function rows(es: Entry[], emptyMessage = "Nenhum lançamento neste grupo.") {
+    if (!es.length) return <p className="ledger-empty">{emptyMessage}</p>;
     return (
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Lista de lançamentos"
+        tabIndex={0}
+      >
         <table className="entries-table">
           <thead>
             <tr>
@@ -1003,45 +1010,49 @@ export function FinanceApp({
           {screen === "invoice" && (
             <>
               {" "}
-              <section className="category-panel">
+              <section className="category-panel invoice-panel">
                 <h2>
                   {s.settings.cardLabel} · fatura de {period}
                 </h2>
-                <p>
-                  Vencimento estimado dia {s.settings.dueDay} · total{" "}
-                  {money(
-                    entries
-                      .filter((x) => x.legacyKind === "credit")
-                      .reduce((n, x) => n + x.amountCents, 0),
-                  )}
-                </p>
-                <Field label="Status da fatura">
-                  <select
-                    value={s.invoiceStatuses[period] ?? "unknown"}
-                    onChange={(e) =>
-                      commit({
-                        ...s,
-                        invoiceStatuses: {
-                          ...s.invoiceStatuses,
-                          [period]: e.target.value,
-                        },
-                      })
-                    }
-                  >
-                    <option value="unknown">A confirmar</option>
-                    <option value="unpaid">Em aberto</option>
-                    <option value="paid">Paga</option>
-                  </select>
-                </Field>
-                <p>Marcar paga não cria outra despesa.</p>
-                <strong className="invoice-total">
-                  {money(
-                    entries
-                      .filter((x) => x.legacyKind === "credit")
-                      .reduce((n, x) => n + x.amountCents, 0),
-                  )}
-                </strong>
-                {rows(entries.filter((x) => x.legacyKind === "credit"))}
+                <div className="invoice-summary">
+                  <div>
+                    <span>Total da fatura</span>
+                    <strong className="invoice-total">
+                      {money(
+                        entries
+                          .filter((x) => x.legacyKind === "credit")
+                          .reduce((n, x) => n + x.amountCents, 0),
+                      )}
+                    </strong>
+                    <p>Vencimento estimado no dia {s.settings.dueDay}</p>
+                  </div>
+                  <div>
+                    <Field label="Status da fatura">
+                      <select
+                        value={s.invoiceStatuses[period] ?? "unknown"}
+                        onChange={(e) =>
+                          commit({
+                            ...s,
+                            invoiceStatuses: {
+                              ...s.invoiceStatuses,
+                              [period]: e.target.value,
+                            },
+                          })
+                        }
+                      >
+                        <option value="unknown">A confirmar</option>
+                        <option value="unpaid">Em aberto</option>
+                        <option value="paid">Paga</option>
+                      </select>
+                    </Field>
+                    <p>Marcar como paga preserva o total de despesas.</p>
+                  </div>
+                </div>
+                <h3>Lançamentos da fatura</h3>
+                {rows(
+                  entries.filter((x) => x.legacyKind === "credit"),
+                  "Nenhum lançamento de cartão neste mês.",
+                )}
               </section>
             </>
           )}
@@ -1079,12 +1090,18 @@ export function FinanceApp({
           {screen === "refunds" && (
             <>
               {" "}
-              <section className="category-panel">
-                <h2>
-                  Reembolsos · total a receber{" "}
-                  {money(reimbursementTotals(s).pending)}
-                </h2>
-                <p>Recebidos: {money(reimbursementTotals(s).received)}</p>
+              <section className="category-panel refund-summary">
+                <h2>Resumo de reembolsos</h2>
+                <dl className="credit-facts">
+                  <div>
+                    <dt>Total a receber</dt>
+                    <dd>{money(reimbursementTotals(s).pending)}</dd>
+                  </div>
+                  <div>
+                    <dt>Total recebido</dt>
+                    <dd>{money(reimbursementTotals(s).received)}</dd>
+                  </div>
+                </dl>
                 <h3>Pendentes</h3>
                 {rows(
                   entryViews(s).filter(
@@ -1153,6 +1170,7 @@ export function FinanceApp({
               </div>
               <div
                 role="tabpanel"
+                className="settings-panel"
                 id={"panel-" + settingsTab}
                 aria-labelledby={"tab-" + settingsTab}
               >
@@ -1162,7 +1180,6 @@ export function FinanceApp({
                     <section aria-label="Aparência">
                       <h2>Aparência</h2>{" "}
                       <div className="theme-panel">
-                        <span>APARÊNCIA</span>
                         {(["graphite", "dark", "light"] as Theme[]).map(
                           (t, i) => (
                             <Button
