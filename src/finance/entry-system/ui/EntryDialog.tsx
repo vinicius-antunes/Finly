@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 export function EntryDialog({
   title,
   description,
+  className = "",
   children,
   onClose,
   dirty = false,
 }: {
   title: string;
   description?: string;
+  className?: string;
   children: ReactNode;
   onClose: () => void;
   dirty?: boolean;
@@ -33,7 +35,7 @@ export function EntryDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="entry-overlay" />
         <Dialog.Content
-          className="entry-dialog"
+          className={`entry-dialog ${className}`}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             opener.current?.focus({ preventScroll: true });

@@ -46,6 +46,7 @@ export function EntryComposer({
   period,
   operationId,
   duplicate = false,
+  compactLayout = false,
   initialMode,
   onCommit,
   onClose,
@@ -57,6 +58,7 @@ export function EntryComposer({
   period: string;
   operationId?: string;
   duplicate?: boolean;
+  compactLayout?: boolean;
   initialMode?: "installments" | "recurring";
   onCommit: (s: State) => boolean;
   onClose: () => void;
@@ -421,6 +423,7 @@ export function EntryComposer({
     }
   return (
     <EntryDialog
+      className={compactLayout ? "entries-editor" : undefined}
       title={
         duplicate
           ? "Duplicar lançamento"
@@ -431,7 +434,9 @@ export function EntryComposer({
       description={
         isEdit
           ? "Revise o impacto antes de confirmar. O histórico será preservado."
-          : "Uma movimentação de cada vez, sem perder os detalhes."
+          : compactLayout
+            ? "Preencha os dados do lançamento."
+            : "Uma movimentação de cada vez, sem perder os detalhes."
       }
       dirty={dirty}
       onClose={() => {

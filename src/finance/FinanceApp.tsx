@@ -129,8 +129,10 @@ function Modal({
   children,
   onClose,
   compact = false,
+  className = "",
 }: {
   compact?: boolean;
+  className?: string;
   title: string;
   children: ReactNode;
   onClose: () => void;
@@ -147,7 +149,7 @@ function Modal({
   }, []);
   return (
     <dialog
-      className={"finance-dialog" + (compact ? " notifications-panel" : "")}
+      className={`finance-dialog ${compact ? "notifications-panel" : ""} ${className}`}
       onClick={(e) => {
         if (compact && e.target === e.currentTarget) {
           const r = e.currentTarget.getBoundingClientRect();
@@ -286,6 +288,7 @@ function EntryForm({
   entry,
   initialKind,
   duplicate = false,
+  compactLayout = false,
   categories,
   period,
   onSave,
@@ -294,6 +297,7 @@ function EntryForm({
   entry: Entry | null;
   initialKind: Kind;
   duplicate?: boolean;
+  compactLayout?: boolean;
   categories: Entry[];
   period: string;
   onSave: (rows: Entry[]) => void;
@@ -373,6 +377,7 @@ function EntryForm({
   }
   return (
     <Modal
+      className={compactLayout ? "entries-legacy-editor" : undefined}
       title={
         duplicate
           ? "Duplicar lançamento"
@@ -868,7 +873,7 @@ export function FinanceApp({
         <header className="workspace-top">
           <SidebarTrigger className="finance-sidebar-trigger" />
           <span className="breadcrumbs">
-            {screen === "overview" ? "Finly" : `FINLY / ${title[screen]}`}
+            {screen === "overview" || screen === "entries" ? "Finly" : `FINLY / ${title[screen]}`}
           </span>
           <span className="home-local-status">
             <i /> Armazenamento local
@@ -890,22 +895,20 @@ export function FinanceApp({
             )}
           </Button>
         </header>
-        <main className={screen === "overview" ? "overview-page" : undefined}>
+        <main className={screen === "overview" ? "overview-page" : screen === "entries" ? "entries-page" : undefined}>
           <div className="heading home-heading">
             <div>
-              {screen !== "overview" && (
+              {screen !== "overview" && screen !== "entries" && (
                 <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
               )}
               <h1 tabIndex={-1}>
                 {screen === "planning" ? "Meus planejamentos" : title[screen]}
               </h1>
-              {screen !== "overview" && (
+              {screen !== "overview" && screen !== "entries" && (
                 <p className="muted home-subtitle">
-                  {screen === "entries"
-                    ? "Busque, confira e organize suas movimentações."
-                    : screen === "planning"
-                      ? "Organize suas metas e planeje suas próximas conquistas."
-                      : "Organize seus registros e referências financeiras."}
+                  {screen === "planning"
+                    ? "Organize suas metas e planeje suas próximas conquistas."
+                    : "Organize seus registros e referências financeiras."}
                 </p>
               )}
             </div>
@@ -1417,6 +1420,7 @@ export function FinanceApp({
           {composer &&
             (s.entryLedger ? (
               <EntryComposer
+                compactLayout={screen === "entries"}
                 state={s}
                 type={composer.type}
                 initialMode={composer.mode}
@@ -1461,6 +1465,7 @@ export function FinanceApp({
             ))}
           {editing !== undefined && (
             <EntryForm
+              compactLayout={screen === "entries"}
               entry={editing}
               duplicate={duplicating}
               categories={s.transactions}

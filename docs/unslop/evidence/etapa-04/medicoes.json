@@ -1,0 +1,470 @@
+{
+  "graphite-1440": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "firstRecord": {
+      "antes": 574,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1440,
+      "depois": 1440
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 1,
+      "depois": 1
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "graphite-1366": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "firstRecord": {
+      "antes": 573,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1366,
+      "depois": 1366
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 1,
+      "depois": 1
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "graphite-768": {
+    "viewport": [
+      768,
+      1024
+    ],
+    "firstRecord": {
+      "antes": 901,
+      "depois": 636
+    },
+    "rowHeight": {
+      "antes": 235,
+      "depois": 193
+    },
+    "scrollWidth": {
+      "antes": 768,
+      "depois": 768
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 1,
+      "depois": 1
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "graphite-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "firstRecord": {
+      "antes": 1091,
+      "depois": 698
+    },
+    "rowHeight": {
+      "antes": 364,
+      "depois": 237
+    },
+    "scrollWidth": {
+      "antes": 418,
+      "depois": 390
+    },
+    "amountOutside": {
+      "antes": true,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": true,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "dark-1440": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "firstRecord": {
+      "antes": 574,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1440,
+      "depois": 1440
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "dark-1366": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "firstRecord": {
+      "antes": 573,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1366,
+      "depois": 1366
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "dark-768": {
+    "viewport": [
+      768,
+      1024
+    ],
+    "firstRecord": {
+      "antes": 901,
+      "depois": 636
+    },
+    "rowHeight": {
+      "antes": 235,
+      "depois": 193
+    },
+    "scrollWidth": {
+      "antes": 768,
+      "depois": 768
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "dark-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "firstRecord": {
+      "antes": 1091,
+      "depois": 698
+    },
+    "rowHeight": {
+      "antes": 364,
+      "depois": 237
+    },
+    "scrollWidth": {
+      "antes": 418,
+      "depois": 390
+    },
+    "amountOutside": {
+      "antes": true,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": true,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "light-1440": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "firstRecord": {
+      "antes": 574,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1440,
+      "depois": 1440
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "light-1366": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "firstRecord": {
+      "antes": 573,
+      "depois": 525
+    },
+    "rowHeight": {
+      "antes": 148,
+      "depois": 108
+    },
+    "scrollWidth": {
+      "antes": 1366,
+      "depois": 1366
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "light-768": {
+    "viewport": [
+      768,
+      1024
+    ],
+    "firstRecord": {
+      "antes": 901,
+      "depois": 636
+    },
+    "rowHeight": {
+      "antes": 235,
+      "depois": 193
+    },
+    "scrollWidth": {
+      "antes": 768,
+      "depois": 768
+    },
+    "amountOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": false,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  },
+  "light-390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "firstRecord": {
+      "antes": 1091,
+      "depois": 698
+    },
+    "rowHeight": {
+      "antes": 364,
+      "depois": 237
+    },
+    "scrollWidth": {
+      "antes": 418,
+      "depois": 390
+    },
+    "amountOutside": {
+      "antes": true,
+      "depois": false
+    },
+    "amountOutsideCell": {
+      "antes": true,
+      "depois": false
+    },
+    "titleOutside": {
+      "antes": false,
+      "depois": false
+    },
+    "dateVisible": {
+      "antes": false,
+      "depois": true
+    },
+    "canvas": {
+      "antes": 0,
+      "depois": 0
+    },
+    "valorSintetico": "R$ 999.999.999.999,99"
+  }
+}
