@@ -1,4 +1,11 @@
 """Select a YYYY-MM period through the visible custom control."""
+from playwright.sync_api import expect
+
+
+def expect_month(field, value):
+    expect(field.locator('..').locator('input[type=month]')).to_have_value(value)
+
+
 def select_month(field, value):
     field.click()
     panel=field.page.locator('.month-panel:popover-open')

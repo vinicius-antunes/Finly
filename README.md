@@ -64,7 +64,7 @@ python3 tests/check_public_release.py
 
 Testes Chromium usam Python Playwright, Pillow e Chromium; `axe-core` é dependência somente de teste. A matriz completa, as demais suítes, medições, capturas e o parecer técnico estão na [Fase 7](docs/new-entry/PHASE_7.md).
 
-O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORIA.md) e a [implementação dos ajustes da Visão Geral](docs/unslop/ETAPA_02_IMPLEMENTACAO.md).
+O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORIA.md), a [implementação dos ajustes da Visão Geral](docs/unslop/ETAPA_02_IMPLEMENTACAO.md) e a [estabilização dos fluxos e testes](docs/unslop/ETAPA_03_ESTABILIZACAO.md).
 
 [Fundamentos e migração](docs/new-entry/PHASE_1.md) · [Motor financeiro](docs/new-entry/PHASE_2.md) · [Cartões e recorrências](docs/new-entry/PHASE_3.md) · [Reembolsos e cofrinhos](docs/new-entry/PHASE_4.md) · [Formulário](docs/new-entry/PHASE_5.md) · [Comprovantes e ZIP](docs/new-entry/PHASE_6.md).
 

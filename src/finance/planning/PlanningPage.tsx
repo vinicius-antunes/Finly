@@ -18,10 +18,12 @@ export function PlanningPage({
   state,
   period,
   commit,
+  onOpenOperation,
 }: {
   state: State;
   period: string;
   commit: (s: State) => boolean;
+  onOpenOperation: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null),
     [form, setForm] = useState(false),
@@ -31,6 +33,22 @@ export function PlanningPage({
   const goals = state.planning?.goals ?? [],
     g = goals.find((x) => x.id === selected),
     totals = planningTotals(state, period);
+  function linkedPurchase(goal: Goal) {
+    if (!goal.ledgerPurchaseId) return null;
+    const ledger = state.entryLedger;
+    const purchase = ledger?.purchases.find((p) => p.id === goal.ledgerPurchaseId);
+    const operationId = purchase?.installmentIds[0] ?? purchase?.downPaymentEntryId;
+    const operation = ledger?.operations.find((o) => o.id === operationId);
+    if (!operation) return null;
+    return (
+      <p>
+        Compra vinculada:{" "}
+        <button type="button" onClick={() => onOpenOperation(operation.id)}>
+          {operation.description}
+        </button>
+      </p>
+    );
+  }
   function save(goal: Goal) {
     if (
       !commit({
@@ -99,14 +117,7 @@ export function PlanningPage({
             Voltar aos planejamentos
           </button>
           <h2>{g.name}</h2>
-          {g.ledgerPurchaseId && (
-            <p>
-              Compra vinculada:{" "}
-              <a href={`#/parcelas?competencia=${period}`}>
-                {g.ledgerPurchaseId}
-              </a>
-            </p>
-          )}
+          {linkedPurchase(g)}
           <p>
             {g.note} · Meta {money(g.target)} ·{" "}
             {g.deadline && `Data desejada: ${g.deadline}`}
@@ -227,14 +238,7 @@ export function PlanningPage({
                   <MagicCard className="planning-goal" key={g.id}>
                     <span>{g.category}</span>
                     <h2>{g.name}</h2>
-                    {g.ledgerPurchaseId && (
-                      <p>
-                        Compra vinculada:{" "}
-                        <a href={`#/parcelas?competencia=${period}`}>
-                          {g.ledgerPurchaseId}
-                        </a>
-                      </p>
-                    )}
+                    {linkedPurchase(g)}
                     <strong>
                       {money(reserved)} <small>de {money(g.target)}</small>
                     </strong>

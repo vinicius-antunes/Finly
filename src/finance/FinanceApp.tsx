@@ -603,14 +603,14 @@ export function FinanceApp({
       type: kind === "out" ? "expense" : kind === "credit" ? "card" : kind,
     });
   }
+  function editOperation(id: string) {
+    const operation = s.entryLedger?.operations.find((o) => o.id === id);
+    if (!operation) return false;
+    setComposer({ type: operation.type, operationId: operation.id });
+    return true;
+  }
   function editEntry(x: Entry) {
-    if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
-      setComposer({
-        type: s.entryLedger!.operations.find((o) => o.id === x.id)!.type,
-        operationId: x.id,
-      });
-      return;
-    }
+    if (editOperation(x.id)) return;
     setDuplicating(false);
     setEditing(s.transactions.find((row) => row.id === x.id) ?? x);
   }
@@ -1050,13 +1050,7 @@ export function FinanceApp({
               state={s}
               period={period}
               onCommit={commit}
-              onEdit={(id) =>
-                setComposer({
-                  type: s.entryLedger!.operations.find((o) => o.id === id)!
-                    .type,
-                  operationId: id,
-                })
-              }
+              onEdit={editOperation}
               onLegacyRows={rows}
               onNew={(recurring) =>
                 setComposer({
@@ -1108,7 +1102,12 @@ export function FinanceApp({
             </>
           )}{" "}
           {screen === "planning" && (
-            <PlanningPage state={s} period={period} commit={commit} />
+            <PlanningPage
+              state={s}
+              period={period}
+              commit={commit}
+              onOpenOperation={editOperation}
+            />
           )}
           {screen === "settings" && (
             <>

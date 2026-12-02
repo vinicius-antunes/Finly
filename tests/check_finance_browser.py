@@ -25,13 +25,19 @@ try:
    else:
     page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=name,exact=True).click();page.mouse.move(1100,100)
+  def delete_group(accept):
+   nav('Parcelas e recorrências')
+   group = page.locator('.contract-card').filter(has=page.get_by_role('heading', name='Compra parcelada sintética', exact=True))
+   group.locator('.contract-actions > summary').click()
+   page.once('dialog', lambda d: d.accept() if accept else d.dismiss())
+   group.get_by_role('button',name='Excluir grupo',exact=True).click()
   select_month(page.get_by_label('Mês de referência',exact=True), '2026-11')
   new_entry(page);dialog=page.get_by_role('dialog');dialog.get_by_label('Descrição',exact=True).fill('Compra parcelada sintética');dialog.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('25,00');dialog.get_by_label('Responsável',exact=True).select_option('third');dialog.get_by_label('Parcelas',exact=True).fill('3');dialog.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();dialog.wait_for(state='hidden')
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));assert len(state['transactions'])==7;assert sum(x['amountCents'] for x in state['transactions'] if x['legacyKind']=='credit')==7500
   nav('Lançamentos');advanced_entries(page);page.get_by_label('Período da listagem',exact=True).select_option('all');assert page.locator('.entry-row').count()==7
   page.get_by_label('Buscar lançamentos',exact=True).fill('Compra parcelada');assert page.locator('.entry-row').count()==6
   row=page.locator('.entry-row').filter(has_text='Cartão').first;row.get_by_role('button',name=re.compile('^Editar ')).click();dialog.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('26');dialog.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();dialog.wait_for(state='hidden');state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));assert sorted(x['amountCents'] for x in state['transactions'] if x['legacyKind']=='credit')==[2500,2500,2600]
-  nav('Fatura do cartão');page.get_by_label('Status da fatura').select_option('paid');nav('Parcelas e recorrências');page.once('dialog',lambda d:d.dismiss());page.get_by_role('button',name='Excluir grupo',exact=True).click();assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==7
+  nav('Fatura do cartão');page.get_by_label('Status da fatura').select_option('paid');delete_group(False);assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==7
   nav('Reembolsos');page.locator('section.category-panel').last.get_by_role('button',name='Marcar recebido',exact=True).first.click();assert any(x['legacyKind']=='reimbursement' and x['status']=='received' for x in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions']);page.locator('section.category-panel').last.get_by_role('button',name='Desfazer recebimento',exact=True).click()
   nav('Configurações');page.get_by_label('Salário líquido',exact=True).fill('2500');page.get_by_role('button',name='Salvar ajustes').click();assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['settings']['salary']==250000
   page.get_by_role('tab',name='Backup',exact=True).click()
@@ -44,7 +50,7 @@ try:
    page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name=theme,exact=True).click();nav('Planejamentos');page.screenshot(path=str(ART/(theme.split()[0]+'-planning.png')),full_page=True)
   nav('Configurações');page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name='Graphite Green',exact=True).click();nav('Visão geral');page.screenshot(path=str(ART/'dashboard-desktop.png'),full_page=True)
   page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(ART/'dashboard-mobile.png'),full_page=True);nav('Configurações',True);page.get_by_role('heading',name='Referências financeiras').wait_for()
-  page.set_viewport_size({'width':1440,'height':1000});nav('Parcelas e recorrências');page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='Excluir grupo',exact=True).click();assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==1
+  page.set_viewport_size({'width':1440,'height':1000});delete_group(True);assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==1
   nav('Lançamentos');advanced_entries(page);page.get_by_role('button',name='Limpar filtros').click();page.once('dialog',lambda d:d.accept());page.locator('.entry-row').locator('summary').click();page.get_by_role('button',name='Excluir lançamento',exact=True).click();assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==0
   nav('Configurações');page.get_by_role('tab',name='Backup',exact=True).click();restore_backup(page,json.dumps(backup));assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions']==backup['transactions']
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")==original;assert not errors,errors

@@ -1293,7 +1293,9 @@ h2{
 .monthly-bars{--monthly-history:color-mix(in oklab,var(--foreground) 46%,var(--card));height:var(--dashboard-chart-height,130px)!important;width:100%;aspect-ratio:auto!important}
 .monthly-bars [tabindex="0"]:focus-visible{outline:2px solid var(--ring);outline-offset:-2px;border-radius:8px}
 .monthly-spending{position:relative;overflow:visible}
-.budget-amount{display:flex;justify-content:space-between;align-items:center;margin:12px 0;font-size:16px}.budget-amount strong{font-size:25px}
+.budget-amount{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:12px 0;font-size:16px}
+.budget-amount strong{min-width:0;overflow-wrap:anywhere;font-size:25px}
+.budget-amount>span{margin-inline-start:auto}
 .home-attention ul{padding:0;list-style:none;margin:0}
 .home-attention li+li{border-top:1px solid var(--border)}
 .home-attention button{font-size:13px;white-space:normal;text-align:left;justify-content:space-between;width:100%;height:auto;min-height:40px;padding:8px;border-radius:8px}

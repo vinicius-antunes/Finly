@@ -129,6 +129,8 @@ const people = [
     name: "Pessoa sintética A",
     amount: "40",
     mode: "single",
+    date: "2026-11-20",
+    period: "2026-11",
     rows: [],
   },
   {
@@ -136,6 +138,8 @@ const people = [
     name: "Pessoa sintética B",
     amount: "30",
     mode: "single",
+    date: "2026-11-25",
+    period: "2026-11",
     rows: [],
   },
 ];
@@ -155,6 +159,7 @@ for (const [i, amountCents] of [
   [1, 2000],
 ]) {
   const operationId = agreements[i].operationIds[0];
+  assert.equal(s.entryLedger.operations.find((o) => o.id === operationId).period, "2026-11");
   s.entryLedger = recordSettlement(s.entryLedger, {
     id: "refund-" + i,
     operationId,
