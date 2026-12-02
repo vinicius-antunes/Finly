@@ -127,6 +127,12 @@ export function EntriesWorkspace({
             : b.localeCompare(a),
         )
       : [period];
+  const recordsPerMonth = new Map<string, number>();
+  if (filters.all) {
+    for (const entry of selected) {
+      recordsPerMonth.set(entry.period, (recordsPerMonth.get(entry.period) ?? 0) + 1);
+    }
+  }
   const kinds: { id: Kind | "all"; label: string }[] = [
     { id: "all", label: "Todos" },
     { id: "out", label: "Despesas" },
@@ -588,7 +594,7 @@ export function EntriesWorkspace({
                     <tr className="entry-group">
                       <th colSpan={5}>
                         Mês de referência {p} ·{" "}
-                        {selected.filter((x) => x.period === p).length}{" "}
+                        {recordsPerMonth.get(p)}{" "}
                         registros
                       </th>
                     </tr>

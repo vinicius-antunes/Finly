@@ -187,6 +187,12 @@ def check_pagination(browser, url, fixture):
         assert {f'refinement-page-{i}' for i in range(55)} <= visible_ids | remaining
         filters = page.get_by_role('button',name='Filtros avançados')
         filters.click()
+        listing_period = page.get_by_label('Período da listagem')
+        listing_period.select_option('all')
+        expect(page.locator('.entries-desktop .entry-group th').filter(has_text='2026-11')).to_have_text(
+            f'Mês de referência 2026-11 · {len(records)} registros'
+        )
+        listing_period.select_option('current')
         page.get_by_label('Valor mínimo').fill('20')
         page.get_by_label('Valor máximo').fill('10')
         expect(page.get_by_role('alert')).to_contain_text('O valor mínimo não pode ser maior')
