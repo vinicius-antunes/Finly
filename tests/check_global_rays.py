@@ -119,14 +119,14 @@ try:
             # Background remains below both desktop Sidebar and mobile Sheet/overlay.
             if device == 'desktop':
                 page.mouse.move(25,220)
-                page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===288")
+                page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
                 assert page.get_by_role('link', name='Planejamentos', exact=True).evaluate('e => {const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+20,r.y+20))}')
             else:
                 page.get_by_role('button', name='Alternar menu', exact=True).click()
-                dialog = page.get_by_role('dialog')
+                dialog = page.get_by_role('dialog', name='Navegação do Finly')
                 dialog.wait_for()
                 page.wait_for_function('''() => {
-                  const e = document.querySelector('[role=dialog]'), r = e.getBoundingClientRect();
+                  const e = document.querySelector('[data-slot="sidebar"][data-mobile="true"]'), r = e.getBoundingClientRect();
                   return r.x >= 0 && e.contains(document.elementFromPoint(r.x+30,r.y+30));
                 }''')
                 page.screenshot(path=str(ART / 'after-mobile-drawer.png'), full_page=True)

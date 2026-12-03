@@ -37,9 +37,29 @@ try:
   d=open_form('Cartão');basic(d,'Compra compartilhada do modal','100,00');d.get_by_label('Cartão utilizado',exact=True).select_option('second-card');d.get_by_label('Forma de lançamento',exact=True).select_option('installments');d.get_by_label('Quantidade de parcelas',exact=True).fill('3');d.get_by_label('Valor da entrada (opcional)',exact=True).fill('10');d.get_by_label('Data da entrada',exact=True).fill('2026-11-09');d.get_by_text('Responsável e reembolso',exact=True).click();d.get_by_label('Responsabilidade da compra',exact=True).select_option('shared');
   for name,amount in [('Pessoa sintética A','40'),('Pessoa sintética B','30')]:
    d.get_by_role('button',name='Adicionar responsável',exact=True).click();d.get_by_label('Nome da pessoa (opcional)',exact=True).last.fill(name);d.get_by_label('Valor devido por esta pessoa',exact=True).last.fill(amount)
+   d.get_by_label('Data prevista do reembolso',exact=True).last.fill('2026-11-20')
+   select_month(d.get_by_label('Mês de referência do reembolso',exact=True).last, '2026-11')
   for theme in ['graphite','dark','light']:
    page.evaluate('(t)=>document.documentElement.dataset.theme=t',theme);d.locator('.entry-body').evaluate('(e)=>e.scrollTop=0');page.screenshot(path=str(ART/(theme+'-desktop.png')));page.set_viewport_size({'width':390,'height':844});assert d.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1');d.locator('.entry-body').evaluate('(e)=>e.scrollTop=0');page.screenshot(path=str(ART/(theme+'-mobile.png')));page.set_viewport_size({'width':1440,'height':1000})
-  finish(d);expect(page.locator('.entries-desktop .entry-row').filter(has_text='Compra compartilhada do modal')).to_have_count(1);purchase=state()['entryLedger']['purchases'][-1];assert purchase['quote']['installments']==[3000,3000,3000];assert len([a for a in state()['entryLedger']['agreements'] if a.get('purchaseId')==purchase['id']])==2
+  finish(d)
+  ledger = state()['entryLedger']
+  purchase = ledger['purchases'][-1]
+  assert purchase['quote']['installments'] == [3000,3000,3000]
+  agreements = [a for a in ledger['agreements'] if a.get('purchaseId') == purchase['id']]
+  assert len(agreements) == 2
+  contracts = {o['id']: o for o in ledger['operations']}
+  assert [contracts[id]['period'] for id in purchase['installmentIds']] == ['2026-12', '2027-01', '2027-02']
+  assert page.url.endswith('competencia=2026-12')
+  visible_rows = page.locator('.entries-desktop .entry-row').filter(has_text='Compra compartilhada do modal')
+  expect(visible_rows).to_have_count(1)
+  expect(visible_rows).to_have_attribute('data-entry-id', purchase['installmentIds'][0])
+  # The down payment and two agreements belong to November, before the first invoice.
+  expected_november = {purchase['downPaymentEntryId'], *(id for a in agreements for id in a['operationIds'])}
+  assert {contracts[id]['period'] for id in expected_november} == {'2026-11'}
+  assert len(expected_november) == 3
+  select_month(page.get_by_label('Mês de referência',exact=True), '2026-11')
+  expect(visible_rows).to_have_count(3)
+  assert set(visible_rows.evaluate_all("(rows) => rows.map(row => row.dataset.entryId)")) == expected_november
   d=open_form('Reembolso');basic(d,'Reembolso avulso do modal','80');d.get_by_label('Nome da pessoa (opcional)',exact=True).fill('Pessoa sintética C');d.get_by_label('Situação',exact=True).select_option('partial');d.get_by_label('Valor já pago / recebido',exact=True).fill('20');d.get_by_label('Data efetiva',exact=True).fill('2026-11-09');finish(d,False);a=state()['entryLedger']['agreements'][-1];assert a['origin']=='standalone';assert sum(x['amountCents'] for x in state()['entryLedger']['settlements'] if x['operationId'] in a['operationIds'])==2000
   d=open_form('Transferência');d.get_by_label('Valor (R$)',exact=True).fill('50');d.get_by_label('Data da operação',exact=True).fill('2026-11-09');d.get_by_label('Conta de destino',exact=True).select_option('cash-a');d.get_by_role('button',name='Salvar lançamento',exact=True).click();assert d.get_by_label('Conta de destino',exact=True).get_attribute('aria-invalid')=='true';d.get_by_label('Conta de destino',exact=True).select_option('cash-b');count=len(state()['entryLedger']['operations']);finish(d);assert len(state()['entryLedger']['operations'])==count;assert state()['entryLedger']['transfers'][-1]['amountCents']==5000
   for frequency in ['monthly','annual']:

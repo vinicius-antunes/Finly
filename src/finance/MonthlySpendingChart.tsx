@@ -1,7 +1,6 @@
 import { MagicCard } from "@/components/visual/MagicCard";
-import { useId, useMemo } from "react";
-import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
-import { useReducedMotion } from "motion/react";
+import { useMemo } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Text, XAxis } from "recharts";
 import {
   ChartContainer,
   ChartTooltip,
@@ -20,16 +19,11 @@ export function MonthlySpendingChart({
   entries: Entry[];
   period: string;
 }) {
-  const gradient = "spending-" + useId().replace(/:/g, "");
-  const data = useMemo(
-      () => monthlySpending(entries, period),
-      [entries, period],
-    ),
-    reduce = useReducedMotion();
+  const data = useMemo(() => monthlySpending(entries, period), [entries, period]);
   return (
     <MagicCard className="home-panel monthly-spending">
       <h2>Gastos mensais</h2>
-      <p className="muted">Últimos seis meses de referência · despesas registradas</p>
+      <p className="muted">Despesas registradas nos últimos seis meses</p>
       <ChartContainer
         role="region"
         config={config}
@@ -41,29 +35,35 @@ export function MonthlySpendingChart({
           data={data}
           margin={{ top: 8, left: 8, right: 8, bottom: 0 }}
         >
-          <defs>
-            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor="var(--color-total)"
-                stopOpacity={0.95}
-              />
-              <stop
-                offset="100%"
-                stopColor="var(--color-total)"
-                stopOpacity={0.65}
-              />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="period"
             tickLine={false}
             axisLine={false}
-            tickFormatter={(p) => data.find((x) => x.period === p)?.label ?? p}
+            interval={0}
+            tick={({ x, y, payload }) => {
+              const month = data.find((item) => item.period === payload.value);
+              const selected = month?.period === period;
+              return (
+                <Text
+                  x={x}
+                  y={y}
+                  textAnchor="middle"
+                  verticalAnchor="start"
+                  fontSize={12}
+                  fontWeight={selected ? 600 : 500}
+                  style={{
+                    fill: selected ? "var(--primary)" : "var(--muted-foreground)",
+                  }}
+                >
+                  {month?.label ?? payload.value}
+                </Text>
+              );
+            }}
             tickMargin={8}
           />
           <ChartTooltip
+            cursor={{ fill: "var(--muted)" }}
             content={
               <ChartTooltipContent
                 labelFormatter={(p) =>
@@ -77,13 +77,14 @@ export function MonthlySpendingChart({
               />
             }
           />
-          <Bar
-            dataKey="total"
-            fill={`url(#${gradient})`}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={!reduce}
-            animationDuration={350}
-          />
+          <Bar dataKey="total" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+            {data.map((month) => (
+              <Cell
+                key={month.period}
+                fill={month.period === period ? "var(--color-total)" : "var(--monthly-history)"}
+              />
+            ))}
+          </Bar>
         </BarChart>
       </ChartContainer>
       <table className="sr-only">
@@ -97,7 +98,9 @@ export function MonthlySpendingChart({
         <tbody>
           {data.map((x) => (
             <tr key={x.period}>
-              <th scope="row">{x.period}</th>
+              <th scope="row" aria-current={x.period === period ? "true" : undefined}>
+                {x.period}
+              </th>
               <td>{money(x.total)}</td>
             </tr>
           ))}

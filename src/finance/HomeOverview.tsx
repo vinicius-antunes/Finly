@@ -6,6 +6,7 @@ import {
   CreditCard,
   ArrowUpRight,
   ArrowDownLeft,
+  ChevronRight,
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,12 @@ export function HomeOverview({
       ? [{ text: "Fatura em aberto ou a confirmar", action: onInvoicePage }]
       : []),
     ...(pending
-      ? [{ text: `${pending} reembolsos pendentes`, action: onRefunds }]
+      ? [
+          {
+            text: pending === 1 ? "1 reembolso pendente" : `${pending} reembolsos pendentes`,
+            action: onRefunds,
+          },
+        ]
       : []),
     ...(m.unconfirmed > 0
       ? [{ text: "Compras previstas para confirmar", action: onEntries }]
@@ -69,7 +75,9 @@ export function HomeOverview({
     ...(s.pending.length
       ? [
           {
-            text: `${s.pending.length} pendências sem mês de referência`,
+            text: s.pending.length === 1
+              ? "1 pendência sem mês de referência"
+              : `${s.pending.length} pendências sem mês de referência`,
             action: onInvoicePage,
           },
         ]
@@ -130,6 +138,7 @@ export function HomeOverview({
             value: m.invoice,
             detail: status,
             Icon: CreditCard,
+            actionLabel: "Abrir fatura",
             action: onInvoicePage,
           },
           {
@@ -137,6 +146,7 @@ export function HomeOverview({
             value: m.cash,
             detail: `Pago ${money(details.expensePaid)} · pendente ${money(details.expensePending)}`,
             Icon: ArrowUpRight,
+            actionLabel: "Conferir despesas",
             action: onEntries,
           },
           {
@@ -155,6 +165,7 @@ export function HomeOverview({
                 ? "Salário recebido substitui a previsão"
                 : "Além da referência mensal"),
             Icon: ArrowDownLeft,
+            actionLabel: "Conferir entradas",
             action: onEntries,
           },
           {
@@ -162,21 +173,19 @@ export function HomeOverview({
             value: m.pending,
             detail: `${pending} pendentes`,
             Icon: RefreshCw,
+            actionLabel: "Ver reembolsos",
             action: onRefunds,
           },
-        ].map(({ label, value, detail, Icon, action }) => (
+        ].map(({ label, value, detail, Icon, actionLabel, action }) => (
           <MagicCard key={label} className="home-indicator">
             <Icon aria-hidden="true" />
             <div>
               <h3>{label}</h3>
               <strong>{money(value)}</strong>
               <small>{detail}</small>
-              <Button
-                variant="ghost"
-                onClick={action}
-                aria-label={`Consultar ${label}`}
-              >
-                Ver detalhes →
+              <Button variant="ghost" onClick={action}>
+                {actionLabel}
+                <ChevronRight aria-hidden="true" />
               </Button>
             </div>
           </MagicCard>
@@ -210,7 +219,8 @@ export function HomeOverview({
               {attention.map((x) => (
                 <li key={x.text}>
                   <Button variant="ghost" onClick={x.action}>
-                    {x.text} →
+                    {x.text}
+                    <ChevronRight aria-hidden="true" />
                   </Button>
                 </li>
               ))}

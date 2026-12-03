@@ -1,15 +1,7 @@
 import type { State } from "./model";
 import { entryTargets, linked } from "./receipts/model";
-import { Paperclip } from "lucide-react";
+import { ChevronDown, Download, MoreHorizontal, Paperclip, Pencil, X } from "lucide-react";
 import { useId, useEffect, useState } from "react";
-import {
-  Pencil,
-  MoreHorizontal,
-  ArrowDownLeft,
-  ArrowUpRight,
-  CreditCard,
-  RefreshCw,
-} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money, csv, names, type Entry, type Kind } from "./model";
 import { download } from "./storage";
@@ -21,6 +13,25 @@ import {
   categoryOptions,
   type EntryFilters,
 } from "./entries";
+import "./entries.css";
+
+const situations = [
+  ["all", "Todas"],
+  ["pending", "Pendentes / a receber"],
+  ["received", "Pagos / recebidos"],
+  ["forecast", "Cartão previsto"],
+  ["confirmed", "Cartão confirmado"],
+  ["partial", "Parcialmente pago / recebido"],
+  ["cancelled", "Cancelados"],
+] as const;
+const ordering = [
+  ["period-desc", "Mês de referência mais recente"],
+  ["period-asc", "Mês de referência mais antigo"],
+  ["description", "Descrição A–Z"],
+  ["amount-asc", "Menor valor"],
+  ["amount-desc", "Maior valor"],
+] as const;
+
 export function EntriesWorkspace({
   entries,
   state,
@@ -71,6 +82,26 @@ export function EntriesWorkspace({
   const id = useId(),
     update = (patch: Partial<EntryFilters>) =>
       setFilters({ ...filters, ...patch });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const advancedFilters: { label: string; reset: Partial<EntryFilters> }[] = [];
+  if (filters.status !== "all") {
+    advancedFilters.push({
+      label: situations.find(([key]) => key === filters.status)?.[1] ?? filters.status,
+      reset: { status: "all" },
+    });
+  }
+  if (filters.min.trim()) advancedFilters.push({ label: `Mínimo ${filters.min.trim()}`, reset: { min: "" } });
+  if (filters.max.trim()) advancedFilters.push({ label: `Máximo ${filters.max.trim()}`, reset: { max: "" } });
+  if (filters.all) advancedFilters.push({ label: "Todos os meses", reset: { all: false } });
+  if (filters.category) advancedFilters.push({ label: filters.category, reset: { category: "" } });
+  if (filters.order !== initialFilters.order) {
+    advancedFilters.push({
+      label: ordering.find(([key]) => key === filters.order)?.[1] ?? filters.order,
+      reset: { order: initialFilters.order },
+    });
+  }
+  const hasFilters = !!(advancedFilters.length || filters.query.trim() || filters.kind !== "all");
   let selected: Entry[] = [],
     error = "";
   try {
@@ -96,6 +127,12 @@ export function EntriesWorkspace({
             : b.localeCompare(a),
         )
       : [period];
+  const recordsPerMonth = new Map<string, number>();
+  if (filters.all) {
+    for (const entry of selected) {
+      recordsPerMonth.set(entry.period, (recordsPerMonth.get(entry.period) ?? 0) + 1);
+    }
+  }
   const kinds: { id: Kind | "all"; label: string }[] = [
     { id: "all", label: "Todos" },
     { id: "out", label: "Despesas" },
@@ -103,12 +140,14 @@ export function EntriesWorkspace({
     { id: "credit", label: "Cartão" },
     { id: "reimbursement", label: "Reembolsos" },
   ];
+  const operations = new Map(state.entryLedger?.operations.map((o) => [o.id, o]));
   function actions(x: Entry) {
     return (
       <div className="entry-actions">
         <Button
           variant="ghost"
           aria-label={"Comprovantes de " + x.description}
+          title="Comprovantes"
           onClick={() => onReceipts(x.id)}
         >
           <Paperclip aria-hidden="true" />
@@ -117,6 +156,7 @@ export function EntriesWorkspace({
           variant="ghost"
           onClick={() => onEdit(x)}
           aria-label={"Editar " + x.description}
+          title="Editar lançamento"
         >
           <Pencil aria-hidden="true" />
           <span>Editar</span>
@@ -153,7 +193,7 @@ export function EntriesWorkspace({
             }
           }}
         >
-          <summary aria-label={"Mais ações de " + x.description}>
+          <summary aria-label={"Mais ações de " + x.description} title="Mais ações">
             <MoreHorizontal aria-hidden="true" />
           </summary>
           <div>
@@ -197,61 +237,56 @@ export function EntriesWorkspace({
     );
   }
   function kindLabel(x: Entry) {
-    const Icon =
-      x.legacyKind === "credit"
-        ? CreditCard
-        : x.legacyKind === "out"
-          ? ArrowUpRight
-          : x.legacyKind === "income"
-            ? ArrowDownLeft
-            : RefreshCw;
     return (
       <span className="entry-kind">
-        <Icon aria-hidden="true" />
         {names[x.legacyKind]}
+        {x.legacyKind === "credit" && (
+          <small>{x.owner === "third" ? "Outra pessoa" : x.owner === "unknown" ? "A confirmar" : "Eu"}</small>
+        )}
       </span>
     );
   }
   function description(x: Entry) {
+    const operation = operations.get(x.id);
+    const date = operation?.operationDate ?? operation?.expectedDate;
+    const receiptCount = entryTargets(state, x.id).reduce((count, target) => count + linked(state, target).length, 0);
     return (
       <>
         <strong>{x.description}</strong>
-        {entryTargets(state, x.id).flatMap((t) => linked(state, t)).length >
-          0 && (
-          <span className="receipt-badge">
-            <Paperclip aria-hidden="true" />
-            {
-              entryTargets(state, x.id).flatMap((t) => linked(state, t)).length
-            }{" "}
-            comprovante(s)
-          </span>
-        )}
-        <small>
-          {x.category || "Sem categoria"} · {x.period}
+        <small className="entry-details">
+          {x.category || "Sem categoria"}
+          {date && (
+            <>
+              {" · "}
+              {operation?.operationDate ? "" : "Previsão "}
+              <time dateTime={date}>{date.split("-").reverse().join("/")}</time>
+            </>
+          )}
           {x.part ? ` · Parcela ${x.part}/${x.parts}` : ""}
         </small>
-        {x.ledgerManaged && (
-          <small>
-            {x.ledgerPaidCents
-              ? `Pago / recebido ${money(x.ledgerPaidCents)} · saldo ${money(x.amountCents - x.ledgerPaidCents)}`
-              : ""}
-          </small>
+        {receiptCount > 0 && (
+          <span className="receipt-badge">
+            <Paperclip aria-hidden="true" />
+            {receiptCount} comprovante(s)
+          </span>
         )}
+        {x.ledgerManaged && x.ledgerPaidCents && x.status === "partial" ? (
+          <small>
+            {x.legacyKind === "out" ? "Pago" : "Recebido"} {money(x.ledgerPaidCents)} · Saldo {money(x.amountCents - x.ledgerPaidCents)}
+          </small>
+        ) : null}
         {x.note && <small>{x.note}</small>}
       </>
     );
   }
   function status(x: Entry) {
+    const tone = x.ledgerManaged && x.status === "cancelled"
+      ? "cancelled"
+      : x.legacyKind === "credit"
+        ? x.confirmed ? "done" : "forecast"
+        : x.status === "received" ? "done" : "pending";
     return (
-      <span
-        className={
-          "entry-status " +
-          ((x.legacyKind === "credit" ? x.confirmed : x.status === "received")
-            ? "done"
-            : "pending")
-        }
-        data-kind={x.legacyKind}
-      >
+      <span className={`entry-status ${tone}`} data-kind={x.legacyKind}>
         {entrySituation(x).label}
       </span>
     );
@@ -261,19 +296,16 @@ export function EntriesWorkspace({
       label: "Receitas",
       value: totals.income,
       detail: `Recebidas: ${money(totals.incomeReceived)} · A receber: ${money(totals.income - totals.incomeReceived)}`,
-      Icon: ArrowDownLeft,
     },
     {
       label: "Despesas fora do cartão",
       value: totals.out,
       detail: `Pagas: ${money(totals.outPaid)} · Pendentes: ${money(totals.out - totals.outPaid)}`,
-      Icon: ArrowUpRight,
     },
     {
       label: "Compras no cartão",
       value: totals.credit,
-      detail: "Inclui previstas e confirmadas. Pagamento da fatura é separado.",
-      Icon: CreditCard,
+      detail: "Previstas e confirmadas · sem pagamentos de fatura",
     },
     ...(selected.some((x) => x.legacyKind === "reimbursement")
       ? [
@@ -281,7 +313,6 @@ export function EntriesWorkspace({
             label: "Reembolsos recebidos",
             value: totals.refundReceived,
             detail: `A receber: ${money(totals.refundPending)}`,
-            Icon: RefreshCw,
           },
         ]
       : []),
@@ -291,25 +322,6 @@ export function EntriesWorkspace({
       className="entries-workspace"
       aria-label="Gerenciamento de lançamentos"
     >
-      <p className="entries-context" role="status">
-        {selected.length} lançamentos ·{" "}
-        {filters.all
-          ? "Todos os meses, agrupados por mês de referência"
-          : `Mês de referência ${period}`}{" "}
-        · Indicadores dos registros filtrados, não representam saldo.
-      </p>
-      <div className="entries-indicators">
-        {cards.map(({ label, value, detail, Icon }) => (
-          <article key={label}>
-            <div>
-              <Icon aria-hidden="true" />
-              <h2>{label}</h2>
-            </div>
-            <strong>{money(value)}</strong>
-            <p>{detail}</p>
-          </article>
-        ))}
-      </div>
       <div className="entries-controls">
         <label className="entries-search" htmlFor={id + "-search"}>
           Buscar lançamentos
@@ -321,6 +333,28 @@ export function EntriesWorkspace({
             onChange={(e) => update({ query: e.target.value })}
           />
         </label>
+        <div className="entries-control-actions">
+          <Button
+            id={id + "-filters-button"}
+            type="button"
+            variant="outline"
+            aria-expanded={filtersOpen}
+            aria-controls={id + "-filters"}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            Filtros avançados{advancedFilters.length ? ` (${advancedFilters.length})` : ""}
+            <ChevronDown aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!!error}
+            onClick={() => download(csv(selected), "Finly-filtrado.csv", "text/csv;charset=utf-8")}
+          >
+            <Download aria-hidden="true" />
+            Exportar CSV
+          </Button>
+        </div>
         <div
           className="entries-quick"
           role="group"
@@ -329,7 +363,7 @@ export function EntriesWorkspace({
           {kinds.map((k) => (
             <Button
               key={k.id}
-              variant={filters.kind === k.id ? "default" : "outline"}
+              variant="ghost"
               aria-pressed={filters.kind === k.id}
               onClick={() => update({ kind: k.id })}
             >
@@ -337,145 +371,168 @@ export function EntriesWorkspace({
             </Button>
           ))}
         </div>
-        <details className="entries-advanced">
-          <summary>Filtros avançados</summary>
-          <div className="entries-filter-grid">
-            <label>
-              Situação
-              <select
-                aria-label="Situação"
-                value={filters.status}
-                onChange={(e) => update({ status: e.target.value })}
+        <div
+          id={id + "-filters"}
+          className="entries-filter-grid"
+          hidden={!filtersOpen}
+        >
+          <label>
+            Situação
+            <select
+              aria-label="Situação"
+              value={filters.status}
+              onChange={(e) => update({ status: e.target.value })}
+            >
+              {situations.map(([key, label]) => (
+                <option value={key} key={key}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Valor mínimo
+            <input
+              aria-label="Valor mínimo"
+              inputMode="decimal"
+              value={filters.min}
+              onChange={(e) => update({ min: e.target.value })}
+            />
+          </label>
+          <label>
+            Valor máximo
+            <input
+              aria-label="Valor máximo"
+              inputMode="decimal"
+              value={filters.max}
+              onChange={(e) => update({ max: e.target.value })}
+            />
+          </label>
+          <label>
+            Período da listagem
+            <select
+              aria-label="Período da listagem"
+              value={filters.all ? "all" : "current"}
+              onChange={(e) => update({ all: e.target.value === "all" })}
+            >
+              <option value="current">Mês de referência atual</option>
+              <option value="all">Todos os meses</option>
+            </select>
+          </label>
+          <label>
+            Categoria
+            <select
+              aria-label="Categoria"
+              value={filters.category}
+              onChange={(e) => update({ category: e.target.value })}
+            >
+              <option value="">Todas as categorias</option>
+              {categoryOptions(entries).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ordenação
+            <select
+              aria-label="Ordenação"
+              value={filters.order}
+              onChange={(e) => update({ order: e.target.value })}
+            >
+              {ordering.map(([key, label]) => (
+                <option value={key} key={key}>{label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {(hasFilters || filtersOpen) && (
+          <div className="entries-active" role="group" aria-label="Filtros ativos">
+            {advancedFilters.map(({ label, reset }) => (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                key={Object.keys(reset)[0]}
+                aria-label={`Remover filtro ${label}`}
+                onClick={() => {
+                  update(reset);
+                  document.getElementById(id + "-filters-button")?.focus();
+                }}
               >
-                {[
-                  "all",
-                  "pending",
-                  "received",
-                  "forecast",
-                  "confirmed",
-                  "partial",
-                  "cancelled",
-                ].map((s, i) => (
-                  <option value={s} key={s}>
-                    {
-                      [
-                        "Todas",
-                        "Pendentes / a receber",
-                        "Pagos / recebidos",
-                        "Cartão previsto",
-                        "Cartão confirmado",
-                        "Parcialmente pago / recebido",
-                        "Cancelados",
-                      ][i]
-                    }
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Valor mínimo
-              <input
-                aria-label="Valor mínimo"
-                inputMode="decimal"
-                value={filters.min}
-                onChange={(e) => update({ min: e.target.value })}
-              />
-            </label>
-            <label>
-              Valor máximo
-              <input
-                aria-label="Valor máximo"
-                inputMode="decimal"
-                value={filters.max}
-                onChange={(e) => update({ max: e.target.value })}
-              />
-            </label>
-            <label>
-              Período da listagem
-              <select
-                aria-label="Período da listagem"
-                value={filters.all ? "all" : "current"}
-                onChange={(e) => update({ all: e.target.value === "all" })}
-              >
-                <option value="current">Mês de referência atual</option>
-                <option value="all">Todos os meses</option>
-              </select>
-            </label>
-            <label>
-              Categoria
-              <select
-                aria-label="Categoria"
-                value={filters.category}
-                onChange={(e) => update({ category: e.target.value })}
-              >
-                <option value="">Todas as categorias</option>
-                {categoryOptions(entries).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Ordenação
-              <select
-                aria-label="Ordenação"
-                value={filters.order}
-                onChange={(e) => update({ order: e.target.value })}
-              >
-                <option value="period-desc">Mês de referência mais recente</option>
-                <option value="period-asc">Mês de referência mais antigo</option>
-                <option value="description">Descrição A–Z</option>
-                <option value="amount-asc">Menor valor</option>
-                <option value="amount-desc">Maior valor</option>
-              </select>
-            </label>
+                {label}
+                <X aria-hidden="true" />
+              </Button>
+            ))}
             <Button
-              variant="outline"
-              onClick={() => setFilters({ ...initialFilters })}
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFilters({ ...initialFilters });
+                document.getElementById(id + "-search")?.focus();
+              }}
             >
               Limpar filtros
             </Button>
           </div>
-        </details>
-        <details className="entries-secondary">
-          <summary>Opções da lista</summary>
-          <Button
-            variant="ghost"
-            disabled={!!error}
-            onClick={() =>
-              download(
-                csv(selected),
-                "Finly-filtrado.csv",
-                "text/csv;charset=utf-8",
-              )
-            }
-          >
-            Exportar CSV
-          </Button>
-        </details>
+        )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!selected.length ? (
-        <div className="empty-state">
-          <h2>Nenhum lançamento encontrado</h2>
-          <p>
-            Cadastre uma movimentação ou ajuste os filtros para encontrar seus
-            registros.
-          </p>
-          <Button onClick={onNew}>Novo registro</Button>
+      {selected.length > 0 && (
+        <section
+          id={id + "-totals"}
+          className="entries-indicators"
+          aria-label="Totais dos resultados filtrados"
+          data-breakdown={breakdownOpen}
+        >
+          {cards.map(({ label, value, detail }) => (
+            <article key={label}>
+              <h2>{label}</h2>
+              <strong>{money(value)}</strong>
+              <p>{detail}</p>
+            </article>
+          ))}
+        </section>
+      )}
+      <div className="entries-results-header">
+        <p className="entries-context" role="status">
+          {selected.length} {selected.length === 1 ? "lançamento" : "lançamentos"} ·{" "}
+          {filters.all ? "Todos os meses" : `Mês ${period.slice(5)}/${period.slice(0, 4)}`}
+        </p>
+        {selected.length > 0 && (
           <Button
-            variant="outline"
-            onClick={() => setFilters({ ...initialFilters })}
+            className="entries-breakdown"
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-controls={id + "-totals"}
+            aria-expanded={breakdownOpen}
+            onClick={() => setBreakdownOpen((open) => !open)}
           >
-            Limpar filtros
+            {breakdownOpen ? "Ocultar detalhes" : "Detalhar totais"}
           </Button>
+        )}
+      </div>
+      {error ? (
+        <p role="alert" className="entries-error">{error}</p>
+      ) : !selected.length ? (
+        <div className="entries-empty">
+          <h2>{entries.length ? "Nenhum lançamento encontrado" : "Nenhum lançamento cadastrado"}</h2>
+          <p>{!entries.length
+            ? "Cadastre uma movimentação para começar a acompanhar seus registros."
+            : hasFilters
+              ? "Remova filtros ou tente outra busca."
+              : "Escolha outro mês de referência ou cadastre uma movimentação."}</p>
+          {(!hasFilters || !entries.length) && (
+            <Button type="button" variant="outline" onClick={onNew}>
+              {entries.length ? "Cadastrar neste mês" : "Cadastrar primeiro lançamento"}
+            </Button>
+          )}
         </div>
       ) : (
         <>
           {pageCount > 1 && (
             <nav
-              className="finance-actions"
+              className="entries-pagination"
               aria-label="Páginas de lançamentos"
             >
               <Button
@@ -514,14 +571,21 @@ export function EntriesWorkspace({
             </nav>
           )}
           <div className="entries-desktop">
-            <table>
+            <table aria-label="Lançamentos do período">
+              <colgroup>
+                <col className="entry-column-description" />
+                <col className="entry-column-kind" />
+                <col className="entry-column-value" />
+                <col className="entry-column-status" />
+                <col className="entry-column-actions" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>Descrição</th>
-                  <th>Tipo / responsável</th>
-                  <th>Valor</th>
-                  <th>Situação</th>
-                  <th>Ações</th>
+                  <th scope="col">Descrição</th>
+                  <th scope="col">Tipo / responsável</th>
+                  <th scope="col" className="entry-value-heading">Valor</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col" className="entry-actions-heading">Ações</th>
                 </tr>
               </thead>
               {groups.map((p) => (
@@ -530,7 +594,7 @@ export function EntriesWorkspace({
                     <tr className="entry-group">
                       <th colSpan={5}>
                         Mês de referência {p} ·{" "}
-                        {selected.filter((x) => x.period === p).length}{" "}
+                        {recordsPerMonth.get(p)}{" "}
                         registros
                       </th>
                     </tr>
@@ -540,18 +604,7 @@ export function EntriesWorkspace({
                     .map((x) => (
                       <tr key={x.id} className="entry-row" data-entry-id={x.id}>
                         <td>{description(x)}</td>
-                        <td>
-                          {kindLabel(x)}
-                          <small>
-                            {x.legacyKind === "credit"
-                              ? x.owner === "third"
-                                ? "Outra pessoa"
-                                : x.owner === "unknown"
-                                  ? "A confirmar"
-                                  : "Eu"
-                              : "—"}
-                          </small>
-                        </td>
+                        <td>{kindLabel(x)}</td>
                         <td className="entry-value">{money(x.amountCents)}</td>
                         <td>{status(x)}</td>
                         <td>{actions(x)}</td>
@@ -573,20 +626,13 @@ export function EntriesWorkspace({
                       key={x.id}
                       data-entry-id={x.id}
                     >
-                      <div className="entry-card-head">
-                        <div>{description(x)}</div>
-                        <strong className="entry-value">
-                          {money(x.amountCents)}
-                        </strong>
-                      </div>
+                      <div className="entry-card-head">{description(x)}</div>
                       <div className="entry-card-meta">
-                        <span>
+                        <div className="entry-card-classification">
                           {kindLabel(x)}
-                          {x.legacyKind === "credit"
-                            ? ` · ${x.owner === "third" ? "Outra pessoa" : x.owner === "unknown" ? "A confirmar" : "Eu"}`
-                            : ""}
-                        </span>
-                        {status(x)}
+                          {status(x)}
+                        </div>
+                        <strong className="entry-value">{money(x.amountCents)}</strong>
                       </div>
                       {actions(x)}
                     </article>

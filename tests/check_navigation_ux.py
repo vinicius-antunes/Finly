@@ -1,4 +1,4 @@
-from month_picker_helpers import select_month
+from month_picker_helpers import expect_month, select_month
 from entries_helpers import new_entry, advanced_entries
 from backup_helpers import restore_backup
 import re
@@ -26,26 +26,32 @@ try:
   def nav(label,mobile=False):
    if mobile:
     page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.wait_for_function("document.querySelector('[role=dialog]').getAnimations().every(a=>a.playState==='finished')")
-   else:page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===288")
+   else:page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=label,exact=True).click();page.mouse.move(1100 if not mobile else 370,100);page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for()
   for slug,label in routes:
-   nav(label);assert '/'+slug in page.url;assert page.get_by_label('Mês de referência',exact=True).input_value()=='2026-11';assert page.locator('[aria-current=page]').get_attribute('aria-label')==label
+   nav(label);assert '/'+slug in page.url;expect_month(page.get_by_label('Mês de referência',exact=True), '2026-11');assert page.locator('[aria-current=page]').get_attribute('aria-label')==label
    page.evaluate('document.fonts.ready');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250);page.screenshot(path=str(ART/(slug+'.png')),full_page=True)
   assert page.get_by_role('link',name='Sobre a migração',exact=True).count()==0
   for tab in ['Financeiro','Aparência','Backup','Sobre']:
    page.get_by_role('tab',name=tab,exact=True).click();assert page.get_by_role('tabpanel').is_visible();page.screenshot(path=str(ART/('settings-'+tab+'.png')),full_page=True)
   page.get_by_role('tab',name='Financeiro',exact=True).focus();page.keyboard.press('ArrowRight');assert page.get_by_role('tab',name='Aparência',exact=True).get_attribute('aria-selected')=='true'
   page.get_by_role('tab',name='Aparência',exact=True).evaluate('(e)=>{if(e!==document.activeElement)throw Error("Tab focus lost")}')
-  nav('Visão geral');select_month(page.get_by_label('Mês de referência',exact=True), '2026-12');nav('Fatura do cartão');nav('Reembolsos');page.go_back();page.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();page.go_forward();page.get_by_role('heading',name='Reembolsos',exact=True).wait_for();assert page.get_by_label('Mês de referência',exact=True).input_value()=='2026-12'
+  nav('Visão geral');select_month(page.get_by_label('Mês de referência',exact=True), '2026-12');nav('Fatura do cartão');nav('Reembolsos');page.go_back();page.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();page.go_forward();page.get_by_role('heading',name='Reembolsos',exact=True).wait_for();expect_month(page.get_by_label('Mês de referência',exact=True), '2026-12')
   for slug,label in routes:
    page.goto(url+'/#/'+slug+'?competencia=2026-11');page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==raw
   assert page.evaluate('financialWrites')==[]
   # Desktop hover/pin and keyboard remain available with the new links.
-  page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60");page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===288");page.get_by_role('link',name='Reembolsos',exact=True).hover();page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60")
+  page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60");page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240");page.get_by_role('link',name='Reembolsos',exact=True).hover();page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60")
   toggle=page.get_by_role('button',name='Alternar menu',exact=True);page.keyboard.press('Control+b');page.mouse.move(25,350);page.mouse.move(1100,100);assert page.locator('[data-slot=sidebar]').get_attribute('data-state')=='expanded';page.keyboard.press('Control+b')
   new_entry(page,'income');d=page.get_by_role('dialog');assert d.get_by_label('Tipo',exact=True).input_value()=='income';d.get_by_label('Descrição',exact=True).fill('Receita rápida sintética');d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('50');d.get_by_label('Situação',exact=True).select_option('received');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert '/lancamentos?' in page.url
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));created=next(x for x in state['transactions'] if x['description']=='Receita rápida sintética');row=page.locator('.entry-row').filter(has_text='Receita rápida sintética');row.get_by_role('button',name=re.compile('^Editar ')).click();d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('55');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();assert next(x for x in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x['id']==created['id'])['amountCents']==5500
-  nav('Fatura do cartão');page.get_by_label('Status da fatura',exact=True).select_option('paid');nav('Parcelas e recorrências');assert page.get_by_text('Reembolsos vinculados: 1.',exact=False).count()>0;nav('Reembolsos');page.get_by_role('heading',name='Pendentes',exact=True).wait_for();page.get_by_role('heading',name='Recebidos',exact=True).wait_for()
+  nav('Fatura do cartão');page.get_by_label('Status da fatura',exact=True).select_option('paid');nav('Parcelas e recorrências')
+  group = page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Compra parcelada sintética',exact=True))
+  group.get_by_text('Consultar registros e vínculos',exact=True).click()
+  assert group.get_by_text('Reembolso sintético',exact=True).is_visible()
+  assert group.get_by_text('Parcela futura sintética',exact=True).is_visible()
+  assert [x['id'] for x in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x.get('groupId')=='synthetic-group']==['synthetic-credit','synthetic-future','synthetic-refund']
+  nav('Reembolsos');page.get_by_role('heading',name='Pendentes',exact=True).wait_for();page.get_by_role('heading',name='Recebidos',exact=True).wait_for()
   nav('Configurações');page.get_by_role('tab',name='Backup',exact=True).click()
   with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup JSON',exact=True).click()
   backup=Path(dl.value.path()).read_bytes();baseline=json.loads(backup);restore_backup(page,backup);assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))==baseline

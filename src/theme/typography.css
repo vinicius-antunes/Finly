@@ -34,18 +34,13 @@
 .finance-app :is(.muted, .category-help, .chart-note),
 .entry-dialog :is(.muted, small, .entry-help),
 .finance-dialog .muted { font-size: var(--type-caption); line-height: 1.5; }
-.finance-app :is(.home-balance>strong, .home-reserve>strong, .home-indicator strong, .planning-stat strong, .planning-goal strong, .entries-indicators strong, .contract-indicators strong, .entry-value, .budget-amount strong),
+.finance-app :is(.home-balance>strong, .home-reserve>strong, .home-indicator strong, .entries-indicators strong, .contract-indicators strong, .entry-value, .budget-amount strong),
 .entry-dialog :is(.entry-preview strong, input[inputmode=decimal]) {
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
   line-height: 1.3;
 }
-.finance-app :is(.planning-stat, .planning-goal, .contract-indicators>div) { gap: var(--space-label); }
-.finance-app .planning-stat h2 { margin: 0 0 var(--space-label); }
-.finance-app .planning-stat strong { display: block; }
-.finance-app .planning-summary { align-items: stretch; }
-.finance-app .planning-summary + p { margin: var(--space-group) 0 var(--space-label); line-height: 1.6; }
-.finance-app .planning-summary + p + p { margin: 0 0 var(--space-group); max-width: 90ch; }
+.finance-app .contract-indicators>div { gap: var(--space-label); }
 .finance-app .contract-indicators + p { margin: 12px 0; }
 .finance-app .contract-card header p { margin-top: var(--space-label); }
 .finance-app :is(.finance-field, .planning-form label, .contract-filters label),
@@ -67,10 +62,6 @@
   .finance-app .executive-dashboard :is(.home-panel>.muted, .home-indicator small) { font-size: .75rem; line-height: 1.4; }
   .finance-app .executive-dashboard p { margin-block: 4px; }
   .finance-app .executive-dashboard h2 { line-height: 1.3; }
-}
-@media (max-width: 600px) {
-  .finance-app .planning-stat h2 { font-size: .875rem; }
-  .finance-app .planning-summary + p { margin-top: var(--space-group); }
 }
 .finance-app .brand-copy small { font-size: .625rem; line-height: 1.4; letter-spacing: .08em; }
 .finance-app [data-slot="sidebar-group-label"] { font-size: .6875rem; line-height: 1.4; letter-spacing: .08em; }

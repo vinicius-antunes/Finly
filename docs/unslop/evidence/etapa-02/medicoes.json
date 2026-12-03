@@ -1,0 +1,3129 @@
+{
+  "graphite-1440": {
+    "antes": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 122.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 159.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 88.5625,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "weight": "600",
+          "contrast": 11.77
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "contrast": 11.77
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 131.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 168.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.53338623046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "reducedMotionVerified": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "graphite-1366": {
+    "antes": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 122.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 158.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 65.921875,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "weight": "600",
+          "contrast": 11.77
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "contrast": 11.77
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 131.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 167.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 8,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.4666748046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "graphite-768": {
+    "antes": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 147.171875,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 264.59375,
+        "width": 718,
+        "height": 1070.5625,
+        "bottom": 1335.15625
+      },
+      "chart": {
+        "x": 44,
+        "y": 594.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 724.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "weight": "600",
+          "contrast": 11.77
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "contrast": 11.77
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 246.59375,
+        "width": 718,
+        "height": 1080.8125,
+        "bottom": 1327.40625
+      },
+      "chart": {
+        "x": 44,
+        "y": 576.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 706.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 1,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "graphite-390": {
+    "antes": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.73
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 134.90625,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 293.09375,
+        "width": 354,
+        "height": 1599.671875,
+        "bottom": 1892.765625
+      },
+      "chart": {
+        "x": 37,
+        "y": 863.234375,
+        "width": 316,
+        "height": 130,
+        "bottom": 993.234375
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.7058 0 0)",
+          "weight": "500",
+          "contrast": 6
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "weight": "600",
+          "contrast": 11.77
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklab(0.578018 0.000332922 -0.00409047)",
+          "contrast": 3.62
+        },
+        {
+          "fill": "oklch(0.8786 0.216 155.299)",
+          "contrast": 11.77
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 276.59375,
+        "width": 354,
+        "height": 1593.484375,
+        "bottom": 1870.078125
+      },
+      "chart": {
+        "x": 37,
+        "y": 825.296875,
+        "width": 316,
+        "height": 130,
+        "bottom": 955.296875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "dark-1440": {
+    "antes": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 122.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 159.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 88.5625,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.83 0.02 155)",
+          "weight": "600",
+          "contrast": 9.82
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklch(0.83 0.02 155)",
+          "contrast": 9.82
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 131.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 168.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.53338623046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "dark-1366": {
+    "antes": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 122.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 158.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 65.921875,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.83 0.02 155)",
+          "weight": "600",
+          "contrast": 9.82
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklch(0.83 0.02 155)",
+          "contrast": 9.82
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 131.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 167.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 8,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.4666748046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "dark-768": {
+    "antes": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 147.171875,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 264.59375,
+        "width": 718,
+        "height": 1070.5625,
+        "bottom": 1335.15625
+      },
+      "chart": {
+        "x": 44,
+        "y": 594.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 724.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.83 0.02 155)",
+          "weight": "600",
+          "contrast": 9.82
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklch(0.83 0.02 155)",
+          "contrast": 9.82
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 246.59375,
+        "width": 718,
+        "height": 1080.8125,
+        "bottom": 1327.40625
+      },
+      "chart": {
+        "x": 44,
+        "y": 576.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 706.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "dark-390": {
+    "antes": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 2.87
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 134.90625,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 293.09375,
+        "width": 354,
+        "height": 1599.671875,
+        "bottom": 1892.765625
+      },
+      "chart": {
+        "x": 37,
+        "y": 863.234375,
+        "width": 316,
+        "height": 130,
+        "bottom": 993.234375
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.75 0 0)",
+          "weight": "500",
+          "contrast": 7.43
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.83 0.02 155)",
+          "weight": "600",
+          "contrast": 9.82
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklab(0.5666 0 0)",
+          "contrast": 3.63
+        },
+        {
+          "fill": "oklch(0.83 0.02 155)",
+          "contrast": 9.82
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 276.59375,
+        "width": 354,
+        "height": 1593.484375,
+        "bottom": 1870.078125
+      },
+      "chart": {
+        "x": 37,
+        "y": 825.296875,
+        "width": 316,
+        "height": 130,
+        "bottom": 955.296875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "light-1440": {
+    "antes": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 122.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 159.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 88.5625,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1440,
+        900
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.43 0.11 155)",
+          "weight": "600",
+          "contrast": 7.49
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklch(0.43 0.11 155)",
+          "contrast": 7.49
+        }
+      ],
+      "heading": {
+        "x": 110.390625,
+        "y": 131.046875,
+        "width": 157,
+        "height": 37.5,
+        "bottom": 168.546875
+      },
+      "dashboard": {
+        "x": 110.390625,
+        "y": 196.59375,
+        "width": 1279.21875,
+        "height": 664.3125,
+        "bottom": 860.90625
+      },
+      "chart": {
+        "x": 889.765625,
+        "y": 295.921875,
+        "width": 478.34375,
+        "height": 132,
+        "bottom": 427.921875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 110.390625,
+        "y": 0,
+        "width": 1279.21875,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.53338623046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "light-1366": {
+    "antes": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_9_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 122.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 158.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 65.921875,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "sidebarShift": 228.0,
+      "sidebarWidth": 288,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.43 0.11 155)",
+          "weight": "600",
+          "contrast": 7.49
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklch(0.43 0.11 155)",
+          "contrast": 7.49
+        }
+      ],
+      "heading": {
+        "x": 107.796875,
+        "y": 131.859375,
+        "width": 150.046875,
+        "height": 35.859375,
+        "bottom": 167.71875
+      },
+      "dashboard": {
+        "x": 107.796875,
+        "y": 196.59375,
+        "width": 1210.40625,
+        "height": 549.09375,
+        "bottom": 745.6875
+      },
+      "chart": {
+        "x": 838.859375,
+        "y": 271.1875,
+        "width": 464.34375,
+        "height": 90,
+        "bottom": 361.1875
+      },
+      "attentionGap": 8,
+      "content": {
+        "x": 107.796875,
+        "y": 0,
+        "width": 1210.40625,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "coarsePointer": false,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "sidebarShift": 156.0,
+      "sidebarWidth": 240,
+      "chartAlignmentAfterHover": 0.4666748046875,
+      "chartKeyboard": [
+        "julho de 2026",
+        "R$ 154,70"
+      ],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 43
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "light-768": {
+    "antes": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 147.171875,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 264.59375,
+        "width": 718,
+        "height": 1070.5625,
+        "bottom": 1335.15625
+      },
+      "chart": {
+        "x": 44,
+        "y": 594.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 724.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.43 0.11 155)",
+          "weight": "600",
+          "contrast": 7.49
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklch(0.43 0.11 155)",
+          "contrast": 7.49
+        }
+      ],
+      "heading": {
+        "x": 25,
+        "y": 115,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 145
+      },
+      "dashboard": {
+        "x": 25,
+        "y": 246.59375,
+        "width": 718,
+        "height": 1080.8125,
+        "bottom": 1327.40625
+      },
+      "chart": {
+        "x": 44,
+        "y": 576.140625,
+        "width": 680,
+        "height": 130,
+        "bottom": 706.140625
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 25,
+        "y": 0,
+        "width": 718,
+        "height": 83,
+        "bottom": 83
+      },
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  },
+  "light-390": {
+    "antes": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "jul.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "ago.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "set.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "out.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        },
+        {
+          "text": "nov.",
+          "fill": "rgb(102, 102, 102)",
+          "weight": "400",
+          "contrast": 5.64
+        }
+      ],
+      "bars": [
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        },
+        {
+          "fill": "url(\"#spending-_r_c_\")",
+          "contrast": null
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 134.90625,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 293.09375,
+        "width": 354,
+        "height": 1599.671875,
+        "bottom": 1892.765625
+      },
+      "chart": {
+        "x": 37,
+        "y": 863.234375,
+        "width": 316,
+        "height": 130,
+        "bottom": 993.234375
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": true,
+      "drawerNavigated": true,
+      "financialWrites": 0,
+      "jsErrors": []
+    },
+    "depois": {
+      "viewport": [
+        390,
+        844
+      ],
+      "ticks": [
+        {
+          "text": "jun.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "jul.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "ago.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "set.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "out.",
+          "fill": "oklch(0.4386 0 0)",
+          "weight": "500",
+          "contrast": 7.68
+        },
+        {
+          "text": "nov.",
+          "fill": "oklch(0.43 0.11 155)",
+          "weight": "600",
+          "contrast": 7.49
+        }
+      ],
+      "bars": [
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklab(0.53676 0 0)",
+          "contrast": 5.01
+        },
+        {
+          "fill": "oklch(0.43 0.11 155)",
+          "contrast": 7.49
+        }
+      ],
+      "heading": {
+        "x": 18,
+        "y": 91,
+        "width": 125.59375,
+        "height": 30,
+        "bottom": 121
+      },
+      "dashboard": {
+        "x": 18,
+        "y": 276.59375,
+        "width": 354,
+        "height": 1593.484375,
+        "bottom": 1870.078125
+      },
+      "chart": {
+        "x": 37,
+        "y": 825.296875,
+        "width": 316,
+        "height": 130,
+        "bottom": 955.296875
+      },
+      "attentionGap": 10,
+      "content": {
+        "x": 18,
+        "y": 0,
+        "width": 354,
+        "height": 67,
+        "bottom": 67
+      },
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "coarsePointer": true,
+      "financialValues": [
+        "R$ 91,67",
+        "R$ 485,00",
+        "2026-06R$ 68,00",
+        "2026-07R$ 154,70",
+        "2026-08R$ 208,85",
+        "2026-09R$ 127,65",
+        "2026-10R$ 101,90",
+        "2026-11R$ 263,33",
+        "R$ 93,33",
+        "R$ 170,00",
+        "R$ 435,00",
+        "R$ 50,00",
+        "R$ 343,3379%"
+      ],
+      "canvas": 0,
+      "clearShown": false,
+      "drawerNavigated": true,
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      },
+      "financialWrites": 0,
+      "jsErrors": []
+    }
+  }
+}

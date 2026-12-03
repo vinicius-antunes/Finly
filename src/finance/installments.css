@@ -9,9 +9,18 @@
 .contract-indicators {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
 }
-.contract-indicators > div,
+.contract-indicators > div {
+  min-width: 0;
+  background: var(--card);
+  padding: 12px;
+}
+.contract-indicators span { color: var(--muted-foreground); }
 .contract-card {
   background: var(--card);
   border: 1px solid var(--border);
@@ -186,7 +195,6 @@
 @media (max-width: 650px) {
   .contract-indicators {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
   }
   .contract-indicators > div {
     padding: 10px;

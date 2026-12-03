@@ -165,6 +165,7 @@ export function InstallmentsWorkspace({
             id={`tab-${id}`}
             aria-controls={`panel-${id}`}
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
             variant={tab === id ? "default" : "outline"}
             onClick={() => {
               setTab(id);
@@ -387,7 +388,7 @@ export function InstallmentsWorkspace({
                         : `${money(b.minimum)} a ${money(b.maximum)}`;
                     })()}
                   </p>
-                  <div className="contract-table">
+                  <div className="contract-table" role="region" aria-label="Parcelas da compra" tabIndex={0}>
                     <table>
                       <thead>
                         <tr>

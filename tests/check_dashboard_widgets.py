@@ -1,9 +1,42 @@
 import ast,json,functools,http.server,threading,subprocess
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 root=Path(__file__).resolve().parent.parent;art=root/'docs/dashboard-tuning/evidence';art.mkdir(parents=True,exist_ok=True);tree=ast.parse((root/'tests/check_home.py').read_text());fixture=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture' for t in n.targets));raw=subprocess.check_output(['node','--input-type=module','-e',"import {migrate} from './src/finance/model.ts';console.log(JSON.stringify(await migrate(process.argv[1])))",json.dumps(fixture)],cwd=root,text=True).strip()
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
+
+def wide_amounts(browser, url):
+    fixture = subprocess.check_output(
+        ['node','--input-type=module','-e',
+         "import {wideOverviewState} from './tests/fixtures/overview-stress.mjs';console.log(JSON.stringify(wideOverviewState()))"],
+        cwd=root, text=True,
+    ).strip()
+    context = browser.new_context(reduced_motion='reduce', locale='pt-BR')
+    try:
+        context.add_init_script("localStorage.setItem('finly-v2'," + json.dumps(fixture) + ");")
+        page = context.new_page()
+        page.goto(url)
+        budget = page.locator('.budget-amount')
+        expect(budget.locator('strong')).to_have_text('R$ 1.999.999.999.999,98')
+        expect(budget.locator('span')).to_have_text('50%')
+        page.evaluate('document.fonts.ready')
+        for width, height in [(1440,900),(1366,768),(768,1024),(390,844)]:
+            page.set_viewport_size({'width':width, 'height':height})
+            assert budget.evaluate("""amount => {
+                const limit = amount.getBoundingClientRect();
+                return [...amount.children].every(child => {
+                    const range = document.createRange();
+                    range.selectNodeContents(child);
+                    const text = range.getBoundingClientRect();
+                    return text.left >= limit.left - 1 && text.right <= limit.right + 1;
+                });
+            }"""), f'Comprometimento cortado em {width}px'
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert page.evaluate("localStorage.getItem('finly-v2')") == fixture
+    finally:
+        context.close()
+
+
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root/'dist')));threading.Thread(target=s.serve_forever,daemon=True).start()
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);pg=b.new_page(viewport={'width':1920,'height':1080});pg.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)})");pg.goto(f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11');pg.locator('.recharts-bar-rectangle').last.wait_for();original=pg.evaluate("localStorage.getItem('finly-v2')");cards=pg.locator('.executive-dashboard .magic-card');assert cards.count()==9
@@ -20,7 +53,8 @@ with sync_playwright() as p:
   pg.evaluate('(theme)=>document.documentElement.dataset.theme=theme',theme);pg.set_viewport_size({'width':1440,'height':1000});cards.last.hover();assert cards.last.get_attribute('data-active')=='true';pg.screenshot(path=str(art/(theme+'.png')))
  pg.mouse.move(1435,5);pg.emulate_media(reduced_motion='reduce');cards.last.hover();assert cards.last.get_attribute('data-active') is None
  assert pg.evaluate("localStorage.getItem('finly-v2')")==original
- pg.get_by_role('button',name='Consultar Fatura do cartão',exact=True).click();pg.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();assert pg.evaluate("localStorage.getItem('finly-v2')")==original
- b.close();print('PASS: nine shared MagicCards, pointer-transparent glow, tooltip, keyboard chart, accessible six-row table, height-aware desktop/notebook/mobile, themes/reduced motion, actions and unchanged finances')
+ pg.get_by_role('button',name='Abrir fatura',exact=True).click();pg.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();assert pg.evaluate("localStorage.getItem('finly-v2')")==original
+ wide_amounts(b, f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11')
+ b.close();print('PASS: nine shared MagicCards, pointer-transparent glow, tooltip, keyboard chart, accessible six-row table, compact layout and wide amounts, themes/reduced motion, actions and unchanged finances')
 
 s.shutdown()

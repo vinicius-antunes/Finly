@@ -80,8 +80,7 @@ export function CatalogSettings({
     <section className="entry-catalog">
       <h2>Contas, cartões e categorias</h2>
       <p className="entry-hint">
-        Cadastre as informações reais que você deseja usar. Os dados anteriores
-        permanecem preservados.
+        Edite os cadastros usados nos lançamentos.
       </p>
       <details>
         <summary>Gerenciar contas</summary>
@@ -123,6 +122,7 @@ export function CatalogSettings({
         >
           Adicionar conta
         </Button>
+        {!l.accounts.length && <p className="entry-hint">Nenhuma conta cadastrada.</p>}
         {l.accounts.map((a) => (
           <div className="catalog-row" key={a.id}>
             <strong>

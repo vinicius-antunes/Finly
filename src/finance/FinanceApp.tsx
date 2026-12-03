@@ -1,3 +1,4 @@
+import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { StoragePanel } from "./receipts/StoragePanel";
@@ -129,8 +130,10 @@ function Modal({
   children,
   onClose,
   compact = false,
+  className = "",
 }: {
   compact?: boolean;
+  className?: string;
   title: string;
   children: ReactNode;
   onClose: () => void;
@@ -147,7 +150,7 @@ function Modal({
   }, []);
   return (
     <dialog
-      className={"finance-dialog" + (compact ? " notifications-panel" : "")}
+      className={`finance-dialog ${compact ? "notifications-panel" : ""} ${className}`}
       onClick={(e) => {
         if (compact && e.target === e.currentTarget) {
           const r = e.currentTarget.getBoundingClientRect();
@@ -286,6 +289,7 @@ function EntryForm({
   entry,
   initialKind,
   duplicate = false,
+  compactLayout = false,
   categories,
   period,
   onSave,
@@ -294,6 +298,7 @@ function EntryForm({
   entry: Entry | null;
   initialKind: Kind;
   duplicate?: boolean;
+  compactLayout?: boolean;
   categories: Entry[];
   period: string;
   onSave: (rows: Entry[]) => void;
@@ -373,6 +378,7 @@ function EntryForm({
   }
   return (
     <Modal
+      className={compactLayout ? "entries-legacy-editor" : undefined}
       title={
         duplicate
           ? "Duplicar lançamento"
@@ -603,14 +609,14 @@ export function FinanceApp({
       type: kind === "out" ? "expense" : kind === "credit" ? "card" : kind,
     });
   }
+  function editOperation(id: string) {
+    const operation = s.entryLedger?.operations.find((o) => o.id === id);
+    if (!operation) return false;
+    setComposer({ type: operation.type, operationId: operation.id });
+    return true;
+  }
   function editEntry(x: Entry) {
-    if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
-      setComposer({
-        type: s.entryLedger!.operations.find((o) => o.id === x.id)!.type,
-        operationId: x.id,
-      });
-      return;
-    }
+    if (editOperation(x.id)) return;
     setDuplicating(false);
     setEditing(s.transactions.find((row) => row.id === x.id) ?? x);
   }
@@ -770,9 +776,15 @@ export function FinanceApp({
   const title = Object.fromEntries(
     destinations.map((d) => [d.id, d.label]),
   ) as Record<Screen, string>;
-  function rows(es: Entry[]) {
+  function rows(es: Entry[], emptyMessage = "Nenhum lançamento neste grupo.") {
+    if (!es.length) return <p className="ledger-empty">{emptyMessage}</p>;
     return (
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Lista de lançamentos"
+        tabIndex={0}
+      >
         <table className="entries-table">
           <thead>
             <tr>
@@ -867,7 +879,9 @@ export function FinanceApp({
       <div className="content">
         <header className="workspace-top">
           <SidebarTrigger className="finance-sidebar-trigger" />
-          <span className="breadcrumbs">FINLY / {title[screen]}</span>
+          <span className="breadcrumbs">
+            {screen === "overview" || screen === "entries" ? "Finly" : `FINLY / ${title[screen]}`}
+          </span>
           <span className="home-local-status">
             <i /> Armazenamento local
           </span>
@@ -888,31 +902,29 @@ export function FinanceApp({
             )}
           </Button>
         </header>
-        <main className={screen === "overview" ? "overview-page" : undefined}>
+        <main className={screen === "overview" ? "overview-page" : screen === "entries" ? "entries-page" : undefined}>
           <div className="heading home-heading">
             <div>
-              {screen !== "overview" && (
+              {screen !== "overview" && screen !== "entries" && (
                 <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
               )}
               <h1 tabIndex={-1}>
                 {screen === "planning" ? "Meus planejamentos" : title[screen]}
               </h1>
-              <p className="muted home-subtitle">
-                {screen === "overview"
-                  ? "Resumo das suas finanças"
-                  : screen === "entries"
-                    ? "Busque, confira e organize suas movimentações."
-                    : screen === "planning"
-                      ? "Organize suas metas e planeje suas próximas conquistas."
-                      : "Organize seus registros e referências financeiras."}
-              </p>
+              {screen !== "overview" && screen !== "entries" && (
+                <p className="muted home-subtitle">
+                  {screen === "planning"
+                    ? "Organize suas metas e planeje suas próximas conquistas."
+                    : "Organize seus registros e referências financeiras."}
+                </p>
+              )}
             </div>
             <div className="home-header-actions">
-              {" "}
               <div className="finance-actions home-toolbar">
                 <Field label="Mês de referência">
                   <MonthPicker
                     type="month"
+                    required
                     value={period}
                     onChange={(e) => {
                       if (e.target.value) setPeriod(e.target.value);
@@ -998,45 +1010,49 @@ export function FinanceApp({
           {screen === "invoice" && (
             <>
               {" "}
-              <section className="category-panel">
+              <section className="category-panel invoice-panel">
                 <h2>
                   {s.settings.cardLabel} · fatura de {period}
                 </h2>
-                <p>
-                  Vencimento estimado dia {s.settings.dueDay} · total{" "}
-                  {money(
-                    entries
-                      .filter((x) => x.legacyKind === "credit")
-                      .reduce((n, x) => n + x.amountCents, 0),
-                  )}
-                </p>
-                <Field label="Status da fatura">
-                  <select
-                    value={s.invoiceStatuses[period] ?? "unknown"}
-                    onChange={(e) =>
-                      commit({
-                        ...s,
-                        invoiceStatuses: {
-                          ...s.invoiceStatuses,
-                          [period]: e.target.value,
-                        },
-                      })
-                    }
-                  >
-                    <option value="unknown">A confirmar</option>
-                    <option value="unpaid">Em aberto</option>
-                    <option value="paid">Paga</option>
-                  </select>
-                </Field>
-                <p>Marcar paga não cria outra despesa.</p>
-                <strong className="invoice-total">
-                  {money(
-                    entries
-                      .filter((x) => x.legacyKind === "credit")
-                      .reduce((n, x) => n + x.amountCents, 0),
-                  )}
-                </strong>
-                {rows(entries.filter((x) => x.legacyKind === "credit"))}
+                <div className="invoice-summary">
+                  <div>
+                    <span>Total da fatura</span>
+                    <strong className="invoice-total">
+                      {money(
+                        entries
+                          .filter((x) => x.legacyKind === "credit")
+                          .reduce((n, x) => n + x.amountCents, 0),
+                      )}
+                    </strong>
+                    <p>Vencimento estimado no dia {s.settings.dueDay}</p>
+                  </div>
+                  <div>
+                    <Field label="Status da fatura">
+                      <select
+                        value={s.invoiceStatuses[period] ?? "unknown"}
+                        onChange={(e) =>
+                          commit({
+                            ...s,
+                            invoiceStatuses: {
+                              ...s.invoiceStatuses,
+                              [period]: e.target.value,
+                            },
+                          })
+                        }
+                      >
+                        <option value="unknown">A confirmar</option>
+                        <option value="unpaid">Em aberto</option>
+                        <option value="paid">Paga</option>
+                      </select>
+                    </Field>
+                    <p>Marcar como paga preserva o total de despesas.</p>
+                  </div>
+                </div>
+                <h3>Lançamentos da fatura</h3>
+                {rows(
+                  entries.filter((x) => x.legacyKind === "credit"),
+                  "Nenhum lançamento de cartão neste mês.",
+                )}
               </section>
             </>
           )}
@@ -1048,13 +1064,7 @@ export function FinanceApp({
               state={s}
               period={period}
               onCommit={commit}
-              onEdit={(id) =>
-                setComposer({
-                  type: s.entryLedger!.operations.find((o) => o.id === id)!
-                    .type,
-                  operationId: id,
-                })
-              }
+              onEdit={editOperation}
               onLegacyRows={rows}
               onNew={(recurring) =>
                 setComposer({
@@ -1080,12 +1090,18 @@ export function FinanceApp({
           {screen === "refunds" && (
             <>
               {" "}
-              <section className="category-panel">
-                <h2>
-                  Reembolsos · total a receber{" "}
-                  {money(reimbursementTotals(s).pending)}
-                </h2>
-                <p>Recebidos: {money(reimbursementTotals(s).received)}</p>
+              <section className="category-panel refund-summary">
+                <h2>Resumo de reembolsos</h2>
+                <dl className="credit-facts">
+                  <div>
+                    <dt>Total a receber</dt>
+                    <dd>{money(reimbursementTotals(s).pending)}</dd>
+                  </div>
+                  <div>
+                    <dt>Total recebido</dt>
+                    <dd>{money(reimbursementTotals(s).received)}</dd>
+                  </div>
+                </dl>
                 <h3>Pendentes</h3>
                 {rows(
                   entryViews(s).filter(
@@ -1106,7 +1122,12 @@ export function FinanceApp({
             </>
           )}{" "}
           {screen === "planning" && (
-            <PlanningPage state={s} period={period} commit={commit} />
+            <PlanningPage
+              state={s}
+              period={period}
+              commit={commit}
+              onOpenOperation={editOperation}
+            />
           )}
           {screen === "settings" && (
             <>
@@ -1149,6 +1170,7 @@ export function FinanceApp({
               </div>
               <div
                 role="tabpanel"
+                className="settings-panel"
                 id={"panel-" + settingsTab}
                 aria-labelledby={"tab-" + settingsTab}
               >
@@ -1158,7 +1180,6 @@ export function FinanceApp({
                     <section aria-label="Aparência">
                       <h2>Aparência</h2>{" "}
                       <div className="theme-panel">
-                        <span>APARÊNCIA</span>
                         {(["graphite", "dark", "light"] as Theme[]).map(
                           (t, i) => (
                             <Button
@@ -1416,6 +1437,7 @@ export function FinanceApp({
           {composer &&
             (s.entryLedger ? (
               <EntryComposer
+                compactLayout={screen === "entries"}
                 state={s}
                 type={composer.type}
                 initialMode={composer.mode}
@@ -1460,6 +1482,7 @@ export function FinanceApp({
             ))}
           {editing !== undefined && (
             <EntryForm
+              compactLayout={screen === "entries"}
               entry={editing}
               duplicate={duplicating}
               categories={s.transactions}

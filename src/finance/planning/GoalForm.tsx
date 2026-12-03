@@ -55,7 +55,9 @@ export function GoalForm({
   }
   return (
     <form className="planning-form" onSubmit={submit}>
-      <h2>{goal ? "Editar planejamento" : "Novo planejamento"}</h2>
+      <h2 id="planning-formulario" tabIndex={-1}>
+        {goal ? "Editar planejamento" : "Novo planejamento"}
+      </h2>
       <label>
         Nome do objetivo
         <input name="name" required maxLength={100} defaultValue={goal?.name} />
@@ -114,10 +116,12 @@ export function GoalForm({
         <textarea name="note" maxLength={400} defaultValue={goal?.note} />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit">Salvar planejamento</button>
-      <button type="button" onClick={cancel}>
-        Cancelar
-      </button>
+      <div className="planning-actions">
+        <button type="button" onClick={cancel}>
+          Cancelar
+        </button>
+        <button type="submit">Salvar planejamento</button>
+      </div>
     </form>
   );
 }

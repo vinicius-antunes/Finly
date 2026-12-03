@@ -1,6 +1,6 @@
 # Finly — Controle financeiro pessoal
 
-Esta branch, `codex/finly-navegacao-ux`, contém a aplicação React e a consolidação das sete fases de **Novo lançamento**. A integração com `main` ou `Finly-React` e qualquer release pública dependem de autorização. A versão pública não foi alterada por esta entrega.
+Esta branch, `codex/finly-unslop-experimento`, contém a aplicação React, a consolidação das sete fases de **Novo lançamento** e o encerramento do experimento Unslop. A integração com `main` ou `Finly-React` e qualquer release pública dependem de autorização.
 
 ## Executar a aplicação React
 
@@ -63,6 +63,8 @@ python3 tests/check_public_release.py
 ```
 
 Testes Chromium usam Python Playwright, Pillow e Chromium; `axe-core` é dependência somente de teste. A matriz completa, as demais suítes, medições, capturas e o parecer técnico estão na [Fase 7](docs/new-entry/PHASE_7.md).
+
+O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORIA.md), a [implementação dos ajustes da Visão Geral](docs/unslop/ETAPA_02_IMPLEMENTACAO.md), a [estabilização dos fluxos e testes](docs/unslop/ETAPA_03_ESTABILIZACAO.md), o [refinamento de Lançamentos](docs/unslop/ETAPA_04_LANCAMENTOS.md), o [refinamento de Planejamentos](docs/unslop/ETAPA_05_PLANEJAMENTOS.md), o [refinamento das telas restantes](docs/unslop/ETAPA_06_TELAS_RESTANTES.md) e a [validação final e o parecer de integração](docs/unslop/ETAPA_07_VALIDACAO_FINAL.md).
 
 [Fundamentos e migração](docs/new-entry/PHASE_1.md) · [Motor financeiro](docs/new-entry/PHASE_2.md) · [Cartões e recorrências](docs/new-entry/PHASE_3.md) · [Reembolsos e cofrinhos](docs/new-entry/PHASE_4.md) · [Formulário](docs/new-entry/PHASE_5.md) · [Comprovantes e ZIP](docs/new-entry/PHASE_6.md).
 

@@ -53,8 +53,10 @@ export function Movements({
   }
   let running = 0;
   return (
-    <section>
-      <h2>Gerenciar cofrinho</h2>
+    <section className="planning-panel" aria-labelledby="planning-cofrinho">
+      <h2 id="planning-cofrinho" tabIndex={-1}>
+        Gerenciar cofrinho
+      </h2>
       <p>
         Reservado: {money(balance(goal))}. Aportes não são despesas. Datas são
         informativas; saldos seguem a ordem de registro.
@@ -88,7 +90,12 @@ export function Movements({
         </label>
         <label>
           Mês de referência financeiro
-          <MonthPicker type="month" name="period" defaultValue={period} required />
+          <MonthPicker
+            type="month"
+            name="period"
+            defaultValue={period}
+            required
+          />
         </label>
         {kind === "correction" && (
           <label>
@@ -117,68 +124,79 @@ export function Movements({
           <input type="checkbox" name="confirmed" required />
           Confirmo que esta movimentação realmente ocorreu
         </label>
-        <button type="submit">Confirmar movimentação</button>
+        {error && <p role="alert">{error}</p>}
+        <div className="planning-actions">
+          <button type="submit">Confirmar movimentação</button>
+        </div>
       </form>
-      {error && <p role="alert">{error}</p>}
       <h3>Histórico de aportes e retiradas</h3>
-      <div className="planning-table">
-        <table>
-          <thead>
-            <tr>
-              <th>Data / mês de referência</th>
-              <th>Tipo / observação / ID</th>
-              <th>Valor</th>
-              <th>Saldo resultante</th>
-              <th>Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {goal.movements.map((m) => {
-              running += m.delta;
-              return (
-                <tr key={m.id}>
-                  <td>
-                    {m.date} · {m.period}
-                  </td>
-                  <td>
-                    {m.reversalOf
-                      ? "Ajuste"
-                      : m.delta > 0
-                        ? "Aporte"
-                        : "Retirada"}{" "}
-                    · {m.note}
-                    <small>{m.id}</small>
-                  </td>
-                  <td>{money(m.delta)}</td>
-                  <td>{money(running)}</td>
-                  <td>
-                    {!m.purchase &&
-                      !m.reversalOf &&
-                      !goal.movements.some((x) => x.reversalOf === m.id) && (
-                        <button
-                          onClick={() => {
-                            try {
-                              if (
-                                confirm(
-                                  "Desfazer com lançamento de estorno, preservando o histórico?",
+      {goal.movements.length ? (
+        <div
+          className="planning-table"
+          role="region"
+          aria-label="Movimentações do cofrinho"
+          tabIndex={0}
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Data / mês de referência</th>
+                <th>Tipo / observação / ID</th>
+                <th>Valor</th>
+                <th>Saldo resultante</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {goal.movements.map((m) => {
+                running += m.delta;
+                return (
+                  <tr key={m.id}>
+                    <td>
+                      {m.date} · {m.period}
+                    </td>
+                    <td>
+                      {m.reversalOf
+                        ? "Ajuste"
+                        : m.delta > 0
+                          ? "Aporte"
+                          : "Retirada"}{" "}
+                      · {m.note}
+                      <small>{m.id}</small>
+                    </td>
+                    <td>{money(m.delta)}</td>
+                    <td>{money(running)}</td>
+                    <td>
+                      {!m.purchase &&
+                        !m.reversalOf &&
+                        !goal.movements.some((x) => x.reversalOf === m.id) && (
+                          <button
+                            onClick={() => {
+                              try {
+                                if (
+                                  confirm(
+                                    "Desfazer com lançamento de estorno, preservando o histórico?",
+                                  )
                                 )
-                              )
-                                save(undo(goal, m.id, today, period));
-                            } catch (e) {
-                              setError(String(e));
-                            }
-                          }}
-                        >
-                          Desfazer
-                        </button>
-                      )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                                  save(undo(goal, m.id, today, period));
+                              } catch (e) {
+                                setError(String(e));
+                              }
+                            }}
+                          >
+                            Desfazer
+                          </button>
+                        )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="planning-empty">Nenhum aporte ou retirada registrado.</p>
+      )}
     </section>
   );
 }
