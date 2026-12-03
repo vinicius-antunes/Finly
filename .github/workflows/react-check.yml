@@ -1,19 +1,9 @@
-name: Finly React - validação inicial
+name: Finly React - validação crítica
 
 on:
   push:
     branches: [Finly-React, codex/finly-navegacao-ux]
   pull_request:
-    paths:
-      - 'src/**'
-      - 'public/legacy/**'
-      - 'public/_headers'
-      - 'tests/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.ts'
-      - 'tsconfig.json'
-      - '.github/workflows/react-check.yml'
 
 permissions:
   contents: read
@@ -30,37 +20,6 @@ jobs:
           node-version: '24'
       - name: Instalar dependências
         run: npm ci --no-audit --no-fund
-      - name: Validar TypeScript
-        run: npm run check
-      - name: Verificar regras financeiras e migração
-        run: |
-          node tests/check_finance.mjs
-          node tests/check_backup.mjs
-          node tests/check_entries.mjs
-          node tests/check_monthly_spending.mjs
-          node tests/check_planning.mjs
-          node tests/check_entry_foundation.mjs
-          node tests/check_entry_finance.mjs
-          node tests/check_credit.mjs
-          node tests/check_reimbursements.mjs
-          node tests/check_entry_ui.mjs
-          node tests/check_receipts.mjs
-          node tests/check_integration.mjs
-          node tests/check_security.mjs
-      - name: Build estático
-        run: npm run build
-      - name: Verificar salvaguardas e fallback
-        run: |
-          npm run test:static
-          python3 tests/check_public_release.py
-          node --check public/legacy/assets/theme.js
-      - name: Verificar artefato legado
-        run: |
-          test -f dist/index.html
-          cmp public/_headers dist/_headers
-          test -f dist/legacy/index.html
-          test -f dist/legacy/assets/aurora.css
-          test -f dist/legacy/assets/theme.js
       - name: Python 3.12
         uses: actions/setup-python@v5
         with:
@@ -69,9 +28,13 @@ jobs:
         run: |
           python3 -m pip install playwright Pillow
           python3 -m playwright install --with-deps chromium
-      - name: Comprovantes e backup ZIP no Chromium
+      - name: Validar suítes críticas
+        run: npm run test:critical
+      - name: Verificar artefatos do build
         run: |
-          python3 tests/check_receipts_browser.py
-          python3 tests/check_integration_browser.py
-          python3 tests/check_accessibility.py
-          python3 tests/check_security_browser.py
+          node --check public/legacy/assets/theme.js
+          test -f dist/index.html
+          cmp public/_headers dist/_headers
+          test -f dist/legacy/index.html
+          test -f dist/legacy/assets/aurora.css
+          test -f dist/legacy/assets/theme.js

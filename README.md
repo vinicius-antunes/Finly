@@ -58,13 +58,9 @@ Guarde backups privados fora do repositório. Limpar o navegador, trocar de dom�
 ## Verificação e relatórios
 
 ```sh
-npm run check
-npm run build
-npm run test:static
-node tests/check_integration.mjs
-python3 tests/check_integration_browser.py
-python3 tests/check_accessibility.py
-python3 tests/check_public_release.py
+npm run test:quick     # TypeScript, testes Node e verificações estáticas Python
+npm run test:critical  # verificações rápidas, build e fluxos críticos no navegador
+npm run test:all       # verificações rápidas, build e todos os testes de navegador
 ```
 
 Testes Chromium usam Python Playwright, Pillow e Chromium; `axe-core` é dependência somente de teste. A matriz completa, as demais suítes, medições, capturas e o parecer técnico estão na [Fase 7](docs/new-entry/PHASE_7.md).
@@ -81,7 +77,7 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 
 ## Finly Evolution
 
-O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md) e a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md).
+O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
 
 ## Legado e planejamento futuro
 

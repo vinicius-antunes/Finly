@@ -1,0 +1,65 @@
+"""Run Finly's standalone suites and keep browser artifacts outside the checkout."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = {"check_agent_setup.py", "check_public_release.py"}
+CRITICAL = {
+    "check_accessibility.py", "check_backup_browser.py", "check_integration_browser.py",
+    "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
+    "check_startup.py",
+}
+
+
+def run(name, command, cwd=ROOT):
+    start = monotonic()
+    result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors="replace")
+    print(f'{"PASS" if result.returncode == 0 else "FAIL"} {name} ({monotonic() - start:.1f}s)', flush=True)
+    if result.returncode:
+        print(result.stdout, flush=True)
+    return result.returncode == 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scope", choices=("quick", "critical", "all"))
+    scope = parser.parse_args().scope
+    start = monotonic()
+    node = sorted((ROOT / "tests").glob("check_*.mjs"))
+    python = sorted((ROOT / "tests").glob("check_*.py"))
+    for check in STATIC | CRITICAL:
+        if not (ROOT / "tests" / check).is_file():
+            parser.error(f"Suíte cadastrada ausente: {check}")
+
+    checks = [run("TypeScript", ["npm", "run", "check"])]
+    results = [run(p.name, ["node", str(p)]) for p in node]
+    results.extend(run(p.name, ["python3", str(p)]) for p in python if p.name in STATIC)
+    build_ok = True
+    if scope != "quick":
+        build_ok = run("Build", ["npm", "run", "build"])
+        checks.append(build_ok)
+    if not build_ok:
+        print("Suítes de navegador não executadas por falha no build.")
+    if scope != "quick" and build_ok:
+        browser = [p for p in python if p.name not in STATIC and (scope == "all" or p.name in CRITICAL)]
+        with TemporaryDirectory(prefix="finly-tests-") as folder:
+            snapshot = Path(folder)
+            for name in ("tests", "src", "public", "docs"):
+                shutil.copytree(ROOT / name, snapshot / name, ignore=shutil.ignore_patterns("__pycache__"))
+            for name in ("dist", "node_modules"):
+                (snapshot / name).symlink_to(ROOT / name, target_is_directory=True)
+            with ThreadPoolExecutor(max_workers=3 if scope == "all" else 1) as pool:
+                results.extend(pool.map(lambda p: run(p.name, ["python3", f"tests/{p.name}"], snapshot), browser))
+    print(f"{sum(results)}/{len(results)} scripts aprovados, {len(results) - sum(results)} reprovados; "
+          f"{sum(checks)}/{len(checks)} verificações de preparação; {monotonic() - start:.1f}s")
+    return 0 if all(checks) and all(results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

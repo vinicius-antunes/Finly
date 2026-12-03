@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "check": "tsc -b",
-    "test:static": "node tests/check_react_scaffold.mjs"
+    "test:static": "node tests/check_react_scaffold.mjs",
+    "test:quick": "python3 tests/run.py quick",
+    "test:critical": "python3 tests/run.py critical",
+    "test:all": "python3 tests/run.py all"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

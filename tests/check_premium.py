@@ -24,7 +24,14 @@ try:
     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.clock.install(time=__import__('datetime').datetime(2026,11,15,12,0))
     page.goto(url)
-    data=page.evaluate("JSON.parse(localStorage.getItem('saldoclaro-v1'))")
+    assert page.evaluate("localStorage.getItem('saldoclaro-v1')") is None
+    page.click('.sidebar [data-view="settings"]')
+    with page.expect_download() as initial_download:
+        page.click('[data-action="export-json"]')
+    data=json.loads(Path(initial_download.value.path()).read_text())
+    data.pop('exportedAt')
+    assert data['entries']==[]
+    assert page.evaluate("localStorage.getItem('saldoclaro-v1')") is None
     data['noticeDismissed']=True
     data['settings'].update(salary=4800,reserve=7200,cushion=600,goal=3500)
     def entry(id,desc,amount,kind,**kw):
