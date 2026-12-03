@@ -7,6 +7,7 @@ on:
     paths:
       - 'src/**'
       - 'public/legacy/**'
+      - 'public/_headers'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
@@ -45,6 +46,7 @@ jobs:
           node tests/check_entry_ui.mjs
           node tests/check_receipts.mjs
           node tests/check_integration.mjs
+          node tests/check_security.mjs
       - name: Build estático
         run: npm run build
       - name: Verificar salvaguardas e fallback
@@ -55,6 +57,7 @@ jobs:
       - name: Verificar artefato legado
         run: |
           test -f dist/index.html
+          cmp public/_headers dist/_headers
           test -f dist/legacy/index.html
           test -f dist/legacy/assets/aurora.css
           test -f dist/legacy/assets/theme.js
@@ -71,3 +74,4 @@ jobs:
           python3 tests/check_receipts_browser.py
           python3 tests/check_integration_browser.py
           python3 tests/check_accessibility.py
+          python3 tests/check_security_browser.py

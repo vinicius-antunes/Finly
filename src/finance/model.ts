@@ -140,7 +140,9 @@ export function validate(s: unknown): asserts s is State {
       !record(x) ||
       typeof x.id !== "string" ||
       pendingIds.has(x.id) ||
-      typeof x.description !== "string"
+      typeof x.description !== "string" ||
+      (x.chargedAt !== undefined && typeof x.chargedAt !== "string") ||
+      (x.note !== undefined && typeof x.note !== "string")
     )
       throw Error("Pendência inválida");
     integer(x.amountCents);
@@ -388,7 +390,7 @@ export function csv(es: Entry[]) {
   const safe = (v: unknown) =>
     '"' +
     String(v ?? "")
-      .replace(/^[=+@\-\t\r]/, "'$&")
+      .replace(/^[\t\r\n]|^[\s\u200B-\u200D\u2060]*[=+@\-＝＋＠－]/u, "'$&")
       .replaceAll('"', '""') +
     '"';
   return (

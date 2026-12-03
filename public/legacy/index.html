@@ -100,9 +100,43 @@
     return {version:1,settings:{salary:0,reserve:0,cushion:0,goal:1000,installmentCap:100,dueDay:10,cardLabel:'Cartão principal',includeExpectedRefunds:false},entries:[],invoiceStatuses:{},pending:[],noticeDismissed:false};
   }
   function validState(data){return data&&data.version===1&&data.settings&&typeof data.settings==='object'&&Array.isArray(data.entries)&&data.entries.length<20000&&data.entries.every(x=>x&&typeof x.id==='string'&&typeof x.description==='string'&&typeof x.kind==='string'&&['credit','out','income','reimbursement'].includes(x.kind)&&isMonth(x.month)&&Number.isFinite(Number(x.amount))&&Number(x.amount)>=0);}
-  function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(validState(v)){v.pending=Array.isArray(v.pending)?v.pending:[];v.invoiceStatuses=v.invoiceStatuses||{};return v}}catch(err){}return starter()}
-  let state=load();
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Não foi possível salvar neste navegador. Exporte um backup JSON.',true)}}
+  let storedRaw=null, unreadableStorage=false, blockedStorage=false;
+  function parseState(raw){
+    const data=JSON.parse(raw);
+    if(!validState(data))throw Error('Formato incompatível.');
+    data.pending=Array.isArray(data.pending)?data.pending:[];
+    data.invoiceStatuses=data.invoiceStatuses||{};
+    return data;
+  }
+  function load(){
+    try{storedRaw=localStorage.getItem(KEY)}
+    catch{blockedStorage=true;return starter()}
+    if(storedRaw===null)return starter();
+    try{return parseState(storedRaw)}
+    catch{unreadableStorage=true;return starter()}
+  }
+  let state=load(), committed=JSON.stringify(state);
+  function save(next=state,replace=false){
+    try{
+      if(blockedStorage||localStorage.getItem(KEY)!==storedRaw)
+        throw Error('O armazenamento está indisponível ou mudou. Recarregue e confira seus dados.');
+      if(unreadableStorage&&!replace)
+        throw Error('Exporte os dados legados brutos antes de restaurar um backup válido.');
+      if(!validState(next))throw Error('Dados inválidos. A gravação foi cancelada.');
+      const raw=JSON.stringify(next);
+      localStorage.setItem(KEY,raw);
+      storedRaw=raw;
+      committed=raw;
+      state=next;
+      unreadableStorage=false;
+      return true;
+    }catch(e){
+      state=JSON.parse(committed);
+      render();
+      toast(e instanceof DOMException?'Não foi possível salvar neste navegador. Exporte um backup JSON.':e.message,true);
+      return false;
+    }
+  }
   function toast(msg,fail=false){const t=el('toast');t.textContent=msg;t.style.background=fail?'#8e3449':'#12273c';t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3600)}
   function entries(month=selectedMonth){return state.entries.filter(x=>x.month===month)}
   function metrics(month=selectedMonth){
@@ -144,11 +178,11 @@
       </section>
     </div>
     ${futureDue.length?`<section class="panel" style="margin-top:16px"><div class="panel-head"><div><h2>Pendências para conferir</h2><p>Itens sem fatura identificada não entram no total</p></div>${badge(futureDue.length+' pendente(s)','yellow')}</div>
-      ${futureDue.map(x=>`<div class="reimb-box"><div><div class="name">${escapeHtml(x.description)} — ${fmt(x.amount)}</div><div class="small-text text-muted">Cobrado em ${escapeHtml(x.chargedAt||'?')} · ${escapeHtml(x.note||'')}</div></div><div class="split"><input type="month" aria-label="Selecionar mês de ${escapeHtml(x.description)}" class="input mini-input" id="pending-month-${escapeHtml(x.id)}" value="${escapeHtml(isMonth((x.chargedAt||'').slice(0,7))?x.chargedAt.slice(0,7):selectedMonth)}"><button class="btn small" data-action="assign-pending" data-id="${escapeHtml(x.id)}">Atribuir</button><button class="clickable danger" data-action="dismiss-pending" data-id="${escapeHtml(x.id)}">Descartar</button></div></div>`).join('')}
+      ${futureDue.map(x=>`<div class="reimb-box"><div><div class="name">${escapeHtml(x.description)} — ${fmt(x.amount)}</div><div class="small-text text-muted">Cobrado em ${escapeHtml(x.chargedAt||'?')} · ${escapeHtml(x.note||'')}</div></div><div class="split"><input type="month" aria-label="Selecionar mês de ${escapeHtml(x.description)}" class="input mini-input" id="pending-month-${escapeHtml(x.id)}" value="${escapeHtml(typeof x.chargedAt==='string'&&isMonth(x.chargedAt.slice(0,7))?x.chargedAt.slice(0,7):selectedMonth)}"><button class="btn small" data-action="assign-pending" data-id="${escapeHtml(x.id)}">Atribuir</button><button class="clickable danger" data-action="dismiss-pending" data-id="${escapeHtml(x.id)}">Descartar</button></div></div>`).join('')}
       <p class="tagline">Confira a fatura antes de atribuir, para não duplicar uma cobrança já registrada.</p></section>`:''}
 <section class="planning-preview"><span class="hero-icon">◎</span><div><p class="eyebrow">UM PASSO DE CADA VEZ</p><h2>Espaço para os seus próximos planos</h2><p>Metas múltiplas chegarão com a migração segura v2. Seu simulador atual continua disponível.</p></div><button class="btn" data-view="goal">Planejamento atual →</button></section>`;
   }
-  function tableRow(x){let stat='';if(x.kind==='credit'){stat=x.confirmed===false?badge('Previsão','yellow'):badge('Registrado','green')}else{stat=x.status==='received'?badge(x.kind==='out'?'Pago':'Recebido','green'):badge('Pendente','yellow')};const amount=(x.kind==='income'||x.kind==='reimbursement'?'+':'−')+fmt(x.amount);return `<tr><td><strong>${escapeHtml(x.description)}</strong><div class="ledger-meta">${escapeHtml(prettyMonth(x.month))}</div>${x.note?`<div class="small-text text-muted">${escapeHtml(x.note)}</div>`:''}</td><td>${escapeHtml(KIND[x.kind])}</td><td>${escapeHtml(x.kind==='credit'?ownerLabel[x.owner]||'Minha':'—')}${x.part&&x.parts?`<div class="small-text text-muted">${x.part}/${x.parts}</div>`:''}</td><td>${stat}</td><td class="money">${amount}</td><td class="actions-cell"><button class="clickable" data-action="edit" data-id="${escapeHtml(x.id)}">Editar</button> <button class="clickable danger" data-action="delete" data-id="${escapeHtml(x.id)}">Excluir</button></td></tr>`}
+  function tableRow(x){let stat='';if(x.kind==='credit'){stat=x.confirmed===false?badge('Previsão','yellow'):badge('Registrado','green')}else{stat=x.status==='received'?badge(x.kind==='out'?'Pago':'Recebido','green'):badge('Pendente','yellow')};const amount=(x.kind==='income'||x.kind==='reimbursement'?'+':'−')+fmt(x.amount);return `<tr><td><strong>${escapeHtml(x.description)}</strong><div class="ledger-meta">${escapeHtml(prettyMonth(x.month))}</div>${x.note?`<div class="small-text text-muted">${escapeHtml(x.note)}</div>`:''}</td><td>${escapeHtml(KIND[x.kind])}</td><td>${escapeHtml(x.kind==='credit'?ownerLabel[x.owner]||'Minha':'—')}${x.part&&x.parts?`<div class="small-text text-muted">${escapeHtml(x.part)}/${escapeHtml(x.parts)}</div>`:''}</td><td>${stat}</td><td class="money">${amount}</td><td class="actions-cell"><button class="clickable" data-action="edit" data-id="${escapeHtml(x.id)}">Editar</button> <button class="clickable danger" data-action="delete" data-id="${escapeHtml(x.id)}">Excluir</button></td></tr>`}
   function renderEntries(){const m=filterPeriod==='all'?state.entries:entries();const min=filterMin.trim()?parseAmount(filterMin):NaN,max=filterMax.trim()?parseAmount(filterMax):NaN;
     const filtered=m.filter(x=>(filterKind==='all'||x.kind===filterKind)&&(filterStatus==='all'||(filterStatus==='forecast'?x.confirmed===false:filterStatus==='received'?x.kind!=='credit'&&x.status==='received':x.kind==='credit'?x.confirmed!==false:x.status!=='received'))&&(!Number.isFinite(min)||Number(x.amount)>=min)&&(!Number.isFinite(max)||Number(x.amount)<=max)&&(x.description+' '+x.category+' '+(x.note||'')).toLocaleLowerCase('pt-BR').includes(searchTerm.toLocaleLowerCase('pt-BR'))).sort((a,b)=>b.month.localeCompare(a.month)||a.description.localeCompare(b.description,'pt-BR')||a.id.localeCompare(b.id));
     return `<section class="panel entries-panel"><div class="panel-head"><div><p class="eyebrow">SEU HISTÓRICO ORGANIZADO</p><h2>Todos os detalhes, no seu controle</h2><p>Busque, confira e edite sem alterar os registros ao filtrar.</p></div><button class="btn small" data-action="export-csv">Exportar CSV ↓</button></div>
@@ -162,7 +196,7 @@
     ${active.length?active.map(g=>{const x=g.es[0];const total=sum(g.es);return `<div class="reimb-box" style="align-items:flex-start"><div><div class="name">${escapeHtml(x.description)}</div><div class="small-text text-muted">${g.es.length} ocorrência(s) cadastrada(s) · ${escapeHtml(prettyMonth(g.es[0].month))} → ${escapeHtml(prettyMonth(g.es[g.es.length-1].month))}</div><div style="margin-top:6px">${x.owner==='third'?badge('Outra pessoa','violet'):x.confirmed===false?badge('Renovação prevista','yellow'):badge('Registrado')}</div></div><div class="right"><strong>${fmt(total)}</strong><br><button class="clickable" data-action="jump-month" data-month="${escapeHtml(x.month)}">Ver fatura</button><br><button class="clickable danger" data-action="remove-group" data-id="${escapeHtml(g.id)}">Excluir grupo</button></div></div>`}).join(''):empty('Nenhum grupo de parcelas ou assinaturas cadastrado.')}
     <p class="tagline">Compras importadas mantêm os registros originais; a edição altera somente a parcela selecionada.</p></section>
     <section class="panel"><div class="panel-head"><div><h2>Reembolsos a receber</h2><p>Marque quando a outra pessoa pagar</p></div></div>
-    ${refundEntries.length?refundEntries.map(x=>`<div class="reimb-box"><div><div class="name">${escapeHtml(x.description)}</div><div class="small-text text-muted">${escapeHtml(prettyMonth(x.month))} ${x.part?`· ${x.part}/${x.parts}`:''}</div></div><div class="right"><strong>${fmt(x.amount)}</strong><br><button class="clickable" data-action="toggle" data-id="${escapeHtml(x.id)}">${x.status==='received'?'✓ Recebido · desfazer':'A receber · marcar recebido'}</button></div></div>`).join(''):empty('Nenhum reembolso pendente ou recebido.')}
+    ${refundEntries.length?refundEntries.map(x=>`<div class="reimb-box"><div><div class="name">${escapeHtml(x.description)}</div><div class="small-text text-muted">${escapeHtml(prettyMonth(x.month))} ${x.part?`· ${escapeHtml(x.part)}/${escapeHtml(x.parts)}`:''}</div></div><div class="right"><strong>${fmt(x.amount)}</strong><br><button class="clickable" data-action="toggle" data-id="${escapeHtml(x.id)}">${x.status==='received'?'✓ Recebido · desfazer':'A receber · marcar recebido'}</button></div></div>`).join(''):empty('Nenhum reembolso pendente ou recebido.')}
     <hr class="divider"><div class="metric-row"><span>Total ainda a receber</span><strong>${fmt(sum(refundEntries.filter(x=>x.status!=='received')))}</strong></div>
     <div class="panel-note">Um reembolso só entra na sua sobra mensal quando marcado como recebido (salvo se você ativar a opção de projeção nos Ajustes).</div></section></div>`}
   function renderGoal(){const m=metrics();const salaryFree=Math.max(0,m.available),goal=Number(state.settings.goal)||1000,cap=Number(state.settings.installmentCap)||100;return `<div class="grid kpis goal-kpis">
@@ -255,36 +289,60 @@
         if(owner==='third'&&autoRefund)state.entries.push({id:uid(),kind:'reimbursement',description:'Reembolso — '+desc,amount:entry.amount,month:mm,category:'Reembolso',owner:'self',status:'planned',confirmed:true,groupId:g,parts:entry.parts,part:entry.part,note:'Gerado automaticamente para compra de outra pessoa.'});
       }
     }else state.entries.push({id:uid(),...common,amount,month});
-    save();el('entry-dialog').close();editingId=null;render();toast('Lançamento salvo com sucesso.')
+    if(!save())return;el('entry-dialog').close();editingId=null;render();toast('Lançamento salvo com sucesso.')
   }
   function updateSimulator(){const amt=parseAmount(el('sim-price')?.value||'1200,00'),parts=Number(el('sim-parts')?.value||12),cap=Number(state.settings.installmentCap)||100;const box=el('sim-result');if(!box)return;if(!Number.isFinite(amt)||amt<=0||!Number.isInteger(parts)||parts<1){box.innerHTML='<div class="alert">Informe um preço válido.</div>';return}const monthly=money(amt/parts),okay=monthly<=cap;box.innerHTML=`<div class="goal-meter"><div class="small-text text-muted">Prestação mensal estimada</div><div class="big" style="color:${okay?'#117f6a':'#b34253'}">${fmt(monthly)}</div><div>${badge(okay?'Dentro do teto':'Acima do teto',okay?'green':'red')} <span class="small-text text-muted">Total no cartão: ${fmt(amt)} em ${parts}x</span></div></div><div class="metric-row"><span>Máximo no cartão com ${parts}x de ${fmt(cap)}</span><strong>${fmt(parts*cap)}</strong></div>`}
   function download(content,name,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),500)}
-  function exportJSON(){download(JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2),'Finly_backup_'+new Date().toISOString().slice(0,10)+'.json','application/json;charset=utf-8')}
-  function exportCSV(){const header=['ID','Mes','Tipo','Descricao','Categoria','Valor','Responsavel','Situacao','Confirmado','Parcela','Total_parcelas','Grupo','Observacao'];const rows=state.entries.map(x=>[x.id,x.month,x.kind,x.description,x.category,nformat(x.amount).replace('.',','),x.owner,x.status,x.confirmed!==false?'sim':'previsao',x.part||'',x.parts||'',x.groupId||'',x.note||'']);const escaped=[header,...rows].map(row=>row.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(';')).join('\r\n');download('\ufeff'+escaped,'Finly_lancamentos.csv','text/csv;charset=utf-8')}
+  function exportJSON(){if(unreadableStorage){download(storedRaw,'Finly_recuperacao_v1.json','application/json;charset=utf-8');return}download(JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2),'Finly_backup_'+new Date().toISOString().slice(0,10)+'.json','application/json;charset=utf-8')}
+  function exportCSV(){const header=['ID','Mes','Tipo','Descricao','Categoria','Valor','Responsavel','Situacao','Confirmado','Parcela','Total_parcelas','Grupo','Observacao'];const rows=state.entries.map(x=>[x.id,x.month,x.kind,x.description,x.category,nformat(x.amount).replace('.',','),x.owner,x.status,x.confirmed!==false?'sim':'previsao',x.part||'',x.parts||'',x.groupId||'',x.note||'']);const escaped=[header,...rows].map(row=>row.map(x=>'"'+String(x??'').replace(/^[\t\r\n]|^[\s\u200B-\u200D\u2060]*[=+@\-＝＋＠－]/u,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');download('\ufeff'+escaped,'Finly_lancamentos.csv','text/csv;charset=utf-8')}
   function handleAction(act,node){const id=node.dataset.id;
     if(act==='clear-filters'){searchTerm='';filterKind='all';filterStatus='all';filterPeriod='month';filterMin='';filterMax='';render();return}
-    if(act==='dismiss-notice'){state.noticeDismissed=true;save();render();return}
+    if(act==='dismiss-notice'){state.noticeDismissed=true;if(save())render();return}
     if(act==='edit'){openEntry(id);return}
-    if(act==='delete'){const x=state.entries.find(e=>e.id===id);if(x&&confirm('Excluir o lançamento "'+x.description+'" de '+prettyMonth(x.month)+'?')){state.entries=state.entries.filter(e=>e.id!==id);save();render();toast('Lançamento excluído.')}return}
-    if(act==='toggle'){const x=state.entries.find(e=>e.id===id);if(x){x.status=x.status==='received'?'planned':'received';save();render();toast('Situação atualizada.')}return}
-    if(act==='remove-group'){const count=state.entries.filter(e=>e.groupId===id).length;if(count&&confirm('Excluir todas as '+count+' ocorrências deste grupo, incluindo reembolsos vinculados?')){state.entries=state.entries.filter(e=>e.groupId!==id);save();render();toast('Grupo excluído.')}return}
+    if(act==='delete'){const x=state.entries.find(e=>e.id===id);if(x&&confirm('Excluir o lançamento "'+x.description+'" de '+prettyMonth(x.month)+'?')){state.entries=state.entries.filter(e=>e.id!==id);if(!save())return;render();toast('Lançamento excluído.')}return}
+    if(act==='toggle'){const x=state.entries.find(e=>e.id===id);if(x){x.status=x.status==='received'?'planned':'received';if(!save())return;render();toast('Situação atualizada.')}return}
+    if(act==='remove-group'){const count=state.entries.filter(e=>e.groupId===id).length;if(count&&confirm('Excluir todas as '+count+' ocorrências deste grupo, incluindo reembolsos vinculados?')){state.entries=state.entries.filter(e=>e.groupId!==id);if(!save())return;render();toast('Grupo excluído.')}return}
     if(act==='jump-month'){selectedMonth=node.dataset.month;setView('overview');return}
-    if(act==='dismiss-pending'){const p=state.pending.find(x=>x.id===id);if(p&&confirm('Descartar a pendência de '+p.description+'? Isso não altera a fatura do banco.')){state.pending=state.pending.filter(x=>x.id!==id);save();render();toast('Pendência descartada.')}return}
-    if(act==='assign-pending'){const p=state.pending.find(x=>x.id===id),month=el('pending-month-'+id)?.value;if(!p||!isMonth(month))return;if(!confirm('Adicionar '+p.description+' ('+fmt(p.amount)+') à fatura de '+prettyMonth(month)+'? Confira se não foi lançado antes.'))return;state.entries.push({id:uid(),description:p.description,amount:p.amount,month,kind:'credit',category:'Assinatura',owner:'self',status:'planned',confirmed:true,note:'Cobrança de '+p.chargedAt+' atribuída manualmente. Conferir cancelamento.'});state.pending=state.pending.filter(x=>x.id!==id);save();render();toast('Cobrança atribuída à fatura.');return}
+    if(act==='dismiss-pending'){const p=state.pending.find(x=>x.id===id);if(p&&confirm('Descartar a pendência de '+p.description+'? Isso não altera a fatura do banco.')){state.pending=state.pending.filter(x=>x.id!==id);if(!save())return;render();toast('Pendência descartada.')}return}
+    if(act==='assign-pending'){const p=state.pending.find(x=>x.id===id),month=el('pending-month-'+id)?.value;if(!p||!isMonth(month))return;if(!confirm('Adicionar '+p.description+' ('+fmt(p.amount)+') à fatura de '+prettyMonth(month)+'? Confira se não foi lançado antes.'))return;state.entries.push({id:uid(),description:p.description,amount:p.amount,month,kind:'credit',category:'Assinatura',owner:'self',status:'planned',confirmed:true,note:'Cobrança de '+p.chargedAt+' atribuída manualmente. Conferir cancelamento.'});state.pending=state.pending.filter(x=>x.id!==id);if(!save())return;render();toast('Cobrança atribuída à fatura.');return}
     if(act==='export-json')return exportJSON();if(act==='export-csv')return exportCSV();if(act==='import-json')return el('import-file').click();if(act==='print')return window.print();
-    if(act==='reset'){if(confirm('Apagar os dados financeiros deste navegador e recomeçar? Esta ação não tem desfazer. Exporte um backup antes.')){notificationReads={};try{localStorage.removeItem('finly-notification-reads')}catch{}state=starter();save();selectedMonth=NOW_MONTH;setView('overview');toast('Dados locais zerados.')}return}
+    if(act==='reset'){if(confirm('Apagar os dados financeiros deste navegador e recomeçar? Esta ação não tem desfazer. Exporte um backup antes.')){if(!save(starter(),true))return;notificationReads={};try{localStorage.removeItem('finly-notification-reads')}catch{}selectedMonth=NOW_MONTH;setView('overview');toast('Dados locais zerados.')}return}
   }
   document.addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v){setView(v.dataset.view);return}const a=e.target.closest('[data-action]');if(a){handleAction(a.dataset.action,a);return}});
   el('previous-month').addEventListener('click',()=>{selectedMonth=monthOffset(selectedMonth,-1);render()});el('next-month').addEventListener('click',()=>{selectedMonth=monthOffset(selectedMonth,1);render()});el('new-entry').addEventListener('click',()=>openEntry());el('close-dialog').addEventListener('click',()=>el('entry-dialog').close());el('cancel-dialog').addEventListener('click',()=>el('entry-dialog').close());el('entry-form').addEventListener('submit',handleSaveEntry);
   ['entry-kind','entry-owner','entry-parts','entry-repeat','entry-month'].forEach(id=>el(id).addEventListener('change',()=>{if(id==='entry-repeat'&&Number(el('entry-repeat').value)>1)el('entry-parts').value='1';if(id==='entry-parts'&&Number(el('entry-parts').value)>1)el('entry-repeat').value='1';refreshEntryFields()}));
   el('entry-amount').addEventListener('input',refreshEntryFields);
-  el('view-root').addEventListener('change',e=>{if(e.target.id==='invoice-status'){state.invoiceStatuses[selectedMonth]=e.target.value;save();toast('Status da fatura salvo.')}if(['filter-entry','filter-status','filter-period','filter-min','filter-max'].includes(e.target.id)){const id=e.target.id;if(id==='filter-entry')filterKind=e.target.value;if(id==='filter-status')filterStatus=e.target.value;if(id==='filter-period')filterPeriod=e.target.value;if(id==='filter-min')filterMin=e.target.value;if(id==='filter-max')filterMax=e.target.value;render()}if(e.target.id==='sim-parts')updateSimulator()});
+  el('view-root').addEventListener('change',e=>{if(e.target.id==='invoice-status'){state.invoiceStatuses[selectedMonth]=e.target.value;if(!save())return;toast('Status da fatura salvo.')}if(['filter-entry','filter-status','filter-period','filter-min','filter-max'].includes(e.target.id)){const id=e.target.id;if(id==='filter-entry')filterKind=e.target.value;if(id==='filter-status')filterStatus=e.target.value;if(id==='filter-period')filterPeriod=e.target.value;if(id==='filter-min')filterMin=e.target.value;if(id==='filter-max')filterMax=e.target.value;render()}if(e.target.id==='sim-parts')updateSimulator()});
   el('view-root').addEventListener('input',e=>{if(e.target.id==='sim-price')updateSimulator();if(e.target.id==='search-entry'){searchTerm=e.target.value;const selection=e.target.selectionStart;render();const q=el('search-entry');if(q){q.focus();q.setSelectionRange(selection,selection)}}});
-  el('view-root').addEventListener('submit',e=>{if(e.target.id!=='settings-form')return;e.preventDefault();const s=state.settings;for(const [field,input] of [['salary','s-salary'],['reserve','s-reserve'],['cushion','s-cushion'],['goal','s-goal'],['installmentCap','s-cap']]){const v=parseAmount(el(input).value);if(!Number.isFinite(v)||v<0||(field==='goal'&&v===0)||(field==='installmentCap'&&v===0)){toast('Confira os valores informados.',true);return}s[field]=v}const due=Number(el('s-due').value);if(due<1||due>28){toast('Escolha um dia de vencimento entre 1 e 28.',true);return}s.dueDay=due;s.cardLabel=el('s-card').value.trim()||'Cartão principal';s.includeExpectedRefunds=el('s-expected').checked;save();render();toast('Preferências salvas.')});
-  el('import-file').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>4*1024*1024){toast('Arquivo muito grande. Limite de 4 MB.',true);e.target.value='';return}try{const data=JSON.parse(await file.text());if(!validState(data))throw Error('Formato incompatível.');if(!confirm('A importação irá substituir os dados atuais neste navegador. Continuar?')){e.target.value='';return}state=data;state.pending=Array.isArray(state.pending)?state.pending:[];state.invoiceStatuses=state.invoiceStatuses||{};save();setView('overview');toast('Backup importado com sucesso.')}catch(err){toast('Não foi possível importar: '+err.message,true)}e.target.value=''});
-  // Evita perda por edição simultânea em abas: atualiza se outra aba modificar os dados.
-  window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const data=JSON.parse(e.newValue);if(validState(data)){state=data;render();toast('Dados atualizados de outra aba.')}}catch(err){}}});
-  save();render();
+  el('view-root').addEventListener('submit',e=>{if(e.target.id!=='settings-form')return;e.preventDefault();const s={...state.settings};for(const [field,input] of [['salary','s-salary'],['reserve','s-reserve'],['cushion','s-cushion'],['goal','s-goal'],['installmentCap','s-cap']]){const v=parseAmount(el(input).value);if(!Number.isFinite(v)||v<0||(field==='goal'&&v===0)||(field==='installmentCap'&&v===0)){toast('Confira os valores informados.',true);return}s[field]=v}const due=Number(el('s-due').value);if(due<1||due>28){toast('Escolha um dia de vencimento entre 1 e 28.',true);return}s.dueDay=due;s.cardLabel=el('s-card').value.trim()||'Cartão principal';s.includeExpectedRefunds=el('s-expected').checked;if(!save({...state,settings:s}))return;render();toast('Preferências salvas.')});
+  el('import-file').addEventListener('change',async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    try{
+      if(!/\.json$/i.test(file.name))throw Error('Selecione um arquivo JSON.');
+      if(file.size>4*1024*1024)throw Error('Arquivo muito grande. Limite de 4 MB.');
+      let data;
+      try{data=parseState(await file.text())}
+      catch{throw Error('Formato incompatível. Selecione um backup legado válido.')}
+      if(confirm('A importação irá substituir os dados atuais neste navegador. Continuar?')&&save(data,true)){
+        setView('overview');toast('Backup importado com sucesso.');
+      }
+    }catch(err){toast('Não foi possível importar: '+err.message,true)}
+    finally{e.target.value=''}
+  });
+  window.addEventListener('storage',e=>{
+    if(e.key!==KEY||e.newValue===storedRaw)return;
+    try{
+      if(localStorage.getItem(KEY)!==e.newValue)return;
+      const latest=e.newValue===null?starter():parseState(e.newValue);
+      state=latest;storedRaw=e.newValue;committed=JSON.stringify(latest);
+      unreadableStorage=false;blockedStorage=false;
+      render();toast('Dados atualizados de outra aba.');
+    }catch{
+      toast('Os dados legados de outra aba não podem ser lidos. Recarregue para recuperá-los antes de gravar.',true);
+    }
+  });
+  render();
+  if(unreadableStorage||blockedStorage)toast('Dados legados indisponíveis. Confira o armazenamento ou exporte os dados brutos antes de restaurar.',true);
 })();
 </script>
 </body>
