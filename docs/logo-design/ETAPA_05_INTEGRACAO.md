@@ -25,8 +25,8 @@ A validação de encerramento repetiu os cinco comandos obrigatórios e as regre
 
 ### Cloudflare Pages
 
-O build local executou `npm run build` com Node.js 24.22.1 e gerou `dist/`. As tentativas de consultar `build-info.json` nos aliases previstos da branch nos projetos `finlyr` e `finly-unslop` receberam HTTP 403 do proxy. O GitHub também não retornou registros de deployment para a branch durante a revisão. Permanecem sem confirmação a existência da prévia, seu comando e diretório de build, a versão do Node no serviço, os arquivos publicados, o favicon e o SHA do deploy.
+O build local executou `npm run build` com Node.js 24.22.1 e gerou `dist/`. Após a abertura do PR, a integração do Cloudflare registrou uma publicação bem-sucedida no projeto `finly-lab` e informou o SHA correspondente no PR. O proxy retornou HTTP 403 ao tentar abrir a prévia e consultar `build-info.json`, os favicons e os SVGs publicados. Assim, a associação ao SHA foi observada no GitHub. A verificação direta do conteúdo, do favicon no navegador e da configuração efetiva de build no Cloudflare permanece pendente. [PR e verificações](https://github.com/vinicius-antunes/Finly/pull/5) · [Prévia da branch informada pelo Cloudflare](https://codex-finly-logo-design.finly-lab.pages.dev)
 
 ### Parecer
 
-O conjunto está pronto para revisão por pull request. A publicação no Cloudflare e a busca formal de anterioridade da marca são verificações pendentes. Os resultados da automação do GitHub ficam vinculados ao pull request.
+O conjunto está pronto para revisão por pull request. A inspeção direta da prévia do Cloudflare e a busca formal de anterioridade da marca permanecem pendentes. Os resultados da automação do GitHub ficam vinculados ao pull request.
