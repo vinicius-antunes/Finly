@@ -1,5 +1,10 @@
 # Finly — Controle financeiro pessoal
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-design/kit-final/logotipos/horizontal-white.svg">
+  <img alt="Finly — assinatura Intervalo" src="docs/logo-design/kit-final/logotipos/horizontal-light.svg" width="168">
+</picture>
+
 O Finly contém a aplicação React, as sete fases de **Novo lançamento** e as melhorias do experimento Unslop. A branch `main` é a referência estável; novas mudanças seguem por pull request.
 
 ## Executar a aplicação React
@@ -68,9 +73,15 @@ O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORI
 
 [Fundamentos e migração](docs/new-entry/PHASE_1.md) · [Motor financeiro](docs/new-entry/PHASE_2.md) · [Cartões e recorrências](docs/new-entry/PHASE_3.md) · [Reembolsos e cofrinhos](docs/new-entry/PHASE_4.md) · [Formulário](docs/new-entry/PHASE_5.md) · [Comprovantes e ZIP](docs/new-entry/PHASE_6.md).
 
+## Identidade visual
+
+O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicada ao favicon e à marca da sidebar expandida e do menu móvel. O kit cobre Graphite Green, Escuro Padrão e Claro.
+
+[Manual de identidade](docs/logo-design/kit-final/documentacao/MANUAL.md) · [Instalação da skill](docs/logo-design/ETAPA_01_INSTALACAO.md) · [Conceitos](docs/logo-design/ETAPA_02_CONCEITOS.md) · [Refinamento](docs/logo-design/ETAPA_03_REFINAMENTO_B.md) · [Kit final](docs/logo-design/ETAPA_04_IDENTIDADE_VISUAL.md) · [Integração e validação](docs/logo-design/ETAPA_05_INTEGRACAO.md)
+
 ## Legado e planejamento futuro
 
-`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Documentos antigos descrevem etapas históricas; o estado atual desta branch é o relatório da Fase 7. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.
+`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.
 
 ## Desenvolvimento assistido
 
