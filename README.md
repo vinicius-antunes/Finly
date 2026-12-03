@@ -1,6 +1,6 @@
 # Finly — Controle financeiro pessoal
 
-Esta branch, `codex/finly-unslop-experimento`, contém a aplicação React, a consolidação das sete fases de **Novo lançamento** e o encerramento do experimento Unslop. A integração com `main` ou `Finly-React` e qualquer release pública dependem de autorização.
+O Finly contém a aplicação React, as sete fases de **Novo lançamento** e as melhorias do experimento Unslop. A branch `main` é a referência estável; novas mudanças seguem por pull request.
 
 ## Executar a aplicação React
 
@@ -13,7 +13,7 @@ npm run dev -- --port 5173
 
 Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm run build` e publique `dist/`. Não há backend, login, integração bancária, telemetria ou sincronização automática. Uma instalação nova começa vazia; dados existentes nunca são substituídos durante a inicialização.
 
-## Funcionalidades disponíveis nesta branch
+## Funcionalidades disponíveis
 
 - Visão Geral compacta com projeção, variação efetiva registrada, referências de reserva, cofrinhos, compromissos e gastos por competência.
 - Navegação com sete destinos, Sidebar por hover/fixação/teclado e drawer em dispositivos touch.
@@ -70,7 +70,11 @@ O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORI
 
 ## Legado e planejamento futuro
 
-`index.html` e `public/legacy/` preservam a aplicação HTML de referência v1.1.1. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Documentos antigos descrevem etapas históricas; o estado atual desta branch é o relatório da Fase 7. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.
+`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Documentos antigos descrevem etapas históricas; o estado atual desta branch é o relatório da Fase 7. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.
+
+## Desenvolvimento assistido
+
+As quatro skills do Finly e os agentes de revisão são documentados em [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md). O agente principal é o padrão; delegação é opcional e limitada a uma thread concorrente.
 
 ## Privacidade e licenças
 
