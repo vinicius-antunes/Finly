@@ -79,6 +79,10 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 
 [Manual de identidade](docs/logo-design/kit-final/documentacao/MANUAL.md) · [Instalação da skill](docs/logo-design/ETAPA_01_INSTALACAO.md) · [Conceitos](docs/logo-design/ETAPA_02_CONCEITOS.md) · [Refinamento](docs/logo-design/ETAPA_03_REFINAMENTO_B.md) · [Kit final](docs/logo-design/ETAPA_04_IDENTIDADE_VISUAL.md) · [Integração e validação](docs/logo-design/ETAPA_05_INTEGRACAO.md)
 
+## Finly Evolution
+
+O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md) e a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md).
+
 ## Legado e planejamento futuro
 
 `public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.

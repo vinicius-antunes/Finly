@@ -1,28 +1,12 @@
-import type { State } from "../model.ts";
+import type { State } from "../state-types.ts";
+import type { PendingReceipt, Receipt, Target } from "./types.ts";
+
+export type { PendingReceipt, Receipt, Target } from "./types.ts";
+
 export const FILE_LIMIT = 10 * 1024 * 1024;
 export const TOTAL_LIMIT = 100 * 1024 * 1024;
 export const COUNT_LIMIT = 200;
 export const ZIP_LIMIT = TOTAL_LIMIT + 6 * 1024 * 1024;
-export type Target = {
-  kind:
-    | "legacy"
-    | "operation"
-    | "purchase"
-    | "transfer"
-    | "settlement"
-    | "invoicePayment";
-  id: string;
-};
-export type Receipt = {
-  id: string;
-  target: Target;
-  name: string;
-  mime: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
-  size: number;
-  sha256: string;
-  addedAt?: string;
-};
-export type PendingReceipt = { receipt: Omit<Receipt, "target">; blob: Blob };
 export function allReceipts(s: State): Receipt[] {
   return [
     ...(s.receipts ?? []),
