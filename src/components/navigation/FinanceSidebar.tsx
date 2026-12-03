@@ -57,7 +57,7 @@ export function FinanceSidebar({
               }}
             >
               <span className="brand-copy">
-                <strong>Finly</strong>
+                <span className="finance-brand-mark" aria-hidden="true" />
                 <small>FINANÇAS COM CLAREZA</small>
               </span>
             </SidebarMenuButton>

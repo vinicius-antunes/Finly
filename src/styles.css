@@ -971,7 +971,21 @@ h2{
 [data-slot="sidebar-menu-button"][data-active="true"] { color:var(--sidebar-accent-foreground); background:var(--sidebar-accent); font-weight:650; }
 [data-slot="sidebar-menu-button"] svg { width:19px; height:19px; flex-shrink:0; stroke-width:1.7; }
 .finance-brand { min-height:52px; height:auto; color:var(--foreground); }
-.brand-copy strong { display:block; font-size:25px; letter-spacing:-1px; line-height:1.2; }
+.finance-brand-mark {
+  display: block;
+  width: 136px;
+  height: 36px;
+  background: url("/brand/horizontal-light.svg") center / 100% auto no-repeat;
+}
+html[data-theme="graphite"] .finance-brand-mark { background-image: url("/brand/horizontal-graphite.svg"); }
+html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/horizontal-dark.svg"); }
+@media (forced-colors: active) {
+  html[data-theme] .finance-brand-mark {
+    forced-color-adjust: none;
+    background-color: #fdfdfd;
+    background-image: url("/brand/horizontal-light.svg");
+  }
+}
 .brand-copy small { display:block; font-size:7px; letter-spacing:1px; color:var(--muted-foreground); margin-top:4px; }
 .planning-chevron { margin-left:auto; transition:transform .18s; }
 .planning-chevron.expanded { transform:rotate(180deg); }
