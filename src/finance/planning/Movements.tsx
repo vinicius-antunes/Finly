@@ -80,7 +80,7 @@ export function Movements({
         </label>
         <label>
           Valor do aporte ou retirada
-          <PrivateInput
+          <PrivateInput currency
             name="value"
             inputMode="decimal"
             required

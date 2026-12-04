@@ -72,7 +72,7 @@ import {
 } from "./model";
 import { load, save, download, initialize } from "./storage";
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
-  return privateValue ? <PrivateInput {...props} /> : <input {...props} />;
+  return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
 
 function SuccessToast({

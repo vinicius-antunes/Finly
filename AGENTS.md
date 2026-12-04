@@ -33,3 +33,12 @@ Finly é um aplicativo local-first de controle financeiro pessoal. A aplicação
 - Use a skill pertinente: finly-financial-invariants (cálculos), finly-safe-migration (dados), finly-browser-qa (interface), finly-public-release (entrega); preserve Unslop para refinamento visual quando solicitado.
 - Antes de PR, valide a infraestrutura com `python3 tests/check_agent_setup.py` e revise o diff por dados privados. Não force modelos ou permissões.
 - Consulte [fluxo de agentes](docs/AGENT_WORKFLOW.md). Diferencie configuração estática de execução efetiva no Codex.
+
+## Diretriz permanente — Unslop
+
+- Preserve o layout e a identidade visual existentes do Finly.
+- Priorize melhorias funcionais e de lógica, reutilizando componentes e estilos existentes.
+- Antes de finalizar cada implementação, revise os componentes afetados seguindo as orientações do Unslop. Confira tipografia, espaçamentos, alinhamentos, acessibilidade, consistência e UX Microcopy.
+- Corrija somente inconsistências relacionadas ao escopo implementado. Não use o Unslop para redesenhar interfaces aprovadas.
+- Em alterações exclusivamente lógicas, faça uma revisão visual proporcional ao escopo.
+- Mantenha os testes técnicos e financeiros além da revisão visual.

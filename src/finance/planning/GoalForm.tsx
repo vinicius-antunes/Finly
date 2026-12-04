@@ -81,7 +81,7 @@ export function GoalForm({
       </label>
       <label>
         Preço estimado
-        <PrivateInput
+        <PrivateInput currency
           name="target"
           inputMode="decimal"
           required
@@ -90,7 +90,7 @@ export function GoalForm({
       </label>
       <label>
         Contribuição mensal
-        <PrivateInput
+        <PrivateInput currency
           name="monthly"
           inputMode="decimal"
           defaultValue={(goal?.monthly ?? 0) / 100}
@@ -100,7 +100,7 @@ export function GoalForm({
         <>
           <label>
             Valor inicial
-            <PrivateInput name="initial" inputMode="decimal" defaultValue="0" />
+            <PrivateInput currency name="initial" inputMode="decimal" defaultValue="0" />
           </label>
           <label>
             <input name="separated" type="checkbox" />O dinheiro inicial já foi

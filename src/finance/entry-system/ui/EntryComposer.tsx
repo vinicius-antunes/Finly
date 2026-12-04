@@ -435,9 +435,13 @@ export function EntryComposer({
       description={
         isEdit
           ? "Revise o impacto antes de confirmar. O histórico será preservado."
-          : compactLayout
-            ? "Preencha os dados do lançamento."
-            : "Uma movimentação de cada vez, sem perder os detalhes."
+          : {
+              expense: "Registre gastos e pagamentos realizados ou previstos.",
+              income: "Registre salários, recebimentos e outras entradas de dinheiro.",
+              card: "Registre compras à vista, parceladas ou recorrentes no cartão de crédito.",
+              reimbursement: "Registre valores que você tem a receber de terceiros.",
+              transfer: "Movimente dinheiro entre suas contas sem alterar suas receitas e despesas.",
+            }[d.type]
       }
       dirty={dirty}
       onClose={() => {

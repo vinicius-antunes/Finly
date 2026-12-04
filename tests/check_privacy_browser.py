@@ -50,13 +50,23 @@ def main():
             go(page, "lancamentos")
             page.get_by_role("button", name="Novo lançamento", exact=True).click()
             dialog = page.get_by_role("dialog")
+            for tab, description in [
+                ("Despesa", "Registre gastos e pagamentos realizados ou previstos."),
+                ("Receita", "Registre salários, recebimentos e outras entradas de dinheiro."),
+                ("Cartão", "Registre compras à vista, parceladas ou recorrentes no cartão de crédito."),
+                ("Reembolso", "Registre valores que você tem a receber de terceiros."),
+                ("Transferência", "Movimente dinheiro entre suas contas sem alterar suas receitas e despesas."),
+            ]:
+                dialog.get_by_role("tab", name=tab, exact=True).click()
+                expect(dialog.get_by_text(description, exact=True)).to_be_visible()
+            dialog.get_by_role("tab", name="Despesa", exact=True).click()
             currency_field = dialog.get_by_label("Valor (R$)", exact=True)
             expect(currency_field).to_have_count(0)
             dialog.get_by_role("button", name="Revelar valor", exact=True).first.press("Enter")
             expect(currency_field).to_be_focused()
             currency_field.press_sequentially("1200")
             currency_field.press("Tab")
-            expect(currency_field).to_have_value("1.200,00")
+            expect(currency_field).to_have_value("R$ 12,00")
             dialog.get_by_role("button", name="Ocultar valor", exact=True).click()
             expect(currency_field).to_have_count(0)
             page.reload()
