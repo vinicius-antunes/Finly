@@ -40,3 +40,56 @@ assert.equal(cardEvents[0].date,"2028-02-29");
 assert.equal(cardEvents[0].details[0].amountCents,1234);
 assert.equal(filterEvents(cardEvents,"2028-02-01","2028-02-29","installment","all").length,1);
 assert.equal(new Set(cardEvents.map(e=>e.id)).size,cardEvents.length);
+
+const february = { start: "2028-02-01", end: "2028-03-03" };
+const archived = { ...c.cards[0], id: "archived", archived: true, closingDay: 8, onClosingDay: "next" };
+c.cards.push(
+  archived,
+  { ...c.cards[0], id: "next", name: "Cartão próxima", closingDay: 31, dueDay: 10, onClosingDay: "next" },
+  { ...c.cards[0], id: "current", name: "Cartão atual", closingDay: 31, dueDay: 10, onClosingDay: "current" },
+  { ...c.cards[0], id: "undecided", name: "Sem regra", closingDay: 31 },
+  { id: "closing-only", accountId: "card-account", name: "Só fechamento", closingDay: 30 },
+  { id: "no-dates", accountId: "card-account", name: "Sem datas" },
+  { ...c.cards[0], id: "clamped", name: "Dia ajustado", closingDay: 30, onClosingDay: "current" },
+);
+validate(cardState);
+const beforeCalendar = JSON.stringify(cardState);
+const schedule = financialEvents(cardState, "2028-02-01", february);
+const info = schedule.filter(e => e.status === "informational");
+const cardDates = (rows, id, label) => rows.filter(e => e.source.id === id && e.dateKind.startsWith(label)).map(e => e.date);
+assert.deepEqual(cardDates(info, "next", "Melhor"), ["2028-02-29"]);
+assert.deepEqual(cardDates(info, "current", "Melhor"), ["2028-02-01", "2028-03-01"]);
+assert.deepEqual(cardDates(info, "next", "Vencimento"), ["2028-02-10"]);
+assert.deepEqual(cardDates(info, "next", "Fechamento"), ["2028-02-29"]);
+assert.deepEqual(cardDates(info, "undecided", "Melhor"), []);
+assert.deepEqual(cardDates(info, "closing-only", "Fechamento"), ["2028-02-29"]);
+assert.deepEqual(cardDates(info, "closing-only", "Vencimento"), []);
+assert.deepEqual(cardDates(info, "clamped", "Melhor"), []);
+assert.ok(info.every(e => !["archived", "no-dates"].includes(e.source.id) && !Object.hasOwn(e, "amountCents")));
+assert.ok(info.some(e => e.source.id === "next" && e.title === "Cartão próxima"));
+assert.equal(schedule.filter(e => e.date === "2028-02-29" && (e.source.id === "invoice" || e.source.id === "card")).length, 1);
+assert.deepEqual(filterEvents(schedule, february.start, february.end, "card", "informational"), info);
+assert.equal(filterEvents(schedule, february.start, february.end, "card", "overdue").length, 0);
+assert.equal(filterEvents(schedule, february.start, february.end, "invoice", "expected").length, 1);
+assert.equal(new Set(schedule.map(e => e.id)).size, schedule.length);
+assert.equal(JSON.stringify(cardState), beforeCalendar);
+
+const yearEnd = { start: "2028-12-31", end: "2029-01-02" };
+const newYear = financialEvents(cardState, "2028-12-31", yearEnd);
+assert.deepEqual(cardDates(newYear, "next", "Melhor"), ["2028-12-31"]);
+assert.deepEqual(cardDates(newYear, "current", "Melhor"), ["2029-01-01"]);
+const ordinary = financialEvents(cardState, "2029-02-01", { start: "2029-02-01", end: "2029-03-01" });
+assert.deepEqual(cardDates(ordinary, "next", "Fechamento"), ["2029-02-28"]);
+assert.deepEqual(cardDates(ordinary, "next", "Melhor"), ["2029-02-28"]);
+assert.ok(financialEvents(cardState, "2028-03-01", february)
+  .every(e => e.status !== "informational" || e.date >= "2028-03-01"));
+
+c.accounts.push({ id: "cash", name: "Conta sintética", type: "cash", archived: false });
+c.invoicePayments.push({ id: "settled", invoiceId: "invoice", accountId: "cash",
+  date: "2028-02-20", amountCents: 1234, method: "Pix", note: "" });
+validate(cardState);
+const noBalance = financialEvents(cardState, "2028-02-01", february);
+assert.deepEqual(cardDates(noBalance, "card", "Vencimento"), ["2028-02-29"]);
+assert.equal(noBalance.filter(e => e.source.id === "invoice" && e.dateKind === "Vencimento").length, 0);
+assert.equal(noBalance.filter(e => e.source.id === "invoice" && e.dateKind === "Pagamento").length, 1);
+console.log("PASS: múltiplos cartões, fechamento, estimativa, ano bissexto, viradas, faturas, arquivados e configuração incompleta");

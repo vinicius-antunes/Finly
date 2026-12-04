@@ -1,23 +1,88 @@
 import type { State } from "../model.ts";
 import { invoiceBalance, settlementTotals } from "../entry-system/finance.ts";
-import { dateInMonth } from "../entry-system/credit/dates.ts";
+import type { Card } from "../entry-system/contracts.ts";
+import { dateInMonth, firstInvoice, monthOffset } from "../entry-system/credit/dates.ts";
 import { dateOK } from "../entry-system/schema.ts";
 export const eventTypes = {
   income: "Receita", expense: "Despesa", invoice: "Fatura",
   installment: "Parcela", subscription: "Assinatura", reimbursement: "Reembolso",
-  planning: "Planejamento",
+  planning: "Planejamento", card: "Cartão",
 } as const;
 export type EventType = keyof typeof eventTypes;
-export type FinancialEvent = {
+type EventInfo = { id: string; date: string; title: string; period?: string };
+const cardDates = {
+  due: "Vencimento sem saldo pendente",
+  closing: "Fechamento da fatura",
+  bestPurchase: "Melhor dia estimado de compra",
+} as const;
+type CardDate = keyof typeof cardDates;
+type CardEvent = EventInfo & {
+  type: "card";
+  status: "informational";
+  cardDate: CardDate;
+  dateKind: (typeof cardDates)[CardDate];
+  source: { kind: "card"; id: string };
+};
+export type FinancialEvent = CardEvent | (EventInfo & {
   details?: { title: string; amountCents: number; type: EventType }[];
-  id: string; date: string; title: string; type: EventType;
+  type: Exclude<EventType, "card">;
   status: "expected" | "paid" | "received" | "overdue";
-  amountCents: number; period?: string;
+  amountCents: number;
   dateKind: "Vencimento" | "Data prevista" | "Pagamento" | "Recebimento" | "Data da operação" | "Prazo";
   source: { kind: "operation" | "invoice" | "planning"; id: string };
-};
+});
+type DateRange = { start: string; end: string };
+
+/** A purchase estimate is useful only if the configuration moves its due date later. */
+function bestPurchaseDay(card: Card, closing: string) {
+  if (!card.dueDay || !card.onClosingDay) return;
+  const candidate = card.onClosingDay === "next" ? closing : shiftDate(closing, 1);
+  const previous = shiftDate(candidate, -1);
+  if (!dateOK(candidate) || !dateOK(previous)) return;
+  try {
+    const nextDue = firstInvoice(card, candidate).dueDate!;
+    const priorDue = firstInvoice(card, previous).dueDate!;
+    return nextDue > priorDue ? candidate : undefined;
+  } catch {
+    // At the end of the supported calendar the next invoice may fall outside it.
+    return undefined;
+  }
+}
+
+function cardEvents(cards: Card[], balances: Set<string>, today: string, range: DateRange): CardEvent[] {
+  const start = range.start > today ? range.start : today;
+  const end = range.end > "2099-12-31" ? "2099-12-31" : range.end;
+  if (!dateOK(start) || !dateOK(end) || start > end) return [];
+  const lastMonth = end.slice(0, 7);
+  const previous = shiftDate(start, -1);
+  let period = (dateOK(previous) ? previous : start).slice(0, 7);
+  const activeCards = cards.filter(card => !card.archived);
+  const events: CardEvent[] = [];
+  for (;;) {
+    for (const card of activeCards) {
+      const add = (cardDate: CardDate, date?: string) => {
+        if (date && date >= start && date <= end) events.push({
+          id: JSON.stringify(["card", card.id, cardDate, date]), date, cardDate, dateKind: cardDates[cardDate],
+          title: card.name, type: "card", status: "informational", source: { kind: "card", id: card.id },
+        });
+      };
+      if (card.dueDay && !balances.has(JSON.stringify([card.id, period]))) {
+        add("due", dateInMonth(period, card.dueDay));
+      }
+      if (card.closingDay) {
+        const closing = dateInMonth(period, card.closingDay);
+        add("closing", closing);
+        add("bestPurchase", bestPurchaseDay(card, closing));
+      }
+    }
+    if (period === lastMonth) break;
+    period = monthOffset(period, 1);
+  }
+  return events;
+}
+
 /** Read-only agenda. Events describe obligations or settlement history, never totals to sum. */
-export function financialEvents(state: State, today: string): FinancialEvent[] {
+export function financialEvents(state: State, today: string, cardRange?: DateRange): FinancialEvent[] {
   const events: FinancialEvent[] = [];
   const add = (event: FinancialEvent) => { if (dateOK(event.date)) events.push(event); };
   const ledger = state.entryLedger;
@@ -58,6 +123,7 @@ export function financialEvents(state: State, today: string): FinancialEvent[] {
       }
     }
     const operations = new Map(ledger.operations.map(o => [o.id,o]));
+    const openInvoices = new Set<string>();
     for (const invoice of ledger.invoices) {
       const details = invoice.installmentIds.flatMap(id => {
         const operation = operations.get(id);
@@ -70,11 +136,14 @@ export function financialEvents(state: State, today: string): FinancialEvent[] {
       const balance = invoiceBalance(ledger, invoice.id);
       const date = card?.dueDay ? dateInMonth(invoice.period, card.dueDay) : undefined;
       const source = { kind: "invoice" as const, id: invoice.id };
-      if (date && balance.remaining > 0) add({
-        id: "invoice:" + invoice.id, date, title: "Fatura · " + card!.name,
-        type: "invoice", details, source, status: date < today ? "overdue" : "expected",
-        amountCents: balance.remaining, period: invoice.period, dateKind: "Vencimento",
-      });
+      if (date && balance.remaining > 0) {
+        openInvoices.add(JSON.stringify([invoice.cardId, invoice.period]));
+        add({
+          id: "invoice:" + invoice.id, date, title: "Fatura · " + card!.name,
+          type: "invoice", details, source, status: date < today ? "overdue" : "expected",
+          amountCents: balance.remaining, period: invoice.period, dateKind: "Vencimento",
+        });
+      }
       for (const payment of ledger.invoicePayments.filter(p => p.invoiceId === invoice.id)) {
         if (payment.reversesId || ledger.invoicePayments.some(p => p.reversesId === payment.id)) continue;
         const paymentDetails = payment.allocations?.map(({ operationId, amountCents }) => ({
@@ -89,6 +158,9 @@ export function financialEvents(state: State, today: string): FinancialEvent[] {
       }
       // Keep installment/subscription identity available on the source invoice.
     }
+    if (cardRange) {
+      for (const event of cardEvents(ledger.cards, openInvoices, today, cardRange)) add(event);
+    }
   }
   for (const goal of state.planning?.goals ?? []) {
     if (goal.status !== "active" || !goal.deadline) continue;
@@ -100,7 +172,7 @@ export function financialEvents(state: State, today: string): FinancialEvent[] {
 }
 export function filterEvents(events: FinancialEvent[], start: string, end: string, type: string, status: string) {
   return events.filter(e => e.date >= start && e.date <= end &&
-    (type === "all" || e.type === type || e.details?.some(d => d.type === type)) && (status === "all" || e.status === status));
+    (type === "all" || e.type === type || (e.status !== "informational" && e.details?.some(d => d.type === type))) && (status === "all" || e.status === status));
 }
 export function shiftDate(date: string, days: number) {
   const value = new Date(date + "T12:00:00Z");

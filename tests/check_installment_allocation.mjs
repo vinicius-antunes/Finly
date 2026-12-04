@@ -52,7 +52,8 @@ const paid=recordInvoicePayment(ledger,{id:"remaining",invoiceId:decInvoice.id,a
 assert.equal(installmentPayment({...s,entryLedger:paid},december).remaining,0);
 const cash=overviewDetails(s,"2026-11").recordedCash;
 assert.equal(overviewDetails(updated,"2026-11").recordedCash,cash-1000-january.amountCents);
-const calendar=financialEvents(updated,batch.today);
+const calendar=financialEvents(updated,batch.today,{start:batch.date,end:"2027-01-31"});
+assert.ok(calendar.some(e=>e.status==="informational" && e.cardDate==="closing"));
 const actual=filterEvents(calendar,batch.date,batch.date,"installment","paid");
 assert.equal(actual.length,2);
 assert.equal(actual.reduce((sum,e)=>sum+e.amountCents,0),1000+january.amountCents);

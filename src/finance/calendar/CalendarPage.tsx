@@ -6,7 +6,7 @@ import { useDisplayMoney } from "../privacy";
 import { dateInMonth, monthOffset } from "../entry-system/credit/dates";
 import { financialEvents, filterEvents, shiftDate, eventTypes, type FinancialEvent } from "./events";
 import "./calendar.css";
-const statuses = { expected: "Previsto", paid: "Pago", received: "Recebido", overdue: "Atrasado" };
+const statuses = { expected: "Previsto", paid: "Pago", received: "Recebido", overdue: "Atrasado", informational: "Informativo" };
 const labelDate = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("pt-BR", { timeZone: "UTC" });
 export function CalendarPage({ state, period, onPeriod, onSource }: {
   state: State; period: string; onPeriod: (month: string) => void; onSource: (event: FinancialEvent) => void;
@@ -16,12 +16,12 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
   const [view, setView] = useState("month");
   const [day, setDay] = useState(period === now.slice(0,7) ? now : period + "-01");
   const [type, setType] = useState("all"), [status, setStatus] = useState("all");
-  const events = useMemo(() => financialEvents(state, now), [state, now]);
   const selected = day.startsWith(period) ? day : period + "-01";
   const weekStart = shiftDate(selected, -(new Date(selected + "T12:00:00Z").getUTCDay() + 6) % 7);
   const start = view === "week" ? weekStart : period + "-01";
   const offset = (new Date(start + "T12:00:00Z").getUTCDay() + 6) % 7;
   const end = view === "week" ? shiftDate(start,6) : dateInMonth(period,31);
+  const events = useMemo(() => financialEvents(state, now, { start, end }), [state, now, start, end]);
   const visible = filterEvents(events,start,end,type,status);
   const dates: string[] = [];
   for (let date=start;date<=end;date=shiftDate(date,1)) dates.push(date);
@@ -32,14 +32,18 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
     } catch { /* supported years are bounded by the existing month selector */ }
   }
   function renderEvent(event: FinancialEvent) {
+    const informational = event.status === "informational";
     return <li key={event.id} className={"calendar-event calendar-" + event.status}>
-      <div><strong>{event.title}</strong><p>{eventTypes[event.type]} · {statuses[event.status]}</p>
-      <small>{event.dateKind} em {labelDate(event.date)}{event.period ? " · Mês de referência " + event.period : ""}</small></div>
-      <strong>{money(event.amountCents)}</strong>
-      {event.details?.length ? <details><summary>Parcelas e assinaturas da fatura</summary><ul>
+      <div>
+        <strong>{informational ? event.dateKind : event.title}</strong>
+        <p>{informational ? event.title : eventTypes[event.type]} · {statuses[event.status]}</p>
+        <small>{!informational && event.dateKind + " em "}{labelDate(event.date)}{event.period ? " · Mês de referência " + event.period : ""}</small>
+      </div>
+      {!informational && <strong>{money(event.amountCents)}</strong>}
+      {!informational && event.details?.length ? <details><summary>Parcelas e assinaturas da fatura</summary><ul>
         {event.details.map((detail,i) => <li key={i}>{eventTypes[detail.type]} · {detail.title} · {money(detail.amountCents)}</li>)}
       </ul></details> : null}
-      <Button variant="outline" onClick={() => onSource(event)}>Abrir origem</Button>
+      <Button variant="outline" onClick={() => onSource(event)}>{event.source.kind === "card" ? "Ver cartão" : "Abrir origem"}</Button>
     </li>;
   }
   return <section className="calendar-page" aria-label="Calendário financeiro">
@@ -55,7 +59,7 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
       <label>Situação<select aria-label="Situação" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">Todas</option>
         {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </div>
-    <p className="muted">Somente datas definidas. Registros com apenas mês de referência não aparecem. Parcelas e assinaturas no cartão são reunidas na fatura. Pagamentos aparecem na data efetiva.</p>
+    <p className="muted">Parcelas e assinaturas aparecem na fatura. Pagamentos usam a data efetiva. Datas dos cartões seguem a configuração atual. Registros sem dia definido ficam fora da agenda.</p>
     {view !== "list" && <div className="calendar-days" aria-label="Selecionar dia">
       {view === "month" && Array.from({length:offset},(_,i)=><span key={"blank"+i} className="calendar-spacer" aria-hidden="true" />)}
       {dates.map(date => <button key={date} type="button" aria-pressed={date===selected} onClick={()=>setDay(date)}
@@ -67,6 +71,6 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
     </div>}
     <h2>{view==="list" ? "Eventos do período" : "Eventos de " + labelDate(selected)}</h2>
     <ul className="calendar-events">{visible.filter(e=>view==="list" || e.date===selected).map(renderEvent)}</ul>
-    {!visible.some(e=>view==="list" || e.date===selected) && <p>Nenhum compromisso com estes filtros.</p>}
+    {!visible.some(e=>view==="list" || e.date===selected) && <p>Nenhum evento com estes filtros.</p>}
   </section>;
 }

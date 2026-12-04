@@ -1,4 +1,4 @@
-import { useEffect, useState, useId } from "react";
+import { useEffect, useState, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
 import {
@@ -14,12 +14,26 @@ export function CatalogSettings({
   state,
   onCommit,
   onDirtyChange,
+  focusCardId,
 }: {
   state: State;
   onCommit: (s: State) => boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  focusCardId?: string;
 }) {
   const l = state.entryLedger;
+  const cardsSection = useRef<HTMLDetailsElement>(null);
+  const targetCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusCardId || !cardsSection.current || !targetCard.current) return;
+    cardsSection.current.open = true;
+    const row = targetCard.current;
+    const frame = requestAnimationFrame(() => {
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusCardId]);
   const [name, setName] = useState(""),
     [type, setType] = useState<"bank" | "cash" | "savings" | "credit_card">(
       "bank",
@@ -154,7 +168,7 @@ export function CatalogSettings({
           </div>
         ))}
       </details>
-      <details>
+      <details ref={cardsSection}>
         <summary>Gerenciar cartões</summary>
         <div className="entry-grid">
           {field("Nome do cartão", cardName, setCardName)}
@@ -212,7 +226,10 @@ export function CatalogSettings({
           Adicionar cartão
         </Button>
         {l.cards.map((c) => (
-          <div className="catalog-row" key={c.id}>
+          <div className="catalog-row" key={c.id}
+            ref={c.id === focusCardId ? targetCard : undefined}
+            tabIndex={c.id === focusCardId ? -1 : undefined}
+            role="group" aria-label={c.name}>
             <strong>
               {c.name} · fechamento {c.closingDay ?? "?"} · vencimento{" "}
               {c.dueDay ?? "?"}

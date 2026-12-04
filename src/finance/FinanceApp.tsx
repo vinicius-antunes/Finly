@@ -602,6 +602,7 @@ function FinanceWorkspace({
     screen,
     period,
     tab: settingsTab,
+    cardId: settingsCardId,
     setScreen,
     setPeriod,
     setTab,
@@ -995,6 +996,8 @@ function FinanceWorkspace({
           )}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={(event) => {
             if (event.source.kind === "operation") { editOperation(event.source.id); }
+            else if (event.source.kind === "card")
+              window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
             else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0,7));
           }} />}
           {screen === "overview" && (
@@ -1246,7 +1249,7 @@ function FinanceWorkspace({
                 )}
                 {settingsTab === "financeiro" && s.entryLedger && (
                   <section className="category-panel">
-                    <CatalogSettings state={s} onCommit={commit} />
+                    <CatalogSettings state={s} onCommit={commit} focusCardId={settingsCardId} />
                   </section>
                 )}
                 {settingsTab === "financeiro" && (

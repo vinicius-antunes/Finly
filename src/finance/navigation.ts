@@ -14,15 +14,18 @@ export const destinations = [
 export type Screen = (typeof destinations)[number]["id"];
 export const tabs = ["financeiro", "aparencia", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
-type Location = { screen: Screen; period: string; tab: SettingsTab };
+type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string };
 export function parseLocation(hash: string): Location {
   const base = "https://finly.local";
   // Treat the fragment as a local route even when it contains a malformed host.
   const path = hash.replace(/^#/, "").replace(/^[/\\]+/, "");
   const u = new URL(base + "/" + path);
   const segments = u.pathname.split("/").filter(Boolean);
+  const screen = destinations.find((d) => d.path === segments[0])?.id ?? "overview";
+  const cardId = screen === "settings" && segments[1] === "financeiro" ? u.searchParams.get("cartao") : null;
   return {
-    screen: destinations.find((d) => d.path === segments[0])?.id ?? "overview",
+    screen,
+    ...(cardId ? { cardId } : {}),
     period: monthOK(u.searchParams.get("competencia"))
       ? u.searchParams.get("competencia")!
       : monthNow(),
@@ -35,13 +38,15 @@ export function routeHref(
   screen: Screen,
   period: string,
   tab: SettingsTab = "financeiro",
+  cardId?: string,
 ) {
   return (
     "#/" +
     destinations.find((d) => d.id === screen)!.path +
     (screen === "settings" ? "/" + tab : "") +
     "?competencia=" +
-    encodeURIComponent(period)
+    encodeURIComponent(period) +
+    (screen === "settings" && tab === "financeiro" && cardId ? "&cartao=" + encodeURIComponent(cardId) : "")
   );
 }
 export function useNavigation() {
@@ -66,7 +71,7 @@ export function useNavigation() {
     };
   }, []);
   function navigate(next: Location) {
-    const href = routeHref(next.screen, next.period, next.tab);
+    const href = routeHref(next.screen, next.period, next.tab, next.cardId);
     if (window.location.hash !== href) history.pushState(null, "", href);
     setRoute(next);
   }
@@ -76,13 +81,14 @@ export function useNavigation() {
       navigate({
         ...route,
         screen,
+        cardId: undefined,
         tab: screen === "settings" ? "financeiro" : route.tab,
       }),
     setPeriod: (period: string) => {
       if (monthOK(period)) navigate({ ...route, period });
     },
     setTab: (tab: SettingsTab) =>
-      navigate({ ...route, screen: "settings", tab }),
+      navigate({ ...route, screen: "settings", tab, cardId: undefined }),
     href: (screen: Screen) => routeHref(screen, route.period),
   };
 }
