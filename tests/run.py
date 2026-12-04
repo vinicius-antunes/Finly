@@ -1,5 +1,7 @@
 """Run Finly's standalone suites and keep browser artifacts outside the checkout."""
 import argparse
+import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
@@ -23,6 +25,11 @@ def run(name, command, cwd=ROOT):
     print(f'{"PASS" if result.returncode == 0 else "FAIL"} {name} ({monotonic() - start:.1f}s)', flush=True)
     if result.returncode:
         print(result.stdout, flush=True)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # Keep CI annotations useful even when the external log store is unavailable.
+            frames = re.findall(r'File "[^"]*/(check_[a-z_]+\.py)", line (\d+)', result.stdout)
+            where = f" ({frames[-1][0]}:{frames[-1][1]})" if frames else ""
+            print(f"::error::Falha em {name}{where}. Consulte a saída da suíte.", flush=True)
     return result.returncode == 0
 
 
