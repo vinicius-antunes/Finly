@@ -1,0 +1,35 @@
+.diagnostics {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diagnostics summary {
+  cursor: pointer;
+  padding-block: 10px;
+}
+.diagnostics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 1px;
+  margin-block: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--border);
+}
+.diagnostics-grid > div {
+  background: var(--card);
+  padding: 12px;
+  min-width: 0;
+}
+.diagnostics-grid dt,
+.diagnostics-grid small {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.diagnostics-grid dd {
+  margin: 4px 0 0;
+}
+.diagnostics-grid small {
+  display: block;
+  margin-top: 4px;
+}

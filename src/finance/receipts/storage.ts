@@ -14,16 +14,28 @@ type Journal = {
   status: "prepared";
 };
 export type StoredBlob = { hash: string; blob: Blob };
-function database(): Promise<IDBDatabase> {
+export class ReceiptDatabaseAbsent extends Error {}
+
+function database(existingOnly = false): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    let absent = false;
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => {
+      if (existingOnly) {
+        absent = true;
+        r.transaction?.abort();
+        return;
+      }
       r.result.createObjectStore("files", { keyPath: "hash" });
       r.result.createObjectStore("journal", { keyPath: "id" });
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () =>
-      reject(Error("IndexedDB indisponível. Permita armazenamento local."));
+      reject(
+        absent
+          ? new ReceiptDatabaseAbsent()
+          : Error("IndexedDB indisponível. Permita armazenamento local."),
+      );
     r.onblocked = () =>
       reject(Error("Feche outras abas do Finly e tente novamente."));
   });
@@ -32,8 +44,9 @@ async function transaction<T>(
   stores: string[],
   mode: IDBTransactionMode,
   action: (tx: IDBTransaction, result: (v: T) => void) => void,
+  existingOnly = false,
 ): Promise<T> {
-  const db = await database();
+  const db = await database(existingOnly);
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(stores, mode);
@@ -72,16 +85,26 @@ export const getBlob = (hash: string) =>
     const r = tx.objectStore("files").get(hash);
     r.onsuccess = () => done(r.result?.blob);
   });
-export const listBlobs = () =>
-  transaction<StoredBlob[]>(["files"], "readonly", (tx, done) => {
-    const r = tx.objectStore("files").getAll();
-    r.onsuccess = () => done(r.result);
-  });
-const journalRows = () =>
-  transaction<Journal[]>(["journal"], "readonly", (tx, done) => {
-    const r = tx.objectStore("journal").getAll();
-    r.onsuccess = () => done(r.result);
-  });
+export const listBlobs = (existingOnly = false) =>
+  transaction<StoredBlob[]>(
+    ["files"],
+    "readonly",
+    (tx, done) => {
+      const r = tx.objectStore("files").getAll();
+      r.onsuccess = () => done(r.result);
+    },
+    existingOnly,
+  );
+const journalRows = (existingOnly = false) =>
+  transaction<Journal[]>(
+    ["journal"],
+    "readonly",
+    (tx, done) => {
+      const r = tx.objectStore("journal").getAll();
+      r.onsuccess = () => done(r.result);
+    },
+    existingOnly,
+  );
 /** Preserve the actual raw CAS token, including whitespace/property order in older stored JSON. */
 export function currentSnapshot(s: State): string {
   const raw = localStorage.getItem(V2_KEY);
@@ -105,15 +128,19 @@ export async function receiptLock<T>(fn: () => Promise<T>): Promise<T> {
     );
   return await navigator.locks.request("finly-receipts-write", fn);
 }
-export async function storageHealth(s: State) {
+export async function storageHealth(s: State, existingOnly = false) {
   const rows = allReceipts(s),
-    blobs = await listBlobs(),
+    blobs = await listBlobs(existingOnly),
     referenced = new Set(rows.map((r) => r.sha256));
   const problems: string[] = [];
+  let missing = 0;
   for (const r of rows) {
     const b = blobs.find((b) => b.hash === r.sha256);
     try {
-      if (!b) throw Error("Arquivo ausente");
+      if (!b) {
+        missing++;
+        throw Error("Arquivo ausente");
+      }
       await verifyBlob(r, b.blob);
     } catch (e) {
       problems.push(
@@ -121,13 +148,14 @@ export async function storageHealth(s: State) {
       );
     }
   }
-  const journals = await journalRows();
+  const journals = await journalRows(existingOnly);
   return {
     count: rows.length,
     physicalCount: blobs.length,
     bytes: blobs.reduce((n, b) => n + b.blob.size, 0),
     orphans: blobs.filter((b) => !referenced.has(b.hash)),
     problems,
+    missing,
     recovered: journals
       .filter((j) => j.status === "prepared")
       .map((j) => ({

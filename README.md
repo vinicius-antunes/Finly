@@ -79,6 +79,8 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 
 O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
 
+Em **Configurações → Diagnóstico**, execute verificações somente de leitura e copie ou exporte um relatório técnico sanitizado. [Diagnóstico](docs/evolution/FASE_01_ETAPA_04_DIAGNOSTICO.md) · [Validação final da Fase 1](docs/evolution/FASE_01_VALIDACAO_FINAL.md)
+
 ## Legado e planejamento futuro
 
 `public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.

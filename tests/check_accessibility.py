@@ -20,7 +20,7 @@ try:
     result=pg.evaluate("async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {passes:r.passes.length,incomplete:r.incomplete.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))}}")
     results.append({'theme':theme,'screen':label,**result});Path('/tmp/finly-phase7-axe-partial.json').write_text(json.dumps(results))
     issues.extend({'theme':theme,'screen':label,**v} for v in result['violations'])
-   for route in ['visao-geral','lancamentos','fatura','reembolsos','parcelas','planejamentos','configuracoes/financeiro','configuracoes/backup']:
+   for route in ['visao-geral','lancamentos','fatura','reembolsos','parcelas','planejamentos','configuracoes/financeiro','configuracoes/backup','configuracoes/diagnostico']:
     pg.goto(url+'/#/'+route+'?competencia=2026-11');pg.locator('main h1').wait_for();pg.evaluate('document.fonts.ready');axe(route)
     if route in ['visao-geral','lancamentos','planejamentos']:
      pg.screenshot(path=str(ART/f'{theme}-{route}-desktop.png'))

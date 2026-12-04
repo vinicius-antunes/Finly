@@ -11,7 +11,7 @@ export const destinations = [
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "aparencia", "backup", "sobre"] as const;
+export const tabs = ["financeiro", "aparencia", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
 type Location = { screen: Screen; period: string; tab: SettingsTab };
 export function parseLocation(hash: string): Location {

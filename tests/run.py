@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = {"check_agent_setup.py", "check_public_release.py"}
 CRITICAL = {
     "check_accessibility.py", "check_backup_browser.py", "check_integration_browser.py",
-    "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
+    "check_diagnostics_browser.py", "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
     "check_startup.py",
 }
 

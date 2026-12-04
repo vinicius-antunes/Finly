@@ -1,3 +1,4 @@
+import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -261,6 +262,7 @@ export function FinanceRoot() {
       <Button onClick={() => setRecovering(true)}>
         Importar backup JSON ou ZIP
       </Button>
+      <details><summary>Diagnóstico técnico</summary><Diagnostics /></details>
       {recovering && (
         <BackupImport
           onClose={() => setRecovering(false)}
@@ -1157,14 +1159,14 @@ export function FinanceApp({
                           e.key === "Home"
                             ? 0
                             : e.key === "End"
-                              ? 3
-                              : (i + (e.key === "ArrowRight" ? 1 : 3)) % 4;
+                              ? tabs.length - 1
+                              : (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
                         setTab(tabs[index]);
                         document.getElementById("tab-" + tabs[index])?.focus();
                       }
                     }}
                   >
-                    {["Financeiro", "Aparência", "Backup", "Sobre"][i]}
+                    {["Financeiro", "Aparência", "Backup", "Diagnóstico", "Sobre"][i]}
                   </Button>
                 ))}
               </div>
@@ -1374,6 +1376,7 @@ export function FinanceApp({
                     </section>
                   </>
                 )}
+                {settingsTab === "diagnostico" && <Diagnostics />}
                 {settingsTab === "sobre" && (
                   <section className="category-panel">
                     <h2>Sobre o Finly</h2>
