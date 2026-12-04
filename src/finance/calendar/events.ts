@@ -77,8 +77,15 @@ export function financialEvents(state: State, today: string): FinancialEvent[] {
       });
       for (const payment of ledger.invoicePayments.filter(p => p.invoiceId === invoice.id)) {
         if (payment.reversesId || ledger.invoicePayments.some(p => p.reversesId === payment.id)) continue;
-        add({ id: "invoice-payment:" + payment.id, date: payment.date, title: "Fatura · " + card?.name,
-          type: "invoice", source, status: "paid", amountCents: payment.amountCents, period: invoice.period, dateKind: "Pagamento" });
+        const paymentDetails = payment.allocations?.map(({ operationId, amountCents }) => ({
+          title: operations.get(operationId)!.description,
+          amountCents,
+          type: operations.get(operationId)!.recurrenceId ? "subscription" as const : "installment" as const,
+        }));
+        const label = payment.advance ? "Antecipação" : paymentDetails ? "Pagamento de parcelas" : "Fatura";
+        add({ id: "invoice-payment:" + payment.id, date: payment.date, title: label + " · " + card?.name,
+          type: "invoice", details: paymentDetails, source, status: "paid", amountCents: payment.amountCents,
+          period: invoice.period, dateKind: "Pagamento" });
       }
       // Keep installment/subscription identity available on the source invoice.
     }

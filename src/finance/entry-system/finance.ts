@@ -45,6 +45,20 @@ export function invoiceBalance(l: LedgerDraft, id: string) {
     status: paid === 0 ? "open" : paid === total ? "paid" : "partial",
   };
 }
+export function invoiceAllocations(l: LedgerDraft, id: string) {
+  const payments = l.invoicePayments.filter((payment) => payment.invoiceId === id);
+  const reversed = new Set(payments.map((payment) => payment.reversesId));
+  const byOperation = new Map<string, number>();
+  let unallocated = 0;
+  for (const payment of payments) {
+    if (payment.reversesId || reversed.has(payment.id)) continue;
+    if (!payment.allocations) unallocated += payment.amountCents;
+    for (const row of payment.allocations ?? []) {
+      byOperation.set(row.operationId, (byOperation.get(row.operationId) ?? 0) + row.amountCents);
+    }
+  }
+  return { byOperation, unallocated };
+}
 export function operationBalance(l: LedgerDraft, id: string) {
   const o = l.operations.find((x) => x.id === id);
   if (!o || o.type === "card")
@@ -102,6 +116,23 @@ export function validateFinancialLedger(
         reversed.add(original.id);
       }
     }
+  }
+  const reversedInvoicePayments = new Set(l.invoicePayments.flatMap((payment) =>
+    payment.reversesId ? [payment.reversesId] : [],
+  ));
+  const allocated = new Map<string, number>();
+  for (const payment of l.invoicePayments) {
+    if (payment.reversesId || reversedInvoicePayments.has(payment.id)) continue;
+    for (const allocation of payment.allocations ?? []) {
+      allocated.set(allocation.operationId, checkedSum([
+        allocated.get(allocation.operationId) ?? 0, allocation.amountCents,
+      ]));
+    }
+  }
+  for (const [id, amount] of allocated) {
+    const operation = l.operations.find((item) => item.id === id);
+    if (!operation || operation.cancelled || amount > operation.amountCents)
+      throw Error("Pagamento associado excede o valor da parcela.");
   }
   const paidTotals = settlementTotals(l);
   for (const o of l.operations) {

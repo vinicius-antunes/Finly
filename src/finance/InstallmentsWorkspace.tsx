@@ -1,3 +1,5 @@
+import { InstallmentPayments, type InstallmentPaymentAction } from "./entry-system/ui/InstallmentPayments";
+import type { Operation } from "./entry-system/contracts";
 import { useDisplayMoney } from "@/finance/privacy";
 import { useState, type ReactNode } from "react";
 import {
@@ -52,6 +54,8 @@ export function InstallmentsWorkspace({
     [filter, setFilter] = useState("all"),
     [monthOnly, setMonthOnly] = useState(false),
     [receipt, setReceipt] = useState<Target>();
+  const [paymentAction, setPaymentAction] = useState<InstallmentPaymentAction>();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const l = s.entryLedger,
     today = new Date().toLocaleDateString("sv-SE");
   const purchases = (l?.purchases ?? [])
@@ -77,6 +81,13 @@ export function InstallmentsWorkspace({
         name: ops[0]?.description ?? "Compra sem descrição",
       };
     });
+  function payableRows(operations: Operation[]) {
+    return operations.flatMap(operation => {
+      if (operation.cancelled || !l?.invoices.some(invoice => invoice.installmentIds.includes(operation.id))) return [];
+      const limit = pendingInstallments(s, new Set([operation.id])).minimum;
+      return limit > 0 ? [{ operation, limit }] : [];
+    });
+  }
   const groups = Array.from(
     new Set(
       s.transactions
@@ -297,7 +308,9 @@ export function InstallmentsWorkspace({
         </p>
         {tab === "purchases" ? (
           <>
-            {shown.map(({ p, ops, payments, complete, status, name }) => (
+            {shown.map(({ p, ops, payments, complete, status, name }) => {
+              const selectedRows = payableRows(ops.filter(operation => selected.has(operation.id)));
+              return (
               <article className="contract-card" key={p.id}>
                 <header>
                   <CategoryIcon
@@ -346,7 +359,7 @@ export function InstallmentsWorkspace({
                 <p>
                   {complete} de {ops.length} parcelas pagas
                   {payments.some((p) => !p.known)
-                    ? " · Pagamento individual indisponível para fatura parcial"
+                    ? " · Pagamento da fatura sem rateio confirmado"
                     : ""}
                 </p>
                 <p>
@@ -390,6 +403,10 @@ export function InstallmentsWorkspace({
                         : `${displayMoney(b.minimum)} a ${displayMoney(b.maximum)}`;
                     })()}
                   </p>
+                  {selectedRows.length > 0 && <Button
+                    variant="outline"
+                    onClick={() => setPaymentAction({ rows: selectedRows })}
+                  >Pagar parcelas selecionadas</Button>}
                   <div className="contract-table" role="region" aria-label="Parcelas da compra" tabIndex={0}>
                     <table>
                       <thead>
@@ -408,8 +425,9 @@ export function InstallmentsWorkspace({
                         </tr>
                       </thead>
                       <tbody>
-                        {ops.map((o, i) => (
-                          <tr key={o.id}>
+                        {ops.map((o, i) => {
+                          const rows = payableRows([o]);
+                          return <tr key={o.id}>
                             <td>
                               {o.installmentNumber ?? "?"} /{" "}
                               {o.installmentCount ?? ops.length}
@@ -420,7 +438,7 @@ export function InstallmentsWorkspace({
                               {o.cancelled
                                 ? "Cancelada"
                                 : !payments[i].known
-                                  ? "Fatura parcial"
+                                  ? "Rateio indeterminado"
                                   : payments[i].remaining === 0
                                     ? "Paga"
                                     : payments[i].paid
@@ -430,7 +448,7 @@ export function InstallmentsWorkspace({
                             <td>
                               {payments[i].known
                                 ? displayMoney(payments[i].paid)
-                                : "Indeterminado"}
+                                : payments[i].paid ? "Ao menos " + displayMoney(payments[i].paid) : "Indeterminado"}
                             </td>
                             <td>
                               {payments[i].known
@@ -438,6 +456,19 @@ export function InstallmentsWorkspace({
                                 : "Indeterminado"}
                             </td>
                             <td>
+                              {!!rows.length && <>
+                                <label><input type="checkbox" aria-label={`Selecionar parcela ${o.installmentNumber ?? i + 1}`}
+                                  checked={selected.has(o.id)} onChange={event => {
+                                    const checked = event.target.checked;
+                                    setSelected(previous => {
+                                      const next = new Set(previous);
+                                      if (checked) next.add(o.id);
+                                      else next.delete(o.id);
+                                      return next;
+                                    });
+                                  }} /> Selecionar</label>
+                                <Button variant="ghost" onClick={() => setPaymentAction({ rows })}>Pagar parcela</Button>
+                              </>}
                               <Button
                                 variant="ghost"
                                 onClick={() => onEdit(o.id)}
@@ -458,8 +489,8 @@ export function InstallmentsWorkspace({
                                 )
                               </Button>
                             </td>
-                          </tr>
-                        ))}
+                          </tr>;
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -493,20 +524,26 @@ export function InstallmentsWorkspace({
                     </p>
                   ))}
                   {l?.invoicePayments
-                    .filter((pay) =>
-                      l.invoices.some(
+                    .filter((pay) => {
+                      const original = pay.reversesId ? l.invoicePayments.find(item => item.id === pay.reversesId) : pay;
+                      return original?.allocations
+                        ? original.allocations.some(row => p.installmentIds.includes(row.operationId))
+                        : l.invoices.some(
                         (inv) =>
                           inv.id === pay.invoiceId &&
                           inv.installmentIds.some((id) =>
                             p.installmentIds.includes(id),
                           ),
-                      ),
-                    )
+                      );
+                    })
                     .map((pay) => (
                       <p key={pay.id}>
-                        {pay.date} · pagamento da fatura (não rateado):{" "}
-                        {displayMoney(pay.amountCents)}{" "}
-                        {pay.reversesId ? "· estorno" : ""}
+                        {pay.date} · {pay.reversesId ? "Estorno" : pay.advance ? "Antecipação" :
+                          pay.allocations ? "Pagamento de parcelas" : "Pagamento da fatura sem rateio"} · {displayMoney(pay.amountCents)}
+                        {pay.allocations?.some(row => p.installmentIds.includes(row.operationId)) &&
+                          !l.invoicePayments.some(row => row.reversesId === pay.id) && <Button variant="ghost"
+                            onClick={() => setPaymentAction({ reversal: pay })}
+                          >Estornar pagamento</Button>}
                       </p>
                     ))}
                 </details>
@@ -535,7 +572,8 @@ export function InstallmentsWorkspace({
                   {manager(p.id)}
                 </details>
               </article>
-            ))}
+              );
+            })}
             {legacyVisible.map((g) => (
               <article className="contract-card" key={"legacy:" + g.id}>
                 <header>
@@ -652,6 +690,12 @@ export function InstallmentsWorkspace({
           </>
         )}
       </div>
+      {paymentAction && <InstallmentPayments state={s} action={paymentAction} onClose={() => setPaymentAction(undefined)}
+        onCommit={next => {
+          const saved = onCommit(next);
+          if (saved) setSelected(new Set());
+          return saved;
+        }} />}
       {receipt && (
         <ReceiptManager
           state={s}

@@ -23,6 +23,7 @@ import {
   prepareEntry,
   quoteDraft,
   FormProblem,
+  defaultRecurrenceHorizon,
   type EntryDraft,
   type PreparedEntry,
 } from "./draft";
@@ -30,7 +31,7 @@ import { FormField, MoneyInput, parseMoney } from "./fields";
 import { recurrenceDates } from "../credit/recurrences";
 import { dateInMonth } from "../credit/dates";
 import { firstInvoice } from "../credit/dates";
-import { CategoryPicker, CatalogSettings } from "./CatalogSettings";
+import { CategoryPicker, CatalogSettings, categoryBehavior } from "./CatalogSettings";
 import { PeopleFields } from "./PeopleFields";
 import { Payments } from "./Payments";
 import {
@@ -124,7 +125,19 @@ export function EntryComposer({
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
-  function patch(v: Partial<EntryDraft>) {
+  const horizonCustomized = useRef(false);
+  const categoryOverrides = useRef({ paymentMode: !!initialMode, frequency: false, salary: false });
+  function patch(v: Partial<EntryDraft>, suggestion = false) {
+    if (!suggestion) {
+      if (v.paymentMode !== undefined) categoryOverrides.current.paymentMode = true;
+      if (v.frequency !== undefined) categoryOverrides.current.frequency = true;
+      if (v.salary !== undefined) categoryOverrides.current.salary = true;
+    }
+    if (v.generateTo !== undefined && !suggestion) horizonCustomized.current = true;
+    if (v.date !== undefined && !horizonCustomized.current) {
+      const horizon = defaultRecurrenceHorizon(v.date);
+      if (horizon) v = { ...v, generateTo: horizon };
+    }
     if (
       v.paymentMode &&
       v.paymentMode !== d.paymentMode &&
@@ -369,6 +382,7 @@ export function EntryComposer({
     )
       return;
     const base = initialDraft(state, type, d.period);
+    categoryOverrides.current = { paymentMode: false, frequency: false, salary: false };
     patch({
       ...base,
       id: d.id,
@@ -376,6 +390,7 @@ export function EntryComposer({
       amount: d.amount,
       date: d.date,
       period: d.period,
+      generateTo: horizonCustomized.current ? d.generateTo : defaultRecurrenceHorizon(d.date),
       note: d.note,
       accountId: cash.some((a) => a.id === d.accountId)
         ? d.accountId
@@ -385,7 +400,7 @@ export function EntryComposer({
         ?.types.includes(type)
         ? d.categoryId
         : "",
-    });
+    }, true);
   }
   let first = "",
     quote: ReturnType<typeof quoteDraft> | undefined,
@@ -597,7 +612,19 @@ export function EntryComposer({
                       state={state}
                       type={d.type}
                       value={d.categoryId}
-                      onChange={(categoryId) => patch({ categoryId })}
+                      onChange={(categoryId, category) => {
+                        if (!category || isEdit || d.type === "transfer") {
+                          patch({ categoryId });
+                          return;
+                        }
+                        const defaults = categoryBehavior(category, d.type);
+                        patch({
+                          categoryId,
+                          ...(!categoryOverrides.current.paymentMode && { paymentMode: defaults.mode }),
+                          ...(!categoryOverrides.current.frequency && { frequency: defaults.frequency }),
+                          ...(!categoryOverrides.current.salary && d.type === "income" && { salary: defaults.salary }),
+                        }, true);
+                      }}
                       error={errors.categoryId}
                       onCreate={onCommit}
                     />

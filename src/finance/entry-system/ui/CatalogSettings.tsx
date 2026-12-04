@@ -9,7 +9,7 @@ import {
 } from "../catalog";
 import { configureCard } from "../credit/dates";
 import { FormField } from "./fields";
-import type { EntryType } from "../contracts";
+import type { Category, CategoryBehavior, EntryType } from "../contracts";
 export function CatalogSettings({
   state,
   onCommit,
@@ -289,6 +289,26 @@ export function CatalogSettings({
             >
               Renomear
             </Button>
+            {c.types.filter((type): type is Exclude<EntryType, "transfer"> => type !== "transfer").map((type) => {
+              const behavior = categoryBehavior(c, type);
+              const label = { expense: "Despesa", income: "Receita", card: "Cartão", reimbursement: "Reembolso" }[type];
+              return <label key={type}>
+                Padrão para {label}
+                <select aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    const next: CategoryBehavior = { ...behavior, mode: value === "single" ? "single" : "recurring", frequency: value === "annual" ? "annual" : "monthly" };
+                    apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, [type]: next } }));
+                  }}>
+                  <option value="single">Único</option>
+                  {type !== "reimbursement" && <><option value="monthly">Recorrente mensal</option><option value="annual">Recorrente anual</option></>}
+                </select>
+                {type === "income" && <label><input type="checkbox" checked={behavior.salary} onChange={(event) => {
+                  const next = { ...behavior, salary: event.target.checked };
+                  apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, income: next } }));
+                }} /> Identificar como salário</label>}
+              </label>;
+            })}
             <Button
               type="button"
               variant="ghost"
@@ -348,6 +368,26 @@ export function CatalogSettings({
     </section>
   );
 }
+const suggestedCategories: Partial<Record<EntryType, string[]>> = {
+  expense: ["Alimentação", "Transporte", "Vestuário", "Saúde", "Educação", "Lazer", "Compras", "Assinaturas", "Aluguel", "Internet", "Energia", "Água", "Outros"],
+  income: ["Salário", "Estágio", "Renda extra", "Comissão", "Bonificação", "Venda", "Outros"],
+  card: ["Alimentação", "Compras", "Eletrônicos", "Vestuário", "Assinaturas", "Transporte", "Saúde", "Educação", "Viagens", "Outros"],
+  reimbursement: ["Compra compartilhada", "Empréstimo", "Reembolso de compra", "Reembolso empresarial", "Outros"],
+};
+const normalizeCategory = (value: string) =>
+  value.trim().normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+
+export function categoryBehavior(category: Category, type: EntryType): CategoryBehavior {
+  if (type === "transfer") return { mode: "single", frequency: "monthly", salary: false };
+  const configured = category.defaults?.[type];
+  if (configured) return configured;
+  const name = normalizeCategory(category.name);
+  const recurring = (type === "expense" || type === "card") &&
+    ["assinaturas", "aluguel", "internet", "energia", "agua"].includes(name) ||
+    type === "income" && ["salario", "estagio"].includes(name);
+  return { mode: recurring ? "recurring" : "single", frequency: "monthly", salary: type === "income" && name === "salario" };
+}
+
 export function CategoryPicker({
   state,
   type,
@@ -359,7 +399,7 @@ export function CategoryPicker({
   state: State;
   type: EntryType;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (v: string, category?: Category) => void;
   onCreate: (s: State) => boolean;
   error?: string;
 }) {
@@ -369,8 +409,8 @@ export function CategoryPicker({
   const [active, setActive] = useState(0);
   const [error, setError] = useState("");
   const l = state.entryLedger!;
-  const choose = (id: string) => {
-    onChange(id);
+  const choose = (id: string, selected?: Category) => {
+    onChange(id, selected ?? l.categories.find((category) => category.id === id));
     setOpen(false);
     setError("");
   };
@@ -387,10 +427,38 @@ export function CategoryPicker({
       )
       .map((c) => ({ label: c.name, run: () => choose(c.id) })),
   ];
+  for (const name of suggestedCategories[type] ?? []) {
+    const matching = l.categories.find(
+      (category) => normalizeCategory(category.name) === normalizeCategory(name),
+    );
+    if (!normalizeCategory(name).includes(normalizeCategory(query)) ||
+        matching?.archived || matching?.types.includes(type)) continue;
+    choices.push({
+      label: name,
+      run: () => {
+        try {
+          const id = matching?.id ?? crypto.randomUUID();
+          const next = configureCategory(l, matching
+            ? { ...matching, types: [...matching.types, type] }
+            : { id, name, types: [type], archived: false,
+                defaults: type === "transfer" ? undefined : {
+                  [type]: categoryBehavior({ id, name, types: [type], archived: false }, type),
+                } });
+          if (!onCreate({ ...state, entryLedger: next })) throw Error();
+          choose(id, next.categories.find((category) => category.id === id));
+        } catch {
+          setError("Não foi possível criar ou atualizar a categoria.");
+        }
+      },
+    });
+  }
   if (
     query.trim() &&
+    !(suggestedCategories[type] ?? []).some(
+      (name) => normalizeCategory(name) === normalizeCategory(query),
+    ) &&
     !l.categories.some(
-      (c) => c.name.toLocaleLowerCase() === query.trim().toLocaleLowerCase(),
+      (c) => normalizeCategory(c.name) === normalizeCategory(query),
     )
   )
     choices.push({
@@ -405,7 +473,7 @@ export function CategoryPicker({
             archived: false,
           });
           if (!onCreate({ ...state, entryLedger: next })) throw Error();
-          choose(id);
+          choose(id, next.categories.find((category) => category.id === id));
         } catch {
           setError("Não foi possível criar a categoria.");
         }

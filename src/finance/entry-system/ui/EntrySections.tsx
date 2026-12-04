@@ -305,7 +305,6 @@ export function PlanningFields({
   );
 }
 export function RecurrenceFields({
-  d,
   fields: { text, select },
   nextOccurrence,
 }: SectionProps & { nextOccurrence: string }) {
@@ -316,12 +315,15 @@ export function RecurrenceFields({
         ["monthly", "Mensal"],
         ["annual", "Anual"],
       ])}
-      {text("Data de término (opcional)", "endsOn", "date")}
-      {text("Gerar previsões até", "generateTo", "month")}
+      <details className="entry-wide">
+        <summary>Configurações complementares</summary>
+        <div className="entry-grid">
+          {text("Data de término (opcional)", "endsOn", "date")}
+          {text("Gerar previsões até", "generateTo", "month")}
+        </div>
+      </details>
       <p className="entry-hint entry-wide">
-        Próxima ocorrência prevista: {nextOccurrence}. Início em {d.date}. As
-        próximas ocorrências serão previstas, sem pagamentos automáticos. Gere
-        apenas o intervalo que deseja acompanhar (até 24 meses).
+        Próxima previsão: {nextOccurrence}. Sem pagamentos automáticos.
       </p>
     </section>
   );
