@@ -612,17 +612,20 @@ function FinanceWorkspace({
     duplicate?: boolean;
     mode?: "installments" | "recurring";
   }>();
+  const [composerMinimized, setComposerMinimized] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<Target>();
   const [newKind, setNewKind] = useState<Kind>("credit");
   const [duplicating, setDuplicating] = useState(false);
   const [filters, setFilters] = useState({ ...initialFilters });
   function newEntry(kind: Kind) {
+    if (composer) { setComposerMinimized(false); return; }
     setNewKind(kind);
     setComposer({
       type: kind === "out" ? "expense" : kind === "credit" ? "card" : kind,
     });
   }
   function editOperation(id: string) {
+    if (composer) { setComposerMinimized(false); return true; }
     const operation = s.entryLedger?.operations.find((o) => o.id === id);
     if (!operation) return false;
     setComposer({ type: operation.type, operationId: operation.id });
@@ -634,6 +637,7 @@ function FinanceWorkspace({
     setEditing(s.transactions.find((row) => row.id === x.id) ?? x);
   }
   function duplicateEntry(x: Entry) {
+    if (composer) { setComposerMinimized(false); return; }
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       setComposer({
         type: s.entryLedger!.operations.find((o) => o.id === x.id)!.type,
@@ -1032,14 +1036,14 @@ function FinanceWorkspace({
               screen={screen}
               onCommit={commit}
               onEdit={(operationId) =>
-                setComposer({
+                composer ? setComposerMinimized(false) : setComposer({
                   type: s.entryLedger!.operations.find(
                     (o) => o.id === operationId,
                   )!.type,
                   operationId,
                 })
               }
-              onNewTransfer={() => setComposer({ type: "transfer" })}
+              onNewTransfer={() => composer ? setComposerMinimized(false) : setComposer({ type: "transfer" })}
             />
           )}
           {screen === "invoice" && (
@@ -1102,7 +1106,7 @@ function FinanceWorkspace({
               onEdit={editOperation}
               onLegacyRows={rows}
               onNew={(recurring) =>
-                setComposer({
+                composer ? setComposerMinimized(false) : setComposer({
                   type: recurring ? "expense" : "card",
                   mode: recurring ? "recurring" : "installments",
                 })
@@ -1494,6 +1498,9 @@ function FinanceWorkspace({
             (s.entryLedger ? (
               <EntryComposer
                 compactLayout={screen === "entries"}
+                minimized={composerMinimized}
+                onMinimize={() => setComposerMinimized(true)}
+                onRestore={() => setComposerMinimized(false)}
                 state={s}
                 type={composer.type}
                 initialMode={composer.mode}
@@ -1501,14 +1508,16 @@ function FinanceWorkspace({
                 operationId={composer.operationId}
                 duplicate={composer.duplicate}
                 onCommit={commit}
-                onClose={() => setComposer(undefined)}
+                onClose={() => { setComposerMinimized(false); setComposer(undefined); }}
                 onDeleted={() => {
+                  setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
                     "Registro excluído com confirmação. Os demais vínculos foram preservados.",
                   );
                 }}
                 onSaved={(targetPeriod) => {
+                  setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
                     "Lançamento salvo com sucesso. Se não aparecer, confira os filtros da lista.",

@@ -299,3 +299,15 @@
     transition: none !important;
   }
 }
+
+.entry-window-actions{display:flex;align-items:center;flex-shrink:0}
+.entry-dialog.entry-maximized{width:calc(100vw - 32px);max-width:none;height:calc(100dvh - 40px)}
+.entry-dialog.entry-maximized form{flex:1}
+.entry-draft-button{position:fixed;right:24px;bottom:24px;width:56px;height:56px;border:0;border-radius:50%;background:var(--primary);color:var(--primary-foreground);font-size:24px;font-weight:700;z-index:75;box-shadow:0 8px 24px #0004;transition:transform 200ms ease}
+.entry-draft-button:hover{transform:scale(1.06)}
+.entry-draft-button:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.entry-draft-count{position:absolute;right:-2px;top:-2px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--card);color:var(--foreground);font-size:12px;border:1px solid var(--border)}
+@media(prefers-reduced-motion:reduce){.entry-draft-button{transition:none}}
+.entry-confirm-overlay{z-index:90}
+.entry-confirm{position:fixed;z-index:91;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));padding:24px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);display:grid;gap:16px}
+.entry-confirm .finance-actions{flex-wrap:wrap}

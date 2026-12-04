@@ -27,7 +27,7 @@ try:
   def open_form(tab='Despesa'):
    page.get_by_role('button',name='Novo lançamento',exact=True).click();d=page.get_by_role('dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
   def basic(d,name):
-   d.get_by_label('Descrição',exact=True).fill(name);d.get_by_label('Valor (R$)',exact=True).fill('100');
+   d.get_by_label('Descrição',exact=True).fill(name);d.get_by_label('Valor (R$)',exact=True).fill('100,00');
    field='Data da compra' if d.get_by_role('tab',name='Cartão',exact=True).get_attribute('aria-selected')=='true' else 'Data prevista' if d.get_by_role('tab',name='Receita',exact=True).get_attribute('aria-selected')=='true' or d.get_by_role('tab',name='Reembolso',exact=True).get_attribute('aria-selected')=='true' else 'Data da operação';d.get_by_label(field,exact=True).fill('2026-11-15')
    if d.get_by_label('Mês de referência',exact=True).count():select_month(d.get_by_label('Mês de referência',exact=True), '2026-11')
   def attach(container,files):
@@ -36,11 +36,11 @@ try:
    f.locator('input[type=file]').set_input_files(files);expect(f.locator('.receipt-list li')).to_have_count(len(files));expect(f.get_by_text('Validando arquivos…',exact=True)).to_have_count(0);return f
   def finish(d,review=False):
    d.get_by_role('button',name='Salvar lançamento',exact=True).click()
-   if review:d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').check();d.get_by_role('button',name='Confirmar e salvar',exact=True).click()
+   if review and d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').count():d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').check();d.get_by_role('button',name='Confirmar e salvar',exact=True).click()
    d.wait_for(state='hidden')
   # Signature rejection, multiple formats, draft discard protection and responsive themes.
   d=open_form();basic(d,'Despesa com comprovantes');f=attach(d,[image('PNG'),pdf('recibo-despesa')]);f.locator('input[type=file]').set_input_files({'name':'falso.png','mimeType':'image/png','buffer':b'<html>invalid</html>'});f.get_by_role('alert').filter(has_text='Formato inválido').wait_for();expect(f.locator('.receipt-list li')).to_have_count(2)
-  f.locator('input[type=file]').set_input_files({'name':'grande.pdf','mimeType':'application/pdf','buffer':b'x'*(10*1024*1024+1)});f.get_by_role('alert').filter(has_text='10 MiB').wait_for();page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');expect(d).to_be_visible();page.screenshot(path=str(ART/'validacao-limite.png'));f.locator('input[type=file]').set_input_files([]);expect(f.get_by_role('alert')).to_have_count(0)
+  f.locator('input[type=file]').set_input_files({'name':'grande.pdf','mimeType':'application/pdf','buffer':b'x'*(10*1024*1024+1)});f.get_by_role('alert').filter(has_text='10 MiB').wait_for();page.keyboard.press('Escape');page.get_by_role('dialog',name='Alterações não salvas').get_by_role('button',name='Continuar editando').click();expect(d).to_be_visible();page.screenshot(path=str(ART/'validacao-limite.png'));f.locator('input[type=file]').set_input_files([]);expect(f.get_by_role('alert')).to_have_count(0)
   for theme in ['graphite','dark','light']:
    page.evaluate('(t)=>document.documentElement.dataset.theme=t',theme)
    for width in [1440,390]:
@@ -51,15 +51,15 @@ try:
   assert Path(dl.value.path()).read_bytes()==pdf('recibo-despesa')['buffer'];d.get_by_role('button',name='Concluir',exact=True).click();saved=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved
   print('PASS receipts browser: forms/validation/themes/reload/download',flush=True)
   # Partial settlement explicitly linked to the payment, not copied to the operation.
-  row=page.locator('.entries-desktop .entry-row').filter(has_text='Despesa com comprovantes');row.get_by_role('button',name='Editar Despesa com comprovantes',exact=True).click();d=page.get_by_role('dialog');d.get_by_text('Gerenciar pagamentos e histórico',exact=True).click();history=d.locator('.entry-history');attach(history,[pdf('pagamento-parcial')]);history.get_by_label('Observação do pagamento',exact=True).fill('temporário');history.get_by_label('Observação do pagamento',exact=True).fill('');page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');expect(d).to_be_visible();history.get_by_label('Valor do pagamento / recebimento',exact=True).fill('25');history.get_by_label('Data efetiva',exact=True).fill('2026-11-15');history.get_by_role('button',name='Registrar pagamento',exact=True).click();expect(history.locator('.receipt-saved')).to_have_count(1);pay=next(p for p in state()['entryLedger']['settlements'] if p['operationId']==expense['id']);assert any(r['target']=={'kind':'settlement','id':pay['id']} for r in state()['receipts']);d.get_by_role('button',name='Cancelar',exact=True).click()
+  row=page.locator('.entries-desktop .entry-row').filter(has_text='Despesa com comprovantes');row.get_by_role('button',name='Editar Despesa com comprovantes',exact=True).click();d=page.get_by_role('dialog');d.get_by_text('Gerenciar pagamentos e histórico',exact=True).click();history=d.locator('.entry-history');attach(history,[pdf('pagamento-parcial')]);history.get_by_label('Observação do pagamento',exact=True).fill('temporário');history.get_by_label('Observação do pagamento',exact=True).fill('');page.keyboard.press('Escape');page.get_by_role('dialog',name='Alterações não salvas').get_by_role('button',name='Continuar editando').click();expect(d).to_be_visible();history.get_by_label('Valor do pagamento / recebimento',exact=True).fill('25,00');history.get_by_label('Data efetiva',exact=True).fill('2026-11-15');history.get_by_role('button',name='Registrar pagamento',exact=True).click();expect(history.locator('.receipt-saved')).to_have_count(1);pay=next(p for p in state()['entryLedger']['settlements'] if p['operationId']==expense['id']);assert any(r['target']=={'kind':'settlement','id':pay['id']} for r in state()['receipts']);d.get_by_role('button',name='Cancelar',exact=True).click()
   # Remaining entry types, genuine JPEG/WebP decoders and shared physical content.
   for tab in ['Receita','Cartão','Reembolso','Transferência']:
    d=open_form(tab)
    if tab!='Transferência':basic(d,tab+' com comprovante')
-   else:d.get_by_label('Valor (R$)',exact=True).fill('25');d.get_by_label('Data da operação',exact=True).fill('2026-11-15');d.get_by_label('Conta de destino',exact=True).select_option('cash-b')
+   else:d.get_by_label('Valor (R$)',exact=True).fill('25,00');d.get_by_label('Data da operação',exact=True).fill('2026-11-15');d.get_by_label('Conta de destino',exact=True).select_option('cash-b')
    if tab=='Cartão':d.get_by_label('Cartão utilizado',exact=True).select_option('second-card');d.get_by_label('Forma de lançamento',exact=True).select_option('installments');d.get_by_label('Quantidade de parcelas',exact=True).fill('3')
    if tab=='Reembolso':d.get_by_label('Nome da pessoa (opcional)',exact=True).fill('Pessoa sintética')
-   attach(d,[image('JPEG' if tab=='Receita' else 'WEBP') if tab in ['Receita','Cartão'] else pdf('recibo-'+tab)]);finish(d,tab in ['Cartão','Transferência'])
+   attach(d,[image('JPEG' if tab=='Receita' else 'WEBP') if tab in ['Receita','Cartão'] else pdf('recibo-'+tab)]);finish(d)
   card=next(o for o in state()['entryLedger']['operations'] if o['description']=='Cartão com comprovante');assert any(r['target']=={'kind':'purchase','id':card['purchaseId']} for r in state()['receipts']);assert len([r for r in state()['receipts'] if r['target'].get('id')==card['purchaseId']])==1
   print('PASS receipts browser: five entry types and installments',flush=True)
   # Older records do not need ledger migration; attachments leave finance totals unchanged.

@@ -24,7 +24,7 @@ try:
    d.get_by_role('button',name='Confirmar e salvar',exact=True).click();d.wait_for(state='hidden')
   def finish(d,review=False):
    d.get_by_role('button',name='Salvar lançamento',exact=True).click()
-   if review:confirm(d)
+   if review and d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').count():confirm(d)
    else:d.wait_for(state='hidden')
   def edit(id):
    route('lancamentos');row=pg.locator('.entries-desktop [data-entry-id="'+id+'"]');row.get_by_role('button',name='Editar ',exact=False).click();return pg.get_by_role('dialog')

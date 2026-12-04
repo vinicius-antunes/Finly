@@ -52,6 +52,9 @@ export function EntryComposer({
   onClose,
   onSaved,
   onDeleted,
+  minimized = false,
+  onMinimize,
+  onRestore,
 }: {
   state: State;
   type: EntryType;
@@ -64,6 +67,9 @@ export function EntryComposer({
   onClose: () => void;
   onSaved: (period: string) => void;
   onDeleted: () => void;
+  minimized?: boolean;
+  onMinimize?: () => void;
+  onRestore?: () => void;
 }) {
   const displayMoney = useDisplayMoney();
   const [d, setD] = useState(() => ({
@@ -88,7 +94,8 @@ export function EntryComposer({
     [saving, setSaving] = useState(false),
     [catalog, setCatalog] = useState(false);
   const sent = useRef(false),
-    body = useRef<HTMLDivElement>(null);
+    body = useRef<HTMLDivElement>(null),
+    closeRequest = useRef<() => void>(() => {});
   const l = state.entryLedger!,
     old = !duplicate
       ? l.operations.find((o) => o.id === operationId)
@@ -230,7 +237,7 @@ export function EntryComposer({
     }
     try {
       const p = prepareEntry(state, d, old?.id);
-      if (p.complex) {
+      if (isEdit || !!p.paidInvoiceImpacts?.length || !!p.warnings?.length || !!d.goalId) {
         setPreview(p);
         setAck(false);
         setPaidAck(false);
@@ -344,10 +351,6 @@ export function EntryComposer({
       )}
     </FormField>
   );
-  const close = () => {
-    if (saving || filesValidating) return;
-    if (!dirty || confirm("Descartar as alterações não salvas?")) onClose();
-  };
   function switchType(type: EntryType) {
     if (type === d.type) return;
     if (
@@ -444,6 +447,10 @@ export function EntryComposer({
             }[d.type]
       }
       dirty={dirty}
+      closeRequest={closeRequest}
+      minimized={minimized}
+      onMinimize={onMinimize ? () => { if (!saving && !filesValidating) onMinimize(); } : undefined}
+      onRestore={onRestore}
       onClose={() => {
         if (!saving) onClose();
       }}
@@ -1001,7 +1008,7 @@ export function EntryComposer({
                     setAck(false);
                     setPaidAck(false);
                   }
-                : close
+                : () => closeRequest.current()
             }
           >
             {preview ? "Voltar e ajustar" : "Cancelar"}
