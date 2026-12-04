@@ -25,7 +25,7 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 - Visão Geral compacta com projeção, variação efetiva registrada, referências de reserva, cofrinhos, compromissos e gastos por competência.
 - Navegação com sete destinos, Sidebar por hover/fixação/teclado e drawer em dispositivos touch.
 - Novo lançamento com cinco abas: Despesa, Receita, Cartão, Reembolso e Transferência; campos contextuais, prévias e proteção contra descarte.
-- Contas, cartões e categorias personalizados; sugestões da última origem válida e campos desconhecidos mantidos como desconhecidos.
+- Contas, cartões e categorias personalizados; sugestões da última origem válida e campos desconhecidos mantidos como desconhecidos. [Cadastros, padrões por modalidade e limite opcional](docs/evolution/FASE_03_AJUSTES_05A.md)
 - Pagamentos/recebimentos parciais, identificação salarial explícita, transferências neutras e histórico de estornos/correções.
 - Contratos de cartão com fechamento/vencimento, centavos finais exatos, entrada, estimativas de juros, total contratado e ajustes individuais de parcelas/competências.
 - Recorrências mensais/anuais, previsão sob comando explícito, alteração de valor, pausa, retomada e cancelamento sem pagamentos automáticos.

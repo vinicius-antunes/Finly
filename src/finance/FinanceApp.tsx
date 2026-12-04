@@ -36,7 +36,7 @@ import {
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { prepareBackup } from "./backup";
-import { useNavigation, destinations, tabs, routeHref } from "./navigation";
+import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   cloneElement,
@@ -614,6 +614,7 @@ function FinanceWorkspace({
     mode?: "installments" | "recurring";
   }>();
   const [composerMinimized, setComposerMinimized] = useState(false);
+  const [preparingCatalog, setPreparingCatalog] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<Target>();
   const [newKind, setNewKind] = useState<Kind>("credit");
   const [duplicating, setDuplicating] = useState(false);
@@ -1206,7 +1207,7 @@ function FinanceWorkspace({
                       }
                     }}
                   >
-                    {["Financeiro", "Aparência", "Backup", "Diagnóstico", "Sobre"][i]}
+                    {tabLabels[t]}
                   </Button>
                 ))}
               </div>
@@ -1247,10 +1248,29 @@ function FinanceWorkspace({
                     </section>
                   </>
                 )}
-                {settingsTab === "financeiro" && s.entryLedger && (
+                {settingsTab === "privacidade" && (
                   <section className="category-panel">
-                    <CatalogSettings state={s} onCommit={commit} focusCardId={settingsCardId} />
+                    <h2>Privacidade</h2>
+                    <p>Use o botão Modo privacidade no cabeçalho para ocultar ou exibir valores financeiros.</p>
                   </section>
+                )}
+                {(settingsTab === "financeiro" || settingsTab === "categorias") && (
+                  <section className="category-panel">
+                    {s.entryLedger ? (
+                      <CatalogSettings key={settingsTab} state={s} onCommit={commit}
+                        section={settingsTab === "categorias" ? "categories" : "finance"} focusCardId={settingsCardId} />
+                    ) : (
+                      <Button variant="outline" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
+                    )}
+                  </section>
+                )}
+                {preparingCatalog && !s.entryLedger && (settingsTab === "financeiro" || settingsTab === "categorias") && (
+                  <Activation catalog state={s} onClose={() => setPreparingCatalog(false)}
+                    onCommit={next => {
+                      const saved = commit(next);
+                      if (saved) setPreparingCatalog(false);
+                      return saved;
+                    }} />
                 )}
                 {settingsTab === "financeiro" && (
                   <>

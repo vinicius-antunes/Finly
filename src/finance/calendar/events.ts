@@ -1,8 +1,9 @@
 import type { State } from "../model.ts";
 import { invoiceBalance, settlementTotals } from "../entry-system/finance.ts";
 import type { Card } from "../entry-system/contracts.ts";
-import { dateInMonth, firstInvoice, monthOffset } from "../entry-system/credit/dates.ts";
+import { bestPurchaseDay, dateInMonth, monthOffset, shiftDate } from "../entry-system/credit/dates.ts";
 import { dateOK } from "../entry-system/schema.ts";
+export { shiftDate };
 export const eventTypes = {
   income: "Receita", expense: "Despesa", invoice: "Fatura",
   installment: "Parcela", subscription: "Assinatura", reimbursement: "Reembolso",
@@ -32,22 +33,6 @@ export type FinancialEvent = CardEvent | (EventInfo & {
   source: { kind: "operation" | "invoice" | "planning"; id: string };
 });
 type DateRange = { start: string; end: string };
-
-/** A purchase estimate is useful only if the configuration moves its due date later. */
-function bestPurchaseDay(card: Card, closing: string) {
-  if (!card.dueDay || !card.onClosingDay) return;
-  const candidate = card.onClosingDay === "next" ? closing : shiftDate(closing, 1);
-  const previous = shiftDate(candidate, -1);
-  if (!dateOK(candidate) || !dateOK(previous)) return;
-  try {
-    const nextDue = firstInvoice(card, candidate).dueDate!;
-    const priorDue = firstInvoice(card, previous).dueDate!;
-    return nextDue > priorDue ? candidate : undefined;
-  } catch {
-    // At the end of the supported calendar the next invoice may fall outside it.
-    return undefined;
-  }
-}
 
 function cardEvents(cards: Card[], balances: Set<string>, today: string, range: DateRange): CardEvent[] {
   const start = range.start > today ? range.start : today;
@@ -134,7 +119,12 @@ export function financialEvents(state: State, today: string, cardRange?: DateRan
       });
       const card = ledger.cards.find(c => c.id === invoice.cardId);
       const balance = invoiceBalance(ledger, invoice.id);
-      const date = card?.dueDay ? dateInMonth(invoice.period, card.dueDay) : undefined;
+      const recordedDueDates = invoice.installmentIds.flatMap(id => {
+        const operation = operations.get(id);
+        return operation && !operation.cancelled && operation.dueDate ? [operation.dueDate] : [];
+      });
+      const date = recordedDueDates.sort()[0] ??
+        (card?.dueDay ? dateInMonth(invoice.period, card.dueDay) : undefined);
       const source = { kind: "invoice" as const, id: invoice.id };
       if (date && balance.remaining > 0) {
         openInvoices.add(JSON.stringify([invoice.cardId, invoice.period]));
@@ -173,9 +163,4 @@ export function financialEvents(state: State, today: string, cardRange?: DateRan
 export function filterEvents(events: FinancialEvent[], start: string, end: string, type: string, status: string) {
   return events.filter(e => e.date >= start && e.date <= end &&
     (type === "all" || e.type === type || (e.status !== "informational" && e.details?.some(d => d.type === type))) && (status === "all" || e.status === status));
-}
-export function shiftDate(date: string, days: number) {
-  const value = new Date(date + "T12:00:00Z");
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0,10);
 }

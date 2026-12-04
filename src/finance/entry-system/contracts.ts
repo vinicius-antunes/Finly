@@ -12,6 +12,7 @@ export type Card = {
   id: string;
   accountId: string;
   name: string;
+  limitCents?: Money;
   closingDay?: number;
   dueDay?: number;
   onClosingDay?: "current" | "next";

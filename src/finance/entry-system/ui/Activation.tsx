@@ -41,16 +41,16 @@ export function Activation(props: Parameters<typeof ProtectedActivation>[0]) {
   if (status === "legacy") return <ProtectedActivation {...props} />;
   return (
     <EntryDialog
-      title="Novo lançamento"
-      description="Inicialização segura do formulário."
+      title={props.catalog ? "Preparar cadastros" : "Novo lançamento"}
+      description={props.catalog ? "Inicialização segura dos cadastros." : "Inicialização segura do formulário."}
       onClose={props.onClose}
     >
       <div className="entry-body">
         {status === "checking" ? (
-          <p role="status">Abrindo formulário…</p>
+          <p role="status">{props.catalog ? "Preparando cadastros…" : "Abrindo formulário…"}</p>
         ) : (
           <p role="alert">
-            Não foi possível inicializar o formulário. Seus dados foram
+            Não foi possível inicializar {props.catalog ? "os cadastros" : "o formulário"}. Seus dados foram
             preservados. Atualize a página antes de tentar novamente.
           </p>
         )}
@@ -63,11 +63,13 @@ function ProtectedActivation({
   onCommit,
   onClose,
   onLegacy,
+  catalog,
 }: {
   state: State;
   onCommit: (s: State) => boolean;
   onClose: () => void;
-  onLegacy: () => void;
+  onLegacy?: () => void;
+  catalog?: boolean;
 }) {
   const [backupSource, setBackupSource] = useState("");
   useEffect(() => {
@@ -88,8 +90,8 @@ function ProtectedActivation({
     [busy, setBusy] = useState(false);
   return (
     <EntryDialog
-      title="Preparar Novo lançamento"
-      description="Ative os novos formulários com seus dados protegidos."
+      title={catalog ? "Preparar cadastros" : "Preparar Novo lançamento"}
+      description={catalog ? "Ative os cadastros com seus dados protegidos." : "Ative os novos formulários com seus dados protegidos."}
       onClose={onClose}
     >
       <div className="entry-body">
@@ -174,9 +176,9 @@ function ProtectedActivation({
         )}
       </div>
       <footer className="entry-footer">
-        <Button variant="ghost" onClick={onLegacy}>
+        {onLegacy && <Button variant="ghost" onClick={onLegacy}>
           Continuar no cadastro anterior
-        </Button>
+        </Button>}
         <Button
           disabled={!preview || !ack || busy}
           onClick={async () => {
@@ -200,7 +202,7 @@ function ProtectedActivation({
             }
           }}
         >
-          Ativar novo formulário
+          {catalog ? "Ativar cadastros" : "Ativar novo formulário"}
         </Button>
       </footer>
     </EntryDialog>

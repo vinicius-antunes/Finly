@@ -1,5 +1,7 @@
-import { useEffect, useState, useId, useRef } from "react";
+import { useEffect, useState, useId, useRef, type Ref } from "react";
+import { MASKED_MONEY, usePrivacy } from "@/finance/privacy";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import {
   configureAccount,
@@ -7,21 +9,32 @@ import {
   deleteCategory,
   reclassifyCategory,
 } from "../catalog";
-import { configureCard } from "../credit/dates";
-import { FormField } from "./fields";
-import type { Category, CategoryBehavior, EntryType } from "../contracts";
+import { configureCard, nextBestPurchaseDay } from "../credit/dates";
+import { decimal, FormField, MoneyInput, parseMoney, today } from "./fields";
+import { formatMoney } from "./money";
+import type { Account, Card, Category, CategoryBehavior, EntryType } from "../contracts";
+const categoryModalities = {
+  expense: "Despesa", income: "Receita", card: "Cartão", reimbursement: "Reembolso",
+} as const;
+type CategoryModality = keyof typeof categoryModalities;
+
 export function CatalogSettings({
   state,
   onCommit,
   onDirtyChange,
   focusCardId,
+  section = "all",
 }: {
   state: State;
   onCommit: (s: State) => boolean;
   onDirtyChange?: (dirty: boolean) => void;
   focusCardId?: string;
+  section?: "all" | "finance" | "categories";
 }) {
   const l = state.entryLedger;
+  const { hidden } = usePrivacy();
+  const accountNameField = useRef<HTMLInputElement>(null);
+  const cardNameField = useRef<HTMLInputElement>(null);
   const cardsSection = useRef<HTMLDetailsElement>(null);
   const targetCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,6 +47,8 @@ export function CatalogSettings({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusCardId]);
+  const [editingAccount, setEditingAccount] = useState<string>();
+  const [editingCard, setEditingCard] = useState<string>();
   const [name, setName] = useState(""),
     [type, setType] = useState<"bank" | "cash" | "savings" | "credit_card">(
       "bank",
@@ -42,10 +57,11 @@ export function CatalogSettings({
     [account, setAccount] = useState(""),
     [close, setClose] = useState("10"),
     [due, setDue] = useState("20"),
-    [rule, setRule] = useState<"current" | "next">("next"),
+    [rule, setRule] = useState<Card["onClosingDay"]>("next"),
+    [limit, setLimit] = useState(""),
     [category, setCategory] = useState(""),
     [error, setError] = useState("");
-  const dirty = !!(name || cardName || category);
+  const dirty = !!(name || cardName || category || limit);
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -67,18 +83,20 @@ export function CatalogSettings({
     value: string,
     set: (v: string) => void,
     inputType = "text",
+    inputRef?: Ref<HTMLInputElement>,
   ) => (
     <FormField label={label}>
       {(p) => (
-        <input
+        <Input
           {...p}
+          ref={inputRef}
           value={value}
           type={inputType}
           onChange={(e) => {
             if (set === setName || set === setCardName || set === setCategory)
               onDirtyChange?.(
                 !!(
-                  e.target.value ||
+                  e.target.value || limit ||
                   (set !== setName && name) ||
                   (set !== setCardName && cardName) ||
                   (set !== setCategory && category)
@@ -90,21 +108,41 @@ export function CatalogSettings({
       )}
     </FormField>
   );
+  function editAccount(account?: Account) {
+    setEditingAccount(account?.id);
+    setName(account?.name ?? "");
+    setType(account?.type ?? "bank");
+    if (account) accountNameField.current?.focus();
+  }
+  function editCard(card?: Card) {
+    setEditingCard(card?.id);
+    setCardName(card?.name ?? "");
+    setAccount(card?.accountId ?? "");
+    setClose(card ? String(card.closingDay ?? "") : "10");
+    setDue(card ? String(card.dueDay ?? "") : "20");
+    setRule(card ? card.onClosingDay : "next");
+    setLimit(card?.limitCents === undefined ? "" : decimal(card.limitCents));
+    if (card) cardNameField.current?.focus();
+  }
+  const currentDay = today();
+
   return (
     <section className="entry-catalog">
-      <h2>Contas, cartões e categorias</h2>
+      <h2>{section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
       <p className="entry-hint">
         Edite os cadastros usados nos lançamentos.
       </p>
+      {section !== "categories" && <>
       <details>
         <summary>Gerenciar contas</summary>
         <div className="entry-grid">
-          {field("Nome da conta", name, setName)}
+          {field("Nome da conta", name, setName, "text", accountNameField)}
           <FormField label="Tipo de conta">
             {(p) => (
               <select
                 {...p}
                 value={type}
+                disabled={!!editingAccount}
                 onChange={(e) => setType(e.target.value as typeof type)}
               >
                 <option value="bank">Conta bancária</option>
@@ -123,22 +161,25 @@ export function CatalogSettings({
               setError("Informe o nome da conta.");
               return;
             }
-            const saved = apply(() =>
-              configureAccount(l, {
-                id: crypto.randomUUID(),
-                name: name.trim(),
-                type,
-                archived: false,
-              }),
-            );
-            if (saved) setName("");
+            const saved = apply(() => {
+              const old = l.accounts.find(row => row.id === editingAccount);
+              if (editingAccount && !old) throw Error("Conta não encontrada.");
+              return configureAccount(l, old
+                ? { ...old, name: name.trim() }
+                : { id: crypto.randomUUID(), name: name.trim(), type, archived: false });
+            });
+            if (saved) {
+              if (editingAccount) editAccount();
+              else setName("");
+            }
           }}
         >
-          Adicionar conta
+          {editingAccount ? "Salvar conta" : "Adicionar conta"}
         </Button>
+        {editingAccount && <Button type="button" variant="ghost" onClick={() => editAccount()}>Cancelar edição da conta</Button>}
         {!l.accounts.length && <p className="entry-hint">Nenhuma conta cadastrada.</p>}
         {l.accounts.map((a) => (
-          <div className="catalog-row" key={a.id}>
+          <div className="catalog-row" key={a.id} role="group" aria-label={a.name}>
             <strong>
               {a.name}
               {a.archived ? " · Arquivada" : ""}
@@ -146,13 +187,9 @@ export function CatalogSettings({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
-                const name = prompt("Novo nome da conta", a.name);
-                if (name?.trim())
-                  apply(() => configureAccount(l, { ...a, name: name.trim() }));
-              }}
+              onClick={() => editAccount(a)}
             >
-              Renomear
+              Editar conta
             </Button>
             <Button
               type="button"
@@ -171,17 +208,18 @@ export function CatalogSettings({
       <details ref={cardsSection}>
         <summary>Gerenciar cartões</summary>
         <div className="entry-grid">
-          {field("Nome do cartão", cardName, setCardName)}
+          {field("Nome do cartão", cardName, setCardName, "text", cardNameField)}
           <FormField label="Conta do cartão">
             {(p) => (
               <select
                 {...p}
                 value={account}
+                disabled={!!editingCard}
                 onChange={(e) => setAccount(e.target.value)}
               >
                 <option value="">Selecione</option>
                 {l.accounts
-                  .filter((a) => a.type === "credit_card" && !a.archived)
+                  .filter((a) => a.type === "credit_card" && (!a.archived || a.id === account && editingCard))
                   .map((a) => (
                     <option value={a.id} key={a.id}>
                       {a.name}
@@ -196,68 +234,60 @@ export function CatalogSettings({
             {(p) => (
               <select
                 {...p}
-                value={rule}
-                onChange={(e) => setRule(e.target.value as typeof rule)}
+                value={rule ?? ""}
+                onChange={(e) => setRule((e.target.value || undefined) as Card["onClosingDay"])}
               >
+                <option value="">A configurar</option>
                 <option value="next">Próxima fatura</option>
                 <option value="current">Fatura atual</option>
               </select>
             )}
+          </FormField>
+          <FormField label="Limite de crédito (opcional)">
+            {props => <MoneyInput {...props} aria-label="Limite de crédito (opcional)" value={limit} onChange={setLimit} />}
           </FormField>
         </div>
         <Button
           type="button"
           variant="outline"
           onClick={() => {
-            const saved = apply(() =>
-              configureCard(l, {
-                id: crypto.randomUUID(),
-                name: cardName,
-                accountId: account,
-                closingDay: Number(close),
-                dueDay: Number(due),
-                onClosingDay: rule,
-                archived: false,
-              }),
-            );
-            if (saved) setCardName("");
+            const saved = apply(() => {
+              const old = l.cards.find(row => row.id === editingCard);
+              if (editingCard && !old) throw Error("Cartão não encontrado.");
+              return configureCard(l, {
+                ...old, id: old?.id ?? crypto.randomUUID(), accountId: old?.accountId ?? account,
+                name: cardName.trim(), closingDay: close ? Number(close) : undefined,
+                dueDay: due ? Number(due) : undefined, onClosingDay: rule,
+                limitCents: limit ? parseMoney(limit) : undefined,
+              });
+            });
+            if (saved) {
+              if (editingCard) editCard();
+              else { setCardName(""); setLimit(""); }
+            }
           }}
         >
-          Adicionar cartão
+          {editingCard ? "Salvar cartão" : "Adicionar cartão"}
         </Button>
-        {l.cards.map((c) => (
-          <div className="catalog-row" key={c.id}
+        {editingCard && <Button type="button" variant="ghost" onClick={() => editCard()}>Cancelar edição do cartão</Button>}
+        {l.cards.map((c) => {
+          const best = c.archived ? undefined : nextBestPurchaseDay(c, currentDay);
+          return <div className="catalog-row" key={c.id}
             ref={c.id === focusCardId ? targetCard : undefined}
             tabIndex={c.id === focusCardId ? -1 : undefined}
             role="group" aria-label={c.name}>
             <strong>
-              {c.name} · fechamento {c.closingDay ?? "?"} · vencimento{" "}
-              {c.dueDay ?? "?"}
+              {c.name} · fechamento {c.closingDay ?? "?"} · vencimento{" "}{c.dueDay ?? "?"}
+              {c.archived && " · Arquivado"}
+              <br />
+              <small>
+                {c.onClosingDay === "current" ? "Compra no fechamento entra na fatura atual" :
+                  c.onClosingDay === "next" ? "Compra no fechamento entra na próxima fatura" : "Regra de fechamento a configurar"}
+                {c.limitCents !== undefined && <> · Limite {hidden ? MASKED_MONEY : formatMoney(c.limitCents)}</>}
+                {best && <> · Melhor dia estimado de compra {best.split("-").reverse().join("/")}</>}
+              </small>
             </strong>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                const name = prompt("Nome do cartão", c.name);
-                if (!name) return;
-                const closingDay = Number(
-                  prompt("Dia de fechamento", String(c.closingDay ?? 10)),
-                );
-                const dueDay = Number(
-                  prompt("Dia de vencimento", String(c.dueDay ?? 20)),
-                );
-                if (
-                  confirm(
-                    "Atualizar o cartão? As faturas históricas permanecem nos meses de referência originais.",
-                  )
-                )
-                  apply(() =>
-                    configureCard(l, { ...c, name, closingDay, dueDay }),
-                  );
-              }}
-            >
-              Editar cartão
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => editCard(c)}>Editar cartão</Button>
             <Button
               type="button"
               variant="ghost"
@@ -268,9 +298,10 @@ export function CatalogSettings({
               {c.archived ? "Reativar" : "Arquivar"}
             </Button>
           </div>
-        ))}
+        })}
       </details>
-      <details>
+      </>}
+      {section !== "finance" && <details open={section === "categories" || undefined}>
         <summary>Gerenciar categorias</summary>
         {field("Nova categoria", category, setCategory)}
         <Button
@@ -291,7 +322,7 @@ export function CatalogSettings({
           Adicionar categoria
         </Button>
         {l.categories.map((c) => (
-          <div className="catalog-row" key={c.id}>
+          <div className="catalog-row" key={c.id} role="group" aria-label={c.name}>
             <strong>
               {c.name}
               {c.archived ? " · Arquivada" : ""}
@@ -306,10 +337,22 @@ export function CatalogSettings({
             >
               Renomear
             </Button>
-            {c.types.filter((type): type is Exclude<EntryType, "transfer"> => type !== "transfer").map((type) => {
+            <div role="group" aria-label="Modalidades de lançamento" className="flex flex-wrap items-center gap-2">
+              {(Object.keys(categoryModalities) as CategoryModality[]).map(type => (
+                <label key={type} className="inline-flex items-center gap-1">
+                  <input type="checkbox" checked={c.types.includes(type)}
+                    disabled={c.types.length === 1 && c.types.includes(type)}
+                    onChange={event => {
+                      const types = event.target.checked ? [...c.types, type] : c.types.filter(kind => kind !== type);
+                      apply(() => configureCategory(l, { ...c, types }));
+                    }} /> {categoryModalities[type]}
+                </label>
+              ))}
+            </div>
+            {c.types.filter((type): type is CategoryModality => type !== "transfer").map((type) => {
               const behavior = categoryBehavior(c, type);
-              const label = { expense: "Despesa", income: "Receita", card: "Cartão", reimbursement: "Reembolso" }[type];
-              return <label key={type}>
+              const label = categoryModalities[type];
+              return <div key={type}><label>
                 Padrão para {label}
                 <select aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
                   onChange={(event) => {
@@ -319,12 +362,12 @@ export function CatalogSettings({
                   }}>
                   <option value="single">Único</option>
                   {type !== "reimbursement" && <><option value="monthly">Recorrente mensal</option><option value="annual">Recorrente anual</option></>}
-                </select>
+                </select></label>
                 {type === "income" && <label><input type="checkbox" checked={behavior.salary} onChange={(event) => {
                   const next = { ...behavior, salary: event.target.checked };
                   apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, income: next } }));
                 }} /> Identificar como salário</label>}
-              </label>;
+              </div>;
             })}
             <Button
               type="button"
@@ -376,7 +419,7 @@ export function CatalogSettings({
             </Button>
           </div>
         ))}
-      </details>
+      </details>}
       {error && (
         <p role="alert" className="field-error">
           {error}

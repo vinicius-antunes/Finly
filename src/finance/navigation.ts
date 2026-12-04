@@ -12,8 +12,17 @@ export const destinations = [
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "aparencia", "backup", "diagnostico", "sobre"] as const;
+export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
+export const tabLabels: Record<SettingsTab, string> = {
+  financeiro: "Financeiro",
+  categorias: "Categorias",
+  aparencia: "Aparência",
+  privacidade: "Privacidade",
+  backup: "Backup",
+  diagnostico: "Diagnóstico",
+  sobre: "Sobre",
+};
 type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string };
 export function parseLocation(hash: string): Location {
   const base = "https://finly.local";

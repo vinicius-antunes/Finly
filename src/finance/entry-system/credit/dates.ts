@@ -42,6 +42,43 @@ export function firstInvoice(card: Card, date: string, manualPeriod?: string) {
       : closingMonth;
   return { period, dueDate: dateInMonth(period, card.dueDay), manual: false };
 }
+export function shiftDate(date: string, days: number) {
+  const value = new Date(date + "T12:00:00Z");
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0,10);
+}
+
+/** A purchase estimate is useful only if the configuration moves its due date later. */
+export function bestPurchaseDay(card: Card, closing: string) {
+  if (!card.closingDay || !card.dueDay || !card.onClosingDay) return;
+  const candidate = card.onClosingDay === "next" ? closing : shiftDate(closing, 1);
+  const previous = shiftDate(candidate, -1);
+  if (!dateOK(candidate) || !dateOK(previous)) return;
+  try {
+    const nextDue = firstInvoice(card, candidate).dueDate!;
+    const priorDue = firstInvoice(card, previous).dueDate!;
+    return nextDue > priorDue ? candidate : undefined;
+  } catch {
+    // At the end of the supported calendar the next invoice may fall outside it.
+    return undefined;
+  }
+}
+
+/** Find the first upcoming date from the same estimates shown in the calendar. */
+export function nextBestPurchaseDay(card: Card, today: string) {
+  if (!card.closingDay || !card.dueDay || !card.onClosingDay || !dateOK(today)) return;
+  // Include last month's closing when its candidate is the first of this month.
+  const yesterday = shiftDate(today, -1);
+  let period = (dateOK(yesterday) ? yesterday : today).slice(0, 7);
+  // A shortened month can make two close cycles fall on the same invoice.
+  for (let i = 0; i < 4; i++) {
+    const date = bestPurchaseDay(card, dateInMonth(period, card.closingDay));
+    if (date && date >= today) return date;
+    if (period === "2099-12") return;
+    period = monthOffset(period, 1);
+  }
+}
+
 export function configureCard(l: LedgerDraft, card: Card) {
   const account = l.accounts.find((x) => x.id === card.accountId);
   if (!account || account.type !== "credit_card")

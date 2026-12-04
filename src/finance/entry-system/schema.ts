@@ -74,6 +74,7 @@ export function validateLedgerDraft(
     ref("accounts", c.accountId);
     require(maps.get("accounts")!.get(String(c.accountId))!.type ===
       "credit_card" && text(c.name, 100), "Cartão sem conta de cartão");
+    require(c.limitCents === undefined || money(c.limitCents), "Limite de cartão inválido");
     for (const k of ["closingDay", "dueDay"])
       require(c[k] === undefined ||
         (Number.isInteger(c[k]) &&
