@@ -23,3 +23,5 @@ O build, TypeScript, publicação, infraestrutura de agentes e as regressões fi
 ## Parecer
 
 A Fase 1 está pronta para revisão. A aplicação permanece local, com os contratos financeiros e de backup preservados. O relatório técnico oferece uma leitura pontual e não substitui teste de escrita nem comprova uma conexão com a internet. A execução remota e a publicação do preview ficam vinculadas às verificações do pull request. A Fase 2 depende de aprovação.
+
+Na revisão remota, o teste de enquadramento assumia que todo Chromium representava um frame bloqueado como `contentDocument === null`. A regressão passou a esperar o evento de violação de CSP e a verificar a ausência da interface legada no frame. O teste dirigido passou após o ajuste. O executor também passa a identificar o script reprovado nas anotações do GitHub Actions.

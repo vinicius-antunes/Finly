@@ -81,8 +81,8 @@ def run():
             page.wait_for_function("policyViolations.includes('script-src-elem') && policyViolations.includes('connect-src')")
             assert page.evaluate("window.inlineScriptRan !== true")
             page.evaluate("document.body.append(Object.assign(document.createElement('iframe'), {src: '/legacy/'}))")
-            page.wait_for_function("document.querySelector('iframe').contentDocument === null")
-            assert page.frame(url=url + "/legacy/") is None
+            page.wait_for_function("policyViolations.includes('frame-src')")
+            expect(page.frame_locator("iframe").locator("#view-root")).to_have_count(0)
 
             # Recovery keeps the original corrupt bytes and exports them verbatim.
             invalid = "{backup-corrompido"
