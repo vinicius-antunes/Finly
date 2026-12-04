@@ -17,11 +17,13 @@ export function save(next: State, expected: string | null) {
   return raw;
 }
 export function download(
-  content: string,
+  content: string | Blob,
   name: string,
   type = "application/json",
 ) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const url = URL.createObjectURL(
+    typeof content === "string" ? new Blob([content], { type }) : content,
+  );
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

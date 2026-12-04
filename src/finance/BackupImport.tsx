@@ -1,3 +1,5 @@
+import { decryptBackup, ENCRYPTED_LIMIT } from "./backup-advanced/encryption";
+import { protectReplacement, recoveryPoint } from "./backup-advanced/local";
 import { ZIP_LIMIT } from "./receipts/model";
 import { allReceipts, type PendingReceipt } from "./receipts/model";
 import { coordinatedSave, storageHealth } from "./receipts/storage";
@@ -68,10 +70,12 @@ export function BackupImport({
   onClose,
   onRestored,
   legacyRaw,
+  recoveryRaw,
 }: {
   onClose: () => void;
   onRestored: (s: State, raw: string) => void;
   legacyRaw?: string;
+  recoveryRaw?: string;
 }) {
   const [step, setStep] = useState(1),
     [selected, setSelected] = useState<{ name: string; size: number } | null>(
@@ -83,6 +87,8 @@ export function BackupImport({
     [busy, setBusy] = useState(false),
     [ack, setAck] = useState(false),
     [downloadError, setDownloadError] = useState("");
+  const [encrypted, setEncrypted] = useState<File>();
+  const password = useRef<HTMLInputElement>(null);
   const ref = useRef<HTMLDialogElement>(null),
     heading = useRef<HTMLHeadingElement>(null),
     sequence = useRef(0),
@@ -109,7 +115,8 @@ export function BackupImport({
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
-  async function select(file: File, local = false) {
+  async function select(file: File, local = false, secret?: string) {
+    setEncrypted(undefined);
     legacySource.current = local ? (legacyRaw ?? null) : null;
     const token = ++sequence.current;
     setSelected({ name: file.name, size: file.size });
@@ -120,18 +127,32 @@ export function BackupImport({
     setAck(false);
     setBusy(true);
     try {
-      const isZip = /\.zip$/i.test(file.name);
-      if (file.size > (isZip ? ZIP_LIMIT : BACKUP_LIMIT))
+      const isEncrypted = /\.finly$/i.test(file.name);
+      const isZip = isEncrypted || /\.zip$/i.test(file.name);
+      if (
+        file.size >
+        (isEncrypted ? ENCRYPTED_LIMIT : isZip ? ZIP_LIMIT : BACKUP_LIMIT)
+      )
         throw new BackupError(
-          "O arquivo ultrapassa o limite (JSON: 4 MiB; ZIP: 106 MiB).",
+          isEncrypted
+            ? "O arquivo criptografado ultrapassa o limite de 106 MiB mais cabeçalho."
+            : "O arquivo ultrapassa o limite (JSON: 4 MiB; ZIP: 106 MiB).",
         );
-      if (!/\.(json|zip)$/i.test(file.name))
+      if (!/\.(json|zip|finly)$/i.test(file.name))
         throw new BackupError(
-          "Selecione um arquivo de backup com extensão .json ou .zip.",
+          "Selecione um arquivo de backup com extensão .json, .zip ou .finly.",
         );
+      if (isEncrypted && secret === undefined) {
+        setEncrypted(file);
+        return;
+      }
       const current = readCurrentBackup();
       const restored = isZip
-        ? await (await import("./receipts/zip")).importZip(file)
+        ? await (
+            await import("./receipts/zip")
+          ).importZip(
+            isEncrypted ? await decryptBackup(file, secret ?? "") : file,
+          )
         : { state: await prepareBackup(await file.text()), pending: [] };
       const problems = isZip
         ? []
@@ -143,7 +164,11 @@ export function BackupImport({
       if (token === sequence.current)
         setPrepared({ ...restored, current, problems, zip: isZip });
     } catch (e) {
-      if (token === sequence.current) fail(e);
+      if (token === sequence.current) {
+        if (/\.finly$/i.test(file.name) && secret !== undefined)
+          setEncrypted(file);
+        fail(e);
+      }
     } finally {
       if (token === sequence.current) setBusy(false);
     }
@@ -156,7 +181,13 @@ export function BackupImport({
         }),
         true,
       );
-  }, [legacyRaw]);
+    if (recoveryRaw)
+      void select(
+        new File([recoveryRaw], "ponto-de-recuperacao.json", {
+          type: "application/json",
+        }),
+      );
+  }, [legacyRaw, recoveryRaw]);
   useEffect(() => {
     heading.current?.focus();
     if (ref.current) ref.current.scrollTop = 0;
@@ -185,6 +216,14 @@ export function BackupImport({
         prepared.state,
         prepared.pending,
         prepared.current.raw,
+        undefined,
+        () => {
+          if (recoveryRaw && recoveryPoint()?.raw !== recoveryRaw)
+            throw new BackupError(
+              "O ponto de recuperação mudou. Abra a opção novamente.",
+            );
+          protectReplacement(prepared.current.raw, "restauração");
+        },
       );
       // Every ZIP file has already been validated and prepared before financial replacement.
       if (localStorage.getItem("finly-v2") !== serialized) {
@@ -278,7 +317,8 @@ export function BackupImport({
                 setDetails("");
                 setAck(false);
                 legacySource.current = null;
-                setError("Selecione somente um arquivo JSON ou ZIP por vez.");
+                setEncrypted(undefined);
+                setError("Selecione somente um arquivo de backup por vez.");
                 setPrepared(null);
                 return;
               }
@@ -291,17 +331,18 @@ export function BackupImport({
             <input
               id={id + "-file"}
               type="file"
-              accept=".json,.zip,application/json,application/zip"
+              accept=".json,.zip,.finly,application/json,application/zip"
               aria-label="Selecionar arquivo JSON ou ZIP"
+              aria-describedby={id + "-formats"}
               onChange={(e) => {
                 const f = e.currentTarget.files?.[0];
                 if (f) void select(f);
                 e.currentTarget.value = "";
               }}
             />
-            <p>
-              Compatível com backups Finly v1 e v2 · JSON até 4 MiB; ZIP até 106
-              MiB.
+            <p id={id + "-formats"}>
+              Compatível com JSON (4 MiB), ZIP (106 MiB) e backup criptografado
+              (.finly).
             </p>
           </div>
           {selected && (
@@ -312,6 +353,30 @@ export function BackupImport({
               })}{" "}
               KB
             </p>
+          )}
+          {encrypted && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const secret = password.current?.value ?? "";
+                if (password.current) password.current.value = "";
+                void select(encrypted, false, secret);
+              }}
+            >
+              <label htmlFor={id + "-password"}>Senha do backup</label>
+              <input
+                id={id + "-password"}
+                ref={password}
+                type="password"
+                autoComplete="off"
+                minLength={12}
+                maxLength={1024}
+                required
+              />
+              <Button type="submit" disabled={busy}>
+                Desbloquear backup
+              </Button>
+            </form>
           )}
           {busy && <p role="status">Conferindo o arquivo…</p>}
           {prepared && (

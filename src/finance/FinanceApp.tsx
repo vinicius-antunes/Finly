@@ -1,3 +1,6 @@
+import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
+import { protectReplacement, recordExport } from "./backup-advanced/local";
+import { MoneyInput } from "./entry-system/ui/fields";
 import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
@@ -429,12 +432,7 @@ function EntryForm({
                 : "Valor da compra (R$)"
           }
         >
-          <input
-            required
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
+          <MoneyInput required value={amount} onChange={setAmount} />
         </Field>
         <Field label="Mês de referência">
           <MonthPicker
@@ -643,6 +641,7 @@ export function FinanceApp({
       .querySelector<HTMLElement>(".heading h1")
       ?.focus({ preventScroll: true });
   }, [screen]);
+  const [recoveryRaw, setRecoveryRaw] = useState<string>();
   const [notice, setNotice] = useState(initialNotice),
     [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
@@ -1306,12 +1305,14 @@ export function FinanceApp({
                         </p>
                         <div className="finance-actions">
                           <Button
-                            onClick={() =>
+                            onClick={() => {
                               download(
                                 JSON.stringify(s, null, 2),
                                 "Finly-v2-backup.json",
-                              )
-                            }
+                              );
+                              if (!recordExport("JSON"))
+                                setError("Backup gerado. Histórico local indisponível.");
+                            }}
                           >
                             Exportar backup JSON
                           </Button>
@@ -1332,16 +1333,25 @@ export function FinanceApp({
                           </Button>
                         </div>
                       </section>
+                      <AdvancedBackup
+                        state={s}
+                        onRecovery={(raw) => {
+                          setLegacyImport(undefined);
+                          setRecoveryRaw(raw);
+                          setImporting(true);
+                        }}
+                      />
                       <section className="backup-settings-group">
                         <h3>Recuperar meus dados</h3>
                         <p>
                           Restaure lançamentos e configurações de um backup
-                          Finly. A substituição só acontece após sua
-                          confirmação.
+                          Finly em JSON, ZIP ou .finly. A substituição só acontece
+                          após sua confirmação.
                         </p>
                         <Button
                           onClick={() => {
                             setLegacyImport(undefined);
+                            setRecoveryRaw(undefined);
                             setImporting(true);
                           }}
                         >
@@ -1350,6 +1360,7 @@ export function FinanceApp({
                         <LegacyBackupOption
                           onSelect={(raw) => {
                             setLegacyImport(raw);
+                            setRecoveryRaw(undefined);
                             setImporting(true);
                           }}
                         />
@@ -1366,7 +1377,14 @@ export function FinanceApp({
                                   `Exporte um backup antes. Limpar TODOS os dados v2? ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
                                 )
                               )
-                                commit(empty());
+                                try {
+                                  protectReplacement(raw.current, "limpeza");
+                                  commit(empty());
+                                } catch (e) {
+                                  setError(
+                                    e instanceof Error ? e.message : "Não foi possível limpar os dados.",
+                                  );
+                                }
                             }}
                           >
                             Limpar dados v2
@@ -1551,8 +1569,13 @@ export function FinanceApp({
           {importing && (
             <BackupImport
               legacyRaw={legacyImport}
-              onClose={() => setImporting(false)}
+              recoveryRaw={recoveryRaw}
+              onClose={() => {
+                setRecoveryRaw(undefined);
+                setImporting(false);
+              }}
               onRestored={(next, serialized) => {
+                setRecoveryRaw(undefined);
                 raw.current = serialized;
                 setS(next);
                 setImporting(false);

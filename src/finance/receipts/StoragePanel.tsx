@@ -1,3 +1,4 @@
+import { recordExport } from "../backup-advanced/local";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../model";
@@ -183,13 +184,13 @@ export function StoragePanel({
             void run(async () => {
               if (
                 !confirm(
-                  `Remover definitivamente ${health!.orphans.length} arquivos sem vínculo e encerrar ${health!.recovered.length} registros de recuperação? Arquivos compartilhados com referências válidas serão mantidos.`,
+                  `Remover definitivamente ${health!.orphans.length} arquivos sem vínculo e encerrar ${health!.recovered.length} registros de recuperação? Arquivos com referências válidas, inclusive no ponto local, serão mantidos.`,
                 )
               )
                 return;
               await cleanOrphans(currentSnapshot(state));
               await check();
-              setNotice("Arquivos órfãos removidos.");
+              setNotice("Limpeza concluída. Arquivos do ponto de recuperação foram preservados.");
             })
           }
         >
@@ -305,6 +306,10 @@ export function StoragePanel({
                       a.href = url;
                       a.download = "Finly-backup-completo.zip";
                       a.click();
+                      if (!recordExport("ZIP"))
+                        setError(
+                          "Backup gerado. Histórico local indisponível.",
+                        );
                       setNotice(
                         "Backup completo gerado. Guarde o arquivo em local privado.",
                       );

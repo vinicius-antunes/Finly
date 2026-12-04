@@ -1,3 +1,4 @@
+import { recoveryPoint } from "../backup-advanced/local.ts";
 import { V2_KEY, validate, type State } from "../model.ts";
 import { save } from "../storage.ts";
 import {
@@ -170,12 +171,14 @@ export function coordinatedSave(
   pending: PendingReceipt[],
   expected: string | null,
   commit?: (s: State) => boolean,
+  beforeSave?: () => void,
 ): Promise<string> {
   return receiptLock(async () => {
     validate(next);
     if (localStorage.getItem(V2_KEY) !== expected)
       throw Error("Os dados mudaram em outra aba. Revise antes de salvar.");
     if (!pending.length) {
+      beforeSave?.();
       if (commit) {
         if (!commit(next)) throw Error("Não foi possível salvar os dados.");
         return localStorage.getItem(V2_KEY)!;
@@ -214,6 +217,7 @@ export function coordinatedSave(
       if (!b) throw Error("Não foi possível confirmar a gravação do arquivo.");
       await verifyBlob({ ...p.receipt, target: { kind: "legacy", id: "" } }, b);
     }
+    beforeSave?.();
     // No await between CAS callback and financial persistence. Non-receipt writers retain their own synchronous CAS.
     let raw: string;
     if (commit) {
@@ -238,7 +242,11 @@ export function cleanOrphans(expected: string) {
   return receiptLock(async () => {
     const s: unknown = JSON.parse(expected);
     validate(s);
-    const refs = new Set(allReceipts(s).map((r) => r.sha256)),
+    const point = recoveryPoint();
+    const protectedFiles = point ? allReceipts(point.state) : [];
+    const refs = new Set(
+        [...allReceipts(s), ...protectedFiles].map((r) => r.sha256),
+      ),
       files = await listBlobs();
     if (localStorage.getItem(V2_KEY) !== expected)
       throw Error("Dados alterados em outra aba. Verifique novamente.");

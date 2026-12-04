@@ -23,3 +23,19 @@ export function formatMoney(cents: number) {
   const absolute = n < 0n ? -n : n;
   return `${n < 0n ? "-" : ""}R$ ${(absolute / 100n).toLocaleString("pt-BR")},${String(absolute % 100n).padStart(2, "0")}`;
 }
+
+export function formatMoneyDraft(value: string, grouped = false) {
+  const text = value.replace(/R\$|\s/g, "");
+  if (!text) return "";
+  const normalized =
+    !grouped && /^\d+\.\d{0,2}$/.test(text) ? text.replace(".", ",") : text;
+  const pattern = grouped
+    ? /^[\d.]+(?:,\d{0,2})?$/
+    : /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{0,2})?$/;
+  if (!pattern.test(normalized)) return value;
+  const [whole, fraction] = normalized.split(",");
+  const digits = whole.replaceAll(".", "");
+  if (!digits) return value;
+  const integer = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return fraction === undefined ? integer : integer + "," + fraction;
+}
