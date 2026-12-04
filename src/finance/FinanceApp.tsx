@@ -1,3 +1,4 @@
+import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
 import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
 import { protectReplacement, recordExport } from "./backup-advanced/local";
@@ -988,6 +989,10 @@ function FinanceWorkspace({
               onClose={() => setNotice("")}
             />
           )}
+          {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={(event) => {
+            if (event.source.kind === "operation") { editOperation(event.source.id); }
+            else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0,7));
+          }} />}
           {screen === "overview" && (
             <HomeOverview
               state={s}

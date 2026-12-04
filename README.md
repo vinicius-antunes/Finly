@@ -20,6 +20,8 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 
 ## Funcionalidades disponíveis
 
+- Calendário financeiro mensal, semanal e em lista, com filtros e acesso à origem. [Datas e limites](docs/evolution/FASE_03_ETAPA_01_CALENDARIO.md)
+
 - Visão Geral compacta com projeção, variação efetiva registrada, referências de reserva, cofrinhos, compromissos e gastos por competência.
 - Navegação com sete destinos, Sidebar por hover/fixação/teclado e drawer em dispositivos touch.
 - Novo lançamento com cinco abas: Despesa, Receita, Cartão, Reembolso e Transferência; campos contextuais, prévias e proteção contra descarte.
