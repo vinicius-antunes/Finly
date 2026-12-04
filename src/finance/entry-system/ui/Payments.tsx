@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import {
   ReceiptFields,
@@ -211,9 +212,9 @@ export function Payments({
         </FormField>
         <FormField label="Data efetiva">
           {(p) => (
-            <input
+            <DatePicker
               {...p}
-              type="date"
+              required
               value={date}
               onChange={(e) => {
                 mark({ date: e.target.value });

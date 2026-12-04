@@ -1,4 +1,5 @@
 import { useDisplayMoney } from "@/finance/privacy";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PeriodInput } from "@/components/ui/month-picker";
 import { deleteOperation } from "../commands";
 import { ReceiptFields, SavedReceipts } from "../../receipts/ReceiptFields";
@@ -273,11 +274,13 @@ export function EntryComposer({
     key: keyof EntryDraft,
     inputType = "text",
     wide = false,
-  ) => (
-    <FormField label={label} name={key} error={errors[key]} wide={wide}>
+  ) => {
+    const Field = inputType === "date" ? DatePicker : PeriodInput;
+    return <FormField label={label} name={key} error={errors[key]} wide={wide}>
       {(p) => (
-        <PeriodInput
+        <Field
           {...p}
+          required={inputType === "date" && key !== "endsOn"}
           type={inputType}
           maxLength={
             key === "description"
@@ -295,8 +298,8 @@ export function EntryComposer({
           onChange={(e) => patch({ [key]: e.target.value })}
         />
       )}
-    </FormField>
-  );
+    </FormField>;
+  };
   const cash = l.accounts.filter(
     (a) => a.type !== "credit_card" && !a.archived,
   );

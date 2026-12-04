@@ -1,4 +1,6 @@
 """Exercise the installment payment controls on the production build."""
+from date_picker_helpers import date_panel, select_date
+from datetime import datetime, timezone
 import functools
 import json
 import subprocess
@@ -26,6 +28,7 @@ try:
         context = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce", locale="pt-BR")
         context.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});")
         page = context.new_page()
+        page.clock.set_fixed_time(datetime(2026, 11, 25, 12, tzinfo=timezone.utc))
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"http://127.0.0.1:{server.server_port}/#/parcelas?competencia=2026-11")
@@ -38,7 +41,15 @@ try:
         card.get_by_text("Ver parcelas e detalhes", exact=True).click()
         card.get_by_role("button", name="Pagar parcela", exact=True).first.press("Enter")
         dialog = page.get_by_role("dialog", name="Registrar pagamento de parcelas")
-        dialog.get_by_label("Data efetiva do pagamento").fill("2026-11-20")
+        date = dialog.get_by_label("Data efetiva do pagamento")
+        date.click()
+        panel = date_panel(date)
+        expect(panel.get_by_role("button", name="26/11/2026", exact=True)).to_be_disabled()
+        expect(panel.get_by_role("button", name="Próximo mês", exact=True)).to_be_disabled()
+        expect(panel.get_by_role("button", name="Limpar", exact=True)).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(date).to_be_focused()
+        select_date(date, "2026-11-20")
         dialog.get_by_label("Conta utilizada").select_option("cash-a")
         dialog.get_by_label("Valor pago da parcela 1", exact=True).fill("1000")
         dialog.get_by_role("button", name="Confirmar pagamento").click()
@@ -49,7 +60,7 @@ try:
         card.get_by_label("Selecionar parcela 2").check()
         card.get_by_label("Selecionar parcela 3").check()
         card.get_by_role("button", name="Pagar parcelas selecionadas").click()
-        dialog.get_by_label("Data efetiva do pagamento").fill("2026-11-20")
+        select_date(dialog.get_by_label("Data efetiva do pagamento"), "2026-11-20")
         dialog.get_by_label("Conta utilizada").select_option("cash-a")
         dialog.get_by_label("Antecipação efetivada").check()
         for theme in ("graphite", "dark", "light"):
@@ -69,7 +80,7 @@ try:
 
         card.get_by_role("button", name="Estornar pagamento").first.click()
         reversal = page.get_by_role("dialog", name="Estornar pagamento")
-        reversal.get_by_label("Data efetiva do estorno").fill("2026-11-21")
+        select_date(reversal.get_by_label("Data efetiva do estorno"), "2026-11-21")
         reversal.get_by_role("button", name="Confirmar estorno").click()
         expect(reversal).to_be_hidden()
         assert ledger()["invoicePayments"][-1]["reversesId"]
@@ -93,7 +104,7 @@ try:
         for tab, contract in ((page, card), (other, other_card)):
             contract.get_by_role("button", name="Pagar parcela", exact=True).first.click()
             payment_dialog = tab.get_by_role("dialog", name="Registrar pagamento de parcelas")
-            payment_dialog.get_by_label("Data efetiva do pagamento").fill("2026-11-22")
+            select_date(payment_dialog.get_by_label("Data efetiva do pagamento"), "2026-11-22")
             payment_dialog.get_by_label("Conta utilizada").select_option("cash-a")
         page.evaluate("""() => new Promise(acquired => navigator.locks.request(
             'finly-receipts-write', () => new Promise(release => {

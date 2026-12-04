@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { PrivateInput } from "@/finance/privacy";
 import { useState, type FormEvent } from "react";
 import { cents } from "../model";
@@ -110,7 +111,7 @@ export function GoalForm({
       )}
       <label>
         Data desejada
-        <input name="deadline" type="date" defaultValue={goal?.deadline} />
+        <DatePicker aria-label="Data desejada" name="deadline" defaultValue={goal?.deadline} />
       </label>
       <label>
         Observações

@@ -1,3 +1,4 @@
+from date_picker_helpers import select_date
 from month_picker_helpers import select_month
 """Real Chromium/IndexedDB/download/ZIP flows; exclusively synthetic in-memory documents."""
 import functools, http.server, threading, subprocess, json, io, zipfile, hashlib
@@ -28,7 +29,7 @@ try:
    page.get_by_role('button',name='Novo lançamento',exact=True).click();d=page.get_by_role('dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
   def basic(d,name):
    d.get_by_label('Descrição',exact=True).fill(name);d.get_by_label('Valor (R$)',exact=True).fill('100,00');
-   field='Data da compra' if d.get_by_role('tab',name='Cartão',exact=True).get_attribute('aria-selected')=='true' else 'Data prevista' if d.get_by_role('tab',name='Receita',exact=True).get_attribute('aria-selected')=='true' or d.get_by_role('tab',name='Reembolso',exact=True).get_attribute('aria-selected')=='true' else 'Data da operação';d.get_by_label(field,exact=True).fill('2026-11-15')
+   field='Data da compra' if d.get_by_role('tab',name='Cartão',exact=True).get_attribute('aria-selected')=='true' else 'Data prevista' if d.get_by_role('tab',name='Receita',exact=True).get_attribute('aria-selected')=='true' or d.get_by_role('tab',name='Reembolso',exact=True).get_attribute('aria-selected')=='true' else 'Data da operação';select_date(d.get_by_label(field,exact=True), '2026-11-15')
    if d.get_by_label('Mês de referência',exact=True).count():select_month(d.get_by_label('Mês de referência',exact=True), '2026-11')
   def attach(container,files):
    f=container.locator('.receipt-fields').first
@@ -51,12 +52,12 @@ try:
   assert Path(dl.value.path()).read_bytes()==pdf('recibo-despesa')['buffer'];d.get_by_role('button',name='Concluir',exact=True).click();saved=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved
   print('PASS receipts browser: forms/validation/themes/reload/download',flush=True)
   # Partial settlement explicitly linked to the payment, not copied to the operation.
-  row=page.locator('.entries-desktop .entry-row').filter(has_text='Despesa com comprovantes');row.get_by_role('button',name='Editar Despesa com comprovantes',exact=True).click();d=page.get_by_role('dialog');d.get_by_text('Gerenciar pagamentos e histórico',exact=True).click();history=d.locator('.entry-history');attach(history,[pdf('pagamento-parcial')]);history.get_by_label('Observação do pagamento',exact=True).fill('temporário');history.get_by_label('Observação do pagamento',exact=True).fill('');page.keyboard.press('Escape');page.get_by_role('dialog',name='Alterações não salvas').get_by_role('button',name='Continuar editando').click();expect(d).to_be_visible();history.get_by_label('Valor do pagamento / recebimento',exact=True).fill('25,00');history.get_by_label('Data efetiva',exact=True).fill('2026-11-15');history.get_by_role('button',name='Registrar pagamento',exact=True).click();expect(history.locator('.receipt-saved')).to_have_count(1);pay=next(p for p in state()['entryLedger']['settlements'] if p['operationId']==expense['id']);assert any(r['target']=={'kind':'settlement','id':pay['id']} for r in state()['receipts']);d.get_by_role('button',name='Cancelar',exact=True).click()
+  row=page.locator('.entries-desktop .entry-row').filter(has_text='Despesa com comprovantes');row.get_by_role('button',name='Editar Despesa com comprovantes',exact=True).click();d=page.get_by_role('dialog');d.get_by_text('Gerenciar pagamentos e histórico',exact=True).click();history=d.locator('.entry-history');attach(history,[pdf('pagamento-parcial')]);history.get_by_label('Observação do pagamento',exact=True).fill('temporário');history.get_by_label('Observação do pagamento',exact=True).fill('');page.keyboard.press('Escape');page.get_by_role('dialog',name='Alterações não salvas').get_by_role('button',name='Continuar editando').click();expect(d).to_be_visible();history.get_by_label('Valor do pagamento / recebimento',exact=True).fill('25,00');select_date(history.get_by_label('Data efetiva',exact=True), '2026-11-15');history.get_by_role('button',name='Registrar pagamento',exact=True).click();expect(history.locator('.receipt-saved')).to_have_count(1);pay=next(p for p in state()['entryLedger']['settlements'] if p['operationId']==expense['id']);assert any(r['target']=={'kind':'settlement','id':pay['id']} for r in state()['receipts']);d.get_by_role('button',name='Cancelar',exact=True).click()
   # Remaining entry types, genuine JPEG/WebP decoders and shared physical content.
   for tab in ['Receita','Cartão','Reembolso','Transferência']:
    d=open_form(tab)
    if tab!='Transferência':basic(d,tab+' com comprovante')
-   else:d.get_by_label('Valor (R$)',exact=True).fill('25,00');d.get_by_label('Data da operação',exact=True).fill('2026-11-15');d.get_by_label('Conta de destino',exact=True).select_option('cash-b')
+   else:d.get_by_label('Valor (R$)',exact=True).fill('25,00');select_date(d.get_by_label('Data da operação',exact=True), '2026-11-15');d.get_by_label('Conta de destino',exact=True).select_option('cash-b')
    if tab=='Cartão':d.get_by_label('Cartão utilizado',exact=True).select_option('second-card');d.get_by_label('Forma de lançamento',exact=True).select_option('installments');d.get_by_label('Quantidade de parcelas',exact=True).fill('3')
    if tab=='Reembolso':d.get_by_label('Nome da pessoa (opcional)',exact=True).fill('Pessoa sintética')
    attach(d,[image('JPEG' if tab=='Receita' else 'WEBP') if tab in ['Receita','Cartão'] else pdf('recibo-'+tab)]);finish(d)

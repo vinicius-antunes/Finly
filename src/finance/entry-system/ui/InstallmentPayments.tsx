@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useDisplayMoney } from "@/finance/privacy";
@@ -72,7 +73,7 @@ export function InstallmentPayments({ state, action, onCommit, onClose }: {
     <form onSubmit={submit}>
       <div className="entry-body entry-grid">
         <FormField label={reversal ? "Data efetiva do estorno" : "Data efetiva do pagamento"}>
-          {props => <input {...props} type="date" value={date} max={today()} required
+          {props => <DatePicker {...props} value={date} max={today()} required
             onChange={event => setDate(event.target.value)} />}
         </FormField>
         {reversal ? <p>Valor do estorno {displayMoney(reversal.amountCents)}</p> : <>

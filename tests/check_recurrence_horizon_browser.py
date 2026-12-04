@@ -1,4 +1,5 @@
 """Recurrence defaults and manual override using synthetic data."""
+from date_picker_helpers import select_date
 import functools,json,subprocess,threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -18,15 +19,15 @@ try:
   page.get_by_role("button",name="Novo lançamento",exact=True).click();d=page.get_by_role("dialog")
   d.get_by_label("Descrição",exact=True).fill("Recorrência sintética sem término")
   d.get_by_label("Valor (R$)",exact=True).fill("1234")
-  d.get_by_label("Data da operação",exact=True).fill("2028-02-29")
+  select_date(d.get_by_label("Data da operação",exact=True), "2028-02-29")
   d.get_by_label("Forma de lançamento",exact=True).select_option("recurring")
   expect(d.get_by_label("Frequência",exact=True)).to_have_value("monthly")
   d.get_by_text("Configurações complementares",exact=True).click()
-  expect(d.get_by_label("Data de término (opcional)",exact=True)).to_have_value("")
+  expect(d.get_by_label("Data de término (opcional)",exact=True)).to_contain_text("Selecionar data")
   horizon=d.get_by_label("Gerar previsões até",exact=True)
   expect(horizon).to_contain_text("Julho de 2028")
   select_month(horizon,"2028-10")
-  d.get_by_label("Data da operação",exact=True).fill("2028-03-31")
+  select_date(d.get_by_label("Data da operação",exact=True), "2028-03-31")
   expect(horizon).to_contain_text("Outubro de 2028")
   horizon.scroll_into_view_if_needed()
   page.screenshot(path="/tmp/finly-aj3a-mobile.png")

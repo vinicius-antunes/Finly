@@ -1,4 +1,5 @@
 """Draft and direct-save regression with synthetic data."""
+from date_picker_helpers import select_date
 import functools, json, subprocess, threading
 from io import BytesIO
 from PIL import Image
@@ -64,7 +65,7 @@ def main():
             confirmation.get_by_role("button",name="Manter rascunho").click()
             page.get_by_role("button",name="Restaurar rascunho de lançamento").click()
             expect(d.get_by_label("Descrição",exact=True)).to_have_value("Rascunho sintético")
-            d.get_by_label("Data da operação",exact=True).fill("2026-11-10")
+            select_date(d.get_by_label("Data da operação",exact=True), "2026-11-10")
             d.get_by_role("button",name="Salvar lançamento",exact=True).click()
             expect(page.get_by_role("button",name="Restaurar rascunho de lançamento")).to_have_count(0)
             expect(d).to_have_count(0)

@@ -1,3 +1,4 @@
+from date_picker_helpers import select_date
 from month_picker_helpers import select_month
 """Phase 5 management, histories and persistence failures, synthetic data only."""
 import functools, http.server, json, subprocess, threading
@@ -71,7 +72,7 @@ try:
   d.get_by_role('button',name='Salvar lançamento',exact=True).click();d.wait_for(state='hidden')
   category=state()['entryLedger']['categories'][-1];assert next(o for o in state()['entryLedger']['operations'] if o['description']=='Despesa categorizada sintética')['categoryId']==category['id']
   page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Gerenciar pagamentos da fatura',exact=True).first.click();d=page.get_by_role('dialog')
-  refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40');page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');assert d.is_visible();d.get_by_label('Data efetiva',exact=True).fill('2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
+  refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40');page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');assert d.is_visible();select_date(d.get_by_label('Data efetiva',exact=True), '2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
   assert state()['entryLedger']['settlements']==refund_before
   assert len(state()['entryLedger']['invoicePayments'])==2
   page.once('dialog',lambda a:a.accept());d.get_by_role('button',name='Estornar',exact=True).first.click()
@@ -82,7 +83,7 @@ try:
   recurring=page.locator('.entry-subcard').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True))
   recurring.get_by_text('Alterar recorrência e consultar ocorrências',exact=True).click()
   for action,date,status in [('Pausar','2026-11-15','paused'),('Retomar','2026-11-16','active'),('Cancelar recorrência','2026-11-17','cancelled')]:
-   recurring.get_by_label('Data da alteração da recorrência',exact=True).fill(date);page.once('dialog',lambda a:a.accept());recurring.get_by_role('button',name=action,exact=True).click();assert next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['status']==status
+   select_date(recurring.get_by_label('Data da alteração da recorrência',exact=True), date);page.once('dialog',lambda a:a.accept());recurring.get_by_role('button',name=action,exact=True).click();assert next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['status']==status
   assert len(next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['events'])==3
   # An external edit must not close or silently overwrite a legacy draft.
   other=ctx.new_page();other.goto(url)
