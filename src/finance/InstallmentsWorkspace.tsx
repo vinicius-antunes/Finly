@@ -1,3 +1,4 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import { useState, type ReactNode } from "react";
 import {
   Layers,
@@ -10,7 +11,7 @@ import {
   Heart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { money, type State, type Entry } from "./model";
+import { type State, type Entry } from "./model";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import { ReceiptManager } from "./receipts/ReceiptFields";
 import { linked, type Target } from "./receipts/model";
@@ -45,6 +46,7 @@ export function InstallmentsWorkspace({
   onDeleteGroup: (id: string) => void;
   onNew: (recurring: boolean) => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [tab, setTab] = useState<"purchases" | "recurrences">("purchases"),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all"),
@@ -201,8 +203,8 @@ export function InstallmentsWorkspace({
                 [
                   "Total pendente",
                   pending.minimum === pending.maximum
-                    ? money(pending.minimum)
-                    : `${money(pending.minimum)} a ${money(pending.maximum)}`,
+                    ? displayMoney(pending.minimum)
+                    : `${displayMoney(pending.minimum)} a ${displayMoney(pending.maximum)}`,
                 ],
               ]
             : [
@@ -214,7 +216,7 @@ export function InstallmentsWorkspace({
                 ],
                 [
                   "Despesas previstas no mês",
-                  money(
+                  displayMoney(
                     monthly
                       .filter((o) => o.type === "expense" || o.type === "card")
                       .reduce((n, o) => n + o.amountCents, 0),
@@ -237,7 +239,7 @@ export function InstallmentsWorkspace({
         {tab === "recurrences" && (
           <p>
             Receitas previstas em {period}:{" "}
-            {money(
+            {displayMoney(
               monthly
                 .filter(
                   (o) => o.type === "income" || o.type === "reimbursement",
@@ -322,12 +324,12 @@ export function InstallmentsWorkspace({
                             : "Responsabilidade não informada"}
                     </p>
                   </div>
-                  <strong>{money(p.contractedCents)}</strong>
+                  <strong>{displayMoney(p.contractedCents)}</strong>
                 </header>
                 <p>
                   {ops.length} parcelas ·{" "}
                   {new Set(ops.map((o) => o.amountCents)).size === 1
-                    ? money(ops[0].amountCents) + " por parcela"
+                    ? displayMoney(ops[0].amountCents) + " por parcela"
                     : "Valores personalizados"}{" "}
                   ·{" "}
                   {status === "cancelled"
@@ -356,16 +358,16 @@ export function InstallmentsWorkspace({
                 <details id={`purchase-details-${p.id}`}>
                   <summary>Ver parcelas e detalhes</summary>
                   <p>
-                    Original: {money(p.originalCents)} · Contratado:{" "}
-                    {money(p.contractedCents)} · Diferença contratual:{" "}
-                    {money(p.contractedCents - p.originalCents)}.{" "}
+                    Original: {displayMoney(p.originalCents)} · Contratado:{" "}
+                    {displayMoney(p.contractedCents)} · Diferença contratual:{" "}
+                    {displayMoney(p.contractedCents - p.originalCents)}.{" "}
                     {p.goalId &&
                       `Planejamento: ${s.planning?.goals.find((g) => g.id === p.goalId)?.name ?? p.goalId}`}
                   </p>
                   {p.downPaymentEntryId && (
                     <p>
                       Entrada:{" "}
-                      {money(
+                      {displayMoney(
                         l!.operations.find(
                           (o) => o.id === p.downPaymentEntryId,
                         )!.amountCents,
@@ -384,8 +386,8 @@ export function InstallmentsWorkspace({
                         new Set(p.installmentIds),
                       );
                       return b.minimum === b.maximum
-                        ? money(b.minimum)
-                        : `${money(b.minimum)} a ${money(b.maximum)}`;
+                        ? displayMoney(b.minimum)
+                        : `${displayMoney(b.minimum)} a ${displayMoney(b.maximum)}`;
                     })()}
                   </p>
                   <div className="contract-table" role="region" aria-label="Parcelas da compra" tabIndex={0}>
@@ -413,7 +415,7 @@ export function InstallmentsWorkspace({
                               {o.installmentCount ?? ops.length}
                             </td>
                             <td>{o.period}</td>
-                            <td>{money(o.amountCents)}</td>
+                            <td>{displayMoney(o.amountCents)}</td>
                             <td>
                               {o.cancelled
                                 ? "Cancelada"
@@ -427,12 +429,12 @@ export function InstallmentsWorkspace({
                             </td>
                             <td>
                               {payments[i].known
-                                ? money(payments[i].paid)
+                                ? displayMoney(payments[i].paid)
                                 : "Indeterminado"}
                             </td>
                             <td>
                               {payments[i].known
-                                ? money(payments[i].remaining)
+                                ? displayMoney(payments[i].remaining)
                                 : "Indeterminado"}
                             </td>
                             <td>
@@ -487,7 +489,7 @@ export function InstallmentsWorkspace({
                     ))}
                   {p.revisions?.map((r) => (
                     <p key={r.id}>
-                      {r.at} · {r.reason} · anterior {money(r.previousCents)}
+                      {r.at} · {r.reason} · anterior {displayMoney(r.previousCents)}
                     </p>
                   ))}
                   {l?.invoicePayments
@@ -503,7 +505,7 @@ export function InstallmentsWorkspace({
                     .map((pay) => (
                       <p key={pay.id}>
                         {pay.date} · pagamento da fatura (não rateado):{" "}
-                        {money(pay.amountCents)}{" "}
+                        {displayMoney(pay.amountCents)}{" "}
                         {pay.reversesId ? "· estorno" : ""}
                       </p>
                     ))}
@@ -599,7 +601,7 @@ export function InstallmentsWorkspace({
                           ?.name ?? "Categoria não informada"}
                       </p>
                     </div>
-                    <strong>{money(r.amountCents)}</strong>
+                    <strong>{displayMoney(r.amountCents)}</strong>
                   </header>
                   <p>
                     {r.frequency === "annual" ? "Anual" : "Mensal"} ·{" "}
@@ -630,7 +632,7 @@ export function InstallmentsWorkspace({
                       <p key={e.id}>
                         {e.effectiveOn} · {e.kind}{" "}
                         {e.amountCents !== undefined
-                          ? money(e.amountCents)
+                          ? displayMoney(e.amountCents)
                           : ""}
                       </p>
                     ))}

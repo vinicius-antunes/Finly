@@ -1,5 +1,6 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import { AgreementActivity } from "./reimbursements/AgreementActivity";
-import { money, type State } from "../model";
+import { type State } from "../model";
 import { operationBalance, invoiceBalance } from "./finance";
 const situation: Record<string, string> = {
   pending: "Pendente",
@@ -18,6 +19,7 @@ export function LedgerActivity({
   period: string;
   screen: string;
 }) {
+  const displayMoney = useDisplayMoney();
   const l = state.entryLedger;
   if (!l) return null;
   const operations = l.operations.filter(
@@ -48,14 +50,14 @@ export function LedgerActivity({
       {operations.map((o) => (
         <article key={o.id}>
           <strong>
-            {o.description} · {money(o.amountCents)}
+            {o.description} · {displayMoney(o.amountCents)}
           </strong>
           <p>
             {o.type === "card"
               ? o.confirmed
                 ? "Compra confirmada; quitação separada"
                 : "Compra prevista"
-              : `${situation[operationBalance(l, o.id).status]} · liquidado ${money(operationBalance(l, o.id).paid)} · restante ${money(operationBalance(l, o.id).remaining)}`}
+              : `${situation[operationBalance(l, o.id).status]} · liquidado ${displayMoney(operationBalance(l, o.id).paid)} · restante ${displayMoney(operationBalance(l, o.id).remaining)}`}
           </p>
           <details>
             <summary>Histórico de liquidações</summary>
@@ -64,7 +66,7 @@ export function LedgerActivity({
               .map((p) => (
                 <p key={p.id}>
                   {p.reversesId ? "Estorno" : "Liquidação"} ·{" "}
-                  {money(p.amountCents)} · {p.date} ·{" "}
+                  {displayMoney(p.amountCents)} · {p.date} ·{" "}
                   {l.accounts.find((a) => a.id === p.accountId)?.name} ·{" "}
                   {p.method} · {p.note} · ID {p.id}
                 </p>
@@ -79,7 +81,7 @@ export function LedgerActivity({
             <p key={i.id}>
               Fatura {l.cards.find((c) => c.id === i.cardId)?.name}:{" "}
               {situation[invoiceBalance(l, i.id).status]} · pago{" "}
-              {money(invoiceBalance(l, i.id).paid)}
+              {displayMoney(invoiceBalance(l, i.id).paid)}
             </p>
           ))}
       {screen === "entries" &&
@@ -87,7 +89,7 @@ export function LedgerActivity({
           .filter((t) => t.date.slice(0, 7) === period)
           .map((t) => (
             <p key={t.id}>
-              Transferência: {money(t.amountCents)} ·{" "}
+              Transferência: {displayMoney(t.amountCents)} ·{" "}
               {t.confirmed ? "Efetivada" : "Prevista"} · sem receita ou despesa
             </p>
           ))}

@@ -1,3 +1,4 @@
+import { PrivateInput } from "@/finance/privacy";
 import { useId, type ReactNode, type InputHTMLAttributes } from "react";
 import { Input } from "@/components/ui/input";
 
@@ -31,7 +32,7 @@ export function MoneyInput({
   }
 
   return (
-    <Input
+    <PrivateInput as={Input}
       {...props}
       inputMode="decimal"
       placeholder="R$ 0,00"

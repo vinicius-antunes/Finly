@@ -1,3 +1,4 @@
+import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { BarChart, Bar, XAxis, CartesianGrid } from "recharts";
 import { useReducedMotion } from "motion/react";
 import {
@@ -5,13 +6,14 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { money } from "../model";
 export function SimulationChart({
   data,
 }: {
   data: { period: string; existing: number; hypothetical: number }[];
 }) {
+  const displayMoney = useDisplayMoney();
   const reduce = useReducedMotion();
+  if (usePrivacy().hidden) return <p role="status">Gráfico oculto pelo modo privacidade.</p>;
   return (
     <ChartContainer
       className="planning-impact"
@@ -24,7 +26,7 @@ export function SimulationChart({
         <CartesianGrid vertical={false} />
         <XAxis dataKey="period" />
         <ChartTooltip
-          content={<ChartTooltipContent formatter={(v) => money(Number(v))} />}
+          content={<ChartTooltipContent formatter={(v) => displayMoney(Number(v))} />}
         />
         <Bar
           dataKey="existing"

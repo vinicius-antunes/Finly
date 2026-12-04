@@ -1,3 +1,4 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import {
   ReceiptFields,
   SavedReceipts,
@@ -13,7 +14,6 @@ import { coordinatedSave, currentSnapshot } from "../../receipts/storage";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
-import { money } from "../../model";
 import { operationBalance, invoiceBalance } from "../finance";
 import {
   recordSettlement,
@@ -36,6 +36,7 @@ export function Payments({
   onCommit: (s: State) => boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const l = state.entryLedger!,
     agreement = l.agreements?.find((a) =>
       a.operationIds.includes(operationId ?? ""),
@@ -163,14 +164,14 @@ export function Payments({
       </h3>
       <div className="entry-balance">
         <span>
-          Total<strong>{money(total)}</strong>
+          Total<strong>{displayMoney(total)}</strong>
         </span>
         <span>
           {op?.type === "expense" || invoiceId ? "Pago" : "Recebido"}
-          <strong>{money(received)}</strong>
+          <strong>{displayMoney(received)}</strong>
         </span>
         <span>
-          Pendente<strong>{money(total - received)}</strong>
+          Pendente<strong>{displayMoney(total - received)}</strong>
         </span>
       </div>
       {agreement && (
@@ -183,7 +184,7 @@ export function Payments({
             >
               {agreement.terms.schedule.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.period} · {money(operationBalance(l, r.id).remaining)}{" "}
+                  {r.period} · {displayMoney(operationBalance(l, r.id).remaining)}{" "}
                   pendentes
                 </option>
               ))}
@@ -354,7 +355,7 @@ export function Payments({
               onCommit={onCommit}
             />
             <span>
-              {p.reversesId ? "Estorno" : "Confirmado"} · {money(p.amountCents)}{" "}
+              {p.reversesId ? "Estorno" : "Confirmado"} · {displayMoney(p.amountCents)}{" "}
               · {p.date} · {l.accounts.find((a) => a.id === p.accountId)?.name}{" "}
               · {p.method} · {p.note}
             </span>

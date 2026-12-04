@@ -1,3 +1,4 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import { PeriodInput } from "@/components/ui/month-picker";
 import { deleteOperation } from "../commands";
 import { ReceiptFields, SavedReceipts } from "../../receipts/ReceiptFields";
@@ -13,7 +14,6 @@ import { EntryTabs } from "./EntryTabs";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
-import { money } from "../../model";
 import type { EntryType } from "../contracts";
 import { EntryDialog } from "./EntryDialog";
 import {
@@ -65,6 +65,7 @@ export function EntryComposer({
   onSaved: (period: string) => void;
   onDeleted: () => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [d, setD] = useState(() => ({
     ...initialDraft(state, type, period, operationId, duplicate),
     ...(initialMode && !operationId ? { paymentMode: initialMode } : {}),
@@ -719,7 +720,7 @@ export function EntryComposer({
                             Total dos acordos:{" "}
                             {(() => {
                               try {
-                                return money(
+                                return displayMoney(
                                   d.people.reduce(
                                     (n, p) => n + parseMoney(p.amount),
                                     0,
@@ -824,8 +825,8 @@ export function EntryComposer({
                     {text("Motivo da alteração", "reason", "text", true)}
                     {paid && (
                       <p className="entry-hint">
-                        Total {money(paid.total)} · pago / recebido{" "}
-                        {money(paid.paid)} · pendente {money(paid.remaining)}.
+                        Total {displayMoney(paid.total)} · pago / recebido{" "}
+                        {displayMoney(paid.paid)} · pendente {displayMoney(paid.remaining)}.
                         Alterações exigem revisão.
                       </p>
                     )}
