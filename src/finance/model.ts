@@ -35,11 +35,12 @@ export function cents(v: unknown): number {
   if (!Number.isSafeInteger(n)) throw Error("Valor excede o limite seguro");
   return n;
 }
+const currencyFormat = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 export function money(v: number) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(v / 100);
+  return currencyFormat.format(v / 100);
 }
 export function empty(): State {
   return {

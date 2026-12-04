@@ -1,5 +1,5 @@
 import { overviewDetails } from "./overview";
-import { combinedInvoiceStatus, settled } from "./entry-system/finance";
+import { combinedInvoiceStatus, settlementTotals } from "./entry-system/finance";
 import { ledgerChartEntries } from "./entry-system/state";
 import { lazy, Suspense, useMemo } from "react";
 import {
@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
-import { metrics, money, type State } from "./model";
+import { money, type metrics, type State } from "./model";
 const Chart = lazy(() =>
   import("./MonthlySpendingChart").then((m) => ({
     default: m.MonthlySpendingChart,
@@ -20,6 +20,7 @@ const Chart = lazy(() =>
 );
 type Props = {
   state: State;
+  metrics: ReturnType<typeof metrics>;
   period: string;
   onEntries: () => void;
   onSettings: () => void;
@@ -28,6 +29,7 @@ type Props = {
 };
 export function HomeOverview({
   state: s,
+  metrics: m,
   period,
   onEntries,
   onSettings,
@@ -36,15 +38,16 @@ export function HomeOverview({
 }: Props) {
   const details = useMemo(() => overviewDetails(s, period), [s, period]);
   const chartEntries = useMemo(() => ledgerChartEntries(s), [s]);
-  const m = useMemo(() => metrics(s, period), [s, period]),
-    a = s.transactions.filter((x) => x.period === period),
+  const ledger = s.entryLedger;
+  const paid = useMemo(() => ledger ? settlementTotals(ledger) : null, [ledger]);
+  const a = s.transactions.filter((x) => x.period === period),
     pending =
       (s.entryLedger?.operations.filter(
         (o) =>
           o.type === "reimbursement" &&
           o.period === period &&
           !o.cancelled &&
-          settled(s.entryLedger!, o.id) < o.amountCents,
+          (paid?.get(o.id) ?? 0) < o.amountCents,
       ).length ?? 0) +
       a.filter(
         (x) => x.legacyKind === "reimbursement" && x.status !== "received",
@@ -160,7 +163,7 @@ export function HomeOverview({
                   o.salary &&
                   o.period === period &&
                   !o.cancelled &&
-                  settled(s.entryLedger!, o.id) > 0,
+                  (paid?.get(o.id) ?? 0) > 0,
               )
                 ? "Salário recebido substitui a previsão"
                 : "Além da referência mensal"),

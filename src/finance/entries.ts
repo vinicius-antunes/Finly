@@ -19,6 +19,7 @@ export const initialFilters: EntryFilters = {
   category: "",
   order: "period-desc",
 };
+const descriptionOrder = new Intl.Collator("pt-BR");
 export const fold = (v: string) =>
   v
     .normalize("NFKD")
@@ -38,7 +39,10 @@ export function categoryOptions(entries: Entry[]) {
     "Outros",
   ]) {
     const trimmed = value.trim().replace(/\s+/g, " ");
-    if (trimmed && !map.has(fold(trimmed))) map.set(fold(trimmed), trimmed);
+    if (trimmed) {
+      const key = fold(trimmed);
+      if (!map.has(key)) map.set(key, trimmed);
+    }
   }
   return [...map.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
@@ -55,15 +59,15 @@ export function selectEntries(
     max = f.max.trim() ? cents(f.max) : null;
   if (min !== null && max !== null && min > max)
     throw Error("O valor mínimo não pode ser maior que o máximo.");
+  const query = fold(f.query);
+  const category = f.category ? fold(f.category) : null;
   return entries
     .filter(
       (x) =>
         (f.all || x.period === period) &&
         (f.kind === "all" || x.legacyKind === f.kind) &&
-        (!f.category || fold(x.category) === fold(f.category)) &&
-        fold(x.description + " " + x.category + " " + x.note).includes(
-          fold(f.query),
-        ) &&
+        (category === null || fold(x.category) === category) &&
+        (!query || fold(x.description + " " + x.category + " " + x.note).includes(query)) &&
         (min === null || x.amountCents >= min) &&
         (max === null || x.amountCents <= max) &&
         (f.status === "all" ||
@@ -99,17 +103,17 @@ export function selectEntries(
         case "amount-desc":
           return b.amountCents - a.amountCents || tie;
         case "description":
-          return a.description.localeCompare(b.description, "pt-BR") || tie;
+          return descriptionOrder.compare(a.description, b.description) || tie;
         case "period-asc":
           return (
             a.period.localeCompare(b.period) ||
-            a.description.localeCompare(b.description, "pt-BR") ||
+            descriptionOrder.compare(a.description, b.description) ||
             tie
           );
         default:
           return (
             b.period.localeCompare(a.period) ||
-            a.description.localeCompare(b.description, "pt-BR") ||
+            descriptionOrder.compare(a.description, b.description) ||
             tie
           );
       }

@@ -1,7 +1,7 @@
 import type { State } from "./model";
 import { entryTargets, linked } from "./receipts/model";
 import { ChevronDown, Download, MoreHorizontal, Paperclip, Pencil, X } from "lucide-react";
-import { useId, useEffect, useState } from "react";
+import { useId, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { money, csv, names, type Entry, type Kind } from "./model";
 import { download } from "./storage";
@@ -102,13 +102,27 @@ export function EntriesWorkspace({
     });
   }
   const hasFilters = !!(advancedFilters.length || filters.query.trim() || filters.kind !== "all");
-  let selected: Entry[] = [],
-    error = "";
-  try {
-    selected = selectEntries(entries, period, filters);
-  } catch (e) {
-    error = e instanceof Error ? e.message : "Confira os filtros de valor.";
-  }
+  const { selected, error } = useMemo(() => {
+    try {
+      return { selected: selectEntries(entries, period, filters), error: "" };
+    } catch (e) {
+      return {
+        selected: [],
+        error: e instanceof Error ? e.message : "Confira os filtros de valor.",
+      };
+    }
+  }, [entries, period, filters]);
+  const totals = useMemo(() => filteredTotals(selected), [selected]);
+  const categories = useMemo(() => categoryOptions(entries), [entries]);
+  const recordsPerMonth = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (filters.all) {
+      for (const entry of selected) {
+        counts.set(entry.period, (counts.get(entry.period) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [filters.all, selected]);
   const [page, setPage] = useState(0);
   const pageSize = 50,
     pageCount = Math.max(1, Math.ceil(selected.length / pageSize)),
@@ -119,20 +133,13 @@ export function EntriesWorkspace({
     );
   useEffect(() => setPage(0), [filters, period]);
   useEffect(() => setPage((p) => Math.min(p, pageCount - 1)), [pageCount]);
-  const totals = filteredTotals(selected),
-    groups = filters.all
-      ? Array.from(new Set(pageRows.map((x) => x.period))).sort((a, b) =>
-          filters.order === "period-asc"
-            ? a.localeCompare(b)
-            : b.localeCompare(a),
-        )
-      : [period];
-  const recordsPerMonth = new Map<string, number>();
-  if (filters.all) {
-    for (const entry of selected) {
-      recordsPerMonth.set(entry.period, (recordsPerMonth.get(entry.period) ?? 0) + 1);
-    }
-  }
+  const groups = filters.all
+    ? Array.from(new Set(pageRows.map((x) => x.period))).sort((a, b) =>
+        filters.order === "period-asc"
+          ? a.localeCompare(b)
+          : b.localeCompare(a),
+      )
+    : [period];
   const kinds: { id: Kind | "all"; label: string }[] = [
     { id: "all", label: "Todos" },
     { id: "out", label: "Despesas" },
@@ -140,7 +147,11 @@ export function EntriesWorkspace({
     { id: "credit", label: "Cartão" },
     { id: "reimbursement", label: "Reembolsos" },
   ];
-  const operations = new Map(state.entryLedger?.operations.map((o) => [o.id, o]));
+  const ledgerOperations = state.entryLedger?.operations;
+  const operations = useMemo(
+    () => new Map(ledgerOperations?.map((o) => [o.id, o])),
+    [ledgerOperations],
+  );
   function actions(x: Entry) {
     return (
       <div className="entry-actions">
@@ -425,7 +436,7 @@ export function EntriesWorkspace({
               onChange={(e) => update({ category: e.target.value })}
             >
               <option value="">Todas as categorias</option>
-              {categoryOptions(entries).map((c) => (
+              {categories.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

@@ -38,6 +38,7 @@ import { useNavigation, destinations, tabs, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   cloneElement,
+  useMemo,
   useId,
   type ReactElement,
   useEffect,
@@ -737,8 +738,13 @@ export function FinanceApp({
       ),
     });
   }
-  const m = metrics(s, period),
-    entries = s.transactions.filter((x) => x.period === period);
+  const m = useMemo(() => metrics(s, period), [s, period]);
+  const entries = useMemo(
+    () => s.transactions.filter((x) => x.period === period),
+    [s.transactions, period],
+  );
+  const showEntryViews = screen === "entries" || screen === "refunds";
+  const views = useMemo(() => showEntryViews ? entryViews(s) : [], [s, showEntryViews]);
   const alerts = [
     ...(m.invoice &&
     combinedInvoiceStatus(
@@ -963,6 +969,7 @@ export function FinanceApp({
           {screen === "overview" && (
             <HomeOverview
               state={s}
+              metrics={m}
               period={period}
               onEntries={() => setScreen("entries")}
               onSettings={() => {
@@ -980,7 +987,7 @@ export function FinanceApp({
             <EntriesWorkspace
               state={s}
               onReceipts={(id) => setReceiptTarget(entryTargets(s, id).at(-1)!)}
-              entries={entryViews(s)}
+              entries={views}
               period={period}
               filters={filters}
               setFilters={setFilters}
@@ -1105,7 +1112,7 @@ export function FinanceApp({
                 </dl>
                 <h3>Pendentes</h3>
                 {rows(
-                  entryViews(s).filter(
+                  views.filter(
                     (x) =>
                       x.legacyKind === "reimbursement" &&
                       x.status !== "received",
@@ -1113,7 +1120,7 @@ export function FinanceApp({
                 )}
                 <h3>Recebidos</h3>
                 {rows(
-                  entryViews(s).filter(
+                  views.filter(
                     (x) =>
                       x.legacyKind === "reimbursement" &&
                       x.status === "received",
