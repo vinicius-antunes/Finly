@@ -72,6 +72,21 @@ assert.equal(
   ).length,
   1,
 );
+const samePeriod = [
+  { ...credit, id: "b", description: "Água", category: "Alimentação" },
+  { ...credit, id: "a", description: "Água", category: "alimentacao" },
+  { ...credit, id: "c", description: "Zinco", category: "Casa" },
+];
+assert.deepEqual(
+  selectEntries(samePeriod, credit.period, {
+    ...initialFilters, category: "  ALIMENTACAO  ", query: " áGuA ",
+  }).map((entry) => entry.id),
+  ["a", "b"],
+);
+assert.equal(
+  selectEntries(samePeriod, credit.period, { ...initialFilters, query: "  " }).length,
+  samePeriod.length,
+);
 assert.equal(JSON.stringify(s), original);
 const paid = {
   ...s,

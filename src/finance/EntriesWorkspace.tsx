@@ -1,9 +1,11 @@
+import { PrivateInput } from "@/finance/privacy";
+import { MASKED_MONEY, useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import type { State } from "./model";
 import { entryTargets, linked } from "./receipts/model";
 import { ChevronDown, Download, MoreHorizontal, Paperclip, Pencil, X } from "lucide-react";
-import { useId, useEffect, useState } from "react";
+import { useId, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { money, csv, names, type Entry, type Kind } from "./model";
+import { csv, names, type Entry, type Kind } from "./model";
 import { download } from "./storage";
 import {
   initialFilters,
@@ -57,6 +59,8 @@ export function EntriesWorkspace({
   onToggle: (x: Entry) => void;
   onNew: () => void;
 }) {
+  const { hidden } = usePrivacy();
+  const displayMoney = useDisplayMoney();
   useEffect(() => {
     const close = (event?: Event) =>
       document
@@ -91,8 +95,8 @@ export function EntriesWorkspace({
       reset: { status: "all" },
     });
   }
-  if (filters.min.trim()) advancedFilters.push({ label: `Mínimo ${filters.min.trim()}`, reset: { min: "" } });
-  if (filters.max.trim()) advancedFilters.push({ label: `Máximo ${filters.max.trim()}`, reset: { max: "" } });
+  if (filters.min.trim()) advancedFilters.push({ label: `Mínimo ${hidden ? MASKED_MONEY : filters.min.trim()}`, reset: { min: "" } });
+  if (filters.max.trim()) advancedFilters.push({ label: `Máximo ${hidden ? MASKED_MONEY : filters.max.trim()}`, reset: { max: "" } });
   if (filters.all) advancedFilters.push({ label: "Todos os meses", reset: { all: false } });
   if (filters.category) advancedFilters.push({ label: filters.category, reset: { category: "" } });
   if (filters.order !== initialFilters.order) {
@@ -102,13 +106,27 @@ export function EntriesWorkspace({
     });
   }
   const hasFilters = !!(advancedFilters.length || filters.query.trim() || filters.kind !== "all");
-  let selected: Entry[] = [],
-    error = "";
-  try {
-    selected = selectEntries(entries, period, filters);
-  } catch (e) {
-    error = e instanceof Error ? e.message : "Confira os filtros de valor.";
-  }
+  const { selected, error } = useMemo(() => {
+    try {
+      return { selected: selectEntries(entries, period, filters), error: "" };
+    } catch (e) {
+      return {
+        selected: [],
+        error: e instanceof Error ? e.message : "Confira os filtros de valor.",
+      };
+    }
+  }, [entries, period, filters]);
+  const totals = useMemo(() => filteredTotals(selected), [selected]);
+  const categories = useMemo(() => categoryOptions(entries), [entries]);
+  const recordsPerMonth = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (filters.all) {
+      for (const entry of selected) {
+        counts.set(entry.period, (counts.get(entry.period) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [filters.all, selected]);
   const [page, setPage] = useState(0);
   const pageSize = 50,
     pageCount = Math.max(1, Math.ceil(selected.length / pageSize)),
@@ -119,20 +137,13 @@ export function EntriesWorkspace({
     );
   useEffect(() => setPage(0), [filters, period]);
   useEffect(() => setPage((p) => Math.min(p, pageCount - 1)), [pageCount]);
-  const totals = filteredTotals(selected),
-    groups = filters.all
-      ? Array.from(new Set(pageRows.map((x) => x.period))).sort((a, b) =>
-          filters.order === "period-asc"
-            ? a.localeCompare(b)
-            : b.localeCompare(a),
-        )
-      : [period];
-  const recordsPerMonth = new Map<string, number>();
-  if (filters.all) {
-    for (const entry of selected) {
-      recordsPerMonth.set(entry.period, (recordsPerMonth.get(entry.period) ?? 0) + 1);
-    }
-  }
+  const groups = filters.all
+    ? Array.from(new Set(pageRows.map((x) => x.period))).sort((a, b) =>
+        filters.order === "period-asc"
+          ? a.localeCompare(b)
+          : b.localeCompare(a),
+      )
+    : [period];
   const kinds: { id: Kind | "all"; label: string }[] = [
     { id: "all", label: "Todos" },
     { id: "out", label: "Despesas" },
@@ -140,7 +151,11 @@ export function EntriesWorkspace({
     { id: "credit", label: "Cartão" },
     { id: "reimbursement", label: "Reembolsos" },
   ];
-  const operations = new Map(state.entryLedger?.operations.map((o) => [o.id, o]));
+  const ledgerOperations = state.entryLedger?.operations;
+  const operations = useMemo(
+    () => new Map(ledgerOperations?.map((o) => [o.id, o])),
+    [ledgerOperations],
+  );
   function actions(x: Entry) {
     return (
       <div className="entry-actions">
@@ -272,7 +287,7 @@ export function EntriesWorkspace({
         )}
         {x.ledgerManaged && x.ledgerPaidCents && x.status === "partial" ? (
           <small>
-            {x.legacyKind === "out" ? "Pago" : "Recebido"} {money(x.ledgerPaidCents)} · Saldo {money(x.amountCents - x.ledgerPaidCents)}
+            {x.legacyKind === "out" ? "Pago" : "Recebido"} {displayMoney(x.ledgerPaidCents)} · Saldo {displayMoney(x.amountCents - x.ledgerPaidCents)}
           </small>
         ) : null}
         {x.note && <small>{x.note}</small>}
@@ -295,12 +310,12 @@ export function EntriesWorkspace({
     {
       label: "Receitas",
       value: totals.income,
-      detail: `Recebidas: ${money(totals.incomeReceived)} · A receber: ${money(totals.income - totals.incomeReceived)}`,
+      detail: `Recebidas: ${displayMoney(totals.incomeReceived)} · A receber: ${displayMoney(totals.income - totals.incomeReceived)}`,
     },
     {
       label: "Despesas fora do cartão",
       value: totals.out,
-      detail: `Pagas: ${money(totals.outPaid)} · Pendentes: ${money(totals.out - totals.outPaid)}`,
+      detail: `Pagas: ${displayMoney(totals.outPaid)} · Pendentes: ${displayMoney(totals.out - totals.outPaid)}`,
     },
     {
       label: "Compras no cartão",
@@ -312,7 +327,7 @@ export function EntriesWorkspace({
           {
             label: "Reembolsos recebidos",
             value: totals.refundReceived,
-            detail: `A receber: ${money(totals.refundPending)}`,
+            detail: `A receber: ${displayMoney(totals.refundPending)}`,
           },
         ]
       : []),
@@ -390,7 +405,7 @@ export function EntriesWorkspace({
           </label>
           <label>
             Valor mínimo
-            <input
+            <PrivateInput
               aria-label="Valor mínimo"
               inputMode="decimal"
               value={filters.min}
@@ -399,7 +414,7 @@ export function EntriesWorkspace({
           </label>
           <label>
             Valor máximo
-            <input
+            <PrivateInput
               aria-label="Valor máximo"
               inputMode="decimal"
               value={filters.max}
@@ -425,7 +440,7 @@ export function EntriesWorkspace({
               onChange={(e) => update({ category: e.target.value })}
             >
               <option value="">Todas as categorias</option>
-              {categoryOptions(entries).map((c) => (
+              {categories.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -487,7 +502,7 @@ export function EntriesWorkspace({
           {cards.map(({ label, value, detail }) => (
             <article key={label}>
               <h2>{label}</h2>
-              <strong>{money(value)}</strong>
+              <strong>{displayMoney(value)}</strong>
               <p>{detail}</p>
             </article>
           ))}
@@ -605,7 +620,7 @@ export function EntriesWorkspace({
                       <tr key={x.id} className="entry-row" data-entry-id={x.id}>
                         <td>{description(x)}</td>
                         <td>{kindLabel(x)}</td>
-                        <td className="entry-value">{money(x.amountCents)}</td>
+                        <td className="entry-value">{displayMoney(x.amountCents)}</td>
                         <td>{status(x)}</td>
                         <td>{actions(x)}</td>
                       </tr>
@@ -632,7 +647,7 @@ export function EntriesWorkspace({
                           {kindLabel(x)}
                           {status(x)}
                         </div>
-                        <strong className="entry-value">{money(x.amountCents)}</strong>
+                        <strong className="entry-value">{displayMoney(x.amountCents)}</strong>
                       </div>
                       {actions(x)}
                     </article>

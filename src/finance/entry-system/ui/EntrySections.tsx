@@ -1,9 +1,11 @@
+import { money } from "../../model";
+import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { monthOffset } from "../credit/dates";
 import type { ReactNode } from "react";
 import { parseMoney } from "./money";
 import { FormField, MoneyInput } from "./fields";
-import { money, type State } from "../../model";
+import { type State } from "../../model";
 import { balance } from "../../planning/data";
 import type { LedgerDraft } from "../contracts";
 import type { EntryDraft, PreparedEntry, quoteDraft } from "./draft";
@@ -53,6 +55,7 @@ export function InstallmentFields({
   quoteError: string;
   first: string;
 }) {
+  const displayMoney = useDisplayMoney();
   return (
     <details
       className="entry-section"
@@ -207,20 +210,20 @@ export function InstallmentFields({
       {quote ? (
         <div className="entry-preview">
           <p>
-            Original {money(quote.originalCents)} · Entrada{" "}
-            {money(quote.downCents)}
+            Original {displayMoney(quote.originalCents)} · Entrada{" "}
+            {displayMoney(quote.downCents)}
           </p>
-          <strong>Total contratado {money(quote.contractedCents)}</strong>
+          <strong>Total contratado {displayMoney(quote.contractedCents)}</strong>
           <p>
             {quote.installments.length} parcela(s):{" "}
-            {quote.installments.map(money).join(" + ")}
+            {quote.installments.map(displayMoney).join(" + ")}
           </p>
-          <p>Juros / diferença: {money(quote.interestCents)}</p>
+          <p>Juros / diferença: {displayMoney(quote.interestCents)}</p>
           {d.interestMethod !== "none" && (
             <>
               <p>
-                Estimativa pela taxa: {money(quote.estimatedCents)} ·
-                Divergência para o contratado: {money(quote.divergenceCents)}
+                Estimativa pela taxa: {displayMoney(quote.estimatedCents)} ·
+                Divergência para o contratado: {displayMoney(quote.divergenceCents)}
               </p>
               <p className="entry-hint">
                 Taxa mensal aplicada ao principal após a entrada.{" "}
@@ -247,6 +250,7 @@ export function PlanningFields({
   fields: { select, monetary },
   state,
 }: SectionProps & { state: State }) {
+  const displayMoney = useDisplayMoney();
   return (
     <details className="entry-section">
       <summary>Vincular a planejamento</summary>
@@ -264,7 +268,7 @@ export function PlanningFields({
         <>
           <p>
             Reservado:{" "}
-            {money(
+            {displayMoney(
               balance(state.planning!.goals.find((g) => g.id === d.goalId)!),
             )}
           </p>
@@ -273,7 +277,7 @@ export function PlanningFields({
             Saldo restante:{" "}
             {(() => {
               try {
-                return money(
+                return displayMoney(
                   balance(
                     state.planning!.goals.find((g) => g.id === d.goalId)!,
                   ) - parseMoney(d.useReserve),
@@ -341,6 +345,7 @@ export function EntryPreview({
   paidAck: boolean;
   setPaidAck: (v: boolean) => void;
 }) {
+  const displayMoney = useDisplayMoney();
   return (
     <section className="entry-preview">
       <h3>Confira antes de salvar</h3>
@@ -357,9 +362,9 @@ export function EntryPreview({
           <h4>Esta alteração afeta uma fatura com pagamentos</h4>
           {preview.paidInvoiceImpacts.map((i) => (
             <p key={i.id}>
-              Total anterior {money(i.before)} → novo total {money(i.after)}.
-              Pagamentos preservados: {money(i.paid)}. Restante após correção:{" "}
-              {money(i.after - i.paid)}.
+              Total anterior {displayMoney(i.before)} → novo total {displayMoney(i.after)}.
+              Pagamentos preservados: {displayMoney(i.paid)}. Restante após correção:{" "}
+              {displayMoney(i.after - i.paid)}.
             </p>
           ))}
           <label>
@@ -380,9 +385,9 @@ export function EntryPreview({
           </span>
           <strong>
             {r.previousCents !== undefined && (
-              <>de {money(r.previousCents)} para </>
+              <>de {displayMoney(r.previousCents)} para </>
             )}
-            {money(r.amountCents)}
+            {displayMoney(r.amountCents)}
           </strong>
         </div>
       ))}

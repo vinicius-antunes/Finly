@@ -1,6 +1,8 @@
+import { PrivateInput } from "@/finance/privacy";
+import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { useState, lazy, Suspense } from "react";
-import { cents, money, type State } from "../model";
+import { cents, type State } from "../model";
 import { balance, type Goal } from "./data";
 import { simulate, purchase, forecast } from "./rules";
 const Impact = lazy(() =>
@@ -17,6 +19,7 @@ export function Simulator({
   period: string;
   commit: (s: State) => boolean;
 }) {
+  const displayMoney = useDisplayMoney();
   const [mode, setMode] = useState("credit"),
     [price, setPrice] = useState(String(goal.target / 100)),
     [parts, setParts] = useState(10),
@@ -49,7 +52,7 @@ export function Simulator({
       if (!result) throw Error("Confira a simulação");
       if (
         !confirm(
-          `Compra ${mode === "cash" ? "à vista" : mode === "down" ? "com entrada" : "parcelada"}: ${money(result.total)}. Usar ${money(v.down)} do cofrinho; restarão ${money(balance(goal) - v.down)}. ${create ? "Criar lançamentos conforme autorização marcada." : "Sem lançamentos: a projeção não incluirá esta compra."} Confirmar?`,
+          `Compra ${mode === "cash" ? "à vista" : mode === "down" ? "com entrada" : "parcelada"}: ${displayMoney(result.total)}. Usar ${displayMoney(v.down)} do cofrinho; restarão ${displayMoney(balance(goal) - v.down)}. ${create ? "Criar lançamentos conforme autorização marcada." : "Sem lançamentos: a projeção não incluirá esta compra."} Confirmar?`,
         )
       )
         return;
@@ -86,7 +89,7 @@ export function Simulator({
         </label>
         <label>
           Preço total no cartão
-          <input
+          <PrivateInput
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             inputMode="decimal"
@@ -117,7 +120,7 @@ export function Simulator({
         {mode === "down" && (
           <label>
             Entrada reservada
-            <input
+            <PrivateInput
               value={down}
               onChange={(e) => setDown(e.target.value)}
               inputMode="decimal"
@@ -134,9 +137,9 @@ export function Simulator({
         </label>
       </div>
       <p>
-        À vista: reservado {money(balance(goal))} · falta{" "}
-        {money(Math.max(0, v.price - balance(goal)))} · contribuição{" "}
-        {money(goal.monthly)} · prazo{" "}
+        À vista: reservado {displayMoney(balance(goal))} · falta{" "}
+        {displayMoney(Math.max(0, v.price - balance(goal)))} · contribuição{" "}
+        {displayMoney(goal.monthly)} · prazo{" "}
         {forecast({ ...goal, target: v.price || goal.target }, period).months ??
           "indefinido"}{" "}
         meses. Informe um preço menor para simular desconto.
@@ -180,9 +183,9 @@ export function Simulator({
                           ? "Parcelado"
                           : "Entrada + parcelas"}
                     </td>
-                    <td>{money(r.total)}</td>
+                    <td>{displayMoney(r.total)}</td>
                     <td>
-                      {money(
+                      {displayMoney(
                         k === "cash"
                           ? Math.min(balance(goal), v.price)
                           : k === "down"
@@ -190,8 +193,8 @@ export function Simulator({
                             : 0,
                       )}
                     </td>
-                    <td>{money(r.per)}</td>
-                    <td>{money(r.interest)}</td>
+                    <td>{displayMoney(r.per)}</td>
+                    <td>{displayMoney(r.interest)}</td>
                   </tr>
                 );
               } catch {
@@ -209,8 +212,8 @@ export function Simulator({
       {result ? (
         <>
           <p role="status">
-            Total {money(result.total)} · entrada {money(v.down)} · parcela{" "}
-            {money(result.per)} · juros/arredondamento {money(result.interest)}
+            Total {displayMoney(result.total)} · entrada {displayMoney(v.down)} · parcela{" "}
+            {displayMoney(result.per)} · juros/arredondamento {displayMoney(result.interest)}
           </p>
           <p>
             Parcelas iguais, arredondadas para cima em centavos. Juros simples
@@ -244,9 +247,9 @@ export function Simulator({
                 {result.impact.map((x) => (
                   <tr key={x.period}>
                     <td>{x.period}</td>
-                    <td>{money(x.existing)}</td>
-                    <td>{money(x.hypothetical)}</td>
-                    <td>{money(x.free)}</td>
+                    <td>{displayMoney(x.existing)}</td>
+                    <td>{displayMoney(x.hypothetical)}</td>
+                    <td>{displayMoney(x.free)}</td>
                     <td>{x.capExceeded ? "Acima" : "Dentro"}</td>
                   </tr>
                 ))}

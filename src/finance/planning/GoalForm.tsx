@@ -1,3 +1,4 @@
+import { PrivateInput } from "@/finance/privacy";
 import { useState, type FormEvent } from "react";
 import { cents } from "../model";
 import { move } from "./rules";
@@ -80,7 +81,7 @@ export function GoalForm({
       </label>
       <label>
         Preço estimado
-        <input
+        <PrivateInput
           name="target"
           inputMode="decimal"
           required
@@ -89,7 +90,7 @@ export function GoalForm({
       </label>
       <label>
         Contribuição mensal
-        <input
+        <PrivateInput
           name="monthly"
           inputMode="decimal"
           defaultValue={(goal?.monthly ?? 0) / 100}
@@ -99,7 +100,7 @@ export function GoalForm({
         <>
           <label>
             Valor inicial
-            <input name="initial" inputMode="decimal" defaultValue="0" />
+            <PrivateInput name="initial" inputMode="decimal" defaultValue="0" />
           </label>
           <label>
             <input name="separated" type="checkbox" />O dinheiro inicial já foi

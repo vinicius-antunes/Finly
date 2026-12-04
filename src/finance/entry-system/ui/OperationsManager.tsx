@@ -1,3 +1,4 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { ReceiptManager } from "../../receipts/ReceiptFields";
 import { linked, type Target } from "../../receipts/model";
@@ -5,7 +6,6 @@ import { Paperclip } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
-import { money } from "../../model";
 import { confirmTransfer } from "../commands";
 import { invoiceBalance } from "../finance";
 import { changeRecurrence, generateOccurrences } from "../credit/recurrences";
@@ -32,6 +32,7 @@ export function OperationsManager({
   onEdit: (id: string) => void;
   onNewTransfer: () => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [error, setError] = useState(""),
     [invoice, setInvoice] = useState<string>();
   const [receiptTarget, setReceiptTarget] = useState<Target>();
@@ -76,7 +77,7 @@ export function OperationsManager({
                     {l.accounts.find((a) => a.id === t.toAccountId)?.name}
                   </strong>
                   <p>
-                    {money(t.amountCents)} · {t.date} ·{" "}
+                    {displayMoney(t.amountCents)} · {t.date} ·{" "}
                     {t.confirmed ? "Efetivada" : "Prevista"} · {t.note}
                   </p>
                 </div>
@@ -97,7 +98,7 @@ export function OperationsManager({
                     onClick={() => {
                       if (
                         confirm(
-                          `Efetivar a transferência de ${money(t.amountCents)}? Não haverá receita nem despesa.`,
+                          `Efetivar a transferência de ${displayMoney(t.amountCents)}? Não haverá receita nem despesa.`,
                         )
                       )
                         apply(() => confirmTransfer(l, t.id));
@@ -123,15 +124,15 @@ export function OperationsManager({
                 <dl className="credit-facts invoice-balances">
                   <div>
                     <dt>Total</dt>
-                    <dd>{money(b.total)}</dd>
+                    <dd>{displayMoney(b.total)}</dd>
                   </div>
                   <div>
                     <dt>Pago</dt>
-                    <dd>{money(b.paid)}</dd>
+                    <dd>{displayMoney(b.paid)}</dd>
                   </div>
                   <div>
                     <dt>Pendente</dt>
-                    <dd>{money(b.remaining)}</dd>
+                    <dd>{displayMoney(b.remaining)}</dd>
                   </div>
                 </dl>
                 <Button variant="outline" onClick={() => setInvoice(i.id)}>
@@ -142,7 +143,7 @@ export function OperationsManager({
                   return (
                     <article className="catalog-row" key={id}>
                       <span>
-                        {o.description} · {money(o.amountCents)} ·{" "}
+                        {o.description} · {displayMoney(o.amountCents)} ·{" "}
                         {o.confirmed ? "Confirmada" : "Prevista"}
                         {o.cancelled ? " · Cancelada" : ""}
                       </span>
@@ -170,7 +171,7 @@ export function OperationsManager({
                           ?.description ?? "Compra"}
                       </strong>
                       <p>
-                        {money(p.contractedCents)} ·{" "}
+                        {displayMoney(p.contractedCents)} ·{" "}
                         {p.installmentIds.length || 1} parcela(s)
                         {p.goalId ? " · Planejamento vinculado" : ""}
                         {p.cancelled ? " · Cancelada" : ""}
@@ -259,6 +260,7 @@ function RecurrenceControls({
   onApply: (fn: () => NonNullable<State["entryLedger"]>) => void;
   onEdit: (id: string) => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const l = state.entryLedger!,
     r = l.recurrences.find((r) => r.id === id)!;
   const [date, setDate] = useState(today()),
@@ -299,7 +301,7 @@ function RecurrenceControls({
           : r.status === "paused"
             ? "Pausada"
             : "Cancelada"}{" "}
-        · {money(r.amountCents)} · início {r.startsOn}
+        · {displayMoney(r.amountCents)} · início {r.startsOn}
       </p>
       <details>
         <summary>Alterar recorrência e consultar ocorrências</summary>
@@ -391,7 +393,7 @@ function RecurrenceControls({
           return (
             <div className="catalog-row" key={o.id}>
               <span>
-                {x.scheduledOn} · {money(o.amountCents)} ·{" "}
+                {x.scheduledOn} · {displayMoney(o.amountCents)} ·{" "}
                 {o.cancelled
                   ? "Cancelada"
                   : o.confirmed

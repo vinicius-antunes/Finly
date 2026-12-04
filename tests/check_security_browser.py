@@ -40,6 +40,20 @@ def download(page, selector):
     return Path(result.value.path()).read_bytes()
 
 
+def expect_policy_violations(page, *directives):
+    # Run via DevTools evaluation. Playwright's wait_for_function may itself
+    # require unsafe-eval in Chromium, which is prohibited by the tested CSP.
+    observed = page.evaluate("""async (expected) => {
+        const deadline = performance.now() + 5000;
+        while (performance.now() < deadline &&
+               !expected.every(directive => policyViolations.includes(directive))) {
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        return policyViolations;
+    }""", list(directives))
+    assert set(directives) <= set(observed), observed
+
+
 def run():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PagesHandler, directory=str(ROOT / "dist")))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -78,10 +92,10 @@ def run():
                 window.testRequest = fetch('/build-info.json').then(() => false, () => true);
             }""")
             assert page.evaluate("testRequest")
-            page.wait_for_function("policyViolations.includes('script-src-elem') && policyViolations.includes('connect-src')")
+            expect_policy_violations(page, "script-src-elem", "connect-src")
             assert page.evaluate("window.inlineScriptRan !== true")
             page.evaluate("document.body.append(Object.assign(document.createElement('iframe'), {src: '/legacy/'}))")
-            page.wait_for_function("policyViolations.includes('frame-src')")
+            expect_policy_violations(page, "frame-src")
             expect(page.frame_locator("iframe").locator("#view-root")).to_have_count(0)
 
             # Recovery keeps the original corrupt bytes and exports them verbatim.

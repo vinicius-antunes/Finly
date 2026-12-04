@@ -1,6 +1,8 @@
+import { PrivateInput } from "@/finance/privacy";
+import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { useState, type FormEvent } from "react";
-import { cents, money } from "../model";
+import { cents } from "../model";
 import { balance, type Goal } from "./data";
 import { move, monthly, undo } from "./rules";
 export function Movements({
@@ -12,6 +14,7 @@ export function Movements({
   period: string;
   save: (g: Goal) => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState("deposit"),
     [error, setError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
@@ -58,7 +61,7 @@ export function Movements({
         Gerenciar cofrinho
       </h2>
       <p>
-        Reservado: {money(balance(goal))}. Aportes não são despesas. Datas são
+        Reservado: {displayMoney(balance(goal))}. Aportes não são despesas. Datas são
         informativas; saldos seguem a ordem de registro.
       </p>
       <form className="planning-form" onSubmit={submit}>
@@ -77,7 +80,7 @@ export function Movements({
         </label>
         <label>
           Valor do aporte ou retirada
-          <input
+          <PrivateInput
             name="value"
             inputMode="decimal"
             required
@@ -110,7 +113,7 @@ export function Movements({
                 )
                 .map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.note} · {money(m.delta)}
+                    {m.note} · {displayMoney(m.delta)}
                   </option>
                 ))}
             </select>
@@ -164,8 +167,8 @@ export function Movements({
                       · {m.note}
                       <small>{m.id}</small>
                     </td>
-                    <td>{money(m.delta)}</td>
-                    <td>{money(running)}</td>
+                    <td>{displayMoney(m.delta)}</td>
+                    <td>{displayMoney(running)}</td>
                     <td>
                       {!m.purchase &&
                         !m.reversalOf &&

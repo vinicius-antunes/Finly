@@ -1,5 +1,6 @@
+import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { overviewDetails } from "./overview";
-import { combinedInvoiceStatus, settled } from "./entry-system/finance";
+import { combinedInvoiceStatus, settlementTotals } from "./entry-system/finance";
 import { ledgerChartEntries } from "./entry-system/state";
 import { lazy, Suspense, useMemo } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
-import { metrics, money, type State } from "./model";
+import { type metrics, type State } from "./model";
 const Chart = lazy(() =>
   import("./MonthlySpendingChart").then((m) => ({
     default: m.MonthlySpendingChart,
@@ -20,6 +21,7 @@ const Chart = lazy(() =>
 );
 type Props = {
   state: State;
+  metrics: ReturnType<typeof metrics>;
   period: string;
   onEntries: () => void;
   onSettings: () => void;
@@ -28,23 +30,27 @@ type Props = {
 };
 export function HomeOverview({
   state: s,
+  metrics: m,
   period,
   onEntries,
   onSettings,
   onInvoicePage,
   onRefunds,
 }: Props) {
+  const { hidden } = usePrivacy();
+  const displayMoney = useDisplayMoney();
   const details = useMemo(() => overviewDetails(s, period), [s, period]);
   const chartEntries = useMemo(() => ledgerChartEntries(s), [s]);
-  const m = useMemo(() => metrics(s, period), [s, period]),
-    a = s.transactions.filter((x) => x.period === period),
+  const ledger = s.entryLedger;
+  const paid = useMemo(() => ledger ? settlementTotals(ledger) : null, [ledger]);
+  const a = s.transactions.filter((x) => x.period === period),
     pending =
       (s.entryLedger?.operations.filter(
         (o) =>
           o.type === "reimbursement" &&
           o.period === period &&
           !o.cancelled &&
-          settled(s.entryLedger!, o.id) < o.amountCents,
+          (paid?.get(o.id) ?? 0) < o.amountCents,
       ).length ?? 0) +
       a.filter(
         (x) => x.legacyKind === "reimbursement" && x.status !== "received",
@@ -91,7 +97,7 @@ export function HomeOverview({
           <strong
             className={m.available < 0 ? "home-negative" : "tone-positive"}
           >
-            {money(m.available)}
+            {displayMoney(m.available)}
           </strong>
           <p className="muted">
             {period} · Saldos dos registros, não do banco.
@@ -99,21 +105,21 @@ export function HomeOverview({
           <div className="home-balance-bottom">
             <div>
               <span>Saldo atual registrado</span>
-              <strong>{money(details.recordedCash)}</strong>
+              <strong>{displayMoney(details.recordedCash)}</strong>
             </div>
             <div>
               <span>Margem de segurança</span>
-              <strong>{money(s.settings.cushion)}</strong>
+              <strong>{displayMoney(s.settings.cushion)}</strong>
             </div>
           </div>
         </MagicCard>
         <MagicCard className="home-reserve">
           <h2>Reserva protegida</h2>
-          <strong>{money(s.settings.reserve)}</strong>
+          <strong>{displayMoney(s.settings.reserve)}</strong>
           <p className="muted">
             Separada da projeção. Cofrinhos:{" "}
             <strong data-testid="goal-reserve">
-              {money(details.goalReserve)}
+              {displayMoney(details.goalReserve)}
             </strong>
           </p>
           <Button variant="ghost" onClick={onSettings}>
@@ -144,7 +150,7 @@ export function HomeOverview({
           {
             label: "Despesas fora do cartão",
             value: m.cash,
-            detail: `Pago ${money(details.expensePaid)} · pendente ${money(details.expensePending)}`,
+            detail: `Pago ${displayMoney(details.expensePaid)} · pendente ${displayMoney(details.expensePending)}`,
             Icon: ArrowUpRight,
             actionLabel: "Conferir despesas",
             action: onEntries,
@@ -153,14 +159,14 @@ export function HomeOverview({
             label: "Entradas recebidas",
             value: m.income + m.received,
             detail:
-              `Receitas previstas ${money(details.incomeExpected)}. ` +
+              `Receitas previstas ${displayMoney(details.incomeExpected)}. ` +
               (s.entryLedger?.operations.some(
                 (o) =>
                   o.type === "income" &&
                   o.salary &&
                   o.period === period &&
                   !o.cancelled &&
-                  settled(s.entryLedger!, o.id) > 0,
+                  (paid?.get(o.id) ?? 0) > 0,
               )
                 ? "Salário recebido substitui a previsão"
                 : "Além da referência mensal"),
@@ -181,7 +187,7 @@ export function HomeOverview({
             <Icon aria-hidden="true" />
             <div>
               <h3>{label}</h3>
-              <strong>{money(value)}</strong>
+              <strong>{displayMoney(value)}</strong>
               <small>{detail}</small>
               <Button variant="ghost" onClick={action}>
                 {actionLabel}
@@ -195,19 +201,19 @@ export function HomeOverview({
         <MagicCard className="home-panel">
           <h2>Comprometimento do orçamento</h2>
           <div className="budget-amount">
-            <strong>{money(m.commitment)}</strong>
+            <strong>{displayMoney(m.commitment)}</strong>
             <span>
-              {m.revenue
+              {hidden ? "Percentual oculto" : m.revenue
                 ? `${Math.round((m.commitment / m.revenue) * 100)}%`
                 : "Sem referência"}
             </span>
           </div>
-          <ProgressBar
+          {!hidden && <ProgressBar
             aria-label="Comprometimento do orçamento"
             value={
               m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
             }
-          />
+          /> }
           <p className="muted">
             Obrigações e margem. A reserva não participa deste cálculo.
           </p>

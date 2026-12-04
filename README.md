@@ -49,11 +49,13 @@ Em **Configurações → Backup**:
 
 1. **JSON:** dados financeiros e metadados dos comprovantes, sem binários. Aceita backups v1/v2 com prévia e confirmação.
 2. **Backup completo ZIP:** dados, comprovantes e manifesto SHA-256; valida todos os arquivos antes de restaurar. Não realiza mesclagem silenciosa.
-3. **Armazenamento local:** quantidade, espaço, quota estimada, integridade, ausências e órfãos. Limpeza definitiva exige confirmação.
+3. **Backup criptografado (.finly):** inclui os mesmos dados e arquivos do ZIP. Na restauração, escolha o arquivo no importador, informe a senha, confira a prévia e confirme. Sem a senha, o Finly não consegue recuperar o arquivo.
+4. **Histórico, lembretes e ponto local:** o Finly registra até dez exportações iniciadas, oferece lembretes em Configurações e tenta guardar os registros anteriores a uma substituição ou limpeza. Guarde também um backup externo para proteger os arquivos dos comprovantes.
+5. **Armazenamento local:** quantidade, espaço, quota estimada, integridade, ausências e órfãos. Limpeza definitiva exige confirmação.
 
 Limites iniciais: 10 MiB por arquivo, 200 vínculos, 100 MiB de comprovantes locais, 4 MiB por JSON e 106 MiB por ZIP. JPG/PNG/WebP têm prévia; PDF usa download sem interpretador ativo incorporado. Gravação coordenada de arquivos requer IndexedDB, Web Crypto, Web Locks e contexto seguro (HTTPS ou localhost).
 
-Guarde backups privados fora do repositório. Limpar o navegador, trocar de domínio/dispositivo ou o descarte de armazenamento pelo navegador pode remover dados. Não há criptografia, garantia de permanência ou prova de autenticidade do exportador pelo hash. A chave antiga `saldoclaro-v1` permanece intacta.
+Guarde backups privados fora do repositório. Limpar o navegador, trocar de domínio/dispositivo ou o descarte de armazenamento pelo navegador pode remover dados. A criptografia por senha se aplica apenas ao arquivo .finly. JSON, ZIP e os dados neste navegador continuam no formato original. O hash do ZIP verifica a integridade dos arquivos. A chave antiga `saldoclaro-v1` permanece intacta. [Backup avançado e recuperação](docs/evolution/FASE_02_ETAPA_01_BACKUP.md)
 
 ## Verificação e relatórios
 
@@ -80,6 +82,10 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
 
 Em **Configurações → Diagnóstico**, execute verificações somente de leitura e copie ou exporte um relatório técnico sanitizado. [Diagnóstico](docs/evolution/FASE_01_ETAPA_04_DIAGNOSTICO.md) · [Validação final da Fase 1](docs/evolution/FASE_01_VALIDACAO_FINAL.md)
+
+A Etapa 2.2 mede abertura, navegação, filtros e backup em builds de produção com bases sintéticas. [Relatório e reprodução](docs/evolution/FASE_02_ETAPA_02_DESEMPENHO.md)
+
+O **Modo privacidade** no cabeçalho mascara valores e oculta gráficos monetários. Use **Revelar valor** para editar um campo individual. A preferência fica neste navegador e os arquivos exportados conservam os valores. [Modo privacidade](docs/evolution/FASE_02_ETAPA_03_PRIVACIDADE.md) · [Validação final da Fase 2](docs/evolution/FASE_02_VALIDACAO_FINAL.md)
 
 ## Legado e planejamento futuro
 

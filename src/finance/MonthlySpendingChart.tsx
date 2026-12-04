@@ -1,3 +1,4 @@
+import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Text, XAxis } from "recharts";
@@ -7,7 +8,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { money, type Entry } from "./model";
+import { type Entry } from "./model";
 import { monthlySpending } from "./monthlySpending";
 const config = {
   total: { label: "Gastos", color: "var(--primary)" },
@@ -19,7 +20,9 @@ export function MonthlySpendingChart({
   entries: Entry[];
   period: string;
 }) {
+  const displayMoney = useDisplayMoney();
   const data = useMemo(() => monthlySpending(entries, period), [entries, period]);
+  if (usePrivacy().hidden) return <p role="status">Gráfico oculto pelo modo privacidade.</p>;
   return (
     <MagicCard className="home-panel monthly-spending">
       <h2>Gastos mensais</h2>
@@ -73,7 +76,7 @@ export function MonthlySpendingChart({
                     timeZone: "UTC",
                   }).format(new Date(String(p) + "-01T12:00:00Z"))
                 }
-                formatter={(v) => money(Number(v))}
+                formatter={(v) => displayMoney(Number(v))}
               />
             }
           />
@@ -101,7 +104,7 @@ export function MonthlySpendingChart({
               <th scope="row" aria-current={x.period === period ? "true" : undefined}>
                 {x.period}
               </th>
-              <td>{money(x.total)}</td>
+              <td>{displayMoney(x.total)}</td>
             </tr>
           ))}
         </tbody>

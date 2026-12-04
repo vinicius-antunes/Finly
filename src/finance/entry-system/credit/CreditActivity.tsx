@@ -1,5 +1,5 @@
+import { useDisplayMoney } from "@/finance/privacy";
 import type { State } from "../../model";
-import { money } from "../../model";
 export function CreditActivity({
   state,
   settings = false,
@@ -7,6 +7,7 @@ export function CreditActivity({
   state: State;
   settings?: boolean;
 }) {
+  const displayMoney = useDisplayMoney();
   const l = state.entryLedger;
   if (!l) return null;
   return (
@@ -57,8 +58,8 @@ export function CreditActivity({
             <article key={p.id}>
               <h3>Compra {p.id}</h3>
               <p>
-                Contrato {money(p.contractedCents)} · original{" "}
-                {money(p.originalCents)} ·{" "}
+                Contrato {displayMoney(p.contractedCents)} · original{" "}
+                {displayMoney(p.originalCents)} ·{" "}
                 {p.cancelled ? "Cancelada" : "Registrada"}
               </p>
               <details>
@@ -72,7 +73,7 @@ export function CreditActivity({
                     return (
                       <p>
                         {entry.description} · {entry.period} ·{" "}
-                        {money(entry.amountCents)} ·{" "}
+                        {displayMoney(entry.amountCents)} ·{" "}
                         {entry.cancelled ? "Cancelada" : "Registrada"}
                       </p>
                     );
@@ -83,7 +84,7 @@ export function CreditActivity({
                     <p key={id}>
                       {o.description} · {o.installmentNumber ?? "?"} /{" "}
                       {o.installmentCount ?? "?"} · {o.period} ·{" "}
-                      {money(o.amountCents)} ·{" "}
+                      {displayMoney(o.amountCents)} ·{" "}
                       {o.cancelled
                         ? "Cancelada"
                         : o.confirmed
@@ -95,7 +96,7 @@ export function CreditActivity({
                 {p.revisions?.map((r) => (
                   <p key={r.id}>
                     {r.at} · {r.reason} · contrato anterior{" "}
-                    {money(r.previousCents)}
+                    {displayMoney(r.previousCents)}
                   </p>
                 ))}
               </details>
@@ -118,7 +119,7 @@ export function CreditActivity({
                 {r.occurrences.map((o) => (
                   <p key={o.operationId}>
                     {o.scheduledOn} ·{" "}
-                    {money(
+                    {displayMoney(
                       l.operations.find((x) => x.id === o.operationId)!
                         .amountCents,
                     )}{" "}
@@ -128,7 +129,7 @@ export function CreditActivity({
                 {r.events?.map((e) => (
                   <p key={e.id}>
                     {e.effectiveOn} · {e.kind} ·{" "}
-                    {e.amountCents !== undefined ? money(e.amountCents) : ""}
+                    {e.amountCents !== undefined ? displayMoney(e.amountCents) : ""}
                   </p>
                 ))}
               </details>

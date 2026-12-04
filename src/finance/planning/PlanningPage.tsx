@@ -1,6 +1,7 @@
+import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
-import { money, type State } from "../model";
+import { type State } from "../model";
 import { balance, type Goal } from "./data";
 import { planningTotals, forecast } from "./rules";
 import { GoalForm } from "./GoalForm";
@@ -45,6 +46,8 @@ export function PlanningPage({
   commit: (s: State) => boolean;
   onOpenOperation: (id: string) => void;
 }) {
+  const { hidden } = usePrivacy();
+  const displayMoney = useDisplayMoney();
   const [selected, setSelected] = useState<string | null>(null),
     [form, setForm] = useState(false),
     [editing, setEditing] = useState(false),
@@ -113,16 +116,16 @@ export function PlanningPage({
             "Objetivos ativos",
             goals.filter((x) => x.status === "active").length,
           ],
-          ["Total reservado", money(totals.reserved)],
+          ["Total reservado", displayMoney(totals.reserved)],
           [
             "Falta nas metas ativas",
-            money(
+            displayMoney(
               goals
                 .filter((x) => x.status === "active")
                 .reduce((n, g) => n + Math.max(0, g.target - balance(g)), 0),
             ),
           ],
-          ["Contribuições planejadas", money(totals.planned)],
+          ["Contribuições planejadas", displayMoney(totals.planned)],
         ].map(([name, value]) => (
           <div key={name} className="planning-stat">
             <dt>{name}</dt>
@@ -132,11 +135,11 @@ export function PlanningPage({
       </dl>
       <details className="planning-availability">
         <summary>
-          Disponibilidade livre estimada <strong>{money(totals.free)}</strong>
+          Disponibilidade livre estimada <strong>{displayMoney(totals.free)}</strong>
         </summary>
         <p>
-          Saldo projetado original: {money(totals.free + totals.allocation)} ·
-          alocação líquida em {period}: {money(totals.allocation)}.
+          Saldo projetado original: {displayMoney(totals.free + totals.allocation)} ·
+          alocação líquida em {period}: {displayMoney(totals.allocation)}.
         </p>
         <p className="muted">
           A estimativa de planejamento difere do saldo bancário. A reserva
@@ -187,7 +190,7 @@ export function PlanningPage({
             <dl className="planning-facts">
               <div>
                 <dt>Valor da meta</dt>
-                <dd>{money(g.target)}</dd>
+                <dd>{displayMoney(g.target)}</dd>
               </div>
               <div>
                 <dt>Data desejada</dt>
@@ -254,7 +257,7 @@ export function PlanningPage({
             <dl className="planning-facts">
               <div>
                 <dt>Contribuição de {period}</dt>
-                <dd>{money(g.monthly)}</dd>
+                <dd>{displayMoney(g.monthly)}</dd>
               </div>
               <div>
                 <dt>Situação da contribuição</dt>
@@ -358,21 +361,21 @@ export function PlanningPage({
                   </header>
                   <h3>{g.name}</h3>
                   <div className="planning-reserved">
-                    <strong>{displayValue(money(reserved))}</strong>
-                    <span>reservados de {displayValue(money(g.target))}</span>
+                    <strong>{displayValue(displayMoney(reserved))}</strong>
+                    <span>reservados de {displayValue(displayMoney(g.target))}</span>
                   </div>
-                  <ProgressBar
+                  {!hidden && <ProgressBar
                     value={Math.min(100, (reserved / g.target) * 100)}
                     aria-label={`Progresso de ${g.name}`}
-                  />
+                  />}
                   <p>
-                    {Math.round((reserved / g.target) * 100)}% · falta{" "}
-                    {money(remaining)}
+                    {hidden ? "Percentual oculto" : `${Math.round((reserved / g.target) * 100)}%`} · falta{" "}
+                    {displayMoney(remaining)}
                   </p>
                   <dl className="planning-facts">
                     <div>
                       <dt>Aporte mensal</dt>
-                      <dd>{money(g.monthly)}</dd>
+                      <dd>{displayMoney(g.monthly)}</dd>
                     </div>
                     <div>
                       <dt>Prazo desejado</dt>

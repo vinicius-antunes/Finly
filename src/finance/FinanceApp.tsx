@@ -1,3 +1,7 @@
+import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
+import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
+import { protectReplacement, recordExport } from "./backup-advanced/local";
+import { MoneyInput } from "./entry-system/ui/fields";
 import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
@@ -19,7 +23,7 @@ import { combinedInvoiceStatus } from "./entry-system/finance";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Bell, CheckCircle2, X } from "lucide-react";
+import { Eye, EyeOff, Bell, CheckCircle2, X } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
@@ -35,6 +39,7 @@ import { useNavigation, destinations, tabs, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   cloneElement,
+  useMemo,
   useId,
   type ReactElement,
   useEffect,
@@ -53,7 +58,6 @@ import { RaysBackdrop } from "@/components/visual/RaysBackdrop";
 import { savedTheme, PREF_KEY, type Theme } from "@/theme/theme";
 import {
   empty,
-  money,
   cents,
   names,
   kinds,
@@ -66,6 +70,10 @@ import {
   type Kind,
 } from "./model";
 import { load, save, download, initialize } from "./storage";
+function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
+  return privateValue ? <PrivateInput {...props} /> : <input {...props} />;
+}
+
 function SuccessToast({
   notice,
   onClose,
@@ -306,6 +314,7 @@ function EntryForm({
   onSave: (rows: Entry[]) => void;
   onClose: () => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState<Kind>(entry?.legacyKind ?? initialKind),
     [parts, setParts] = useState(1),
     [repeat, setRepeat] = useState(1),
@@ -429,12 +438,7 @@ function EntryForm({
                 : "Valor da compra (R$)"
           }
         >
-          <input
-            required
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
+          <MoneyInput required value={amount} onChange={setAmount} />
         </Field>
         <Field label="Mês de referência">
           <MonthPicker
@@ -543,7 +547,7 @@ function EntryForm({
                   {parts} parcelas × valor informado. Total:{" "}
                   {(() => {
                     try {
-                      return money(cents(amount) * parts);
+                      return displayMoney(cents(amount) * parts);
                     } catch {
                       return "—";
                     }
@@ -573,13 +577,19 @@ function EntryForm({
     </Modal>
   );
 }
-export function FinanceApp({
+export function FinanceApp(props: { initial: State; initialNotice?: string }) {
+  return <PrivacyProvider><FinanceWorkspace {...props} /></PrivacyProvider>;
+}
+
+function FinanceWorkspace({
   initial,
   initialNotice = "",
 }: {
   initial: State;
   initialNotice?: string;
 }) {
+  const displayMoney = useDisplayMoney();
+  const privacy = usePrivacy();
   const [s, setS] = useState(initial),
     [theme, setTheme] = useState<Theme>(savedTheme),
     [effects, setEffects] = useState(true),
@@ -643,6 +653,7 @@ export function FinanceApp({
       .querySelector<HTMLElement>(".heading h1")
       ?.focus({ preventScroll: true });
   }, [screen]);
+  const [recoveryRaw, setRecoveryRaw] = useState<string>();
   const [notice, setNotice] = useState(initialNotice),
     [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
@@ -738,8 +749,13 @@ export function FinanceApp({
       ),
     });
   }
-  const m = metrics(s, period),
-    entries = s.transactions.filter((x) => x.period === period);
+  const m = useMemo(() => metrics(s, period), [s, period]);
+  const entries = useMemo(
+    () => s.transactions.filter((x) => x.period === period),
+    [s.transactions, period],
+  );
+  const showEntryViews = screen === "entries" || screen === "refunds";
+  const views = useMemo(() => showEntryViews ? entryViews(s) : [], [s, showEntryViews]);
   const alerts = [
     ...(m.invoice &&
     combinedInvoiceStatus(
@@ -753,7 +769,7 @@ export function FinanceApp({
       ? [
           {
             id: "invoice:" + period,
-            text: "Fatura para conferir — " + money(m.invoice),
+            text: "Fatura para conferir — " + displayMoney(m.invoice),
           },
         ]
       : []),
@@ -816,7 +832,7 @@ export function FinanceApp({
                       ? "A confirmar"
                       : "Eu"}
                 </td>
-                <td>{money(x.amountCents)}</td>
+                <td>{displayMoney(x.amountCents)}</td>
                 <td>
                   {x.ledgerManaged
                     ? entrySituation(x).label
@@ -887,6 +903,17 @@ export function FinanceApp({
           <span className="home-local-status">
             <i /> Armazenamento local
           </span>
+          <Button
+            className="notification-bell"
+            data-privacy-toggle
+            variant="outline"
+            aria-label="Modo privacidade"
+            aria-pressed={privacy.hidden}
+            title={privacy.hidden ? "Revelar valores financeiros" : "Ocultar valores financeiros"}
+            onClick={privacy.toggle}
+          >
+            {privacy.hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
           <Button
             className="notification-bell"
             variant="outline"
@@ -964,6 +991,7 @@ export function FinanceApp({
           {screen === "overview" && (
             <HomeOverview
               state={s}
+              metrics={m}
               period={period}
               onEntries={() => setScreen("entries")}
               onSettings={() => {
@@ -981,7 +1009,7 @@ export function FinanceApp({
             <EntriesWorkspace
               state={s}
               onReceipts={(id) => setReceiptTarget(entryTargets(s, id).at(-1)!)}
-              entries={entryViews(s)}
+              entries={views}
               period={period}
               filters={filters}
               setFilters={setFilters}
@@ -1020,7 +1048,7 @@ export function FinanceApp({
                   <div>
                     <span>Total da fatura</span>
                     <strong className="invoice-total">
-                      {money(
+                      {displayMoney(
                         entries
                           .filter((x) => x.legacyKind === "credit")
                           .reduce((n, x) => n + x.amountCents, 0),
@@ -1097,16 +1125,16 @@ export function FinanceApp({
                 <dl className="credit-facts">
                   <div>
                     <dt>Total a receber</dt>
-                    <dd>{money(reimbursementTotals(s).pending)}</dd>
+                    <dd>{displayMoney(reimbursementTotals(s).pending)}</dd>
                   </div>
                   <div>
                     <dt>Total recebido</dt>
-                    <dd>{money(reimbursementTotals(s).received)}</dd>
+                    <dd>{displayMoney(reimbursementTotals(s).received)}</dd>
                   </div>
                 </dl>
                 <h3>Pendentes</h3>
                 {rows(
-                  entryViews(s).filter(
+                  views.filter(
                     (x) =>
                       x.legacyKind === "reimbursement" &&
                       x.status !== "received",
@@ -1114,7 +1142,7 @@ export function FinanceApp({
                 )}
                 <h3>Recebidos</h3>
                 {rows(
-                  entryViews(s).filter(
+                  views.filter(
                     (x) =>
                       x.legacyKind === "reimbursement" &&
                       x.status === "received",
@@ -1259,7 +1287,8 @@ export function FinanceApp({
                                 }
                               />
                             ) : (
-                              <input
+                              <SettingInput
+                                privateValue={key !== "cardLabel" && key !== "dueDay"}
                                 required
                                 name={key}
                                 defaultValue={
@@ -1306,12 +1335,14 @@ export function FinanceApp({
                         </p>
                         <div className="finance-actions">
                           <Button
-                            onClick={() =>
+                            onClick={() => {
                               download(
                                 JSON.stringify(s, null, 2),
                                 "Finly-v2-backup.json",
-                              )
-                            }
+                              );
+                              if (!recordExport("JSON"))
+                                setError("Backup gerado. Histórico local indisponível.");
+                            }}
                           >
                             Exportar backup JSON
                           </Button>
@@ -1332,16 +1363,25 @@ export function FinanceApp({
                           </Button>
                         </div>
                       </section>
+                      <AdvancedBackup
+                        state={s}
+                        onRecovery={(raw) => {
+                          setLegacyImport(undefined);
+                          setRecoveryRaw(raw);
+                          setImporting(true);
+                        }}
+                      />
                       <section className="backup-settings-group">
                         <h3>Recuperar meus dados</h3>
                         <p>
                           Restaure lançamentos e configurações de um backup
-                          Finly. A substituição só acontece após sua
-                          confirmação.
+                          Finly em JSON, ZIP ou .finly. A substituição só acontece
+                          após sua confirmação.
                         </p>
                         <Button
                           onClick={() => {
                             setLegacyImport(undefined);
+                            setRecoveryRaw(undefined);
                             setImporting(true);
                           }}
                         >
@@ -1350,6 +1390,7 @@ export function FinanceApp({
                         <LegacyBackupOption
                           onSelect={(raw) => {
                             setLegacyImport(raw);
+                            setRecoveryRaw(undefined);
                             setImporting(true);
                           }}
                         />
@@ -1366,7 +1407,14 @@ export function FinanceApp({
                                   `Exporte um backup antes. Limpar TODOS os dados v2? ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
                                 )
                               )
-                                commit(empty());
+                                try {
+                                  protectReplacement(raw.current, "limpeza");
+                                  commit(empty());
+                                } catch (e) {
+                                  setError(
+                                    e instanceof Error ? e.message : "Não foi possível limpar os dados.",
+                                  );
+                                }
                             }}
                           >
                             Limpar dados v2
@@ -1551,8 +1599,13 @@ export function FinanceApp({
           {importing && (
             <BackupImport
               legacyRaw={legacyImport}
-              onClose={() => setImporting(false)}
+              recoveryRaw={recoveryRaw}
+              onClose={() => {
+                setRecoveryRaw(undefined);
+                setImporting(false);
+              }}
               onRestored={(next, serialized) => {
+                setRecoveryRaw(undefined);
                 raw.current = serialized;
                 setS(next);
                 setImporting(false);
@@ -1613,11 +1666,12 @@ function PendingRow({
   assign: (p: string) => void;
   discard: () => void;
 }) {
+  const displayMoney = useDisplayMoney();
   const [p, setP] = useState(period);
   return (
     <article className="finance-actions">
       <p>
-        {x.description} · {money(x.amountCents)} · {x.chargedAt} · {x.note}
+        {x.description} · {displayMoney(x.amountCents)} · {x.chargedAt} · {x.note}
       </p>
       <MonthPicker
         aria-label={"Mês de referência de " + x.description}
