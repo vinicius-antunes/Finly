@@ -9,3 +9,10 @@
 O arquivo criptografado precisa da senha original. O ponto local é limitado e depende dos comprovantes presentes no navegador. A máscara visual protege a apresentação durante o uso e o compartilhamento de tela. Arquivos e armazenamento continuam sujeitos às condições descritas no README.
 
 A Fase 2 segue para revisão humana em `codex/finly-evolution`.
+
+## Resultados
+
+- A execução integral de `npm run test:all` aprovou 52 de 53 scripts e as duas verificações de preparação, TypeScript e build. O Diagnóstico detectou uma gravação da preferência visual durante a abertura da aplicação.
+- A correção passou a gravar a preferência somente durante a alternância. Na revisão corrigida, o build, `check_diagnostics_browser.py` e `check_privacy_browser.py` passaram em execução dirigida. Os 53 scripts tiveram aprovação entre essas execuções.
+- A suíte integral cobriu integridade financeira, CSP, backups JSON, ZIP e criptografado, comprovantes, campos monetários, navegação, acessibilidade, responsividade e os três temas.
+- A revisão e os endereços de deploy desta branch podem ser acompanhados no [PR #7](https://github.com/vinicius-antunes/Finly/pull/7).
