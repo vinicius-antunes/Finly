@@ -84,12 +84,14 @@ export function CatalogSettings({
     set: (v: string) => void,
     inputType = "text",
     inputRef?: Ref<HTMLInputElement>,
+    setting?: string,
   ) => (
     <FormField label={label}>
       {(p) => (
         <Input
           {...p}
           ref={inputRef}
+          data-setting={setting}
           value={value}
           type={inputType}
           onChange={(e) => {
@@ -134,7 +136,7 @@ export function CatalogSettings({
       </p>
       {section !== "categories" && <>
       <details>
-        <summary>Gerenciar contas</summary>
+        <summary data-setting="accounts">Gerenciar contas</summary>
         <div className="entry-grid">
           {field("Nome da conta", name, setName, "text", accountNameField)}
           <FormField label="Tipo de conta">
@@ -206,7 +208,7 @@ export function CatalogSettings({
         ))}
       </details>
       <details ref={cardsSection}>
-        <summary>Gerenciar cartões</summary>
+        <summary data-setting="cards">Gerenciar cartões</summary>
         <div className="entry-grid">
           {field("Nome do cartão", cardName, setCardName, "text", cardNameField)}
           <FormField label="Conta do cartão">
@@ -228,12 +230,13 @@ export function CatalogSettings({
               </select>
             )}
           </FormField>
-          {field("Dia do fechamento", close, setClose, "number")}
-          {field("Dia do vencimento", due, setDue, "number")}
+          {field("Dia do fechamento", close, setClose, "number", undefined, "card-close")}
+          {field("Dia do vencimento", due, setDue, "number", undefined, "card-due")}
           <FormField label="Compra no fechamento">
             {(p) => (
               <select
                 {...p}
+                data-setting="card-rule"
                 value={rule ?? ""}
                 onChange={(e) => setRule((e.target.value || undefined) as Card["onClosingDay"])}
               >
@@ -243,9 +246,11 @@ export function CatalogSettings({
               </select>
             )}
           </FormField>
-          <FormField label="Limite de crédito (opcional)">
-            {props => <MoneyInput {...props} aria-label="Limite de crédito (opcional)" value={limit} onChange={setLimit} />}
-          </FormField>
+          <div data-setting="card-limit">
+            <FormField label="Limite de crédito (opcional)">
+              {props => <MoneyInput {...props} aria-label="Limite de crédito (opcional)" value={limit} onChange={setLimit} />}
+            </FormField>
+          </div>
         </div>
         <Button
           type="button"
@@ -302,7 +307,7 @@ export function CatalogSettings({
       </details>
       </>}
       {section !== "finance" && <details open={section === "categories" || undefined}>
-        <summary>Gerenciar categorias</summary>
+        <summary data-setting="categories">Gerenciar categorias</summary>
         {field("Nova categoria", category, setCategory)}
         <Button
           type="button"
@@ -337,7 +342,7 @@ export function CatalogSettings({
             >
               Renomear
             </Button>
-            <div role="group" aria-label="Modalidades de lançamento" className="flex flex-wrap items-center gap-2">
+            <div data-setting="category-types" role="group" aria-label="Modalidades de lançamento" className="flex flex-wrap items-center gap-2">
               {(Object.keys(categoryModalities) as CategoryModality[]).map(type => (
                 <label key={type} className="inline-flex items-center gap-1">
                   <input type="checkbox" checked={c.types.includes(type)}
@@ -354,7 +359,7 @@ export function CatalogSettings({
               const label = categoryModalities[type];
               return <div key={type}><label>
                 Padrão para {label}
-                <select aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
+                <select data-setting="category-defaults" aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
                   onChange={(event) => {
                     const value = event.target.value;
                     const next: CategoryBehavior = { ...behavior, mode: value === "single" ? "single" : "recurring", frequency: value === "annual" ? "annual" : "monthly" };

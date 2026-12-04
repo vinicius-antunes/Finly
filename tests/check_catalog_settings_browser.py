@@ -31,8 +31,8 @@ def exercise(page, origin):
     expect(categories).to_have_attribute("aria-selected", "true")
     expect(body.get_by_text("Gerenciar contas", exact=True)).to_have_count(0)
     tabs.get_by_role("tab", name="Privacidade", exact=True).click()
-    expect(body).to_contain_text("Modo privacidade no cabeçalho")
-    expect(body.get_by_role("button")).to_have_count(0)
+    expect(body.get_by_role("checkbox", name="Modo privacidade", exact=True)).to_be_visible()
+    expect(body).to_contain_text("sem criptografia")
     financial.click()
     expect(body.get_by_text("Gerenciar categorias", exact=True)).to_have_count(0)
     before = state()["entryLedger"]

@@ -1340,3 +1340,17 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
   text-align: start;
 }
 .private-value-control:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+html[data-finly-reduce-motion],
+html[data-finly-reduce-motion] *,
+html[data-finly-reduce-motion] *::before,
+html[data-finly-reduce-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-finly-reduce-motion] .magic-card[data-active="true"]::before,
+html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
+  opacity: 0;
+}

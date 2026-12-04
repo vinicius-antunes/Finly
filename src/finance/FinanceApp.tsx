@@ -40,6 +40,8 @@ import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navig
 import { HomeOverview } from "./HomeOverview";
 import {
   cloneElement,
+  lazy,
+  Suspense,
   useMemo,
   useId,
   type ReactElement,
@@ -57,6 +59,10 @@ import {
 } from "@/components/navigation/FinanceSidebar";
 import { RaysBackdrop } from "@/components/visual/RaysBackdrop";
 import { savedTheme, PREF_KEY, type Theme } from "@/theme/theme";
+import { APPEARANCE_KEY, AppMotion, savedAppearance, useSystemReducedMotion, type Appearance } from "@/theme/appearance";
+import { settingsLabels } from "./settings/labels";
+import type { Setting } from "./settings/search";
+import { focusSetting } from "./settings/focus";
 import {
   empty,
   cents,
@@ -71,6 +77,7 @@ import {
   type Kind,
 } from "./model";
 import { load, save, download, initialize } from "./storage";
+const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
@@ -123,13 +130,15 @@ function SuccessToast({
 function Field({
   label,
   children,
+  setting,
 }: {
   label: string;
+  setting?: string;
   children: ReactElement<{ id?: string }>;
 }) {
   const id = useId();
   return (
-    <div className="finance-field">
+    <div className="finance-field" data-setting={setting}>
       <label htmlFor={id}>{label}</label>
       {cloneElement(children, { id })}
     </div>
@@ -286,16 +295,6 @@ export function FinanceRoot() {
     </main>
   );
 }
-const settingsLabels: Record<keyof Settings, string> = {
-  salary: "Salário líquido",
-  reserve: "Reserva protegida",
-  cushion: "Margem pessoal",
-  goal: "Meta à vista",
-  installmentCap: "Teto mensal de parcelas",
-  dueDay: "Dia de vencimento",
-  cardLabel: "Nome do cartão",
-  includeExpectedRefunds: "Incluir reembolsos previstos nas projeções",
-};
 function EntryForm({
   entry,
   initialKind,
@@ -593,7 +592,7 @@ function FinanceWorkspace({
   const privacy = usePrivacy();
   const [s, setS] = useState(initial),
     [theme, setTheme] = useState<Theme>(savedTheme),
-    [effects, setEffects] = useState(true),
+    [appearance, setAppearance] = useState(savedAppearance),
     [error, setError] = useState(""),
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
@@ -607,6 +606,31 @@ function FinanceWorkspace({
     setPeriod,
     setTab,
   } = useNavigation();
+  const systemReducedMotion = useSystemReducedMotion();
+  const reduceMotion = systemReducedMotion || appearance.reduceMotion;
+  const settingsPanel = useRef<HTMLDivElement>(null);
+  const [searchTarget, setSearchTarget] = useState<Setting>();
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-finly-reduce-motion", reduceMotion);
+    return () => root.removeAttribute("data-finly-reduce-motion");
+  }, [reduceMotion]);
+  useEffect(() => {
+    if (screen !== "settings" || searchTarget?.tab !== settingsTab || !settingsPanel.current) return;
+    focusSetting(settingsPanel.current, searchTarget);
+    setSearchTarget(undefined);
+  }, [screen, settingsTab, searchTarget]);
+
+  function changeAppearance<K extends keyof Appearance>(key: K, value: Appearance[K]) {
+    const next = { ...appearance, [key]: value };
+    setAppearance(next);
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+    } catch {
+      setError("Não foi possível salvar a preferência de aparência.");
+    }
+  }
+
   const [composer, setComposer] = useState<{
     type: EntryType;
     operationId?: string;
@@ -898,8 +922,9 @@ function FinanceWorkspace({
     );
   }
   return (
-    <SidebarProvider className="finly-shell finance-app">
-      <RaysBackdrop theme={theme} enabled={effects} />
+    <AppMotion.Provider value={reduceMotion}>
+    <SidebarProvider className="finly-shell finance-app" expandOnHover={appearance.sidebarHover}>
+      <RaysBackdrop theme={theme} enabled={appearance.lightRays} />
       <FinanceSidebar screen={screen} onNavigate={setScreen} period={period} />
       <div className="content">
         <header className="workspace-top">
@@ -1174,6 +1199,12 @@ function FinanceWorkspace({
           )}
           {screen === "settings" && (
             <>
+              <Suspense fallback={null}>
+                <SettingsSearch onSelect={setting => {
+                  setSearchTarget(setting);
+                  setTab(setting.tab);
+                }} />
+              </Suspense>
               <div
                 role="tablist"
                 aria-label="Seções de Configurações"
@@ -1212,6 +1243,7 @@ function FinanceWorkspace({
                 ))}
               </div>
               <div
+                ref={settingsPanel}
                 role="tabpanel"
                 className="settings-panel"
                 id={"panel-" + settingsTab}
@@ -1227,23 +1259,38 @@ function FinanceWorkspace({
                           (t, i) => (
                             <Button
                               key={t}
+                              data-setting={"theme-" + t}
                               variant="ghost"
                               className={t === theme ? "theme-active" : ""}
                               aria-pressed={t === theme}
                               onClick={() => setTheme(t)}
                             >
+                              <span aria-hidden="true" data-theme={t} className="theme-preview" />
                               {["Graphite Green", "Escuro Padrão", "Claro"][i]}
                             </Button>
                           ),
                         )}
-                        <label>
+                        <label className="inline-flex items-center gap-1">
                           <input
                             type="checkbox"
-                            checked={effects}
-                            onChange={(e) => setEffects(e.target.checked)}
+                            data-setting="light-rays"
+                            checked={appearance.lightRays}
+                            onChange={e => changeAppearance("lightRays", e.target.checked)}
                           />{" "}
                           Efeitos de luz
                         </label>
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" data-setting="sidebar-hover" checked={appearance.sidebarHover}
+                            onChange={e => changeAppearance("sidebarHover", e.target.checked)} />{" "}
+                          Expandir menu lateral ao passar o mouse
+                        </label>
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" data-setting="reduce-motion" checked={appearance.reduceMotion}
+                            aria-describedby={systemReducedMotion ? "system-motion-note" : undefined}
+                            onChange={e => changeAppearance("reduceMotion", e.target.checked)} />{" "}
+                          Reduzir animações
+                        </label>
+                        {systemReducedMotion && <small id="system-motion-note" className="muted">O sistema está reduzindo o movimento.</small>}
                       </div>
                     </section>
                   </>
@@ -1251,7 +1298,12 @@ function FinanceWorkspace({
                 {settingsTab === "privacidade" && (
                   <section className="category-panel">
                     <h2>Privacidade</h2>
-                    <p>Use o botão Modo privacidade no cabeçalho para ocultar ou exibir valores financeiros.</p>
+                    <label className="inline-flex items-center gap-1">
+                      <input type="checkbox" data-setting="privacy" checked={privacy.hidden} onChange={privacy.toggle}
+                        aria-describedby="privacy-note" />{" "}
+                      Modo privacidade
+                    </label>
+                    <p id="privacy-note">Oculta valores na tela, com revelação individual nos campos disponíveis. Os dados locais continuam sem criptografia.</p>
                   </section>
                 )}
                 {(settingsTab === "financeiro" || settingsTab === "categorias") && (
@@ -1260,7 +1312,7 @@ function FinanceWorkspace({
                       <CatalogSettings key={settingsTab} state={s} onCommit={commit}
                         section={settingsTab === "categorias" ? "categories" : "finance"} focusCardId={settingsCardId} />
                     ) : (
-                      <Button variant="outline" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
+                      <Button variant="outline" data-setting="prepare-catalog" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
                     )}
                   </section>
                 )}
@@ -1309,7 +1361,7 @@ function FinanceWorkspace({
                         }}
                       >
                         {Object.entries(settingsLabels).map(([key, label]) => (
-                          <Field key={key} label={label}>
+                          <Field key={key} label={label} setting={key}>
                             {key === "includeExpectedRefunds" ? (
                               <input
                                 name={key}
@@ -1367,6 +1419,7 @@ function FinanceWorkspace({
                         </p>
                         <div className="finance-actions">
                           <Button
+                            data-setting="backup-json"
                             onClick={() => {
                               download(
                                 JSON.stringify(s, null, 2),
@@ -1380,6 +1433,7 @@ function FinanceWorkspace({
                           </Button>
 
                           <Button
+                            data-setting="backup-csv"
                             onClick={() =>
                               download(
                                 csv(entryViews(s)),
@@ -1390,7 +1444,7 @@ function FinanceWorkspace({
                           >
                             Exportar lançamentos CSV
                           </Button>
-                          <Button onClick={() => window.print()}>
+                          <Button data-setting="backup-print" onClick={() => window.print()}>
                             Imprimir
                           </Button>
                         </div>
@@ -1410,7 +1464,7 @@ function FinanceWorkspace({
                           Finly em JSON, ZIP ou .finly. A substituição só acontece
                           após sua confirmação.
                         </p>
-                        <Button
+                        <Button data-setting="backup-import"
                           onClick={() => {
                             setLegacyImport(undefined);
                             setRecoveryRaw(undefined);
@@ -1433,6 +1487,7 @@ function FinanceWorkspace({
                         <div className="finance-actions">
                           <Button
                             variant="outline"
+                            data-setting="backup-clear"
                             onClick={() => {
                               if (
                                 confirm(
@@ -1459,7 +1514,7 @@ function FinanceWorkspace({
                 {settingsTab === "diagnostico" && <Diagnostics />}
                 {settingsTab === "sobre" && (
                   <section className="category-panel">
-                    <h2>Sobre o Finly</h2>
+                    <h2 data-setting="about" tabIndex={-1}>Sobre o Finly</h2>
                     <p>
                       Finanças pessoais com armazenamento local. Os dados ficam
                       neste navegador; não há sincronização automática.
@@ -1690,6 +1745,7 @@ function FinanceWorkspace({
         </main>
       </div>
     </SidebarProvider>
+    </AppMotion.Provider>
   );
 }
 function PendingRow({

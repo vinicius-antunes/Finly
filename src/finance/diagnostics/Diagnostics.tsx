@@ -82,7 +82,7 @@ export function Diagnostics() {
         apenas informações técnicas e contagens.
       </p>
       <div className="finance-actions">
-        <Button type="button" disabled={busy} onClick={() => void run()}>
+        <Button data-setting="diagnostics-check" type="button" disabled={busy} onClick={() => void run()}>
           {report ? "Verificar novamente" : "Executar verificações"}
         </Button>
         <Button
@@ -106,6 +106,7 @@ export function Diagnostics() {
           type="button"
           variant="outline"
           disabled={!report}
+          data-setting="diagnostics-report"
           onClick={() => download(serialized, "Finly-diagnostico.json")}
         >
           Exportar relatório JSON
@@ -133,7 +134,7 @@ export function Diagnostics() {
             </p>
           )}
           <details>
-            <summary>Registros e comprovantes</summary>
+            <summary data-setting="diagnostics-records">Registros e comprovantes</summary>
             {report.records ? (
               <ul>
                 {report.records.previousEntries.map(({ label, count }) => (
@@ -179,7 +180,7 @@ export function Diagnostics() {
         </>
       )}
       <details>
-        <summary>Instalação e APIs</summary>
+        <summary data-setting="diagnostics-installation">Instalação e APIs</summary>
         <dl className="diagnostics-grid">
           {(Object.keys(fields) as (keyof typeof fields)[]).map((key) => (
             <div key={key}>

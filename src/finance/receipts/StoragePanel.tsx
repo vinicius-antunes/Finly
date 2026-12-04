@@ -167,6 +167,7 @@ export function StoragePanel({
       </div>
       <div className="finance-actions">
         <Button
+          data-setting="storage-health"
           disabled={busy}
           variant="outline"
           onClick={() => void run(check)}
@@ -174,6 +175,7 @@ export function StoragePanel({
           Verificar integridade
         </Button>
         <Button
+          data-setting="cleanup-orphans"
           disabled={
             busy ||
             !health ||
@@ -225,7 +227,7 @@ export function StoragePanel({
       )}
       <label>
         Consultar comprovantes por registro
-        <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+        <select data-setting="receipts" value={selected} onChange={(e) => setSelected(e.target.value)}>
           <option value="">Selecione um registro</option>
           {targets.map((t, i) => (
             <option key={t.target.kind + t.target.id} value={i}>
@@ -248,6 +250,7 @@ export function StoragePanel({
           JSON e CSV não incluem os arquivos binários.
         </p>
         <Button
+          data-setting="backup-zip"
           disabled={busy}
           onClick={() =>
             void run(async () => {

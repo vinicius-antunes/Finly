@@ -5,6 +5,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
+import { useAppReducedMotion } from "@/theme/appearance"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
@@ -114,7 +115,10 @@ ${colorConfig
   )
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
+function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>) {
+  const reduceMotion = useAppReducedMotion()
+  return <RechartsPrimitive.Tooltip {...props} {...(reduceMotion ? { isAnimationActive: false } : {})} />
+}
 
 function ChartTooltipContent({
   active,
