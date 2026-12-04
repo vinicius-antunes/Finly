@@ -11,7 +11,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')));threading.Thread(target=s.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{s.server_port}'
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
+  b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(v2)});if(!localStorage.getItem('saldoclaro-v1'))localStorage.setItem('saldoclaro-v1','legado intocado')")
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();baseline=page.evaluate("localStorage.getItem('finly-v2')")
   assert page.get_by_text('Recuperação avançada',exact=True).count()==0
@@ -33,7 +33,31 @@ try:
   saved=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Salvar meus dados').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved
   restore_backup(page,v2);assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))==json.loads(v2)
   # Concurrent edits after review must never be overwritten by restoration.
-  trigger.click();choose(raw);m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for();m.get_by_role('button',name='Continuar',exact=True).click();m.get_by_role('button',name='Continuar',exact=True).click();m.get_by_role('checkbox').check();other=json.loads(v2);other['revision']=99;otherRaw=json.dumps(other);page.evaluate('(v)=>localStorage.setItem("finly-v2",v)',otherRaw);m.get_by_role('button',name='Restaurar dados',exact=True).click();m.get_by_role('alert').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==otherRaw;m.get_by_role('button',name='Cancelar',exact=True).click();page.reload();page.get_by_role('heading',name='Salvar meus dados').wait_for()
+  trigger.click()
+  choose(raw)
+  m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for()
+  m.get_by_role('button',name='Continuar',exact=True).click()
+  m.get_by_role('button',name='Continuar',exact=True).click()
+  m.get_by_role('checkbox').check()
+  page.evaluate("""window.backupStorageEvent = null;
+    window.addEventListener('storage', e => {
+      if (e.key === 'finly-v2') window.backupStorageEvent = e.newValue;
+    });""")
+  second_tab=ctx.new_page()
+  second_tab.goto(url+'/#/fatura?competencia=2026-11')
+  second_tab.get_by_label('Status da fatura',exact=True).select_option('paid')
+  other_raw=second_tab.evaluate("localStorage.getItem('finly-v2')")
+  assert json.loads(other_raw)['invoiceStatuses']['2026-11']=='paid'
+  assert json.loads(other_raw)['revision']==json.loads(v2)['revision']+1
+  page.wait_for_function("(raw)=>window.backupStorageEvent===raw",arg=other_raw)
+  m.get_by_role('button',name='Restaurar dados',exact=True).click()
+  m.get_by_role('alert').wait_for()
+  assert 'mudaram' in m.get_by_role('alert').inner_text()
+  assert second_tab.evaluate("localStorage.getItem('finly-v2')")==other_raw
+  second_tab.close()
+  m.get_by_role('button',name='Cancelar',exact=True).click()
+  page.reload()
+  page.get_by_role('heading',name='Salvar meus dados').wait_for()
   for theme in ['Graphite Green','Escuro Padrão','Claro']:
    page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name=theme,exact=True).click();page.get_by_role('tab',name='Backup',exact=True).click();page.set_viewport_size({'width':390,'height':844});trigger.click();choose(raw);m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for()
    for stage in (1,2,3):

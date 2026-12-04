@@ -5,10 +5,9 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 from backup_helpers import restore_backup
+from pages_headers import PagesHandler
 ROOT=Path(__file__).resolve().parents[1];ART=ROOT/'docs/assets/phase6';ART.mkdir(parents=True,exist_ok=True)
-class Quiet(http.server.SimpleHTTPRequestHandler):
- def log_message(self,*args):pass
-server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(PagesHandler,directory=str(ROOT/'dist')));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
 raw=subprocess.check_output(['node','--input-type=module','-e',"import {syntheticReimbursementState} from './tests/fixtures/reimbursement-ledger.mjs';const s=syntheticReimbursementState();s.transactions.push({id:'legacy-phase6',description:'Registro anterior sintético',amountCents:1000,period:'2026-11',legacyKind:'out',accountId:'legacy-cash',category:'',owner:'self',status:'planned',confirmed:true,note:''});console.log(JSON.stringify(s))"],cwd=ROOT,text=True).strip()
 def pdf(label):
  content=('BT /F1 12 Tf 20 80 Td (Comprovante sintetico: '+label.replace('(','').replace(')','')+') Tj ET').encode('ascii','replace')

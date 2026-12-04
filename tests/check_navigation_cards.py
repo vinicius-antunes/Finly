@@ -10,7 +10,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 fixture={'version':1,'settings':{},'entries':[{'id':'synthetic-income','description':'Receita sintética','amount':100,'month':'2026-11','kind':'income','status':'received'},{'id':'synthetic-out','description':'Despesa sintética','amount':20,'month':'2026-11','kind':'out'}]}
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
+  b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   for theme in ['graphite','dark','light']:
    c=b.new_context(viewport={'width':1440,'height':1000});seed(c,fixture,theme);pg=c.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.mouse.move(1100,100);pg.goto(url);go(pg,'visao-geral');baseline=pg.evaluate("localStorage.getItem('finly-v2')");toggle=pg.locator('[data-sidebar=trigger]')
    def width(n):pg.wait_for_function('n=>Math.abs(document.querySelector("[data-slot=sidebar-container]").getBoundingClientRect().width-n)<.1',arg=n)

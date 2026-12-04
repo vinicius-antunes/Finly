@@ -11,14 +11,14 @@ export const destinations = [
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "aparencia", "backup", "sobre"] as const;
+export const tabs = ["financeiro", "aparencia", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
 type Location = { screen: Screen; period: string; tab: SettingsTab };
 export function parseLocation(hash: string): Location {
-  const u = new URL(
-    hash.replace(/^#/, "") || "/visao-geral",
-    "https://finly.local",
-  );
+  const base = "https://finly.local";
+  // Treat the fragment as a local route even when it contains a malformed host.
+  const path = hash.replace(/^#/, "").replace(/^[/\\]+/, "");
+  const u = new URL(base + "/" + path);
   const segments = u.pathname.split("/").filter(Boolean);
   return {
     screen: destinations.find((d) => d.path === segments[0])?.id ?? "overview",

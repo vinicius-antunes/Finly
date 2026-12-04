@@ -33,6 +33,15 @@ O projeto público carrega lista vazia em uma instalação nova, mas **não apag
 - **Importação de terceiros:** validar formato e tamanho, nunca executar código de um JSON/CSV, escapar valores em HTML.
 - **Comprovantes v1.2:** armazenamento local de arquivos e backup privado; validar tipo e tamanho; apagar metadados sensíveis quando possível, sem prometer criptografia inexistente.
 
+## Proteções verificadas no Finly Evolution
+
+- Use a versão hospedada em HTTPS. O build estático inclui cabeçalhos contra enquadramento e interpretação indevida de conteúdo, limita permissões desnecessárias e restringe scripts e conexões. A prévia local de comprovantes e os downloads permanecem disponíveis.
+- Os dados financeiros e os comprovantes ficam no perfil do navegador. A origem não oferece bloqueio por senha nem criptografia em repouso. Os hashes do backup verificam consistência e não identificam quem produziu o arquivo.
+- Se a base legada estiver ilegível, exporte os dados brutos em Ajustes antes de restaurar um JSON válido. A abertura do legado preserva os bytes existentes. Guarde JSON, ZIP e comprovantes em local privado.
+- O CSV neutraliza prefixos comuns de fórmulas. Ao abrir exportações ou arquivos de terceiros, mantenha campos textuais como texto, especialmente ao editar e reexportar em planilhas.
+
+O [relatório da Etapa 1.2](evolution/FASE_01_ETAPA_02_SEGURANCA.md) registra a auditoria, os testes e os limites do modelo local.
+
 ## Licenças
 
 Não foi incluída licença de código: autor deve escolher antes de conceder permissão de reutilização. Se incorporar código de outros projetos, conferir as licenças, sobretudo AGPL.

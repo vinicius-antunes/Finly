@@ -21,7 +21,10 @@ try:
         page.goto(url)
         assert page.locator('html').get_attribute('data-theme') == 'dark'
         initial = page.evaluate("localStorage.getItem('saldoclaro-v1')")
-        assert not page.evaluate("JSON.parse(localStorage.getItem('saldoclaro-v1')).entries.length")
+        assert initial is None
+        page.click('.sidebar [data-view="entries"]')
+        assert page.get_by_text('Nenhum registro neste período.', exact=False).is_visible()
+        page.click('.sidebar [data-view="overview"]')
         page.click('#planning-toggle')
         assert page.locator('#planning-toggle').get_attribute('aria-expanded') == 'true'
         page.click('#planning-add')

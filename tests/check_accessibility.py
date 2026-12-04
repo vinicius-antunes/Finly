@@ -2,10 +2,9 @@
 import functools, http.server, threading, subprocess, json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from pages_headers import PagesHandler
 ROOT=Path(__file__).resolve().parents[1]; ART=ROOT/'docs/new-entry/phase-7-evidence';ART.mkdir(parents=True,exist_ok=True)
-class Quiet(http.server.SimpleHTTPRequestHandler):
- def log_message(self,*args): pass
-server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(PagesHandler,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
 raw=subprocess.check_output(['node','--input-type=module','-e',"import {syntheticReimbursementState} from './tests/fixtures/reimbursement-ledger.mjs';console.log(JSON.stringify(syntheticReimbursementState()))"],cwd=ROOT,text=True).strip()
 results=[];issues=[];errors=[]
@@ -16,11 +15,12 @@ try:
    c=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');c.add_init_script("if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',"+json.dumps(raw)+");localStorage.setItem('saldoclaro-v1','legado-intocado');localStorage.setItem('finly-react-theme',"+json.dumps(theme)+");")
    pg=c.new_page();pg.on('dialog',lambda a:a.accept());pg.on('pageerror',lambda e:errors.append(str(e)))
    def axe(label):
-    pg.add_script_tag(path=str(ROOT/'node_modules/axe-core/axe.min.js'))
+    # Run the test library through DevTools without changing the application's CSP.
+    pg.evaluate((ROOT/'node_modules/axe-core/axe.min.js').read_text(encoding='utf-8'))
     result=pg.evaluate("async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {passes:r.passes.length,incomplete:r.incomplete.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))}}")
     results.append({'theme':theme,'screen':label,**result});Path('/tmp/finly-phase7-axe-partial.json').write_text(json.dumps(results))
     issues.extend({'theme':theme,'screen':label,**v} for v in result['violations'])
-   for route in ['visao-geral','lancamentos','fatura','reembolsos','parcelas','planejamentos','configuracoes/financeiro','configuracoes/backup']:
+   for route in ['visao-geral','lancamentos','fatura','reembolsos','parcelas','planejamentos','configuracoes/financeiro','configuracoes/backup','configuracoes/diagnostico']:
     pg.goto(url+'/#/'+route+'?competencia=2026-11');pg.locator('main h1').wait_for();pg.evaluate('document.fonts.ready');axe(route)
     if route in ['visao-geral','lancamentos','planejamentos']:
      pg.screenshot(path=str(ART/f'{theme}-{route}-desktop.png'))

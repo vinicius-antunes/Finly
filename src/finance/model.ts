@@ -1,67 +1,15 @@
-import { validateReceipts, type Receipt } from "./receipts/model.ts";
+import { validateReceipts } from "./receipts/model.ts";
 import { validatePlanningLinks } from "./planning/entry-links.ts";
 import {
   validateFinancialLedger,
   ledgerProjection,
   checkedSum,
 } from "./entry-system/finance.ts";
-import type { LedgerDraft } from "./entry-system/contracts.ts";
-import { validatePlanning, type Planning } from "./planning/data.ts";
-export type Kind = "credit" | "out" | "income" | "reimbursement";
-export type Entry = {
-  /** UI-only fields from entryViews; never persist adapted rows. */
-  ledgerManaged?: boolean;
-  ledgerPaidCents?: number;
-  id: string;
-  description: string;
-  amountCents: number;
-  period: string;
-  legacyKind: Kind;
-  accountId: string;
-  legacyId?: string;
-  category: string;
-  owner: string;
-  status: string;
-  confirmed: boolean;
-  note: string;
-  groupId?: string | null;
-  part?: number;
-  parts?: number;
-  purchaseId?: string;
-  original?: Record<string, unknown>;
-};
-export type Settings = {
-  salary: number;
-  reserve: number;
-  cushion: number;
-  goal: number;
-  installmentCap: number;
-  dueDay: number;
-  cardLabel: string;
-  includeExpectedRefunds: boolean;
-};
-export type Pending = {
-  id: string;
-  description: string;
-  amountCents: number;
-  chargedAt?: string;
-  note?: string;
-  original?: Record<string, unknown>;
-};
-export type State = {
-  receipts?: Receipt[];
-  entryLedger?: LedgerDraft;
-  planning?: Planning;
-  version: 2;
-  transactions: Entry[];
-  settings: Settings;
-  invoiceStatuses: Record<string, string>;
-  pending: Pending[];
-  notificationReads: Record<string, boolean>;
-  accounts: { id: string; type: string; name: string }[];
-  migration?: { sourceHash: string; at: string; original: unknown };
-  revision: number;
-};
+import { validatePlanning } from "./planning/data.ts";
+import type { Entry, Kind, State } from "./state-types.ts";
+
+export type { Entry, Kind, Pending, Settings, State } from "./state-types.ts";
+
 export const V2_KEY = "finly-v2";
 export const kinds: Kind[] = ["credit", "out", "income", "reimbursement"];
 export const names: Record<Kind, string> = {
@@ -192,7 +140,9 @@ export function validate(s: unknown): asserts s is State {
       !record(x) ||
       typeof x.id !== "string" ||
       pendingIds.has(x.id) ||
-      typeof x.description !== "string"
+      typeof x.description !== "string" ||
+      (x.chargedAt !== undefined && typeof x.chargedAt !== "string") ||
+      (x.note !== undefined && typeof x.note !== "string")
     )
       throw Error("Pendência inválida");
     integer(x.amountCents);
@@ -440,7 +390,7 @@ export function csv(es: Entry[]) {
   const safe = (v: unknown) =>
     '"' +
     String(v ?? "")
-      .replace(/^[=+@\-\t\r]/, "'$&")
+      .replace(/^[\t\r\n]|^[\s\u200B-\u200D\u2060]*[=+@\-＝＋＠－]/u, "'$&")
       .replaceAll('"', '""') +
     '"';
   return (

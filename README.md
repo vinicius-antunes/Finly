@@ -58,13 +58,9 @@ Guarde backups privados fora do repositório. Limpar o navegador, trocar de dom�
 ## Verificação e relatórios
 
 ```sh
-npm run check
-npm run build
-npm run test:static
-node tests/check_integration.mjs
-python3 tests/check_integration_browser.py
-python3 tests/check_accessibility.py
-python3 tests/check_public_release.py
+npm run test:quick     # TypeScript, testes Node e verificações estáticas Python
+npm run test:critical  # verificações rápidas, build e fluxos críticos no navegador
+npm run test:all       # verificações rápidas, build e todos os testes de navegador
 ```
 
 Testes Chromium usam Python Playwright, Pillow e Chromium; `axe-core` é dependência somente de teste. A matriz completa, as demais suítes, medições, capturas e o parecer técnico estão na [Fase 7](docs/new-entry/PHASE_7.md).
@@ -78,6 +74,12 @@ O experimento Unslop registra a [auditoria visual](docs/unslop/ETAPA_01_AUDITORI
 O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicada ao favicon e à marca da sidebar expandida e do menu móvel. O kit cobre Graphite Green, Escuro Padrão e Claro.
 
 [Manual de identidade](docs/logo-design/kit-final/documentacao/MANUAL.md) · [Instalação da skill](docs/logo-design/ETAPA_01_INSTALACAO.md) · [Conceitos](docs/logo-design/ETAPA_02_CONCEITOS.md) · [Refinamento](docs/logo-design/ETAPA_03_REFINAMENTO_B.md) · [Kit final](docs/logo-design/ETAPA_04_IDENTIDADE_VISUAL.md) · [Integração e validação](docs/logo-design/ETAPA_05_INTEGRACAO.md)
+
+## Finly Evolution
+
+O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
+
+Em **Configurações → Diagnóstico**, execute verificações somente de leitura e copie ou exporte um relatório técnico sanitizado. [Diagnóstico](docs/evolution/FASE_01_ETAPA_04_DIAGNOSTICO.md) · [Validação final da Fase 1](docs/evolution/FASE_01_VALIDACAO_FINAL.md)
 
 ## Legado e planejamento futuro
 

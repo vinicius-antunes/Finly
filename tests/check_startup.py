@@ -13,7 +13,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 spy="""window.v2Writes=[];const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='finly-v2')v2Writes.push(v);return original.call(this,k,v)}"""
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
+  b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script("localStorage.setItem('saldoclaro-v1','original legado intocado');"+spy)
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url);page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   assert page.evaluate('v2Writes.length')==1

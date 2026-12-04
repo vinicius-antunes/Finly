@@ -3,10 +3,9 @@ from month_picker_helpers import select_month
 import functools, http.server, threading, json, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from pages_headers import PagesHandler
 ROOT=Path(__file__).resolve().parents[1];ART=ROOT/'docs/new-entry/phase-7-evidence';ART.mkdir(parents=True,exist_ok=True)
-class Quiet(http.server.SimpleHTTPRequestHandler):
- def log_message(self,*args):pass
-server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(PagesHandler,directory=str(ROOT/'dist')));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
 raw=subprocess.check_output(['node','--input-type=module','-e',"import {phase7State} from './tests/fixtures/phase7.mjs';console.log(JSON.stringify(phase7State()))"],cwd=ROOT,text=True).strip()
 try:
  with sync_playwright() as p:

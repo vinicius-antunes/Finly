@@ -1,4 +1,4 @@
-import type { State } from "../model.ts";
+import type { State } from "../state-types.ts";
 export function validatePlanningLinks(s: State) {
   for (const g of s.planning?.goals ?? []) {
     if (g.ledgerPurchaseId !== undefined) {
