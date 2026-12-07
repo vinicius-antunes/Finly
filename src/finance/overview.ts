@@ -44,7 +44,7 @@ export function overviewDetails(s: State, period: string) {
     recordedCash: checkedSum([
       ...(l?.accounts
         .filter((a) => a.type !== "credit_card")
-        .map((a) => accountVariation(l, a.id, period)) ?? []),
+        .map((a) => accountVariation(l, a.id, period, s.porquinhos)) ?? []),
       ...legacy
         .filter((o) => o.status === "received" && o.legacyKind !== "credit")
         .map((o) => o.amountCents * (o.legacyKind === "out" ? -1 : 1)),

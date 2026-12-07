@@ -5,6 +5,7 @@ import { X, Minus, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 export function EntryDialog({
   title,
+  closeLabel = "Fechar lançamento",
   description,
   className = "",
   children,
@@ -16,6 +17,7 @@ export function EntryDialog({
   closeRequest,
 }: {
   title: string;
+  closeLabel?: string;
   description?: string;
   className?: string;
   children: ReactNode;
@@ -98,7 +100,7 @@ export function EntryDialog({
             </>}
             <Button
               variant="ghost"
-              aria-label="Fechar lançamento"
+              aria-label={closeLabel}
               onClick={requestClose}
             >
               <X aria-hidden="true" />

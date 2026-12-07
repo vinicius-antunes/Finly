@@ -25,6 +25,7 @@ function Summary({ state }: { state: State }) {
           ["Lançamentos encontrados", s.entries],
           ["Comprovantes (metadados)", allReceipts(state).length],
           ["Planejamentos preservados", s.goals],
+          ...(state.porquinhos?.items.length ? [["Porquinhos preservados", state.porquinhos.items.length]] : []),
           ["Operações do novo motor", s.ledgerOperations],
           ["Transferências", s.ledgerTransfers],
           ["Cartões do novo motor", s.ledgerCards],

@@ -81,6 +81,7 @@ import {
   type Kind,
 } from "./model";
 import { load, save, download, initialize } from "./storage";
+const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
@@ -982,7 +983,8 @@ function FinanceWorkspace({
                 <p className="muted home-subtitle">
                   {screen === "planning"
                     ? "Organize suas metas e planeje suas próximas conquistas."
-                    : "Organize seus registros e referências financeiras."}
+                    : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
+                      : "Organize seus registros e referências financeiras."}
                 </p>
               )}
             </div>
@@ -999,19 +1001,21 @@ function FinanceWorkspace({
                   />
                 </Field>
               </div>
-              <Button
-                onClick={() =>
-                  newEntry(
-                    screen === "refunds"
-                      ? "reimbursement"
-                      : screen === "invoice"
-                        ? "credit"
-                        : "out",
-                  )
-                }
-              >
-                Novo lançamento
-              </Button>
+              {screen !== "porquinho" && (
+                <Button
+                  onClick={() =>
+                    newEntry(
+                      screen === "refunds"
+                        ? "reimbursement"
+                        : screen === "invoice"
+                          ? "credit"
+                          : "out",
+                    )
+                  }
+                >
+                  Novo lançamento
+                </Button>
+              )}
               {screen === "overview" && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1213,6 +1217,17 @@ function FinanceWorkspace({
               </section>
             </>
           )}{" "}
+          {screen === "porquinho" && (
+            <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
+              <PorquinhoPage state={s} period={period} snapshot={raw.current}
+                onSaved={(next, serialized) => {
+                  raw.current = serialized;
+                  setS(next);
+                  setError("");
+                  setNotice("Porquinho atualizado.");
+                }} />
+            </Suspense>
+          )}
           {screen === "planning" && (
             <PlanningPage
               state={s}

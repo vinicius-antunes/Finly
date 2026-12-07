@@ -4,12 +4,14 @@ import { isAccountMovement, type Porquinho, type Posting, type RateChange } from
 
 export type PorquinhoCommand =
   | { type: "create"; item: Omit<Porquinho, "rates" | "movements" | "archived"> }
+  | { type: "edit"; id: string; name: string; institution: string }
   | { type: "archive"; id: string; archived: boolean }
   | { type: "change-rate"; id: string; change: RateChange }
   | { type: "post"; id: string; movement: Posting }
   | { type: "reverse"; id: string; movementId: string; reversesId: string; date: string; note?: string };
 
 function update(item: Porquinho, command: Exclude<PorquinhoCommand, { type: "create" }>, state: State): Porquinho {
+  if (command.type === "edit") return { ...item, name: command.name, institution: command.institution };
   if (command.type === "archive") return { ...item, archived: command.archived };
   if (item.archived) throw Error("Porquinho arquivado");
   if (command.type === "change-rate") return { ...item, rates: [...item.rates, command.change] };

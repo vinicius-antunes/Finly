@@ -25,7 +25,8 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 - Calendário financeiro mensal, semanal e em lista, com filtros e acesso à origem. [Datas e limites](docs/evolution/FASE_03_ETAPA_01_CALENDARIO.md) · [Fechamento, vencimento e melhor dia estimado dos cartões](docs/evolution/FASE_03_AJUSTES_04A.md)
 
 - Visão Geral compacta com nove widgets iniciais e galeria de 17. Use o ícone de ajustes no cabeçalho para organizar, redimensionar e salvar o layout nesta instalação. [Dashboard personalizável](docs/evolution/FASE_03_ETAPA_03_DASHBOARD.md)
-- Navegação com sete destinos, Sidebar por hover/fixação/teclado e drawer em dispositivos touch.
+- Sidebar com navegação por hover, fixação e teclado, além do drawer em dispositivos touch.
+- Porquinho com reservas, histórico, conciliação, consulta ao CDI e comparação de projeções. [Porquinho](docs/evolution/FASE_03_ETAPA_04C_INTERFACE.md)
 - Novo lançamento com cinco abas: Despesa, Receita, Cartão, Reembolso e Transferência; campos contextuais, prévias e proteção contra descarte.
 - Contas, cartões e categorias personalizados; sugestões da última origem válida e campos desconhecidos mantidos como desconhecidos. [Cadastros, padrões por modalidade e limite opcional](docs/evolution/FASE_03_AJUSTES_05A.md)
 - Pagamentos/recebimentos parciais, identificação salarial explícita, transferências neutras e histórico de estornos/correções.

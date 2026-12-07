@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { syntheticCreditState } from "./fixtures/credit-ledger.mjs";
 import { empty, metrics, validate, V2_KEY } from "../src/finance/model.ts";
+import { overviewDetails } from "../src/finance/overview.ts";
 import { accountVariation } from "../src/finance/entry-system/finance.ts";
 import { isEmptyEntryInstallation } from "../src/finance/entry-system/state.ts";
 import { prepareBackup, needsAcknowledgment } from "../src/finance/backup.ts";
@@ -9,7 +10,7 @@ import { exportZip, importZip } from "../src/finance/receipts/zip.ts";
 import { encryptBackup, decryptBackup } from "../src/finance/backup-advanced/encryption.ts";
 import { recoveryPoint, saveRecoveryPoint } from "../src/finance/backup-advanced/local.ts";
 import { compoundPeriods } from "../src/finance/indicators/yield.ts";
-import { porquinhoBalance, porquinhoRate, totalPorquinhos } from "../src/finance/porquinho/model.ts";
+import { confirmedYield, porquinhoBalance, porquinhoRate, totalPorquinhos } from "../src/finance/porquinho/model.ts";
 import { applyPorquinho, savePorquinho } from "../src/finance/porquinho/commands.ts";
 
 const date = "2026-12-07", month = "2026-12";
@@ -33,6 +34,8 @@ const main = [
   post("tax", "tax", 500, { appliesToId: "gross" }),
 ].reduce(applyPorquinho, opening);
 assert.equal(balance(main), 267000);
+assert.equal(confirmedYield(main.porquinhos.items, month), 2000);
+assert.equal(confirmedYield(main.porquinhos.items, "2026-11"), 0);
 assert.deepEqual(metrics(main, month), metrics(base, month));
 assert.deepEqual(main.entryLedger, base.entryLedger);
 assert.deepEqual(main.planning, base.planning);
@@ -44,6 +47,24 @@ assert.equal(accountVariation(returned.entryLedger, "cash-a", month, returned.po
 const transferReversal = applyPorquinho(main, reverse("undo-deposit", "deposit", "2027-01-01"));
 assert.equal(accountVariation(main.entryLedger, "cash-a", "2027-01", transferReversal.porquinhos), 30000);
 assert.equal(totalPorquinhos(applyPorquinho(applyPorquinho(empty(), create("pig", 100000)), create("second", 50000)).porquinhos), 150000);
+const retained = applyPorquinho(main, post("withdrawal", "retained", 10000, {
+  accountId: "cash-a", withholding: { taxCents: 800, feeCents: 200 },
+}));
+assert.equal(balance(retained), 257000);
+assert.equal(confirmedYield(retained.porquinhos.items, month), 2000);
+assert.equal(accountVariation(retained.entryLedger, "cash-a", month, retained.porquinhos), -21000);
+assert.equal(overviewDetails(retained, month).recordedCash - overviewDetails(base, month).recordedCash, -21000);
+assert.deepEqual(metrics(retained, month), metrics(base, month));
+assert.throws(() => applyPorquinho(retained, post("tax", "repeat-tax", 800, { appliesToId: "retained" })), /dedução/);
+assert.throws(() => applyPorquinho(main, post("withdrawal", "invalid-cut", 100,
+  { withholding: { taxCents: 100, feeCents: 0 } })), /retenções/);
+const retainedUndone = applyPorquinho(retained, reverse("undo-retained", "retained"));
+assert.equal(balance(retainedUndone), 267000);
+assert.equal(accountVariation(retainedUndone.entryLedger, "cash-a", month, retainedUndone.porquinhos), -30000);
+const edited = applyPorquinho(main, { type: "edit", id: "pig", name: "Nome novo", institution: "Instituição nova" });
+assert.equal(edited.porquinhos.items[0].name, "Nome novo");
+assert.deepEqual(edited.porquinhos.items[0].movements, main.porquinhos.items[0].movements);
+assert.equal(balance(edited), 267000);
 const low = applyPorquinho(empty(), create("pig", 50000));
 assert.throws(() => applyPorquinho(low, post("withdrawal", "too-much", 60000)), /insuficiente/);
 const net = applyPorquinho(low, post("yield-net", "net", 2000));

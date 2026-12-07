@@ -7,7 +7,10 @@ const signs = {
 } as const;
 export type MovementKind = keyof typeof signs;
 type MovementBase = { id: string; date: string; amountCents: number; note?: string };
-export type Posting = MovementBase & { kind: MovementKind; accountId?: string; appliesToId?: string };
+type Withholding = { taxCents: number; feeCents: number };
+export type Posting = MovementBase & {
+  kind: MovementKind; accountId?: string; appliesToId?: string; withholding?: Withholding;
+};
 type Reversal = MovementBase & { kind: "reversal"; reversesId: string };
 export type PorquinhoMovement = Posting | Reversal;
 export type RateChange = { id: string; effectiveOn: string; cdiPercent: number | null };
@@ -37,14 +40,37 @@ const safe = (value: bigint) => {
 };
 const delta = (posting: Posting) => BigInt(posting.amountCents) * BigInt(signs[posting.kind]);
 
-export function porquinhoBalance(item: Porquinho) {
+export function netWithdrawal(posting: Posting) {
+  const { taxCents, feeCents } = posting.withholding ?? { taxCents: 0, feeCents: 0 };
+  return posting.amountCents - taxCents - feeCents;
+}
+
+export function* porquinhoHistory(item: Porquinho) {
   const postings = new Map<string, Posting>();
   let balance = BigInt(item.openingCents);
   for (const movement of item.movements) {
-    if (movement.kind === "reversal") balance -= delta(postings.get(movement.reversesId)!);
-    else { postings.set(movement.id, movement); balance += delta(movement); }
+    if (movement.kind !== "reversal") postings.set(movement.id, movement);
+    const posting = movement.kind === "reversal" ? postings.get(movement.reversesId)! : movement;
+    const effect = delta(posting) * (movement.kind === "reversal" ? -1n : 1n);
+    const origin = posting.appliesToId ? postings.get(posting.appliesToId) : undefined;
+    const yieldEffect = posting.kind === "yield-net" || posting.kind === "yield-gross" ||
+      origin?.kind === "yield-gross" ? effect : 0n;
+    balance += effect;
+    yield { movement, posting, balanceCents: safe(balance), effectCents: safe(effect), yieldEffect };
   }
-  return safe(balance);
+}
+
+export function porquinhoBalance(item: Porquinho) {
+  let balance = item.openingCents;
+  for (const row of porquinhoHistory(item)) balance = row.balanceCents;
+  return balance;
+}
+
+export function confirmedYield(items: readonly Porquinho[], period: string) {
+  let result = 0n;
+  for (const item of items) for (const row of porquinhoHistory(item))
+    if (row.movement.date.startsWith(period + "-")) result += row.yieldEffect;
+  return safe(result);
 }
 
 export function totalPorquinhos(data?: Porquinhos) {
@@ -60,7 +86,8 @@ export function porquinhoAccountDelta(data: Porquinhos | undefined, accountId: s
       if (movement.kind !== "reversal") postings.set(movement.id, movement);
       const posting = movement.kind === "reversal" ? postings.get(movement.reversesId)! : movement;
       if (posting.accountId === accountId && (!period || movement.date.slice(0, 7) === period))
-        total += delta(posting) * (movement.kind === "reversal" ? 1n : -1n);
+        total += (posting.kind === "withdrawal" ? -BigInt(netWithdrawal(posting)) : delta(posting))
+          * (movement.kind === "reversal" ? 1n : -1n);
     }
   }
   return safe(total);
@@ -113,7 +140,7 @@ export function validatePorquinhos(value: unknown, ledger?: LedgerDraft): assert
       last = row.date;
       if (row.kind === "reversal") {
         const original = postings.get(row.reversesId);
-        if ("accountId" in row || "appliesToId" in row || !original || reversed.has(original.id) || original.amountCents !== row.amountCents ||
+        if ("accountId" in row || "appliesToId" in row || "withholding" in row || !original || reversed.has(original.id) || original.amountCents !== row.amountCents ||
           (deductions.get(row.reversesId) ?? 0n) > 0n)
           throw Error("Porquinho: estorno inválido, repetido ou com deduções ativas");
         reversed.add(original.id);
@@ -125,10 +152,17 @@ export function validatePorquinhos(value: unknown, ledger?: LedgerDraft): assert
           (row.accountId !== undefined && (!linked(row.kind) || !accounts.has(row.accountId))) ||
           (row.kind.startsWith("adjustment-") && !label(row.note)) ||
           (row.kind === "tax" && !row.appliesToId)) fail("classificação ou vínculo inválido");
+        if (row.withholding !== undefined) {
+          const cut = row.withholding;
+          if (row.kind !== "withdrawal" || !object(cut) ||
+            !cents(cut.taxCents) || !cents(cut.feeCents) || netWithdrawal(row) <= 0 ||
+            netWithdrawal(row) === row.amountCents)
+            fail("retenções inválidas ou sem resgate líquido");
+        }
         if (row.appliesToId !== undefined) {
           const origin = postings.get(row.appliesToId);
           if ((row.kind !== "tax" && row.kind !== "fee") || !origin || reversed.has(origin.id) ||
-            (origin.kind !== "yield-gross" && origin.kind !== "withdrawal"))
+            (origin.kind !== "yield-gross" && origin.kind !== "withdrawal") || origin.withholding)
             throw Error("Porquinho: dedução exige rendimento bruto ou retirada válida");
           const amount = (deductions.get(origin.id) ?? 0n) - delta(row);
           if (amount > BigInt(origin.amountCents)) fail("deduções excedem o valor original");
