@@ -25,7 +25,7 @@ export const tabLabels: Record<SettingsTab, string> = {
   diagnostico: "Diagnóstico",
   sobre: "Sobre",
 };
-type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string };
+type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string; porquinhoId?: string };
 export function parseLocation(hash: string): Location {
   const base = "https://finly.local";
   // Treat the fragment as a local route even when it contains a malformed host.
@@ -37,6 +37,7 @@ export function parseLocation(hash: string): Location {
   return {
     screen,
     ...(cardId ? { cardId } : {}),
+    ...(screen === "porquinho" && u.searchParams.get("reserva") ? { porquinhoId: u.searchParams.get("reserva")! } : {}),
     period: monthOK(u.searchParams.get("competencia"))
       ? u.searchParams.get("competencia")!
       : monthNow(),
@@ -57,7 +58,8 @@ export function routeHref(
     (screen === "settings" ? "/" + tab : "") +
     "?competencia=" +
     encodeURIComponent(period) +
-    (screen === "settings" && tab === "financeiro" && cardId ? "&cartao=" + encodeURIComponent(cardId) : "")
+    (screen === "settings" && tab === "financeiro" && cardId ? "&cartao=" + encodeURIComponent(cardId) : "") +
+    (screen === "porquinho" && cardId ? "&reserva=" + encodeURIComponent(cardId) : "")
   );
 }
 export function useNavigation() {
@@ -82,7 +84,7 @@ export function useNavigation() {
     };
   }, []);
   function navigate(next: Location) {
-    const href = routeHref(next.screen, next.period, next.tab, next.cardId);
+    const href = routeHref(next.screen, next.period, next.tab, next.cardId ?? next.porquinhoId);
     if (window.location.hash !== href) history.pushState(null, "", href);
     setRoute(next);
   }
@@ -93,6 +95,7 @@ export function useNavigation() {
         ...route,
         screen,
         cardId: undefined,
+        porquinhoId: undefined,
         tab: screen === "settings" ? "financeiro" : route.tab,
       }),
     setPeriod: (period: string) => {

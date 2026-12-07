@@ -6,8 +6,19 @@ import './theme/typography.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Contêiner da aplicação não encontrado.');
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+async function start() {
+  if (import.meta.env.MODE === "experimental") {
+    try {
+      await (await import("./experimental/seed")).initializeExperiment();
+    } catch (error) {
+      createRoot(container!).render(<main role="alert">{error instanceof Error ? error.message : "Perfil experimental indisponível."}</main>);
+      return;
+    }
+  }
+  createRoot(container!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+void start();

@@ -24,7 +24,7 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 - Configurações com busca por opção, prévias dos temas e preferências locais de aparência e privacidade. [Aparência e busca](docs/evolution/FASE_03_AJUSTES_05B.md)
 - Calendário financeiro mensal, semanal e em lista, com filtros e acesso à origem. [Datas e limites](docs/evolution/FASE_03_ETAPA_01_CALENDARIO.md) · [Fechamento, vencimento e melhor dia estimado dos cartões](docs/evolution/FASE_03_AJUSTES_04A.md)
 
-- Visão Geral compacta com nove widgets iniciais e galeria de 17. Use o ícone de ajustes no cabeçalho para organizar, redimensionar e salvar o layout nesta instalação. [Dashboard personalizável](docs/evolution/FASE_03_ETAPA_03_DASHBOARD.md)
+- Visão Geral compacta com nove widgets iniciais e galeria de 18. Use o ícone de ajustes no cabeçalho para organizar, redimensionar e salvar o layout nesta instalação. [Dashboard personalizável](docs/evolution/FASE_03_ETAPA_03_DASHBOARD.md)
 - Sidebar com navegação por hover, fixação e teclado, além do drawer em dispositivos touch.
 - Porquinho com reservas, histórico, conciliação, consulta ao CDI e comparação de projeções. [Porquinho](docs/evolution/FASE_03_ETAPA_04C_INTERFACE.md)
 - Novo lançamento com cinco abas: Despesa, Receita, Cartão, Reembolso e Transferência; campos contextuais, prévias e proteção contra descarte.
@@ -83,6 +83,8 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 [Manual de identidade](docs/logo-design/kit-final/documentacao/MANUAL.md) · [Instalação da skill](docs/logo-design/ETAPA_01_INSTALACAO.md) · [Conceitos](docs/logo-design/ETAPA_02_CONCEITOS.md) · [Refinamento](docs/logo-design/ETAPA_03_REFINAMENTO_B.md) · [Kit final](docs/logo-design/ETAPA_04_IDENTIDADE_VISUAL.md) · [Integração e validação](docs/logo-design/ETAPA_05_INTEGRACAO.md)
 
 ## Finly Evolution
+
+A [base fictícia temporária](docs/evolution/SEED_DATA_TEMPORARIO.md) usa um build e armazenamento separados para avaliação visual. Os testes automatizados mantêm [fixtures sintéticas permanentes](docs/TESTES_SINTETICOS.md).
 
 O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
 

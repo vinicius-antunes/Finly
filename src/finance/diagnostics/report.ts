@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { empty, kinds, names, validate, V2_KEY, type State } from "../model";
 import { allReceipts } from "../receipts/model";
 import { ReceiptDatabaseAbsent, storageHealth } from "../receipts/storage";

@@ -9,6 +9,7 @@ import { useDisplayMoney, usePrivacy } from "../privacy";
 import { confirmedYield, netWithdrawal, porquinhoBalance, porquinhoHistory, porquinhoRate, totalPorquinhos,
   type Porquinho } from "./model";
 import { dateLabel, Field, movementLabels } from "./fields";
+import { allocationTotals, contribution } from "./integrations";
 import PorquinhoForm, { type Action } from "./PorquinhoForm";
 import PorquinhoSimulator from "./PorquinhoSimulator";
 import "./porquinho.css";
@@ -39,8 +40,8 @@ function CdiPanel({ quote, loading, refresh }: { quote?: Quote; loading: boolean
   </section>;
 }
 
-function History({ item, period, accounts, open }: {
-  item: Porquinho; period: string; accounts: State["entryLedger"]; open: (action: Action) => void;
+function History({ item, period, state, open }: {
+  item: Porquinho; period: string; state: State; open: (action: Action) => void;
 }) {
   const [filterMonth, setFilterMonth] = useState("");
   const [kind, setKind] = useState("");
@@ -50,6 +51,8 @@ function History({ item, period, accounts, open }: {
   const money = useDisplayMoney();
   const rows = useMemo(() => [...porquinhoHistory(item)], [item]);
   const selectedMonth = filterMonth || period;
+  const allocation = allocationTotals(item);
+  const monthly = contribution(state, item, period, today());
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: false }); }, [item.id]);
   const filtered = rows.filter(row => row.movement.date.startsWith(selectedMonth + "-") &&
@@ -81,9 +84,25 @@ function History({ item, period, accounts, open }: {
           <Button variant="outline" onClick={() => open({ type: "reconcile", item })}>Conciliar saldo</Button>
         </>}
         <Button variant="outline" onClick={() => open({ type: "edit", item })}>Editar cadastro</Button>
+        {(!item.archived || !!item.allocations?.length) && <Button variant="outline" onClick={() => open({ type: "allocate", item })}>Destinar a metas</Button>}
+        {!item.archived && <Button variant="outline" onClick={() => open({ type: "plan", item })}>Planejar contribuição</Button>}
         {!item.archived && <Button variant="outline" onClick={() => open({ type: "rate", item })}>Alterar remuneração</Button>}
       </div>
     </div>
+    <div className="pig-filters">
+      <p>Comprometido <strong>{money(allocation.committed)}</strong> · Livre <strong>{money(allocation.free)}</strong></p>
+    </div>
+    {!!item.allocations?.length && <ul className="pig-links">
+      {item.allocations.map((row, index) => {
+        const goal = state.planning?.goals.find(goal => goal.id === row.goalId);
+        return <li key={row.goalId}>{hidden ? `Meta ${index + 1}` : goal?.name} · {money(row.amountCents)}
+          {goal?.status !== "active" ? " · Inativa, destinação mantida" : ""}</li>;
+      })}
+    </ul>}
+    {monthly && <p>Contribuição de {period} · {dateLabel(monthly.date)} ·
+      Prevista {monthly.expected === null ? "sem referência salarial" : money(monthly.expected)} ·
+      Realizada {money(Number(monthly.realized))} ·
+      Restante {monthly.remaining === null ? "indisponível" : money(monthly.remaining)}</p>}
     <div className="pig-filters">
       <Field label="Mês do histórico"><MonthPicker type="month" value={selectedMonth} required
         aria-label="Mês do histórico" onChange={event => { setFilterMonth(event.target.value); setPage(1); }} /></Field>
@@ -115,7 +134,7 @@ function History({ item, period, accounts, open }: {
       <table className="entries-table">
         <thead><tr><th scope="col">Data e classificação</th><th scope="col">Movimentação</th><th scope="col">Saldo</th><th scope="col">Ações</th></tr></thead>
         <tbody>{visible.map(({ movement, posting, effectCents, balanceCents }) => {
-          const account = accounts?.accounts.find(row => row.id === posting.accountId);
+          const account = state.entryLedger?.accounts.find(row => row.id === posting.accountId);
           return <tr key={movement.id}>
             <td>{dateLabel(movement.date)}<small>{movementLabels[movement.kind]}
               {movement.kind === "reversal" ? ` de ${movementLabels[posting.kind].toLowerCase()}` : undone.has(movement.id) ? " · Estornada" : ""}</small>
@@ -137,13 +156,14 @@ function History({ item, period, accounts, open }: {
   </section>;
 }
 
-export default function PorquinhoPage({ state, period, snapshot, onSaved }: {
-  state: State; period: string; snapshot: string | null; onSaved: (state: State, serialized: string) => void;
+export default function PorquinhoPage({ state, period, selectedId, snapshot, onSaved }: {
+  state: State; period: string; selectedId?: string; snapshot: string | null; onSaved: (state: State, serialized: string) => void;
 }) {
   const { hidden } = usePrivacy();
   const money = useDisplayMoney();
   const [action, setAction] = useState<Action>();
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(selectedId);
+  useEffect(() => { if (selectedId) setSelected(selectedId); }, [selectedId]);
   const [view, setView] = useState<"records" | "simulator">("records");
   const [quote, setQuote] = useState<Quote>();
   const [loading, setLoading] = useState(true);
@@ -191,9 +211,9 @@ export default function PorquinhoPage({ state, period, snapshot, onSaved }: {
           })}
         </ul> : <p className="muted">Cadastre um porquinho para acompanhar uma reserva.</p>}
       </section>
-      {selectedItem && <History key={selectedItem.id} item={selectedItem} period={period} accounts={state.entryLedger} open={setAction} />}
+      {selectedItem && <History key={selectedItem.id} item={selectedItem} period={period} state={state} open={setAction} />}
     </> : <PorquinhoSimulator quote={quote} capital={selectedItem && porquinhoBalance(selectedItem)}
       contracted={selectedItem && porquinhoRate(selectedItem, selectedItem.referenceDate > today() ? selectedItem.referenceDate : today())} />}
-    {action && <PorquinhoForm action={action} state={state} snapshot={snapshot} onClose={() => setAction(undefined)} onSaved={onSaved} />}
+    {action && <PorquinhoForm period={period} action={action} state={state} snapshot={snapshot} onClose={() => setAction(undefined)} onSaved={onSaved} />}
   </div>;
 }

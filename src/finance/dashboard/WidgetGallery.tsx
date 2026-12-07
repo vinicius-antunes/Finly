@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Bell, CalendarDays, ChartColumn, ChartLine, CircleCheck, CreditCard, LayoutGrid, Plus, Target, X } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn, ChartLine, CircleCheck, CreditCard, LayoutGrid, PiggyBank, Plus, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sizeLimits, widgets, widgetIds, type Breakpoint, type WidgetId } from "./layout";
 
 const icons: Partial<Record<WidgetId, typeof LayoutGrid>> = {
-  due: CalendarDays, notices: Bell, goals: Target, invoice: CreditCard, limits: CreditCard,
+  porquinho: PiggyBank, due: CalendarDays, notices: Bell, goals: Target, invoice: CreditCard, limits: CreditCard,
   spending: ChartColumn, categories: ChartColumn, comparison: ChartColumn, history: ChartLine,
 };
 

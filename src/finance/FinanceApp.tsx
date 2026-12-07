@@ -1,3 +1,4 @@
+import { profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
@@ -609,6 +610,7 @@ function FinanceWorkspace({
     period,
     tab: settingsTab,
     cardId: settingsCardId,
+    porquinhoId,
     setScreen,
     setPeriod,
     setTab,
@@ -725,7 +727,7 @@ function FinanceWorkspace({
   }, [theme]);
   useEffect(() => {
     function changed(e: StorageEvent) {
-      if (e.key === "finly-v2") {
+      if (e.key === scopedName("finly-v2")) {
         try {
           const next = load();
           if (!next) throw Error("Dados removidos em outra aba");
@@ -811,11 +813,14 @@ function FinanceWorkspace({
     if (source.kind === "operation") { editOperation(source.id); return; }
     const month = source.period ?? period;
     if (source.kind === "card") window.location.hash = routeHref("settings", month, "financeiro", source.id);
+    else if (source.kind === "porquinho") window.location.hash = routeHref("porquinho", month, "financeiro", source.id);
     else if (source.kind === "backup") window.location.hash = routeHref("settings", month, "backup");
     else window.location.hash = routeHref(source.kind === "invoice" ? "invoice" : source.kind, month);
   }
   function openCalendarEvent(event: FinancialEvent) {
     if (event.source.kind === "operation") editOperation(event.source.id);
+    else if (event.source.kind === "porquinho")
+      window.location.hash = routeHref("porquinho", event.period ?? period, "financeiro", event.source.id);
     else if (event.source.kind === "card")
       window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
     else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0, 7));
@@ -825,6 +830,7 @@ function FinanceWorkspace({
       case "operation": return !!s.entryLedger?.operations.some(item => item.id === source.id);
       case "card": return !!s.entryLedger?.cards.some(item => item.id === source.id);
       case "invoice": return !!s.entryLedger?.invoices.some(item => item.id === source.id);
+      case "porquinho": return !!s.porquinhos?.items.some(item => item.id === source.id);
       case "planning": return !!s.planning?.goals.some(item => item.id === source.id);
       default: return true;
     }
@@ -1219,7 +1225,7 @@ function FinanceWorkspace({
           )}{" "}
           {screen === "porquinho" && (
             <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
-              <PorquinhoPage state={s} period={period} snapshot={raw.current}
+              <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
                 onSaved={(next, serialized) => {
                   raw.current = serialized;
                   setS(next);

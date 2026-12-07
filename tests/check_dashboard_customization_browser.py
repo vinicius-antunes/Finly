@@ -19,7 +19,7 @@ RAW = subprocess.check_output(["node", "--input-type=module", "-e",
     "import {dashboardFixture} from './tests/fixtures/dashboard.mjs'; console.log(JSON.stringify(dashboardFixture()));"],
     cwd=ROOT, text=True).strip()
 EXTRAS = ["Próximos vencimentos", "Notificações", "Planejamentos e metas", "Assinaturas",
-          "Utilização dos cartões", "Gastos por categoria", "Receitas × despesas", "Evolução dos saldos registrados"]
+          "Utilização dos cartões", "Gastos por categoria", "Receitas × despesas", "Evolução dos saldos registrados", "Porquinho"]
 
 
 def button(page, name):
@@ -114,7 +114,7 @@ def exercise(page):
         return page.get_by_role("dialog", name="Galeria de widgets")
 
     dialog = gallery()
-    expect(dialog.locator("li")).to_have_count(17)
+    expect(dialog.locator("li")).to_have_count(18)
     for title in EXTRAS:
         button(dialog, f"Adicionar: {title}").click()
         expect(button(dialog, f"Adicionado: {title}")).to_have_attribute("aria-disabled", "true")
@@ -122,7 +122,7 @@ def exercise(page):
     evidence(page, "galeria-1440")
     page.keyboard.press("Escape")
     expect(button(page, "Adicionar widgets")).to_be_focused()
-    expect(grid.locator("[data-widget]")).to_have_count(17)
+    expect(grid.locator("[data-widget]")).to_have_count(18)
     expect(grid.get_by_text("Despesa sintética de dezembro", exact=True).first).to_be_visible()
     expect(grid.locator('[data-widget="subscriptions"]')).to_contain_text("Recorrência sintética mensal")
     expect(grid.locator('[data-widget="categories"] .recharts-surface')).to_be_visible()
@@ -134,14 +134,14 @@ def exercise(page):
     expect(trigger).to_be_focused()
     expect(grid.locator(".widget-tools")).to_have_count(0)
     saved = preference(page)
-    assert len(saved["visible"]) == 17
+    assert len(saved["visible"]) == 18
     for rows in saved["layouts"].values():
         for i, a in enumerate(rows):
             assert 0 <= a["x"] and a["x"] + a["w"] <= 12
             for b in rows[i+1:]:
                 assert a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"]
     page.reload()
-    expect(grid.locator("[data-widget]")).to_have_count(17)
+    expect(grid.locator("[data-widget]")).to_have_count(18)
     expect(grid.locator('[data-widget="history"] .recharts-surface')).to_be_visible()
     assert preference(page) == saved
     assert_no_overflow(page)
@@ -161,7 +161,7 @@ def exercise(page):
     button(reset, "Restaurar na prévia").click()
     expect(grid.locator("[data-widget]")).to_have_count(9)
     button(page, "Cancelar").click()
-    expect(grid.locator("[data-widget]")).to_have_count(17)
+    expect(grid.locator("[data-widget]")).to_have_count(18)
     assert preference(page) == saved
     trigger.click()
     button(page, "Restaurar layout original").click()
@@ -260,7 +260,7 @@ def main():
     finally:
         server.shutdown()
         server.server_close()
-    print("PASS: 17 widgets, arraste, colisões, teclado, redimensionamento, histórico, persistência, temas, privacidade e integridade")
+    print("PASS: 18 widgets, arraste, colisões, teclado, redimensionamento, histórico, persistência, temas, privacidade e integridade")
 
 
 if __name__ == "__main__":

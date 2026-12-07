@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../experimental/profile.ts";
 export type Theme = 'graphite' | 'dark' | 'light';
 export const PREF_KEY = 'finly-react-theme';
 export function savedTheme(): Theme {

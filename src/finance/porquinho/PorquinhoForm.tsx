@@ -1,16 +1,19 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { MonthPicker } from "@/components/ui/month-picker";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EntryDialog } from "../entry-system/ui/EntryDialog";
+import { monthOK } from "../model";
+import { allocationTotals } from "./integrations";
 import { today } from "../entry-system/ui/money";
 import { useDisplayMoney, usePrivacy } from "../privacy";
 import type { State } from "../model";
 import { savePorquinho, type PorquinhoCommand } from "./commands";
-import { netWithdrawal, porquinhoBalance, type MovementKind, type Porquinho, type Posting } from "./model";
+import { netWithdrawal, porquinhoBalance, type ContributionPlan, type MovementKind, type Porquinho, type Posting } from "./model";
 import { amount, dateLabel, Field, MoneyField, movementLabels, percent, PercentField, text } from "./fields";
 
 export type Action = { type: "create" } | {
-  type: "edit" | "rate" | "archive" | "movement" | "reconcile" | "reverse";
+  type: "edit" | "rate" | "archive" | "movement" | "reconcile" | "reverse" | "allocate" | "plan";
   item: Porquinho;
   original?: Posting;
 };
@@ -19,11 +22,12 @@ type Props = {
   action: Action;
   state: State;
   snapshot: string | null;
+  period: string;
   onClose: () => void;
   onSaved: (state: State, serialized: string) => void;
 };
 
-export default function PorquinhoForm({ action, state, snapshot, onClose, onSaved }: Props) {
+export default function PorquinhoForm({ action, state, snapshot, period, onClose, onSaved }: Props) {
   const [id] = useState(() => crypto.randomUUID());
   const [expected, setExpected] = useState(snapshot);
   const [kind, setKind] = useState<MovementKind>("deposit");
@@ -38,13 +42,19 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
   const { hidden } = usePrivacy();
   const originalItem = action.type === "create" ? undefined : action.item;
   const item = state.porquinhos?.items.find(row => row.id === originalItem?.id);
+  const asOf = period < today().slice(0, 7) ? today().slice(0, 7) : period;
+  const originalPlan = originalItem?.plans?.filter(plan => plan.from <= asOf).at(-1);
+  const [mode, setMode] = useState<ContributionPlan["mode"]>(originalPlan?.mode ?? "fixed");
+  const [goalId, setGoalId] = useState("");
+  const goals = (state.planning?.goals ?? []).filter(goal =>
+    (!item?.archived && goal.status === "active") || item?.allocations?.some(row => row.goalId === goal.id));
   const removed = !!originalItem && !item;
   const stale = expected !== snapshot;
   const lastDate = item?.movements.at(-1)?.date ?? item?.referenceDate;
   const currentDate = today();
   const titles = { create: "Novo porquinho", edit: "Editar porquinho", rate: "Alterar remuneração",
     archive: item?.archived ? "Reativar porquinho" : "Arquivar porquinho", movement: "Registrar movimentação",
-    reconcile: "Conciliar saldo", reverse: "Estornar movimentação" };
+    reconcile: "Conciliar saldo", allocate: "Destinar a uma meta", plan: "Planejar contribuição", reverse: "Estornar movimentação" };
   const origin = new Set(item?.movements.flatMap(row => row.kind === "reversal" ? [row.reversesId] : []));
   const origins = item?.movements.flatMap(row => (row.kind === "yield-gross" || row.kind === "withdrawal") &&
     !row.withholding && !origin.has(row.id) ? [row] : []) ?? [];
@@ -85,6 +95,21 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
       if (!item) throw Error("Porquinho indisponível.");
       if (action.type === "edit") { void save({ type: "edit", id: item.id, name, institution }); return; }
       if (action.type === "archive") { void save({ type: "archive", id: item.id, archived: !item.archived }); return; }
+      if (action.type === "allocate") {
+        void save({ type: "allocate", id: item.id, goalId, amountCents: amount(form, "amount", 0) });
+        return;
+      }
+      if (action.type === "plan") {
+        const since = text(form, "since");
+        if (!monthOK(since) || since < currentDate.slice(0, 7)) throw Error("Informe o mês atual ou um mês futuro.");
+        const enabled = form.has("enabled");
+        const value = mode === "fixed" ? amount(form, "amount", enabled ? undefined : 0)
+          : !enabled && !text(form, "salary-percent") ? 0 : Math.round(percent(form, "salary-percent") * 100);
+        void save({ type: "plan", id: item.id, plan: {
+          from: since, enabled, day: Number(text(form, "day")), mode, value,
+        }, reconcileDays: Number(text(form, "reconcile-days")) });
+        return;
+      }
       if (action.type === "rate") {
         void save({ type: "change-rate", id: item.id, change: { id, effectiveOn: date, cdiPercent: interest ? percent(form, "percent") : null } });
         return;
@@ -97,15 +122,20 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
       if (action.type === "reconcile") {
         const before = porquinhoBalance(item), target = amount(form, "amount");
         const difference = target - before;
-        if (!difference) throw Error("O saldo informado já coincide com o saldo registrado.");
+        if (!difference) {
+          setError("");
+          setReview({ before, target, command: { type: "reconcile", id: item.id, date } });
+          return;
+        }
         const classification = text(form, "classification") as MovementKind;
         if (!(difference > 0
           ? ["adjustment-credit", "yield-gross", "yield-net"].includes(classification)
           : ["adjustment-debit", "fee"].includes(classification)))
           throw Error("Escolha uma classificação compatível com o sinal da diferença.");
+        if (!note) throw Error("Informe a justificativa da diferença.");
         const movement = { id, date, kind: classification, amountCents: Math.abs(difference), note };
         setError("");
-        setReview({ before, target, command: { type: "post", id: item.id, movement } });
+        setReview({ before, target, command: { type: "reconcile", id: item.id, date, movement } });
         return;
       }
       const accountId = kind === "deposit" || kind === "withdrawal" ? text(form, "account") || undefined : undefined;
@@ -148,6 +178,34 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
           {action.type === "rate" && <Field label="Vigência"><DatePicker aria-label="Vigência" required name="date"
             min={item?.rates.at(-1)?.effectiveOn ?? item?.referenceDate} max="2099-12-31" defaultValue={currentDate} /></Field>}
         </>}
+        {action.type === "allocate" && item && <>
+          <p>Saldo livre <strong>{money(allocationTotals(item).free)}</strong>. Use zero para liberar uma destinação.</p>
+          <Field label="Meta financeira"><select required value={goalId} onChange={event => setGoalId(event.target.value)}>
+            <option value="">Selecione uma meta</option>
+            {goals.map((goal, index) => <option key={goal.id} value={goal.id}>
+              {hidden ? `Meta ${index + 1}` : goal.name}{goal.status !== "active" ? " · Inativa" : ""}
+            </option>)}
+          </select></Field>
+          <MoneyField key={goalId} label="Total destinado à meta" name="amount"
+            initial={item.allocations?.find(row => row.goalId === goalId)?.amountCents ?? 0} />
+        </>}
+        {action.type === "plan" && <>
+          <label className="pig-check"><input type="checkbox" name="enabled" defaultChecked={originalPlan?.enabled ?? true} /> Contribuição planejada ativa</label>
+          <Field label="Mês inicial"><MonthPicker type="month" aria-label="Mês inicial" name="since" min={currentDate.slice(0, 7)} defaultValue={asOf} required /></Field>
+          <Field label="Dia planejado"><input type="number" name="day" required min={1} max={31} defaultValue={originalPlan?.day ?? 10} /></Field>
+          <Field label="Referência da contribuição"><select value={mode} onChange={event => setMode(event.target.value as ContributionPlan["mode"])}>
+            <option value="fixed">Valor fixo mensal</option>
+            <option value="declared">Percentual do salário declarado em Configurações</option>
+            <option value="received">Percentual do salário identificado e recebido no mês</option>
+          </select></Field>
+          {mode === "fixed" ? <MoneyField label="Valor mensal" name="amount" required
+            initial={originalPlan?.mode === "fixed" ? originalPlan.value : undefined} /> :
+            <PercentField label="Percentual do salário" name="salary-percent" required
+              defaultValue={originalPlan && originalPlan.mode !== "fixed" ? originalPlan.value / 100 : ""} />}
+          <Field label="Lembrete de conciliação em dias"><input type="number" name="reconcile-days" min={0} max={365}
+            defaultValue={originalItem?.reconcileDays ?? 0} required /></Field>
+          <p className="muted">Use 0 para desativar o lembrete. A contribuição planejada não movimenta dinheiro.</p>
+        </>}
         {action.type === "archive" && <p>{item?.archived ? "O porquinho voltará a aceitar movimentações." :
           "O saldo continuará no total guardado e o histórico será preservado."}</p>}
         {action.type === "movement" && <>
@@ -179,7 +237,7 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
         {action.type === "reconcile" && <>
           <p>Saldo registrado <strong>{money(porquinhoBalance(item ?? action.item))}</strong></p>
           <MoneyField label="Saldo informado pela instituição" name="amount" required />
-          <Field label="Classificação da diferença"><select name="classification" required defaultValue="">
+          <Field label="Classificação da diferença"><select name="classification" defaultValue="">
             <option value="">Selecione</option>
             {["adjustment-credit", "adjustment-debit", "yield-gross", "yield-net", "fee"].map(value =>
               <option key={value} value={value}>{movementLabels[value as MovementKind]}</option>)}
@@ -192,7 +250,7 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
           <Field label="Data da movimentação"><DatePicker aria-label="Data da movimentação" name="date" required
             min={lastDate} max={currentDate} defaultValue={currentDate} /></Field>
           <Field label="Justificativa ou observação"><input name="note" maxLength={240}
-            required={action.type === "reconcile" || (action.type === "movement" && kind.startsWith("adjustment-"))} /></Field>
+            required={action.type === "movement" && kind.startsWith("adjustment-")} /></Field>
         </>}
       </fieldset>
       {review && <section aria-label="Prévia da movimentação" className="pig-review">
@@ -202,7 +260,7 @@ export default function PorquinhoForm({ action, state, snapshot, onClose, onSave
           Valor líquido {review.withdrawal.accountId ? "na conta" : "do resgate"} <strong>{money(netWithdrawal(review.withdrawal))}</strong></p>}
         <div className="pig-actions">
           <Button variant="outline" type="button" disabled={busy} onClick={() => setReview(undefined)}>Voltar à edição</Button>
-          <Button type="button" disabled={busy || stale || removed} onClick={() => void save(review.command)}>Confirmar movimentação</Button>
+          <Button type="button" disabled={busy || stale || removed} onClick={() => void save(review.command)}>{review.before === review.target && review.target !== undefined ? "Confirmar conferência" : "Confirmar movimentação"}</Button>
         </div>
       </section>}
       {!review && <div className="pig-actions">

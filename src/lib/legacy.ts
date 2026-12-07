@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../experimental/profile.ts";
 /** Leitura defensiva do formato v1, SEM modificar a chave de dados. */
 export const LEGACY_KEY = 'saldoclaro-v1';
 

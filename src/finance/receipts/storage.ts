@@ -1,3 +1,4 @@
+import { profileStorage as localStorage, scopedName } from "../../experimental/profile.ts";
 import { recoveryPoint } from "../backup-advanced/local.ts";
 import { V2_KEY, validate, type State } from "../model.ts";
 import { save } from "../storage.ts";
@@ -7,7 +8,7 @@ import {
   verifyBlob,
   type PendingReceipt,
 } from "./model.ts";
-const DB = "finly-receipts";
+const DB = scopedName("finly-receipts");
 type Journal = {
   id: string;
   hashes: string[];
@@ -127,7 +128,7 @@ export async function receiptLock<T>(fn: () => Promise<T>): Promise<T> {
         "Este navegador precisa oferecer Web Locks para salvar comprovantes com segurança. Use uma versão atual em HTTPS.",
       ),
     );
-  return await navigator.locks.request("finly-receipts-write", fn);
+  return await navigator.locks.request(scopedName("finly-receipts-write"), fn);
 }
 export async function storageHealth(s: State, existingOnly = false) {
   const rows = allReceipts(s),

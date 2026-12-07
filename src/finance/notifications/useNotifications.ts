@@ -1,3 +1,4 @@
+import { profileStorage as localStorage, scopedName } from "../../experimental/profile.ts";
 import { useEffect, useMemo, useState } from "react";
 import { exportHistory } from "../backup-advanced/local";
 import { today as localToday } from "../entry-system/ui/money";
@@ -17,7 +18,7 @@ export function useNotifications(state: State) {
     window.addEventListener("focus", refresh);
     window.addEventListener("finly-backup-updated", refresh);
     const sync = (event: StorageEvent) => {
-      if (event.key === key) setLocal(readLocal(localToday()));
+      if (event.key === scopedName(key)) setLocal(readLocal(localToday()));
       refresh();
     };
     window.addEventListener("storage", sync);

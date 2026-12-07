@@ -74,7 +74,7 @@ def main():
                 bell.click()
                 panel.get_by_role("button", name="Preferências", exact=True).click()
                 tab = page.get_by_role("tabpanel")
-                expect(tab.get_by_role("checkbox")).to_have_count(13)
+                expect(tab.get_by_role("checkbox")).to_have_count(16)
                 expect(tab.get_by_role("checkbox", name="Recebimentos previstos", exact=True)).not_to_be_checked()
                 tab.get_by_role("checkbox", name="Ativar notificações", exact=True).uncheck()
                 tab.get_by_role("button", name="Salvar preferências", exact=True).click()

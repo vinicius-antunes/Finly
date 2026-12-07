@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -17,6 +18,11 @@ export default defineConfig(({ command, mode }) => {
       return null;
     }
   };
+  const experimentOrigin = mode === "experimental" ? process.env.FINLY_EXPERIMENT_ORIGIN ?? "" : "";
+  if (mode === "experimental" && (command !== "build" ||
+    !/^https:\/\/finly-lab-[a-z0-9-]+\.pages\.dev$|^http:\/\/(localhost|127\.0\.0\.1):4174$/.test(experimentOrigin)))
+    throw Error("Configure FINLY_EXPERIMENT_ORIGIN com a origem de laboratório autorizada.");
+
   const identity = {
     version: JSON.parse(
       readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -29,12 +35,17 @@ export default defineConfig(({ command, mode }) => {
   const metadata = JSON.stringify(identity);
   return {
     resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
+    define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin) },
     plugins: [
       react(),
       tailwindcss(),
       {
         name: "finly-build-identity",
-        transformIndexHtml() {
+        transformIndexHtml(html) {
+          if (experimentOrigin) return {
+            html: html.replace('<script src="/theme-init.js"></script>', ""),
+            tags: [{ tag: "meta", attrs: { name: "finly-build", content: encodeURIComponent(metadata) } }],
+          };
           return [
             {
               tag: "meta",
@@ -44,6 +55,11 @@ export default defineConfig(({ command, mode }) => {
               },
             },
           ];
+        },
+        writeBundle(output) {
+          if (!experimentOrigin || !output.dir) return;
+          rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
+          rmSync(resolve(output.dir, "theme-init.js"), { force: true });
         },
         generateBundle() {
           this.emitFile({

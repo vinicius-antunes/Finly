@@ -45,6 +45,7 @@ export type Pending = {
   original?: Record<string, unknown>;
 };
 export type State = {
+  experimentalProfile?: "finly-lab-v1";
   porquinhos?: Porquinhos;
   receipts?: Receipt[];
   entryLedger?: LedgerDraft;

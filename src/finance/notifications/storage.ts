@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { dateOK } from "../entry-system/schema.ts";
 import { defaults, typeIds, type Notice, type Preferences } from "./rules.ts";
 
@@ -26,7 +27,7 @@ export function readLocal(today: string): Local {
     const history: StoredNotice[] = Array.isArray(raw.history) ? raw.history.filter((row: StoredNotice) =>
       row && typeof row.id === "string" && typeof row.group === "string" && typeIds.includes(row.type)
       && dateOK(row.seen) && dateOK(row.date) && typeof row.read === "boolean"
-      && typeof row.source?.id === "string" && ["operation", "invoice", "card", "planning", "backup", "overview"].includes(row.source.kind)
+      && typeof row.source?.id === "string" && ["operation", "invoice", "card", "planning", "porquinho", "backup", "overview"].includes(row.source.kind)
     ).slice(0, limit) : [];
     return {
       started: dateOK(raw.started) && raw.started <= today ? raw.started : today,

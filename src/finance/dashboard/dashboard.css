@@ -166,3 +166,10 @@
 }
 html[data-finly-reduce-motion] .widget-container { animation: none !important; }
 html[data-finly-reduce-motion] .dashboard-grid .react-grid-item { transition: none !important; }
+
+@container widget (max-width: 275px) {
+  .pig-widget-medium { display: none; }
+}
+@container widget (max-width: 520px) or (max-height: 325px) {
+  .pig-widget-large { display: none; }
+}

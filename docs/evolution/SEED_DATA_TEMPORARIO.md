@@ -1,0 +1,24 @@
+# Base fictícia temporária do Finly
+
+O build do laboratório preenche automaticamente um perfil vazio. A data do primeiro acesso define a janela, com o mês atual, cinco meses anteriores e três meses seguintes de previsões. A base usa os comandos e validadores de lançamentos, faturas, acordos, recorrências e Porquinho. Taxas históricas fictícias de rendimentos são movimentações confirmadas do cenário. O cache público de CDI é consultado pelo fluxo normal.
+
+## Build e acesso
+
+Node.js 24, dependências instaladas e origem explícita. Para testar neste computador:
+
+```sh
+FINLY_EXPERIMENT_ORIGIN=http://127.0.0.1:4174 npm run build -- --mode experimental --outDir /tmp/finly-lab-dist --emptyOutDir
+npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir /tmp/finly-lab-dist
+```
+
+O endereço local autorizado é `http://127.0.0.1:4174`. Para publicação separada, use um projeto Cloudflare Pages de laboratório com domínio exato no formato `https://finly-lab-<nome>.pages.dev`. Defina `FINLY_EXPERIMENT_ORIGIN` para essa origem, Node.js 24, build `npm run build -- --mode experimental` e saída `dist`. O build recusa outra origem em execução. O build comum usa `npm run build`.
+
+## Isolamento
+
+A base e as preferências usam chaves com prefixo `finly-lab-v1:`. Comprovantes usam o IndexedDB `finly-lab-v1:finly-receipts`. Eventos entre abas e a trava de escrita usam o mesmo escopo. O código ignora a chave legada sem lê-la, e a distribuição do laboratório omite a página legada e seu script de tema. Os backups incluem identidade de perfil. O importador atual rejeita arquivos de outro perfil, inclusive no build estável.
+
+A inicialização usa Web Locks e o marcador `finly-lab-v1:seed-initialized-v1`. Se a base experimental já existir, mantém a versão que encontrou. Alterações e exclusões pela interface não recriam os registros iniciais. O build de produção normal conserva suas chaves originais e sua inicialização vazia.
+
+## Retirada ao final da Fase 5
+
+Feche as abas do laboratório após exportar apenas o que for necessário para registro do experimento. Remova o modo experimental do build, o inicializador de `src/experimental/seed.ts` e as referências específicas à base temporária. Preserve os testes sintéticos permanentes e seus cenários. Na origem de laboratório autorizada, descarte apenas chaves iniciadas por `finly-lab-v1:` e o IndexedDB `finly-lab-v1:finly-receipts`. Em origem compartilhada, preserve todas as outras chaves e bancos, inclusive `finly-v2` e `saldoclaro-v1`. Verifique uma instalação estável vazia e outra com dados antes da entrega definitiva.

@@ -1,3 +1,4 @@
+import { experimental, experimentProfile } from "../experimental/profile.ts";
 import { validatePorquinhos } from "./porquinho/model.ts";
 import { validateReceipts } from "./receipts/model.ts";
 import { validatePlanningLinks } from "./planning/entry-links.ts";
@@ -46,6 +47,7 @@ export function money(v: number) {
 export function empty(): State {
   return {
     version: 2,
+    ...(experimental ? { experimentalProfile: experimentProfile } : {}),
     revision: 0,
     transactions: [],
     settings: {
@@ -165,7 +167,10 @@ export function validate(s: unknown): asserts s is State {
           if (ids.has(row.id)) throw Error("Identidade já existe no legado");
     }
   }
-  if (s.porquinhos !== undefined) validatePorquinhos(s.porquinhos, (s as State).entryLedger);
+  if (s.porquinhos !== undefined) {
+    const state = s as State;
+    validatePorquinhos(s.porquinhos, state.entryLedger, new Set(state.planning?.goals.map(goal => goal.id)));
+  }
   validatePlanningLinks(s as State);
   validateReceipts(s as State);
   const total = (s.transactions as Entry[]).reduce(

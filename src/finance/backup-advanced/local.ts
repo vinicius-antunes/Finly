@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { V2_KEY, empty, validate, type State } from "../model.ts";
 
 const POINT_KEY = "finly-backup-recovery-v1";

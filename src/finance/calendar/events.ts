@@ -1,3 +1,4 @@
+import { contribution } from "../porquinho/integrations.ts";
 import type { State } from "../model.ts";
 import { invoiceBalance, settlementTotals } from "../entry-system/finance.ts";
 import type { Card } from "../entry-system/contracts.ts";
@@ -7,7 +8,7 @@ export { shiftDate };
 export const eventTypes = {
   income: "Receita", expense: "Despesa", invoice: "Fatura",
   installment: "Parcela", subscription: "Assinatura", reimbursement: "Reembolso",
-  planning: "Planejamento", card: "Cartão",
+  planning: "Planejamento", porquinho: "Contribuição do Porquinho", card: "Cartão",
 } as const;
 export type EventType = keyof typeof eventTypes;
 type EventInfo = { id: string; date: string; title: string; period?: string };
@@ -24,9 +25,16 @@ type CardEvent = EventInfo & {
   dateKind: (typeof cardDates)[CardDate];
   source: { kind: "card"; id: string };
 };
-export type FinancialEvent = CardEvent | (EventInfo & {
+type ContributionEvent = EventInfo & {
+  type: "porquinho";
+  status: "contribution-planned" | "contribution-partial" | "contribution-done" | "contribution-pending";
+  dateKind: "Data planejada";
+  source: { kind: "porquinho"; id: string };
+  amountCents: number | null;
+};
+export type FinancialEvent = CardEvent | ContributionEvent | (EventInfo & {
   details?: { title: string; amountCents: number; type: EventType }[];
-  type: Exclude<EventType, "card">;
+  type: Exclude<EventType, "card" | "porquinho">;
   status: "expected" | "paid" | "received" | "overdue";
   amountCents: number;
   dateKind: "Vencimento" | "Data prevista" | "Pagamento" | "Recebimento" | "Data da operação" | "Prazo";
@@ -158,9 +166,25 @@ export function financialEvents(state: State, today: string, cardRange?: DateRan
       status: goal.deadline < today ? "overdue" : "expected", amountCents: goal.target,
       dateKind: "Prazo", source: { kind: "planning", id: goal.id } });
   }
+  if (cardRange && dateOK(cardRange.start) && dateOK(cardRange.end) && cardRange.start <= cardRange.end) {
+    const last = cardRange.end.slice(0, 7);
+    for (let period = cardRange.start.slice(0, 7); ; period = monthOffset(period, 1)) {
+      for (const item of state.porquinhos?.items ?? []) {
+        const plan = contribution(state, item, period, today);
+        if (!plan || plan.date < cardRange.start || plan.date > cardRange.end) continue;
+        const status = plan.remaining === 0 && plan.realized > 0n ? "contribution-done"
+          : plan.realized > 0n && plan.remaining !== null ? "contribution-partial"
+            : plan.date < today ? "contribution-pending" : "contribution-planned";
+        add({ id: JSON.stringify(["porquinho", item.id, period]), date: plan.date, period,
+          type: "porquinho", status, title: item.name, dateKind: "Data planejada",
+          amountCents: plan.expected, source: { kind: "porquinho", id: item.id } });
+      }
+      if (period === last) break;
+    }
+  }
   return events.sort((a,b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 export function filterEvents(events: FinancialEvent[], start: string, end: string, type: string, status: string) {
   return events.filter(e => e.date >= start && e.date <= end &&
-    (type === "all" || e.type === type || (e.status !== "informational" && e.details?.some(d => d.type === type))) && (status === "all" || e.status === status));
+    (type === "all" || e.type === type || ("details" in e && e.details?.some(d => d.type === type))) && (status === "all" || e.status === status));
 }

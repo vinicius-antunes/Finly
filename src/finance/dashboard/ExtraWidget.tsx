@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
+import { confirmedYield, porquinhoBalance, porquinhoHistory, totalPorquinhos } from "../porquinho/model";
 import { financialEvents } from "../calendar/events";
 import { checkedSum } from "../entry-system/finance";
 import { useDisplayMoney, usePrivacy } from "../privacy";
@@ -42,7 +43,7 @@ function Due({ data }: { data: WidgetData }) {
   const events = useMemo(() => dueReadings(state, today), [state, today]);
   return <Panel id="due" action={() => navigate("calendar")} actionLabel="Abrir calendário">
     <p className="muted">Em atraso ou nos próximos 30 dias a partir de hoje</p>
-    <Rows empty="Nenhum vencimento com data registrada." rows={events.flatMap(event => event.status === "informational" ? [] : [{
+    <Rows empty="Nenhum vencimento com data registrada." rows={events.flatMap(event => (event.status === "informational" || event.type === "porquinho") ? [] : [{
       id: event.id, label: hidden ? "Compromisso financeiro" : event.title,
       urgent: event.status === "overdue" || event.date === today,
       detail: <>{event.status === "overdue" ? "Em atraso · " : event.date === today ? "Hoje · " : ""}
@@ -196,9 +197,52 @@ function Invoice({ data, children }: { data: WidgetData; children: ReactNode }) 
   </div>;
 }
 
+function Piggy({ data }: { data: WidgetData }) {
+  const money = useDisplayMoney();
+  const { hidden } = usePrivacy();
+  const { state, period, navigate } = data;
+  const items = state.porquinhos?.items ?? [];
+  const dataSet = useMemo(() => {
+    if (hidden) return [];
+    const changes = new Map<string, bigint>();
+    let baseline = 0n;
+    const add = (date: string, delta: bigint) => {
+      if (date.slice(0, 7) < period) baseline += delta;
+      if (date.startsWith(period + "-")) changes.set(date, (changes.get(date) ?? 0n) + delta);
+    };
+    for (const item of state.porquinhos?.items ?? []) {
+      add(item.referenceDate, BigInt(item.openingCents));
+      for (const row of porquinhoHistory(item)) add(row.movement.date, BigInt(row.effectCents));
+    }
+    return [...changes].sort(([a], [b]) => a.localeCompare(b)).map(([date, delta]) => {
+      baseline += delta;
+      return { date: shortDate(date).slice(0, 5), confirmed: Number(baseline) };
+    });
+  }, [hidden, state.porquinhos, period]);
+  return <Panel id="porquinho" action={() => navigate("porquinho")} actionLabel="Abrir Porquinho">
+    <strong className="widget-value" data-testid="pig-widget-total">{money(totalPorquinhos(state.porquinhos))}</strong>
+    <p className="muted pig-widget-medium">Rendimentos confirmados em {period} · {money(confirmedYield(items, period))}</p>
+    <div className="pig-widget-large">
+      <Rows empty="Nenhum porquinho cadastrado." rows={items.slice(0, 4).map((item, index) => ({
+        id: item.id, label: hidden ? `Porquinho ${index + 1}` : item.name, detail: money(porquinhoBalance(item)),
+      }))} />
+      {!!dataSet.length && <ChartContainer className="widget-chart" role="region" aria-label="Evolução registrada do Porquinho"
+        config={{ confirmed: { label: "Saldo confirmado", color: "var(--primary)" } }}>
+        <LineChart data={dataSet} accessibilityLayer>
+          <XAxis dataKey="date" tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+          <ChartTooltip content={<ChartTooltipContent formatter={value => money(Number(value))} />} />
+          <Line dataKey="confirmed" stroke="var(--color-confirmed)" isAnimationActive={false} />
+        </LineChart>
+      </ChartContainer>}
+      <p className="muted">Projeções disponíveis no simulador.</p>
+    </div>
+  </Panel>;
+}
+
 export default function ExtraWidget({ id, data, coreInvoice }: { id: WidgetId; data: WidgetData; coreInvoice?: ReactNode }) {
   switch (id) {
     case "invoice": return <Invoice data={data}>{coreInvoice}</Invoice>;
+    case "porquinho": return <Piggy data={data} />;
     case "due": return <Due data={data} />;
     case "notices": return <Notices data={data} />;
     case "goals": return <Goals data={data} />;

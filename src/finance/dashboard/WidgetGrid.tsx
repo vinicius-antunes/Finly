@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { lazy, memo, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Grip, Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { LazyMotion, domAnimation, m } from "motion/react";

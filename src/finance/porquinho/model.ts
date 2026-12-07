@@ -1,5 +1,5 @@
 import type { LedgerDraft } from "../entry-system/contracts.ts";
-import { dateOK } from "../entry-system/schema.ts";
+import { dateOK, periodOK } from "../entry-system/schema.ts";
 
 const signs = {
   deposit: 1, withdrawal: -1, "yield-gross": 1, "yield-net": 1,
@@ -14,6 +14,11 @@ export type Posting = MovementBase & {
 type Reversal = MovementBase & { kind: "reversal"; reversesId: string };
 export type PorquinhoMovement = Posting | Reversal;
 export type RateChange = { id: string; effectiveOn: string; cdiPercent: number | null };
+export type Allocation = { goalId: string; amountCents: number };
+export type ContributionPlan = {
+  from: string; enabled: boolean; day: number;
+  mode: "fixed" | "declared" | "received"; value: number;
+};
 export type Porquinho = {
   id: string;
   name: string;
@@ -24,6 +29,10 @@ export type Porquinho = {
   rates: RateChange[];
   archived: boolean;
   movements: PorquinhoMovement[];
+  allocations?: Allocation[];
+  plans?: ContributionPlan[];
+  reconcileDays?: number;
+  reconciledOn?: string;
 };
 export type Porquinhos = { version: 1; items: Porquinho[] };
 
@@ -99,7 +108,7 @@ export function porquinhoRate(item: Porquinho, date: string) {
   return change ? change.cdiPercent : item.initialCdiPercent;
 }
 
-export function validatePorquinhos(value: unknown, ledger?: LedgerDraft): asserts value is Porquinhos {
+export function validatePorquinhos(value: unknown, ledger?: LedgerDraft, goalIds: ReadonlySet<string> = new Set()): asserts value is Porquinhos {
   const fail = (reason: string): never => { throw Error(`Porquinho: ${reason}`); };
   if (!object(value)) fail("estrutura inválida");
   const data = value as Porquinhos;
@@ -174,6 +183,34 @@ export function validatePorquinhos(value: unknown, ledger?: LedgerDraft): assert
       if (balance < 0n) fail("saldo insuficiente");
       safe(balance);
     }
+    let allocated = 0n;
+    if (item.allocations !== undefined) {
+      if (!Array.isArray(item.allocations) || item.allocations.length > 1000) fail("destinações inválidas");
+      const seen = new Set<string>();
+      for (const row of item.allocations) {
+        if (!object(row) || !label(row.goalId) || !goalIds.has(row.goalId) || seen.has(row.goalId) ||
+          !cents(row.amountCents) || !row.amountCents) fail("meta indisponível ou destinação inválida");
+        seen.add(row.goalId);
+        allocated += BigInt(row.amountCents);
+      }
+    }
+    if (allocated > balance) fail("saldo comprometido. Revise as destinações antes de movimentar");
+    if (item.plans !== undefined) {
+      if (!Array.isArray(item.plans) || item.plans.length > 1200) fail("contribuições inválidas");
+      let previous = "";
+      for (const plan of item.plans) {
+        if (!object(plan) || !periodOK(plan.from) || plan.from <= previous || plan.from < item.referenceDate.slice(0, 7) ||
+          typeof plan.enabled !== "boolean" || !Number.isInteger(plan.day) || plan.day < 1 || plan.day > 31 ||
+          !["fixed", "declared", "received"].includes(plan.mode) || !cents(plan.value) || (plan.enabled && !plan.value) ||
+          (plan.mode !== "fixed" && plan.value > 10000)) fail("contribuição planejada inválida");
+        previous = plan.from;
+      }
+    }
+    if (item.reconcileDays !== undefined &&
+      (!Number.isInteger(item.reconcileDays) || item.reconcileDays < 0 || item.reconcileDays > 365))
+      fail("intervalo de conciliação inválido");
+    if (item.reconciledOn !== undefined && (!dateOK(item.reconciledOn) || item.reconciledOn < item.referenceDate))
+      fail("data da conciliação inválida");
     total += balance;
   }
   safe(total);

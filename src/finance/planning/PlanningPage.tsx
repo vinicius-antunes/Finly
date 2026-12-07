@@ -1,3 +1,4 @@
+import { goalAllocation, goalProgress } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
@@ -122,7 +123,7 @@ export function PlanningPage({
             displayMoney(
               goals
                 .filter((x) => x.status === "active")
-                .reduce((n, g) => n + Math.max(0, g.target - balance(g)), 0),
+                .reduce((n, g) => n + Math.max(0, g.target - Number(goalProgress(state, g))), 0),
             ),
           ],
           ["Contribuições planejadas", displayMoney(totals.planned)],
@@ -347,7 +348,9 @@ export function PlanningPage({
           <div className="planning-goals">
             {visibleGoals.map((g) => {
               const reserved = balance(g),
-                remaining = Math.max(0, g.target - reserved),
+                allocated = goalAllocation(state, g.id),
+                progress = Number(goalProgress(state, g)),
+                remaining = Math.max(0, g.target - progress),
                 f = forecast(g, period);
               return (
                 <article className="planning-goal" key={g.id}>
@@ -362,14 +365,15 @@ export function PlanningPage({
                   <h3>{g.name}</h3>
                   <div className="planning-reserved">
                     <strong>{displayValue(displayMoney(reserved))}</strong>
-                    <span>reservados de {displayValue(displayMoney(g.target))}</span>
+                    <span>{allocated ? "No cofrinho · Meta de " : "reservados de "}{displayValue(displayMoney(g.target))}</span>
                   </div>
+                  {allocated > 0 && <p className="muted">Destinado no Porquinho {displayMoney(allocated)}</p>}
                   {!hidden && <ProgressBar
-                    value={Math.min(100, (reserved / g.target) * 100)}
+                    value={Math.min(100, (progress / g.target) * 100)}
                     aria-label={`Progresso de ${g.name}`}
                   />}
                   <p>
-                    {hidden ? "Percentual oculto" : `${Math.round((reserved / g.target) * 100)}%`} · falta{" "}
+                    {hidden ? "Percentual oculto" : `${Math.round((progress / g.target) * 100)}%`} · falta{" "}
                     {displayMoney(remaining)}
                   </p>
                   <dl className="planning-facts">
@@ -387,7 +391,7 @@ export function PlanningPage({
                     </div>
                   </dl>
                   <p className="muted">
-                    Previsão:{" "}
+                    Previsão pelo cofrinho:{" "}
                     {f.months === null
                       ? "defina uma contribuição mensal"
                       : f.months === 0

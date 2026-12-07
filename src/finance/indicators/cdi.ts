@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 const service = "https://api.bcb.gov.br";
 const source = "Banco Central do Brasil · SGS";
 const series = {
@@ -66,7 +67,7 @@ export function createCdiClient({ request, now = Date.now, storage, timeoutMs = 
   let lastAttempt: number | undefined;
   let issue: Issue | undefined;
   let active: Promise<Result> | undefined;
-  const backingStore = () => storage ?? globalThis.localStorage;
+  const backingStore = () => storage ?? localStorage;
 
   function available(snapshot: Snapshot, origin: "network" | "cache", time: number): Result {
     const today = Date.parse(isoDate(time));

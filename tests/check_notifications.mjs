@@ -23,7 +23,7 @@ for (const [id, type, dueDate, recurrenceId] of rows) ledger.operations.push({
 state.planning.goals[0].deadline = "2026-12-08";
 const raw = JSON.stringify(state);
 const active = generateNotices(state, today, defaults, backupSince);
-assert.deepEqual(new Set(active.map(n => n.type)), new Set(typeIds));
+assert.deepEqual(new Set(active.map(n => n.type)), new Set(typeIds.filter(id => !id.startsWith("pig_"))));
 assert.equal(active.filter(n => n.source.id === "near").length, 1);
 assert.equal(JSON.stringify(state), raw);
 assert.equal(generateNotices(state, today, { ...defaults, enabled: false }, backupSince).length, 0);

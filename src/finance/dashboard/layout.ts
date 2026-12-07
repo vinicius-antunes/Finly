@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 export const widgets = {
   balance: { title: "Saldo projetado", description: "Projeção, caixa registrado e margem de segurança.", min: 3, max: 12, rows: 5 },
   reserve: { title: "Reserva protegida", description: "Reserva de referência e dinheiro guardado nos cofrinhos.", min: 3, max: 8, rows: 5 },
@@ -15,6 +16,7 @@ export const widgets = {
   limits: { title: "Utilização dos cartões", description: "Estimativas com base nos limites e nas faturas cadastradas.", min: 4, max: 12, rows: 5 },
   categories: { title: "Gastos por categoria", description: "Distribuição das despesas no mês de referência.", min: 5, max: 12, rows: 6 },
   comparison: { title: "Receitas × despesas", description: "Comparação entre valores realizados e não liquidados.", min: 5, max: 12, rows: 6 },
+  porquinho: { title: "Porquinho", description: "Reservas guardadas, rendimento confirmado e evolução registrada.", min: 3, max: 12, rows: 5 },
   history: { title: "Evolução dos saldos registrados", description: "Variação mensal do caixa registrado e projeção do Finly.", min: 5, max: 12, rows: 6 },
 } as const;
 

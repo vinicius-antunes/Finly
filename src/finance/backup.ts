@@ -1,3 +1,4 @@
+import { profileStorage as localStorage, ensureBackupProfile } from "../experimental/profile.ts";
 import { empty, migrate, validate, type State } from "./model.ts";
 export const BACKUP_LIMIT = 4 * 1024 * 1024;
 export class BackupError extends Error {
@@ -39,6 +40,11 @@ export async function prepareBackup(raw: string): Promise<State> {
       "O backup antigo está incompleto. Selecione o arquivo completo exportado pelo Finly.",
       "O formato v1 exige settings como objeto e entries como lista.",
     );
+  try {
+    ensureBackupProfile(data.experimentalProfile);
+  } catch {
+    throw new BackupError("Este backup pertence a outro perfil do Finly.");
+  }
   try {
     return await migrate(clean);
   } catch (e) {

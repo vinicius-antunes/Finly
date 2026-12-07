@@ -2,17 +2,20 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../model";
 import { today } from "../entry-system/ui/money";
-import { useDisplayMoney } from "../privacy";
+import { usePrivacy, useDisplayMoney } from "../privacy";
 import { dateInMonth, monthOffset } from "../entry-system/credit/dates";
 import { financialEvents, filterEvents, shiftDate, eventTypes, type FinancialEvent } from "./events";
 import "./calendar.css";
-const statuses = { expected: "Previsto", paid: "Pago", received: "Recebido", overdue: "Atrasado", informational: "Informativo" };
+const statuses = { expected: "Previsto", paid: "Pago", received: "Recebido", overdue: "Atrasado", informational: "Informativo",
+  "contribution-planned": "Contribuição prevista", "contribution-partial": "Contribuição parcial",
+  "contribution-done": "Contribuição realizada", "contribution-pending": "Contribuição pendente" };
 const labelDate = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("pt-BR", { timeZone: "UTC" });
 export function CalendarPage({ state, period, onPeriod, onSource }: {
   state: State; period: string; onPeriod: (month: string) => void; onSource: (event: FinancialEvent) => void;
 }) {
   const now = today();
   const money = useDisplayMoney();
+  const { hidden } = usePrivacy();
   const [view, setView] = useState("month");
   const [day, setDay] = useState(period === now.slice(0,7) ? now : period + "-01");
   const [type, setType] = useState("all"), [status, setStatus] = useState("all");
@@ -35,15 +38,15 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
     const informational = event.status === "informational";
     return <li key={event.id} className={"calendar-event calendar-" + event.status}>
       <div>
-        <strong>{informational ? event.dateKind : event.title}</strong>
+        <strong>{informational ? event.dateKind : event.type === "porquinho" && hidden ? "Porquinho" : event.title}</strong>
         <p>{informational ? event.title : eventTypes[event.type]} · {statuses[event.status]}</p>
         <small>{!informational && event.dateKind + " em "}{labelDate(event.date)}{event.period ? " · Mês de referência " + event.period : ""}</small>
       </div>
-      {!informational && <strong>{money(event.amountCents)}</strong>}
-      {!informational && event.details?.length ? <details><summary>Parcelas e assinaturas da fatura</summary><ul>
+      {!informational && <strong>{event.amountCents === null ? "Referência salarial ausente" : money(event.amountCents)}</strong>}
+      {"details" in event && event.details?.length ? <details><summary>Parcelas e assinaturas da fatura</summary><ul>
         {event.details.map((detail,i) => <li key={i}>{eventTypes[detail.type]} · {detail.title} · {money(detail.amountCents)}</li>)}
       </ul></details> : null}
-      <Button variant="outline" onClick={() => onSource(event)}>{event.source.kind === "card" ? "Ver cartão" : "Abrir origem"}</Button>
+      <Button variant="outline" onClick={() => onSource(event)}>{event.source.kind === "card" ? "Ver cartão" : event.source.kind === "porquinho" ? "Ver porquinho" : "Abrir origem"}</Button>
     </li>;
   }
   return <section className="calendar-page" aria-label="Calendário financeiro">

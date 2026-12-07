@@ -29,6 +29,8 @@ Finly é um aplicativo local-first de controle financeiro pessoal. A aplicação
 - Fixe datas, fusos relevantes e taxas em testes automatizados. Valide resultados financeiros com cálculos independentes, em centavos inteiros quando aplicável, e preserve as validações financeiras existentes.
 - Registre os resultados com as colunas **Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status**. Consulte os [exemplos](docs/TESTES_SINTETICOS.md).
 
+- A base fictícia temporária para avaliação visual pertence ao build experimental e pode ser removida ao final da Fase 5. Preserve as fixtures e as regressões sintéticas permanentes. [Procedimento de isolamento e remoção](docs/evolution/SEED_DATA_TEMPORARIO.md)
+
 ## Qualidade e entrega
 - Execute testes pertinentes, `npm run check`, `npm run build`, `npm run test:static` e `python3 tests/check_public_release.py` conforme o escopo; mudanças de regras financeiras exigem regressões específicas.
 - Não remova testes para esconder defeitos. Documente decisões, limitações e atualize README e documentação.

@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../experimental/profile.ts";
 import { createContext, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { money } from "./model";
 import { currencyFromDigits, formatCurrencyInput } from "./entry-system/ui/currency";

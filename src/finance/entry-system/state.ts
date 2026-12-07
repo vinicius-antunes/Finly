@@ -16,6 +16,7 @@ export function isEmptyEntryInstallation(
     "receipts",
     "planning",
     "porquinhos",
+    "experimentalProfile",
     "entryLedger",
     "migration",
   ]);
