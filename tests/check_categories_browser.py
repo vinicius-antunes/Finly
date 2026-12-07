@@ -1,4 +1,5 @@
 """Category suggestions and manual overrides with a synthetic ledger."""
+from notification_test_helpers import after_notification_setup
 import functools,json,subprocess,threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -13,7 +14,7 @@ try:
   browser=p.chromium.launch(executable_path="/usr/bin/chromium")
   context=browser.new_context(viewport={"width":390,"height":844},reduced_motion="reduce")
   context.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)})")
-  page=context.new_page();page.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
+  page=after_notification_setup(context.new_page());page.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
   page.get_by_role("button",name="Novo lançamento",exact=True).click();dialog=page.get_by_role("dialog")
   field=dialog.get_by_role("combobox",name="Categoria (opcional)")
   field.fill("Aluguel")
@@ -67,7 +68,7 @@ try:
   ]
   c2=browser.new_context()
   c2.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(json.dumps(seeded))})")
-  p2=c2.new_page();p2.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
+  p2=after_notification_setup(c2.new_page());p2.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
   p2.get_by_role("button",name="Novo lançamento",exact=True).click()
   d2=p2.get_by_role("dialog")
   picker=d2.get_by_role("combobox",name="Categoria (opcional)")

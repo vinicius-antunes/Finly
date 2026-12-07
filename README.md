@@ -20,6 +20,7 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 
 ## Funcionalidades disponíveis
 
+- Central de notificações local com avisos financeiros, histórico e preferências. [Central de notificações](docs/evolution/FASE_03_ETAPA_02_NOTIFICACOES.md)
 - Configurações com busca por opção, prévias dos temas e preferências locais de aparência e privacidade. [Aparência e busca](docs/evolution/FASE_03_AJUSTES_05B.md)
 - Calendário financeiro mensal, semanal e em lista, com filtros e acesso à origem. [Datas e limites](docs/evolution/FASE_03_ETAPA_01_CALENDARIO.md) · [Fechamento, vencimento e melhor dia estimado dos cartões](docs/evolution/FASE_03_AJUSTES_04A.md)
 

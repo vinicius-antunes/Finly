@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from month_picker_helpers import expect_month, select_month
 from entries_helpers import advanced_entries, new_entry
 """Entries CRUD, filters, statuses, duplication and responsive UI on synthetic data."""
@@ -13,7 +14,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','original intocado')")
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/lancamentos?competencia=2026-11');page.get_by_role('heading',name='Lançamentos',exact=True).wait_for()
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/lancamentos?competencia=2026-11');page.get_by_role('heading',name='Lançamentos',exact=True).wait_for()
   def state():return json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   def row(id):return page.locator(f'[data-entry-id="{id}"]:visible')
   def menu(id):
@@ -59,6 +60,6 @@ try:
   page.set_viewport_size({'width':390,'height':844});advanced_entries(page);page.get_by_role('button',name='Limpar filtros',exact=True).first.click();menu('synthetic-out');page.screenshot(path=str(ART/'mobile-actions.png'),full_page=False);page.keyboard.press('Escape');assert row('synthetic-out').locator('.entry-menu').get_attribute('open') is None
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")=='original intocado';assert not errors,errors
   # Touch device with reduced motion: secondary actions are usable without hover.
-  touch=b.new_context(viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce',locale='pt-BR');touch.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','original intocado')");tp=touch.new_page();tp.goto(url+'/#/lancamentos?competencia=2026-11');tr=tp.locator('[data-entry-id="synthetic-out"]:visible');tr.locator('summary').tap();tr.get_by_role('button',name='Marcar como paga',exact=True).tap();assert next(x for x in json.loads(tp.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x['id']=='synthetic-out')['status']=='received';assert tp.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches');assert tp.evaluate('document.documentElement.scrollWidth<=innerWidth');assert tp.evaluate("localStorage.getItem('saldoclaro-v1')")=='original intocado';touch.close();b.close()
+  touch=b.new_context(viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce',locale='pt-BR');touch.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','original intocado')");tp=after_notification_setup(touch.new_page());tp.goto(url+'/#/lancamentos?competencia=2026-11');tr=tp.locator('[data-entry-id="synthetic-out"]:visible');tr.locator('summary').tap();tr.get_by_role('button',name='Marcar como paga',exact=True).tap();assert next(x for x in json.loads(tp.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x['id']=='synthetic-out')['status']=='received';assert tp.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches');assert tp.evaluate('document.documentElement.scrollWidth<=innerWidth');assert tp.evaluate("localStorage.getItem('saldoclaro-v1')")=='original intocado';touch.close();b.close()
  print('PASS: imported edit/metadata/period/category/cancel, retained filters, 4 statuses/invoice isolation, duplicate without links, explicit deletion, 4 create types, grouping/CSV/reload, themes/desktop/mobile/keyboard')
 finally:server.shutdown();server.server_close()

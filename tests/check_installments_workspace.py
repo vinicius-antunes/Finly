@@ -1,4 +1,5 @@
 """Synthetic unified contracts, responsive themes, immutable navigation and preserved actions."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -18,7 +19,7 @@ try:
      state.pop('entryLedger');state.pop('planning',None)
     if mode=='new':state['transactions']=[]
     c.add_init_script('if(!localStorage.getItem("finly-v2"))localStorage.setItem("finly-v2",'+json.dumps(json.dumps(state))+');')
-   page=c.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));print('Testing',mode,flush=True);page.goto(url);page.get_by_role('heading',name='Parcelas e recorrências',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
+   page=after_notification_setup(c.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));print('Testing',mode,flush=True);page.goto(url);page.get_by_role('heading',name='Parcelas e recorrências',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
    for tab in ['Parcelamentos','Recorrências']:
     page.get_by_role('tab',name=tab,exact=True).click();assert page.get_by_role('tabpanel').count()==1
     if mode=='empty':assert page.locator('.installments-workspace .empty-state').count()==1

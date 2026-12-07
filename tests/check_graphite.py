@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from visual_helpers import seed
 #!/usr/bin/env python3
 """Synthetic only, production build, before/after + dynamic evidence."""
@@ -24,7 +25,7 @@ try:
   for theme,label in [('graphite','Graphite Green'),('dark','Escuro Padrão'),('light','Claro')]:
    ctx=browser.new_context(viewport={'width':1440,'height':1000},locale='pt-BR')
    seed(ctx,fixture,'aurora' if theme=='graphite' else theme)
-   page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    recorder=None; frames=[]; temporary=None
    if not BEFORE and theme=='graphite':
     temporary=tempfile.TemporaryDirectory(prefix='finly-video-'); recorder=ctx.new_cdp_session(page)

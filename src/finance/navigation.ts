@@ -12,13 +12,14 @@ export const destinations = [
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "backup", "diagnostico", "sobre"] as const;
+export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
 export const tabLabels: Record<SettingsTab, string> = {
   financeiro: "Financeiro",
   categorias: "Categorias",
   aparencia: "Aparência",
   privacidade: "Privacidade",
+  notificacoes: "Notificações",
   backup: "Backup",
   diagnostico: "Diagnóstico",
   sobre: "Sobre",

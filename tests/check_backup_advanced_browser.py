@@ -1,4 +1,5 @@
 """Production backup and monetary entry regressions, with synthetic fixture data."""
+from notification_test_helpers import after_notification_setup
 from functools import partial
 from http.server import ThreadingHTTPServer
 from io import BytesIO
@@ -32,7 +33,7 @@ def main():
             browser = tool.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
             source = browser.new_context()
             source.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)})")
-            page = source.new_page()
+            page = after_notification_setup(source.new_page())
             page.goto(url + "/#/configuracoes/backup")
             page.get_by_text("Histórico e lembretes", exact=True).click()
             page.get_by_label("Lembrar de exportar").select_option("7")
@@ -76,7 +77,7 @@ def main():
             expect(page.get_by_text("Lembrete de backup: exporte uma cópia atual.")).to_have_count(0)
 
             target = browser.new_context()
-            other = target.new_page()
+            other = after_notification_setup(target.new_page())
             other.goto(url + "/#/configuracoes/backup")
             other.get_by_role("button", name="Importar backup JSON ou ZIP", exact=True).click()
             dialog = other.get_by_role("dialog")
@@ -130,7 +131,7 @@ def main():
             assert json.loads(other.evaluate("localStorage.getItem('finly-v2')")) == expected
 
             money_context = browser.new_context()
-            page = money_context.new_page()
+            page = after_notification_setup(money_context.new_page())
             page.goto(url + "/#/lancamentos?competencia=2026-11")
             page.get_by_role("button", name="Novo lançamento", exact=True).click()
             dialog = page.get_by_role("dialog")

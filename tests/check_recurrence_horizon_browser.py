@@ -1,4 +1,5 @@
 """Recurrence defaults and manual override using synthetic data."""
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 import functools,json,subprocess,threading
 from http.server import ThreadingHTTPServer
@@ -15,7 +16,7 @@ try:
   b=p.chromium.launch(executable_path="/usr/bin/chromium")
   c=b.new_context(viewport={"width":390,"height":844},reduced_motion="reduce")
   c.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)})")
-  page=c.new_page();page.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
+  page=after_notification_setup(c.new_page());page.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
   page.get_by_role("button",name="Novo lançamento",exact=True).click();d=page.get_by_role("dialog")
   d.get_by_label("Descrição",exact=True).fill("Recorrência sintética sem término")
   d.get_by_label("Valor (R$)",exact=True).fill("1234")

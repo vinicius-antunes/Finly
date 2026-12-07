@@ -1,3 +1,4 @@
+import { types, typeIds } from "../notifications/rules.ts";
 import { settingsLabels } from "./labels.ts";
 import type { SettingsTab } from "../navigation";
 
@@ -33,6 +34,13 @@ const settings: Setting[] = [
   { tab: "aparencia", target: "light-rays", label: "Efeitos de luz", terms: "Light Rays iluminação fundo raios aparência" },
   { tab: "aparencia", target: "sidebar-hover", label: "Expandir menu lateral ao passar o mouse", terms: "sidebar hover expansão automática barra lateral navegação" },
   { tab: "aparencia", target: "reduce-motion", label: "Reduzir animações", terms: "movimento reduzido sistema operacional transição acessibilidade" },
+  { tab: "notificacoes", target: "notification-enabled", label: "Ativar notificações", terms: "central sino avisos lembretes preferências" },
+  ...typeIds.map((type): Setting => ({
+    tab: "notificacoes", target: "notification-" + type, label: types[type][0],
+    terms: "avisos notificações lembretes antecedências",
+  })),
+  { tab: "notificacoes", target: "notification-limits", label: "Percentuais do limite estimado", terms: "cartão limiares utilização crédito" },
+  { tab: "notificacoes", target: "notification-backup-days", label: "Frequência do lembrete de backup", terms: "dias dados avisos notificações" },
   { tab: "privacidade", target: "privacy", label: "Modo privacidade", terms: "ocultar exibir revelar valores financeiros máscara proteção visual criptografia armazenamento local" },
   { tab: "backup", target: "storage-health", label: "Verificar integridade dos comprovantes", terms: "armazenamento local quota arquivos físicos órfãos" },
   { tab: "backup", target: "cleanup-orphans", label: "Limpar arquivos órfãos", terms: "comprovantes recuperar gravações pendentes armazenamento local", fallback: "storage-health" },

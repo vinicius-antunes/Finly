@@ -20,7 +20,9 @@ import type { EntryType } from "./entry-system/contracts";
 import "./entry-system/ui/entry.css";
 import { reimbursementTotals } from "./entry-system/reimbursements/totals";
 import { CreditActivity } from "./entry-system/credit/CreditActivity";
-import { combinedInvoiceStatus } from "./entry-system/finance";
+import { NotificationList, NotificationSettings, NotificationWelcome } from "./notifications/Controls";
+import { useNotifications } from "./notifications/useNotifications";
+import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
@@ -149,9 +151,11 @@ function Modal({
   children,
   onClose,
   compact = false,
+  hideCancel = false,
   className = "",
 }: {
   compact?: boolean;
+  hideCancel?: boolean;
   className?: string;
   title: string;
   children: ReactNode;
@@ -218,7 +222,7 @@ function Modal({
         </Button>
       )}
       {children}
-      {!compact && (
+      {!compact && !hideCancel && (
         <Button variant="outline" onClick={onClose}>
           Cancelar
         </Button>
@@ -787,41 +791,24 @@ function FinanceWorkspace({
   );
   const showEntryViews = screen === "entries" || screen === "refunds";
   const views = useMemo(() => showEntryViews ? entryViews(s) : [], [s, showEntryViews]);
-  const alerts = [
-    ...(m.invoice &&
-    combinedInvoiceStatus(
-      s.entryLedger,
-      period,
-      entries
-        .filter((x) => x.legacyKind === "credit")
-        .reduce((n, x) => n + x.amountCents, 0),
-      s.invoiceStatuses[period],
-    ) !== "Paga"
-      ? [
-          {
-            id: "invoice:" + period,
-            text: "Fatura para conferir — " + displayMoney(m.invoice),
-          },
-        ]
-      : []),
-    ...entries
-      .filter(
-        (x) =>
-          (x.legacyKind === "reimbursement" && x.status !== "received") ||
-          (x.legacyKind === "credit" && !x.confirmed),
-      )
-      .map((x) => ({
-        id: x.id,
-        text:
-          (x.legacyKind === "reimbursement"
-            ? "Reembolso a receber: "
-            : "Compra prevista: ") + x.description,
-      })),
-    ...s.pending.map((x) => ({
-      id: x.id,
-      text: "Mês de referência a confirmar: " + x.description,
-    })),
-  ];
+  const notificationCenter = useNotifications(s);
+  function openNotificationSource(source: Source) {
+    setNotifications(false);
+    if (source.kind === "operation") { editOperation(source.id); return; }
+    const month = source.period ?? period;
+    if (source.kind === "card") window.location.hash = routeHref("settings", month, "financeiro", source.id);
+    else if (source.kind === "backup") window.location.hash = routeHref("settings", month, "backup");
+    else window.location.hash = routeHref(source.kind === "invoice" ? "invoice" : source.kind, month);
+  }
+  function notificationSourceExists(source: Source) {
+    switch (source.kind) {
+      case "operation": return !!s.entryLedger?.operations.some(item => item.id === source.id);
+      case "card": return !!s.entryLedger?.cards.some(item => item.id === source.id);
+      case "invoice": return !!s.entryLedger?.invoices.some(item => item.id === source.id);
+      case "planning": return !!s.planning?.goals.some(item => item.id === source.id);
+      default: return true;
+    }
+  }
   const title = Object.fromEntries(
     destinations.map((d) => [d.id, d.label]),
   ) as Record<Screen, string>;
@@ -956,9 +943,9 @@ function FinanceWorkspace({
             onClick={() => setNotifications(true)}
           >
             <Bell aria-hidden="true" />
-            {alerts.some((a) => !s.notificationReads[a.id]) && (
+            {notificationCenter.unread > 0 && (
               <span className="notification-count" aria-label="não lidas">
-                {alerts.filter((a) => !s.notificationReads[a.id]).length}
+                {notificationCenter.unread}
               </span>
             )}
           </Button>
@@ -1511,6 +1498,7 @@ function FinanceWorkspace({
                     </section>
                   </>
                 )}
+                {settingsTab === "notificacoes" && <NotificationSettings center={notificationCenter} />}
                 {settingsTab === "diagnostico" && <Diagnostics />}
                 {settingsTab === "sobre" && (
                   <section className="category-panel">
@@ -1707,39 +1695,17 @@ function FinanceWorkspace({
               }}
             />
           )}
+          {!notificationCenter.local.onboarded && (
+            <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
+              onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>
+              <NotificationWelcome preferences={notificationCenter.local.preferences} onContinue={notificationCenter.configure} />
+            </Modal>
+          )}
           {notifications && (
-            <Modal
-              title="Notificações"
-              compact
-              onClose={() => setNotifications(false)}
-            >
-              {alerts.map((a) => (
-                <article
-                  className={
-                    s.notificationReads[a.id]
-                      ? "notification-item"
-                      : "notification-item unread"
-                  }
-                  key={a.id}
-                >
-                  <p>{a.text}</p>
-                  <Button
-                    disabled={s.notificationReads[a.id]}
-                    onClick={() =>
-                      commit({
-                        ...s,
-                        notificationReads: {
-                          ...s.notificationReads,
-                          [a.id]: true,
-                        },
-                      })
-                    }
-                  >
-                    {s.notificationReads[a.id] ? "Lida" : "Marcar como lida"}
-                  </Button>
-                </article>
-              ))}
-              {!alerts.length && <p>Nenhum aviso para este período.</p>}
+            <Modal title="Notificações" compact onClose={() => setNotifications(false)}>
+              <NotificationList center={notificationCenter} onSource={openNotificationSource}
+                sourceExists={notificationSourceExists}
+                onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
             </Modal>
           )}
         </main>

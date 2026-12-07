@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 from month_picker_helpers import select_month
 """Phase 7 complete real UI paths, synthetic only; no production test hooks."""
@@ -10,7 +11,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(PagesHa
 raw=subprocess.check_output(['node','--input-type=module','-e',"import {phase7State} from './tests/fixtures/phase7.mjs';console.log(JSON.stringify(phase7State()))"],cwd=ROOT,text=True).strip()
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True);ctx=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');ctx.add_init_script("if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',"+json.dumps(raw)+");localStorage.setItem('saldoclaro-v1','legado-intocado');");pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+  b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True);ctx=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');ctx.add_init_script("if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',"+json.dumps(raw)+");localStorage.setItem('saldoclaro-v1','legado-intocado');");pg=after_notification_setup(ctx.new_page());errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
   def route(r):pg.goto(url+'/#/'+r+'?competencia=2026-11');pg.locator('main h1').wait_for()
   def state():return json.loads(pg.evaluate("localStorage.getItem('finly-v2')"))
   def open_form(tab='Despesa'):

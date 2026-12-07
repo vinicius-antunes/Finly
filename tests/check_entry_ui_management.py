@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 from month_picker_helpers import select_month
 """Phase 5 management, histories and persistence failures, synthetic data only."""
@@ -16,7 +17,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR')
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(url+'/#/configuracoes/backup?competencia=2026-11');restore_backup(page,raw,'synthetic-management.json')
   def state(): return json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   def entries(): page.goto(url+'/#/lancamentos?competencia=2026-11')
@@ -68,7 +69,7 @@ try:
   d.get_by_label('Motivo da alteração',exact=True).fill('Ajuste sintético com concorrência')
   d.get_by_role('button',name='Revisar alterações',exact=True).click()
   expect(d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.')).to_be_visible()
-  other=ctx.new_page();other.goto(url);other.evaluate("const s=JSON.parse(localStorage.getItem('finly-v2'));s.revision++;localStorage.setItem('finly-v2',JSON.stringify(s))")
+  other=after_notification_setup(ctx.new_page());other.goto(url);other.evaluate("const s=JSON.parse(localStorage.getItem('finly-v2'));s.revision++;localStorage.setItem('finly-v2',JSON.stringify(s))")
   expect(d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.')).to_have_count(0)
   expect(d.get_by_role('alert')).to_contain_text('dados foram atualizados')
   assert '26,00' in d.get_by_label('Valor (R$)',exact=True).input_value()
@@ -101,7 +102,7 @@ try:
    select_date(recurring.get_by_label('Data da alteração da recorrência',exact=True), date);page.once('dialog',lambda a:a.accept());recurring.get_by_role('button',name=action,exact=True).click();assert next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['status']==status
   assert len(next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['events'])==3
   # An external edit must not close or silently overwrite a legacy draft.
-  other=ctx.new_page();other.goto(url)
+  other=after_notification_setup(ctx.new_page());other.goto(url)
   other.evaluate("()=>{const s=JSON.parse(localStorage.getItem('finly-v2'));s.transactions.push({id:'legacy-ui-guard',description:'Legado sintético protegido',amountCents:1000,period:'2026-11',legacyKind:'out',accountId:'legacy-cash',category:'Casa',owner:'self',status:'planned',confirmed:true,note:''});s.revision++;localStorage.setItem('finly-v2',JSON.stringify(s))}")
   entries();row=page.locator('.entries-desktop .entry-row').filter(has_text='Legado sintético protegido');row.get_by_role('button',name='Editar Legado sintético protegido',exact=True).click()
   d=page.get_by_role('dialog');d.get_by_label('Descrição',exact=True).fill('Rascunho legado preservado')

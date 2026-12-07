@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from month_picker_helpers import select_month
 from entries_helpers import new_entry, advanced_entries
 from backup_helpers import restore_backup
@@ -17,7 +18,7 @@ try:
   b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('saldoclaro-v1'))localStorage.setItem('saldoclaro-v1',JSON.stringify({json.dumps(fixture)}))")
   url_base=f'http://127.0.0.1:{server.server_port}'
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}');original=page.evaluate("localStorage.getItem('saldoclaro-v1')")
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}');original=page.evaluate("localStorage.getItem('saldoclaro-v1')")
   page.goto(url_base+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();restore_backup(page,json.dumps(fixture),'synthetic-v1.json');page.goto(url_base+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(name,mobile=False):
    if mobile:
@@ -59,7 +60,7 @@ try:
    fresh=b.new_context();
    if mode=='corrupt':fresh.add_init_script("localStorage.setItem('finly-v2','{bad')")
    if mode=='denied':fresh.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})")
-   pg=fresh.new_page();pg.goto(f'http://127.0.0.1:{server.server_port}')
+   pg=after_notification_setup(fresh.new_page());pg.goto(f'http://127.0.0.1:{server.server_port}')
    if mode=='empty':
     pg.get_by_role('heading',name='Visão geral',exact=True).wait_for();assert json.loads(pg.evaluate("localStorage.getItem('finly-v2')"))['transactions']==[]
    elif mode=='corrupt':assert pg.evaluate("localStorage.getItem('finly-v2')")=='{bad'

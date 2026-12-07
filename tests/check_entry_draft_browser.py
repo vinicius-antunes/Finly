@@ -1,4 +1,5 @@
 """Draft and direct-save regression with synthetic data."""
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 import functools, json, subprocess, threading
 from io import BytesIO
@@ -17,7 +18,7 @@ def main():
             browser=p.chromium.launch(executable_path="/usr/bin/chromium")
             ctx=browser.new_context(viewport={"width":1440,"height":900},reduced_motion="reduce")
             ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});")
-            page=ctx.new_page()
+            page=after_notification_setup(ctx.new_page())
             page.goto(f"http://127.0.0.1:{server.server_port}/#/lancamentos?competencia=2026-11")
             page.get_by_role("button",name="Novo lançamento",exact=True).click()
             d=page.get_by_role("dialog")

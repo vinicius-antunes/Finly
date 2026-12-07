@@ -1,4 +1,5 @@
 """Exercise the installment payment controls on the production build."""
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import date_panel, select_date
 from datetime import datetime, timezone
 import functools
@@ -27,7 +28,7 @@ try:
         browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
         context = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce", locale="pt-BR")
         context.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});")
-        page = context.new_page()
+        page = after_notification_setup(context.new_page())
         page.clock.set_fixed_time(datetime(2026, 11, 25, 12, tzinfo=timezone.utc))
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -97,7 +98,7 @@ try:
         page.get_by_role("button", name="Modo privacidade").click()
 
         # Both tabs prepare the same remaining payment before the shared lock is released.
-        other = context.new_page()
+        other = after_notification_setup(context.new_page())
         other.goto(page.url)
         other_card = other.locator(".contract-card").filter(has_text="Contrato sintético com centavos")
         other_card.get_by_text("Ver parcelas e detalhes", exact=True).click()

@@ -1,4 +1,5 @@
 """Exercise legacy recovery and production browser policy with synthetic data."""
+from notification_test_helpers import after_notification_setup
 import csv
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -67,7 +68,7 @@ def run():
                 window.policyViolations = [];
                 window.addEventListener('securitypolicyviolation', e => policyViolations.push(e.effectiveDirective));
             """)
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             errors = []
             page.on("pageerror", lambda err: errors.append(str(err)))
 

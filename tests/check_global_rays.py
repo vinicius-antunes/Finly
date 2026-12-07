@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from visual_helpers import seed, go
 #!/usr/bin/env python3
 """Global Light Rays: synthetic browser evidence and layering/performance regressions."""
@@ -70,7 +71,7 @@ try:
         for width, height, device in ((1440, 1000, 'desktop'), (390, 844, 'mobile')):
             ctx = browser.new_context(viewport={'width': width, 'height': height}, has_touch=device == 'mobile', locale='pt-BR')
             prepare(ctx)
-            page = ctx.new_page()
+            page = after_notification_setup(ctx.new_page())
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             ready(page)
@@ -148,7 +149,7 @@ try:
                     ctx.add_init_script("window.testConnection = new EventTarget(); testConnection.saveData = true; Object.defineProperty(navigator,'connection',{value:testConnection})")
                 if mode == 'no-webgl':
                     ctx.add_init_script("const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args)}")
-                page = ctx.new_page()
+                page = after_notification_setup(ctx.new_page())
                 rays_requests = []
                 page.on('request', lambda request: rays_requests.append(request.url) if '/LightRays-' in request.url else None)
                 ready(page)

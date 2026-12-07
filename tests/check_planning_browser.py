@@ -1,4 +1,5 @@
 """Planning/piggy banks using only synthetic money in real Chromium."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,json,threading,subprocess
 from pathlib import Path
 from playwright.sync_api import expect,sync_playwright
@@ -10,7 +11,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')));threading.Thread(target=s.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{s.server_port}'
 try:
  with sync_playwright() as pw:
-  b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000});ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','intocado')");page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/planejamentos?competencia=2026-11');page.get_by_role('heading',name='Meus planejamentos').wait_for()
+  b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000});ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','intocado')");page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/planejamentos?competencia=2026-11');page.get_by_role('heading',name='Meus planejamentos').wait_for()
   def state():return json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   def create(name,initial):
    page.get_by_role('button',name='Novo planejamento',exact=True).click();page.get_by_label('Nome do objetivo').fill(name);page.get_by_label('Preço estimado',exact=True).fill('3000,00');page.get_by_label('Contribuição mensal',exact=True).fill('150,00');page.get_by_label('Valor inicial',exact=True).fill(f"{initial},00")

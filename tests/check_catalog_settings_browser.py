@@ -1,4 +1,5 @@
 """Settings tabs and catalogue edits in the production build, with synthetic data."""
+from notification_test_helpers import after_notification_setup
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ def exercise(page, origin):
     page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
     tabs = page.get_by_role("tablist", name="Seções de Configurações")
     expect(tabs.get_by_role("tab")).to_have_text([
-        "Financeiro", "Categorias", "Aparência", "Privacidade", "Backup", "Diagnóstico", "Sobre",
+        "Financeiro", "Categorias", "Aparência", "Privacidade", "Notificações", "Backup", "Diagnóstico", "Sobre",
     ])
     financial = tabs.get_by_role("tab", name="Financeiro", exact=True)
     categories = tabs.get_by_role("tab", name="Categorias", exact=True)
@@ -147,11 +148,11 @@ def main():
             browser = automation.chromium.launch(executable_path="/usr/bin/chromium")
             context = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
             context.add_init_script(f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {json.dumps(raw)});")
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.clock.set_fixed_time(datetime(2026, 11, 8, 12, tzinfo=timezone.utc))
             exercise(page, origin)
             context.close()
-            page = browser.new_page(reduced_motion="reduce")
+            page = after_notification_setup(browser.new_page(reduced_motion="reduce"))
             page.goto(origin + "/#/configuracoes/categorias?competencia=2026-11")
             page.get_by_role("button", name="Preparar cadastros", exact=True).click()
             expect(page.get_by_role("button", name="Adicionar categoria", exact=True)).to_be_visible()

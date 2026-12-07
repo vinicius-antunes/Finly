@@ -1,4 +1,5 @@
 """Date selection, keyboard and planning FormData on the production build."""
+from notification_test_helpers import after_notification_setup
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -35,7 +36,7 @@ def main():
                     f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {json.dumps(raw)});"
                     f"localStorage.setItem('finly-react-theme', '{theme}');"
                 )
-                page = context.new_page()
+                page = after_notification_setup(context.new_page())
                 page.clock.set_fixed_time(datetime(2027, 12, 31, 12, tzinfo=timezone.utc))
                 page.goto(origin + "/#/lancamentos?competencia=2027-12")
                 page.get_by_role("button", name="Novo lançamento", exact=True).click()

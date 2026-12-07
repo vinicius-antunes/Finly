@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 from month_picker_helpers import select_month
 """Phase 5 real forms and atomic persistence. Synthetic data exclusively."""
@@ -12,7 +13,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,d
 raw=subprocess.check_output(['node','--input-type=module','-e',"import {syntheticReimbursementState} from './tests/fixtures/reimbursement-ledger.mjs';const s=syntheticReimbursementState();s.planning.goals.push({id:'ui-goal',name:'Cofrinho sintético',category:'Casa',target:10000,monthly:1000,deadline:'',note:'',status:'active',months:{},movements:[{id:'ui-aporte',delta:6000,date:'2026-11-01',period:'2026-11',note:'Aporte sintético'}]});console.log(JSON.stringify(s))"],cwd=ROOT,text=True).strip()
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script("localStorage.setItem('saldoclaro-v1','intocado')");page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script("localStorage.setItem('saldoclaro-v1','intocado')");page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(url+'/#/lancamentos?competencia=2026-11');page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')");page.get_by_role('button',name='Novo lançamento',exact=True).click();d=page.get_by_role('dialog');d.get_by_role('heading',name='Preparar Novo lançamento').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==before
   with page.expect_download():d.get_by_role('button',name='1. Exportar backup de segurança',exact=True).click()
   d.get_by_role('button',name='2. Validar e conferir',exact=True).click();d.get_by_label('Guardei o backup e confirmo a preparação do novo sistema.').check();d.get_by_role('button',name='Ativar novo formulário',exact=True).click();d.get_by_role('tab',name='Despesa',exact=True).wait_for();assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['entryLedger']['operations']==[]

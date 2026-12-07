@@ -1,0 +1,9 @@
+.notification-options { display: grid; gap: 12px; }
+.notification-options label { display: flex; gap: 8px; align-items: center; }
+.notification-options p { margin: 0; }
+.notification-setting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.notification-setting input[data-slot="input"] { max-width: 14rem; }
+.notification-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.notification-filters label { display: grid; gap: 4px; }
+.notification-item small { display: block; color: var(--muted-foreground); margin-block: 4px; }
+.notification-welcome { max-width: min(450px, calc(100vw - 24px)); }

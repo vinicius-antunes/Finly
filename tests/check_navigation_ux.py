@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from month_picker_helpers import expect_month, select_month
 from entries_helpers import new_entry, advanced_entries
 from backup_helpers import restore_backup
@@ -22,7 +23,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('saldoclaro-v1','original intocado');window.financialWrites=[];const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){{if(k==='finly-v2'||k==='saldoclaro-v1')financialWrites.push(k);return original.call(this,k,v)}}")
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(label,mobile=False):
    if mobile:
     page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.wait_for_function("document.querySelector('[role=dialog]').getAnimations().every(a=>a.playState==='finished')")
@@ -32,7 +33,7 @@ try:
    nav(label);assert '/'+slug in page.url;expect_month(page.get_by_label('Mês de referência',exact=True), '2026-11');assert page.locator('[aria-current=page]').get_attribute('aria-label')==label
    page.evaluate('document.fonts.ready');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250);page.screenshot(path=str(ART/(slug+'.png')),full_page=True)
   assert page.get_by_role('link',name='Sobre a migração',exact=True).count()==0
-  for tab in ['Financeiro','Categorias','Aparência','Privacidade','Backup','Diagnóstico','Sobre']:
+  for tab in ['Financeiro','Categorias','Aparência','Privacidade','Notificações','Backup','Diagnóstico','Sobre']:
    page.get_by_role('tab',name=tab,exact=True).click();assert page.get_by_role('tabpanel').is_visible();page.screenshot(path=str(ART/('settings-'+tab+'.png')),full_page=True)
   page.get_by_role('tab',name='Financeiro',exact=True).focus();page.keyboard.press('ArrowRight');assert page.get_by_role('tab',name='Categorias',exact=True).get_attribute('aria-selected')=='true'
   page.get_by_role('tab',name='Categorias',exact=True).evaluate('(e)=>{if(e!==document.activeElement)throw Error("Tab focus lost")}')

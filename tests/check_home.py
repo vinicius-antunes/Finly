@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 from month_picker_helpers import select_month
 from backup_helpers import restore_backup
 """Home parity with main; synthetic fixtures and full-page Chromium captures."""
@@ -26,7 +27,7 @@ try:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('saldoclaro-v1'))localStorage.setItem('saldoclaro-v1',JSON.stringify({json.dumps(fixture)}))")
   url_base=url
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url);original=page.evaluate("localStorage.getItem('saldoclaro-v1')")
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url);original=page.evaluate("localStorage.getItem('saldoclaro-v1')")
   page.goto(url_base+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();restore_backup(page,json.dumps(fixture),'synthetic-v1.json');page.goto(url_base+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(label,mobile=False):
    if mobile:
@@ -61,7 +62,7 @@ try:
   nav('Visão geral');page.get_by_role('button',name='Notificações',exact=False).click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape')
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")==original;assert not errors,errors
   # True empty installation: verify neutral states, with no transaction injection.
-  fresh=b.new_context(viewport={'width':390,'height':844});pg=fresh.new_page();pg.goto(url);pg.get_by_text('Tudo em dia',exact=True).wait_for();pg.screenshot(path=str(ART/'empty-mobile.png'),full_page=True);fresh.close()
+  fresh=b.new_context(viewport={'width':390,'height':844});pg=after_notification_setup(fresh.new_page());pg.goto(url);pg.get_by_text('Tudo em dia',exact=True).wait_for();pg.screenshot(path=str(ART/'empty-mobile.png'),full_page=True);fresh.close()
   b.close()
  print('PASS: compact executive Home organization, v2 financial values, three themes/appearance settings, four viewports, invoice/refund actions, navigation/alerts, empty state, preserved legacy, full-page evidence')
 finally:

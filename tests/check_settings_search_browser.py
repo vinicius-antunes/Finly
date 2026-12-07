@@ -1,4 +1,5 @@
 """Settings appearance, privacy and keyboard search on the production build."""
+from notification_test_helpers import after_notification_setup
 import json
 import subprocess
 from functools import partial
@@ -162,10 +163,10 @@ def main():
             browser = pw.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
             context = browser.new_context(viewport={"width": 1440, "height": 900})
             context.add_init_script(f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {json.dumps(raw)});")
-            exercise(context.new_page(), origin, raw)
+            exercise(after_notification_setup(context.new_page()), origin, raw)
             context.close()
             context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.goto(origin + "/#/configuracoes/privacidade?competencia=2026-11")
             page.get_by_role("button", name="Alternar menu", exact=True).tap()
             expect(page.get_by_role("link", name="Visão geral", exact=True)).to_be_visible()

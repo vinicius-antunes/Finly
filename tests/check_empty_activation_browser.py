@@ -1,4 +1,5 @@
 """Direct empty activation, failures and concurrent tabs; synthetic data only."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,9 +11,9 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   for custom in [False,True]:
-   c=b.new_context(viewport={'width':1440,'height':1000});page=c.new_page();page.goto(url);page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
+   c=b.new_context(viewport={'width':1440,'height':1000});page=after_notification_setup(c.new_page());page.goto(url);page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
    if custom:page.evaluate("localStorage.setItem('finly-react-theme','light');let s=JSON.parse(localStorage.getItem('finly-v2'));s.settings.cardLabel='Cartão personalizado';localStorage.setItem('finly-v2',JSON.stringify(s))");page.reload();page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
-   before=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));other=c.new_page();other.goto(url);other.get_by_role('heading',name='Visão geral',exact=True).wait_for()
+   before=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));other=after_notification_setup(c.new_page());other.goto(url);other.get_by_role('heading',name='Visão geral',exact=True).wait_for()
    page.get_by_role('button',name='Novo lançamento',exact=True).click();d=page.get_by_role('dialog');d.get_by_role('tab',name='Despesa',exact=True).wait_for()
    assert d.get_by_text('Preparar Novo lançamento',exact=True).count()==0
    assert d.get_by_role('tab').count()==5
@@ -25,6 +26,6 @@ try:
    for route in ['lancamentos','fatura','reembolsos','planejamentos']:
     page.goto(url+'/#/'+route+'?competencia=2026-11');page.get_by_role('button',name='Novo lançamento',exact=True).click();d=page.get_by_role('dialog');d.get_by_role('tab',name='Despesa',exact=True).wait_for();assert d.get_by_role('tab',selected=True).count()==1;d.get_by_role('button',name='Cancelar',exact=True).click();assert page.evaluate("localStorage.getItem('finly-v2')")==after
    c.close()
-  c=b.new_context();page=c.new_page();page.goto(url);page.get_by_role('heading',name='Visão geral',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')");page.evaluate("Storage.prototype.setItem=function(k,v){if(k==='finly-v2')throw Error('quota')}");page.get_by_role('button',name='Novo lançamento',exact=True).click();page.get_by_role('dialog').get_by_role('alert').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==before;c.close();b.close()
+  c=b.new_context();page=after_notification_setup(c.new_page());page.goto(url);page.get_by_role('heading',name='Visão geral',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')");page.evaluate("Storage.prototype.setItem=function(k,v){if(k==='finly-v2')throw Error('quota')}");page.get_by_role('button',name='Novo lançamento',exact=True).click();page.get_by_role('dialog').get_by_role('alert').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==before;c.close();b.close()
  print('PASS: empty/custom settings, five tabs, no migration prompt, reload, two tabs, quota failure; desktop/mobile evidence')
 finally:server.shutdown();server.server_close()

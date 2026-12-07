@@ -1,4 +1,5 @@
 """Exercise visual masking on the production build with a disposable fixture."""
+from notification_test_helpers import after_notification_setup
 from functools import partial
 from http.server import ThreadingHTTPServer
 import json
@@ -25,7 +26,7 @@ def main():
             context = browser.new_context(reduced_motion="reduce")
             context.add_init_script(f"""if (!localStorage.getItem('finly-v2'))
               localStorage.setItem('finly-v2', {json.dumps(fixture)});""")
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.goto(f"http://127.0.0.1:{server.server_port}/#/visao-geral?competencia=2026-11")
             toggle = page.get_by_role("button", name="Modo privacidade")
             chart = page.get_by_role("region", name="Gastos dos últimos seis meses de referência")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Measure Sidebar icon alignment in Chromium; --before captures the old build."""
+from notification_test_helpers import after_notification_setup
 import functools
 import http.server
 import json
@@ -53,7 +54,7 @@ try:
         for theme in ('graphite','dark','light'):
             context = browser.new_context(viewport={'width':1440,'height':1000}, locale='pt-BR')
             context.add_init_script(f"localStorage.setItem('finly-react-theme','{theme}')")
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.mouse.move(1100,100)
             page.goto(f'http://127.0.0.1:{server.server_port}')
             page.evaluate('document.fonts.ready')

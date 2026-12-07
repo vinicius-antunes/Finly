@@ -1,4 +1,5 @@
 """Matched before/after captures and typography/reflow checks; synthetic data only."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,json,subprocess,threading,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,7 +12,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
   for theme in ['graphite','dark','light']:
-   c=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');c.add_init_script('if(!localStorage.getItem("finly-v2"))localStorage.setItem("finly-v2",'+json.dumps(raw)+');localStorage.setItem("finly-react-theme",'+json.dumps(theme)+');');page=c.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   c=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');c.add_init_script('if(!localStorage.getItem("finly-v2"))localStorage.setItem("finly-v2",'+json.dumps(raw)+');localStorage.setItem("finly-react-theme",'+json.dumps(theme)+');');page=after_notification_setup(c.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    for route in ['visao-geral','lancamentos','fatura','reembolsos','parcelas','planejamentos','configuracoes/financeiro','configuracoes/backup']:
     page.goto(url+'/#/'+route+'?competencia=2026-11');page.locator('main h1').wait_for();page.evaluate('document.fonts.ready')
     for w,h in [(1920,1080),(1440,900),(1366,768),(1024,900),(768,1024),(390,844),(360,800)]:

@@ -1,4 +1,5 @@
 """Calendar navigation, privacy and keyboard on synthetic records."""
+from notification_test_helpers import after_notification_setup
 import json, subprocess
 from datetime import datetime, timezone
 from functools import partial
@@ -29,7 +30,7 @@ def main():
             for theme,width in [("graphite",1440),("dark",768),("light",390)]:
                 c=b.new_context(viewport={"width":width,"height":900},reduced_motion="reduce")
                 c.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)});localStorage.setItem('finly-react-theme','{theme}')")
-                page=c.new_page()
+                page=after_notification_setup(c.new_page())
                 page.clock.set_fixed_time(datetime(2026, 11, 8, 12, tzinfo=timezone.utc))
                 page.goto(f"http://127.0.0.1:{server.server_port}/#/calendario?competencia=2026-11")
                 expect(page.get_by_role("heading",name="Calendário financeiro",exact=True)).to_be_visible()
