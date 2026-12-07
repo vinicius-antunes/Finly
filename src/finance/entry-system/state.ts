@@ -15,6 +15,7 @@ export function isEmptyEntryInstallation(
     ...Object.keys(baseline),
     "receipts",
     "planning",
+    "porquinhos",
     "entryLedger",
     "migration",
   ]);
@@ -28,6 +29,7 @@ export function isEmptyEntryInstallation(
     source.settings.reserve === 0 &&
     !source.receipts?.length &&
     !source.planning?.goals.length &&
+    !source.porquinhos?.items.length &&
     Object.keys(source.invoiceStatuses).length === 0 &&
     JSON.stringify(source.accounts) === JSON.stringify(baseline.accounts)
   );

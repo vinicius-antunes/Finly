@@ -108,6 +108,7 @@ export function saveRecoveryPoint(expected: string | null, reason: Reason) {
     !state.pending.length &&
     !state.entryLedger &&
     !state.planning &&
+    !state.porquinhos?.items.length &&
     !state.receipts?.length &&
     !state.migration &&
     Object.keys(state.invoiceStatuses).length === 0 &&

@@ -1,3 +1,4 @@
+import { porquinhoAccountDelta, type Porquinhos } from "../porquinho/model.ts";
 import { validateAgreements } from "./reimbursements/validation.ts";
 import type { LedgerDraft, Settlement, InvoicePayment } from "./contracts.ts";
 import { validateLedgerDraft } from "./schema.ts";
@@ -230,6 +231,7 @@ export function accountVariation(
   l: LedgerDraft,
   accountId: string,
   period?: string,
+  porquinhos?: Porquinhos,
 ) {
   const inPeriod = (date: string) => !period || date.slice(0, 7) === period;
   const operationTypes = new Map(l.operations.map((o) => [o.id, o.type]));
@@ -250,7 +252,7 @@ export function accountVariation(
     if (t.fromAccountId === accountId) rows.push(-t.amountCents);
     if (t.toAccountId === accountId) rows.push(t.amountCents);
   }
-  return checkedSum(rows);
+  return checkedSum([...rows, porquinhoAccountDelta(porquinhos, accountId, period)]);
 }
 export function combinedInvoiceStatus(
   l: LedgerDraft | undefined,

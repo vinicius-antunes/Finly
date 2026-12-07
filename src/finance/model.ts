@@ -1,3 +1,4 @@
+import { validatePorquinhos } from "./porquinho/model.ts";
 import { validateReceipts } from "./receipts/model.ts";
 import { validatePlanningLinks } from "./planning/entry-links.ts";
 import {
@@ -164,6 +165,7 @@ export function validate(s: unknown): asserts s is State {
           if (ids.has(row.id)) throw Error("Identidade já existe no legado");
     }
   }
+  if (s.porquinhos !== undefined) validatePorquinhos(s.porquinhos, (s as State).entryLedger);
   validatePlanningLinks(s as State);
   validateReceipts(s as State);
   const total = (s.transactions as Entry[]).reduce(
