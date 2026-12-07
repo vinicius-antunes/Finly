@@ -1,3 +1,4 @@
+import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
 import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
@@ -26,7 +27,7 @@ import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, CheckCircle2, X } from "lucide-react";
+import { Eye, EyeOff, Bell, CheckCircle2, SlidersHorizontal, X } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
@@ -53,6 +54,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -610,6 +612,17 @@ function FinanceWorkspace({
     setPeriod,
     setTab,
   } = useNavigation();
+  const [editingDashboard, setEditingDashboard] = useState(false);
+  const [openRecurrences, setOpenRecurrences] = useState(false);
+  const dashboardTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (screen !== "overview") setEditingDashboard(false);
+    if (screen === "installments") setOpenRecurrences(false);
+  }, [screen]);
+  function closeDashboard() {
+    setEditingDashboard(false);
+    dashboardTrigger.current?.focus();
+  }
   const systemReducedMotion = useSystemReducedMotion();
   const reduceMotion = systemReducedMotion || appearance.reduceMotion;
   const settingsPanel = useRef<HTMLDivElement>(null);
@@ -799,6 +812,12 @@ function FinanceWorkspace({
     if (source.kind === "card") window.location.hash = routeHref("settings", month, "financeiro", source.id);
     else if (source.kind === "backup") window.location.hash = routeHref("settings", month, "backup");
     else window.location.hash = routeHref(source.kind === "invoice" ? "invoice" : source.kind, month);
+  }
+  function openCalendarEvent(event: FinancialEvent) {
+    if (event.source.kind === "operation") editOperation(event.source.id);
+    else if (event.source.kind === "card")
+      window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
+    else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0, 7));
   }
   function notificationSourceExists(source: Source) {
     switch (source.kind) {
@@ -993,6 +1012,18 @@ function FinanceWorkspace({
               >
                 Novo lançamento
               </Button>
+              {screen === "overview" && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button ref={dashboardTrigger} className="dashboard-trigger" size="icon" variant="outline"
+                      aria-label="Personalizar dashboard" aria-pressed={editingDashboard}
+                      onClick={() => setEditingDashboard(value => !value)}>
+                      <SlidersHorizontal aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent sideOffset={6}>Personalizar dashboard</TooltipContent>
+                </Tooltip>
+              )}
             </div>
           </div>
           {error && (
@@ -1007,12 +1038,7 @@ function FinanceWorkspace({
               onClose={() => setNotice("")}
             />
           )}
-          {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={(event) => {
-            if (event.source.kind === "operation") { editOperation(event.source.id); }
-            else if (event.source.kind === "card")
-              window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
-            else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0,7));
-          }} />}
+          {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
             <HomeOverview
               state={s}
@@ -1025,6 +1051,16 @@ function FinanceWorkspace({
               }}
               onInvoicePage={() => setScreen("invoice")}
               onRefunds={() => setScreen("refunds")}
+              editingDashboard={editingDashboard}
+              onCloseDashboard={closeDashboard}
+              reduceMotion={reduceMotion}
+              widgetData={{
+                state: s, period, metrics: m, notifications: notificationCenter, navigate: setScreen,
+                openNotifications: () => setNotifications(true), openEvent: openCalendarEvent,
+                openSubscriptions: () => { setOpenRecurrences(true); setScreen("installments"); },
+                openOperation: editOperation,
+                openCard: id => { window.location.hash = routeHref("settings", period, "financeiro", id); },
+              }}
             />
           )}
           {screen === "refunds" && s.entryLedger && (
@@ -1116,6 +1152,7 @@ function FinanceWorkspace({
           )}
           {screen === "installments" && (
             <InstallmentsWorkspace
+              initialTab={openRecurrences ? "recurrences" : "purchases"}
               state={s}
               period={period}
               onCommit={commit}

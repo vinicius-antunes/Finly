@@ -14,6 +14,7 @@ STATIC = {"check_agent_setup.py", "check_public_release.py"}
 CRITICAL = {
     "check_entry_draft_browser.py",
     "check_calendar_browser.py",
+    "check_dashboard_customization_browser.py",
     "check_notifications_browser.py",
     "check_catalog_settings_browser.py",
     "check_settings_search_browser.py",

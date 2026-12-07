@@ -26,6 +26,7 @@ export function MonthlySpendingChart({
   return (
     <MagicCard className="home-panel monthly-spending">
       <h2>Gastos mensais</h2>
+      <strong className="widget-month-total">{displayMoney(data.at(-1)?.total ?? 0)}</strong>
       <p className="muted">Despesas registradas nos últimos seis meses</p>
       <ChartContainer
         role="region"

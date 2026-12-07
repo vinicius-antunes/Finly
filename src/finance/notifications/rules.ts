@@ -1,6 +1,6 @@
 import { financialEvents, shiftDate } from "../calendar/events.ts";
 import { monthOffset } from "../entry-system/credit/dates.ts";
-import { checkedSum, invoiceBalance } from "../entry-system/finance.ts";
+import { cardCommitted } from "../entry-system/finance.ts";
 import { balance } from "../planning/data.ts";
 import { overviewDetails } from "../overview.ts";
 import type { State } from "../model.ts";
@@ -96,7 +96,7 @@ export function generateNotices(state: State, today: string, preferences: Prefer
   }
   if (ledger) for (const card of ledger.cards) {
     if (card.archived || !card.limitCents) continue;
-    const used = checkedSum(ledger.invoices.filter(i => i.cardId === card.id).map(i => invoiceBalance(ledger, i.id).remaining));
+    const used = cardCommitted(ledger, card.id);
     const threshold = [...preferences.limits].sort((a, b) => b - a).find(n => BigInt(used) * 100n >= BigInt(card.limitCents!) * BigInt(n));
     if (threshold !== undefined) add("limit", { kind: "card", id: card.id, period }, period + "-01", card.name + " · uso estimado", used, String(threshold), threshold === 100, true);
   }

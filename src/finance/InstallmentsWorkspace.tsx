@@ -33,6 +33,7 @@ function CategoryIcon({ name = "" }: { name?: string }) {
 }
 export function InstallmentsWorkspace({
   state: s,
+  initialTab = "purchases",
   period,
   onCommit,
   onEdit,
@@ -41,6 +42,7 @@ export function InstallmentsWorkspace({
   onNew,
 }: {
   state: State;
+  initialTab?: "purchases" | "recurrences";
   period: string;
   onCommit: (s: State) => boolean;
   onEdit: (id: string) => void;
@@ -49,7 +51,7 @@ export function InstallmentsWorkspace({
   onNew: (recurring: boolean) => void;
 }) {
   const displayMoney = useDisplayMoney();
-  const [tab, setTab] = useState<"purchases" | "recurrences">("purchases"),
+  const [tab, setTab] = useState(initialTab),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all"),
     [monthOnly, setMonthOnly] = useState(false),

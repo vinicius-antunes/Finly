@@ -27,6 +27,7 @@
     "motion": "^14.12.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-grid-layout": "2.4.0",
     "recharts": "^3.10.1",
     "tailwind-merge": "^3.7.0",
     "tailwind-variants": "^4.0.2",

@@ -1354,3 +1354,14 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::before,
 html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   opacity: 0;
 }
+
+.finance-app .overview-page .home-heading .home-header-actions {
+  grid-template-columns: minmax(200px, auto) auto 42px;
+}
+.finance-app .overview-page .home-header-actions > .dashboard-trigger { width: 42px; height: 42px; }
+@media (max-width: 640px) {
+  .finance-app .overview-page .home-heading .home-header-actions { grid-template-columns: minmax(0, 1fr) 42px; }
+  .overview-page .home-toolbar { grid-column: 1 / -1; }
+}
+.widget-month-total { display: none; }
+.dashboard-trigger[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); }

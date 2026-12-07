@@ -45,6 +45,11 @@ export function invoiceBalance(l: LedgerDraft, id: string) {
     status: paid === 0 ? "open" : paid === total ? "paid" : "partial",
   };
 }
+/** Open amounts across registered invoices, for the card limit estimate. */
+export function cardCommitted(l: LedgerDraft, cardId: string) {
+  return checkedSum(l.invoices.filter(invoice => invoice.cardId === cardId)
+    .map(invoice => invoiceBalance(l, invoice.id).remaining));
+}
 export function invoiceAllocations(l: LedgerDraft, id: string) {
   const payments = l.invoicePayments.filter((payment) => payment.invoiceId === id);
   const reversed = new Set(payments.map((payment) => payment.reversesId));

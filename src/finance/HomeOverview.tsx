@@ -2,7 +2,9 @@ import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { overviewDetails } from "./overview";
 import { combinedInvoiceStatus, settlementTotals } from "./entry-system/finance";
 import { ledgerChartEntries } from "./entry-system/state";
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { isOriginal, readDashboard, type Breakpoint } from "./dashboard/layout";
+import type { CoreWidgets, WidgetData } from "./dashboard/types";
 import {
   CreditCard,
   ArrowUpRight,
@@ -19,6 +21,13 @@ const Chart = lazy(() =>
     default: m.MonthlySpendingChart,
   })),
 );
+const WidgetGrid = lazy(() => import("./dashboard/WidgetGrid"));
+
+function dashboardBreakpoint(): Breakpoint {
+  return matchMedia("(max-width: 600px)").matches ? "mobile"
+    : matchMedia("(max-width: 1300px)").matches ? "tablet" : "desktop";
+}
+
 type Props = {
   state: State;
   metrics: ReturnType<typeof metrics>;
@@ -27,6 +36,10 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
+  widgetData: WidgetData;
+  editingDashboard: boolean;
+  onCloseDashboard: () => void;
+  reduceMotion: boolean;
 };
 export function HomeOverview({
   state: s,
@@ -36,7 +49,19 @@ export function HomeOverview({
   onSettings,
   onInvoicePage,
   onRefunds,
+  widgetData,
+  editingDashboard,
+  onCloseDashboard,
+  reduceMotion,
 }: Props) {
+  const [dashboard, setDashboard] = useState(readDashboard);
+  const [breakpoint, setBreakpoint] = useState(dashboardBreakpoint);
+  useEffect(() => {
+    const queries = [matchMedia("(max-width: 600px)"), matchMedia("(max-width: 1300px)")];
+    const update = () => setBreakpoint(dashboardBreakpoint());
+    queries.forEach(query => query.addEventListener("change", update));
+    return () => queries.forEach(query => query.removeEventListener("change", update));
+  }, []);
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
   const details = useMemo(() => overviewDetails(s, period), [s, period]);
@@ -89,10 +114,8 @@ export function HomeOverview({
         ]
       : []),
   ];
-  return (
-    <div className="home-overview executive-dashboard">
-      <div className="home-primary-grid">
-        <MagicCard className="home-balance">
+  const core: CoreWidgets = {
+    balance: <MagicCard className="home-balance">
           <h2>Saldo projetado</h2>
           <strong
             className={m.available < 0 ? "home-negative" : "tone-positive"}
@@ -102,7 +125,7 @@ export function HomeOverview({
           <p className="muted">
             {period} · Saldos dos registros, não do banco.
           </p>
-          <div className="home-balance-bottom">
+          <div className="home-balance-bottom widget-secondary">
             <div>
               <span>Saldo atual registrado</span>
               <strong>{displayMoney(details.recordedCash)}</strong>
@@ -112,11 +135,11 @@ export function HomeOverview({
               <strong>{displayMoney(s.settings.cushion)}</strong>
             </div>
           </div>
-        </MagicCard>
-        <MagicCard className="home-reserve">
+        </MagicCard>,
+    reserve: <MagicCard className="home-reserve">
           <h2>Reserva protegida</h2>
           <strong>{displayMoney(s.settings.reserve)}</strong>
-          <p className="muted">
+          <p className="muted widget-secondary">
             Separada da projeção. Cofrinhos:{" "}
             <strong data-testid="goal-reserve">
               {displayMoney(details.goalReserve)}
@@ -125,8 +148,8 @@ export function HomeOverview({
           <Button variant="ghost" onClick={onSettings}>
             Ajustar referências →
           </Button>
-        </MagicCard>
-        <Suspense
+        </MagicCard>,
+    spending: <Suspense
           fallback={
             <section className="home-panel">
               <h2>Gastos mensais</h2>
@@ -135,11 +158,48 @@ export function HomeOverview({
           }
         >
           <Chart entries={chartEntries} period={period} />
-        </Suspense>
-      </div>
-      <div className="home-indicators">
-        {[
+        </Suspense>,
+    budget: <MagicCard className="home-panel">
+          <h2>Comprometimento do orçamento</h2>
+          <div className="budget-amount">
+            <strong>{displayMoney(m.commitment)}</strong>
+            <span>
+              {hidden ? "Percentual oculto" : m.revenue
+                ? `${Math.round((m.commitment / m.revenue) * 100)}%`
+                : "Sem referência"}
+            </span>
+          </div>
+          {!hidden && <ProgressBar
+            aria-label="Comprometimento do orçamento"
+            value={
+              m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
+            }
+          /> }
+          <p className="muted">
+            Obrigações e margem. A reserva não participa deste cálculo.
+          </p>
+        </MagicCard>,
+    attention: <MagicCard className="home-panel home-attention">
+          <h2>Atenção do mês</h2>
+          {attention.length ? (
+            <ul>
+              {attention.map((x) => (
+                <li key={x.text}>
+                  <Button variant="ghost" onClick={x.action}>
+                    {x.text}
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Tudo em dia</p>
+          )}
+        </MagicCard>,
+  };
+  for (const { id, label, value, detail, Icon, actionLabel, action } of [
           {
+            id: "invoice" as const,
             label: "Fatura do cartão",
             value: m.invoice,
             detail: status,
@@ -148,6 +208,7 @@ export function HomeOverview({
             action: onInvoicePage,
           },
           {
+            id: "expenses" as const,
             label: "Despesas fora do cartão",
             value: m.cash,
             detail: `Pago ${displayMoney(details.expensePaid)} · pendente ${displayMoney(details.expensePending)}`,
@@ -156,6 +217,7 @@ export function HomeOverview({
             action: onEntries,
           },
           {
+            id: "income" as const,
             label: "Entradas recebidas",
             value: m.income + m.received,
             detail:
@@ -175,6 +237,7 @@ export function HomeOverview({
             action: onEntries,
           },
           {
+            id: "refunds" as const,
             label: "Reembolsos a receber",
             value: m.pending,
             detail: `${pending} pendentes`,
@@ -182,60 +245,38 @@ export function HomeOverview({
             actionLabel: "Ver reembolsos",
             action: onRefunds,
           },
-        ].map(({ label, value, detail, Icon, actionLabel, action }) => (
-          <MagicCard key={label} className="home-indicator">
-            <Icon aria-hidden="true" />
-            <div>
-              <h3>{label}</h3>
-              <strong>{displayMoney(value)}</strong>
-              <small>{detail}</small>
-              <Button variant="ghost" onClick={action}>
-                {actionLabel}
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          </MagicCard>
-        ))}
-      </div>
-      <div className="home-middle-grid">
-        <MagicCard className="home-panel">
-          <h2>Comprometimento do orçamento</h2>
-          <div className="budget-amount">
-            <strong>{displayMoney(m.commitment)}</strong>
-            <span>
-              {hidden ? "Percentual oculto" : m.revenue
-                ? `${Math.round((m.commitment / m.revenue) * 100)}%`
-                : "Sem referência"}
-            </span>
-          </div>
-          {!hidden && <ProgressBar
-            aria-label="Comprometimento do orçamento"
-            value={
-              m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
-            }
-          /> }
-          <p className="muted">
-            Obrigações e margem. A reserva não participa deste cálculo.
-          </p>
-        </MagicCard>
-        <MagicCard className="home-panel home-attention">
-          <h2>Atenção do mês</h2>
-          {attention.length ? (
-            <ul>
-              {attention.map((x) => (
-                <li key={x.text}>
-                  <Button variant="ghost" onClick={x.action}>
-                    {x.text}
-                    <ChevronRight aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Tudo em dia</p>
-          )}
-        </MagicCard>
-      </div>
+        ]) {
+    core[id] = (
+      <MagicCard className="home-indicator">
+        <Icon aria-hidden="true" />
+        <div>
+          <h3>{label}</h3>
+          <strong>{displayMoney(value)}</strong>
+          <small className="widget-secondary">{detail}</small>
+          <Button variant="ghost" onClick={action}>
+            {actionLabel}
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+      </MagicCard>
+    );
+  }
+  const standard = (
+    <>
+      <div className="home-primary-grid">{core.balance}{core.reserve}{core.spending}</div>
+      <div className="home-indicators">{core.invoice}{core.expenses}{core.income}{core.refunds}</div>
+      <div className="home-middle-grid">{core.budget}{core.attention}</div>
+    </>
+  );
+  return (
+    <div className="home-overview executive-dashboard">
+      {editingDashboard || !isOriginal(dashboard, breakpoint) ? (
+        <Suspense fallback={<p role="status">Carregando widgets…</p>}>
+          <WidgetGrid dashboard={dashboard} onSave={setDashboard} onClose={onCloseDashboard}
+            editing={editingDashboard} breakpoint={breakpoint} reduceMotion={reduceMotion}
+            core={core} data={widgetData} standard={standard} />
+        </Suspense>
+      ) : standard}
     </div>
   );
 }
