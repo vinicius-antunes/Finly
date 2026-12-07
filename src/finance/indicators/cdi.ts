@@ -9,7 +9,7 @@ const hour = 3_600_000;
 const manualInterval = 60_000;
 const maxReferenceAge = 5 * 24 * hour;
 
-type Quotes = { [K in keyof typeof series]: typeof series[K] & {
+export type Quotes = { [K in keyof typeof series]: typeof series[K] & {
   referenceDate: string;
   percent: string;
 } };
