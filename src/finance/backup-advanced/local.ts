@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { V2_KEY, empty, validate, type State } from "../model.ts";
 
 const POINT_KEY = "finly-backup-recovery-v1";
@@ -108,6 +109,7 @@ export function saveRecoveryPoint(expected: string | null, reason: Reason) {
     !state.pending.length &&
     !state.entryLedger &&
     !state.planning &&
+    !state.porquinhos?.items.length &&
     !state.receipts?.length &&
     !state.migration &&
     Object.keys(state.invoiceStatuses).length === 0 &&

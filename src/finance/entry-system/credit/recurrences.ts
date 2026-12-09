@@ -74,7 +74,7 @@ export function recurrenceDates(r: Pick<Recurrence,"startsOn"|"endsOn"|"frequenc
   }
   return dates;
 }
-function configurationAt(r: Recurrence, date: string) {
+export function configurationAt(r: Recurrence, date: string) {
   let status: string = r.initialStatus ?? r.status,
     amount = r.amountCents;
   for (const e of r.events ?? []) {

@@ -1,3 +1,4 @@
+import { profileStorage as localStorage } from "../experimental/profile.ts";
 import { decryptBackup, ENCRYPTED_LIMIT } from "./backup-advanced/encryption";
 import { protectReplacement, recoveryPoint } from "./backup-advanced/local";
 import { ZIP_LIMIT } from "./receipts/model";
@@ -25,6 +26,7 @@ function Summary({ state }: { state: State }) {
           ["Lançamentos encontrados", s.entries],
           ["Comprovantes (metadados)", allReceipts(state).length],
           ["Planejamentos preservados", s.goals],
+          ...(state.porquinhos?.items.length ? [["Porquinhos preservados", state.porquinhos.items.length]] : []),
           ["Operações do novo motor", s.ledgerOperations],
           ["Transferências", s.ledgerTransfers],
           ["Cartões do novo motor", s.ledgerCards],
@@ -224,6 +226,7 @@ export function BackupImport({
             );
           protectReplacement(prepared.current.raw, "restauração");
         },
+        "restore",
       );
       // Every ZIP file has already been validated and prepared before financial replacement.
       if (localStorage.getItem("finly-v2") !== serialized) {

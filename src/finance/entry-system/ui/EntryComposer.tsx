@@ -1,4 +1,5 @@
 import { useDisplayMoney } from "@/finance/privacy";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PeriodInput } from "@/components/ui/month-picker";
 import { deleteOperation } from "../commands";
 import { ReceiptFields, SavedReceipts } from "../../receipts/ReceiptFields";
@@ -23,6 +24,7 @@ import {
   prepareEntry,
   quoteDraft,
   FormProblem,
+  defaultRecurrenceHorizon,
   type EntryDraft,
   type PreparedEntry,
 } from "./draft";
@@ -30,7 +32,7 @@ import { FormField, MoneyInput, parseMoney } from "./fields";
 import { recurrenceDates } from "../credit/recurrences";
 import { dateInMonth } from "../credit/dates";
 import { firstInvoice } from "../credit/dates";
-import { CategoryPicker, CatalogSettings } from "./CatalogSettings";
+import { CategoryPicker, CatalogSettings, categoryBehavior } from "./CatalogSettings";
 import { PeopleFields } from "./PeopleFields";
 import { Payments } from "./Payments";
 import {
@@ -52,6 +54,9 @@ export function EntryComposer({
   onClose,
   onSaved,
   onDeleted,
+  minimized = false,
+  onMinimize,
+  onRestore,
 }: {
   state: State;
   type: EntryType;
@@ -64,6 +69,9 @@ export function EntryComposer({
   onClose: () => void;
   onSaved: (period: string) => void;
   onDeleted: () => void;
+  minimized?: boolean;
+  onMinimize?: () => void;
+  onRestore?: () => void;
 }) {
   const displayMoney = useDisplayMoney();
   const [d, setD] = useState(() => ({
@@ -88,7 +96,8 @@ export function EntryComposer({
     [saving, setSaving] = useState(false),
     [catalog, setCatalog] = useState(false);
   const sent = useRef(false),
-    body = useRef<HTMLDivElement>(null);
+    body = useRef<HTMLDivElement>(null),
+    closeRequest = useRef<() => void>(() => {});
   const l = state.entryLedger!,
     old = !duplicate
       ? l.operations.find((o) => o.id === operationId)
@@ -117,7 +126,19 @@ export function EntryComposer({
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
-  function patch(v: Partial<EntryDraft>) {
+  const horizonCustomized = useRef(false);
+  const categoryOverrides = useRef({ paymentMode: !!initialMode, frequency: false, salary: false });
+  function patch(v: Partial<EntryDraft>, suggestion = false) {
+    if (!suggestion) {
+      if (v.paymentMode !== undefined) categoryOverrides.current.paymentMode = true;
+      if (v.frequency !== undefined) categoryOverrides.current.frequency = true;
+      if (v.salary !== undefined) categoryOverrides.current.salary = true;
+    }
+    if (v.generateTo !== undefined && !suggestion) horizonCustomized.current = true;
+    if (v.date !== undefined && !horizonCustomized.current) {
+      const horizon = defaultRecurrenceHorizon(v.date);
+      if (horizon) v = { ...v, generateTo: horizon };
+    }
     if (
       v.paymentMode &&
       v.paymentMode !== d.paymentMode &&
@@ -230,7 +251,7 @@ export function EntryComposer({
     }
     try {
       const p = prepareEntry(state, d, old?.id);
-      if (p.complex) {
+      if (isEdit || !!p.paidInvoiceImpacts?.length || !!p.warnings?.length || !!d.goalId) {
         setPreview(p);
         setAck(false);
         setPaidAck(false);
@@ -253,11 +274,13 @@ export function EntryComposer({
     key: keyof EntryDraft,
     inputType = "text",
     wide = false,
-  ) => (
-    <FormField label={label} name={key} error={errors[key]} wide={wide}>
+  ) => {
+    const Field = inputType === "date" ? DatePicker : PeriodInput;
+    return <FormField label={label} name={key} error={errors[key]} wide={wide}>
       {(p) => (
-        <PeriodInput
+        <Field
           {...p}
+          required={inputType === "date" && key !== "endsOn"}
           type={inputType}
           maxLength={
             key === "description"
@@ -275,8 +298,8 @@ export function EntryComposer({
           onChange={(e) => patch({ [key]: e.target.value })}
         />
       )}
-    </FormField>
-  );
+    </FormField>;
+  };
   const cash = l.accounts.filter(
     (a) => a.type !== "credit_card" && !a.archived,
   );
@@ -344,10 +367,6 @@ export function EntryComposer({
       )}
     </FormField>
   );
-  const close = () => {
-    if (saving || filesValidating) return;
-    if (!dirty || confirm("Descartar as alterações não salvas?")) onClose();
-  };
   function switchType(type: EntryType) {
     if (type === d.type) return;
     if (
@@ -366,6 +385,7 @@ export function EntryComposer({
     )
       return;
     const base = initialDraft(state, type, d.period);
+    categoryOverrides.current = { paymentMode: false, frequency: false, salary: false };
     patch({
       ...base,
       id: d.id,
@@ -373,6 +393,7 @@ export function EntryComposer({
       amount: d.amount,
       date: d.date,
       period: d.period,
+      generateTo: horizonCustomized.current ? d.generateTo : defaultRecurrenceHorizon(d.date),
       note: d.note,
       accountId: cash.some((a) => a.id === d.accountId)
         ? d.accountId
@@ -382,7 +403,7 @@ export function EntryComposer({
         ?.types.includes(type)
         ? d.categoryId
         : "",
-    });
+    }, true);
   }
   let first = "",
     quote: ReturnType<typeof quoteDraft> | undefined,
@@ -435,11 +456,19 @@ export function EntryComposer({
       description={
         isEdit
           ? "Revise o impacto antes de confirmar. O histórico será preservado."
-          : compactLayout
-            ? "Preencha os dados do lançamento."
-            : "Uma movimentação de cada vez, sem perder os detalhes."
+          : {
+              expense: "Registre gastos e pagamentos realizados ou previstos.",
+              income: "Registre salários, recebimentos e outras entradas de dinheiro.",
+              card: "Registre compras à vista, parceladas ou recorrentes no cartão de crédito.",
+              reimbursement: "Registre valores que você tem a receber de terceiros.",
+              transfer: "Movimente dinheiro entre suas contas sem alterar suas receitas e despesas.",
+            }[d.type]
       }
       dirty={dirty}
+      closeRequest={closeRequest}
+      minimized={minimized}
+      onMinimize={onMinimize ? () => { if (!saving && !filesValidating) onMinimize(); } : undefined}
+      onRestore={onRestore}
       onClose={() => {
         if (!saving) onClose();
       }}
@@ -586,7 +615,19 @@ export function EntryComposer({
                       state={state}
                       type={d.type}
                       value={d.categoryId}
-                      onChange={(categoryId) => patch({ categoryId })}
+                      onChange={(categoryId, category) => {
+                        if (!category || isEdit || d.type === "transfer") {
+                          patch({ categoryId });
+                          return;
+                        }
+                        const defaults = categoryBehavior(category, d.type);
+                        patch({
+                          categoryId,
+                          ...(!categoryOverrides.current.paymentMode && { paymentMode: defaults.mode }),
+                          ...(!categoryOverrides.current.frequency && { frequency: defaults.frequency }),
+                          ...(!categoryOverrides.current.salary && d.type === "income" && { salary: defaults.salary }),
+                        }, true);
+                      }}
                       error={errors.categoryId}
                       onCreate={onCommit}
                     />
@@ -997,7 +1038,7 @@ export function EntryComposer({
                     setAck(false);
                     setPaidAck(false);
                   }
-                : close
+                : () => closeRequest.current()
             }
           >
             {preview ? "Voltar e ajustar" : "Cancelar"}

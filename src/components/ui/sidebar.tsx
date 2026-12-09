@@ -61,12 +61,14 @@ function SidebarProvider({
   defaultOpen = false,
   open: openProp,
   onOpenChange: setOpenProp,
+  expandOnHover = true,
   className,
   style,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean
+  expandOnHover?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
@@ -90,9 +92,10 @@ function SidebarProvider({
     return () => media.removeEventListener('change', update)
   }, [])
   React.useEffect(() => {
-    if (isMobile) { setHovered(false); setKeyboardFocus(false) }
-  }, [isMobile])
-  const hoverEnabled = !isMobile && finePointer
+    if (isMobile || !expandOnHover) setHovered(false)
+    if (isMobile) setKeyboardFocus(false)
+  }, [isMobile, expandOnHover])
+  const hoverEnabled = expandOnHover && !isMobile && finePointer
   // Manual pinning is independent of transient mouse/keyboard expansion.
   const open = pinnedOpen || (!isMobile && ((hoverEnabled && hovered) || keyboardFocus))
   const setOpen = React.useCallback(
@@ -282,7 +285,7 @@ function Sidebar({
         }}
         onFocusCapture={event => {
           props.onFocusCapture?.(event)
-          if (!hoverEnabled || event.target.matches(':focus-visible')) setKeyboardFocus(true)
+          if (event.target.matches(':focus-visible')) setKeyboardFocus(true)
         }}
         onBlurCapture={event => {
           props.onBlurCapture?.(event)
@@ -290,7 +293,7 @@ function Sidebar({
         }}
         onPointerDownCapture={event => {
           props.onPointerDownCapture?.(event)
-          if (hoverEnabled && event.pointerType === 'mouse') setKeyboardFocus(false)
+          if (event.pointerType === 'mouse') setKeyboardFocus(false)
         }}
       >
         <div

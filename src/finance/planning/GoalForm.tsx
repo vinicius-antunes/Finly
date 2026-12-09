@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { PrivateInput } from "@/finance/privacy";
 import { useState, type FormEvent } from "react";
 import { cents } from "../model";
@@ -81,7 +82,7 @@ export function GoalForm({
       </label>
       <label>
         Preço estimado
-        <PrivateInput
+        <PrivateInput currency
           name="target"
           inputMode="decimal"
           required
@@ -90,7 +91,7 @@ export function GoalForm({
       </label>
       <label>
         Contribuição mensal
-        <PrivateInput
+        <PrivateInput currency
           name="monthly"
           inputMode="decimal"
           defaultValue={(goal?.monthly ?? 0) / 100}
@@ -100,7 +101,7 @@ export function GoalForm({
         <>
           <label>
             Valor inicial
-            <PrivateInput name="initial" inputMode="decimal" defaultValue="0" />
+            <PrivateInput currency name="initial" inputMode="decimal" defaultValue="0" />
           </label>
           <label>
             <input name="separated" type="checkbox" />O dinheiro inicial já foi
@@ -110,7 +111,7 @@ export function GoalForm({
       )}
       <label>
         Data desejada
-        <input name="deadline" type="date" defaultValue={goal?.deadline} />
+        <DatePicker aria-label="Data desejada" name="deadline" defaultValue={goal?.deadline} />
       </label>
       <label>
         Observações

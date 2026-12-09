@@ -1,4 +1,5 @@
 """WCAG AA automated checks plus actual keyboard/responsive tests, synthetic only."""
+from notification_test_helpers import after_notification_setup
 import functools, http.server, threading, subprocess, json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -13,7 +14,7 @@ try:
   b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   for theme in ['graphite','dark','light']:
    c=b.new_context(viewport={'width':1440,'height':900},locale='pt-BR',reduced_motion='reduce');c.add_init_script("if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',"+json.dumps(raw)+");localStorage.setItem('saldoclaro-v1','legado-intocado');localStorage.setItem('finly-react-theme',"+json.dumps(theme)+");")
-   pg=c.new_page();pg.on('dialog',lambda a:a.accept());pg.on('pageerror',lambda e:errors.append(str(e)))
+   pg=after_notification_setup(c.new_page());pg.on('dialog',lambda a:a.accept());pg.on('pageerror',lambda e:errors.append(str(e)))
    def axe(label):
     # Run the test library through DevTools without changing the application's CSP.
     pg.evaluate((ROOT/'node_modules/axe-core/axe.min.js').read_text(encoding='utf-8'))
@@ -40,7 +41,7 @@ try:
    for key in ['Tab','Shift+Tab']*12:pg.keyboard.press(key);assert d.evaluate('(e)=>e.contains(document.activeElement)')
    d.get_by_role('tab',name='Despesa',exact=True).click();pg.keyboard.press('Escape');d.wait_for(state='hidden');expect(opener).to_be_focused();assert pg.evaluate("matchMedia('(prefers-reduced-motion:reduce)').matches");assert pg.evaluate("localStorage.getItem('saldoclaro-v1')")=='legado-intocado';assert json.loads(pg.evaluate("localStorage.getItem('finly-v2')"))==json.loads(raw);c.close()
   # Touch navigation uses its drawer, without hover dependency.
-  c=b.new_context(viewport={'width':360,'height':800},has_touch=True,is_mobile=True,reduced_motion='reduce');pg=c.new_page();pg.goto(url);pg.get_by_role('button',name='Alternar menu',exact=True).click();drawer=pg.get_by_role('dialog');expect(drawer).to_be_visible();pg.keyboard.press('Escape');drawer.wait_for(state='hidden');b.close()
+  c=b.new_context(viewport={'width':360,'height':800},has_touch=True,is_mobile=True,reduced_motion='reduce');pg=after_notification_setup(c.new_page());pg.goto(url);pg.get_by_role('button',name='Alternar menu',exact=True).click();drawer=pg.get_by_role('dialog');expect(drawer).to_be_visible();pg.keyboard.press('Escape');drawer.wait_for(state='hidden');b.close()
  report={'engine':'axe-core '+json.loads((ROOT/'node_modules/axe-core/package.json').read_text())['version'],'runs':len(results),'violations':len(issues),'checks':results,'javascriptErrors':errors,'viewports':['1920x1080','1440x900','1366x768','1024','768','390','360']};(ART/'accessibility.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
  if issues:print(json.dumps(issues,ensure_ascii=False,indent=2))
  assert not errors,errors

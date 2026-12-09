@@ -91,3 +91,36 @@
     transition: none;
   }
 }
+
+.date-picker .month-trigger[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.date-panel {
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.date-month {
+  text-transform: capitalize;
+}
+.month-grid.date-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.date-grid span {
+  font-size: .7rem;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.date-grid button {
+  height: 2rem;
+  padding: 0;
+}
+.date-grid [aria-current="date"] {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.entry-dialog .date-picker .month-trigger {
+  min-height: 42px;
+}
+.planning-form .date-picker .month-trigger {
+  min-height: 40px;
+}

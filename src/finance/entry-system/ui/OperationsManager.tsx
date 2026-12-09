@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { ReceiptManager } from "../../receipts/ReceiptFields";
@@ -307,9 +308,9 @@ function RecurrenceControls({
         <summary>Alterar recorrência e consultar ocorrências</summary>
         <label>
           Data da alteração
-          <input
+          <DatePicker
             aria-label="Data da alteração da recorrência"
-            type="date"
+            required
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />

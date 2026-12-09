@@ -102,6 +102,7 @@ export function AdvancedBackup({
           <label>
             Senha para criptografar{" "}
             <Input
+              data-setting="backup-encrypted"
               name="backup-password"
               type="password"
               autoComplete="new-password"
@@ -138,6 +139,7 @@ export function AdvancedBackup({
         <label>
           Lembrar de exportar{" "}
           <select
+            data-setting="backup-reminder"
             value={days}
             onChange={(event) => {
               setError("");
@@ -173,7 +175,7 @@ export function AdvancedBackup({
         </p>
       </details>
       <details>
-        <summary>Ponto de recuperação local</summary>
+        <summary data-setting="backup-recovery">Ponto de recuperação local</summary>
         <p>
           Uma cópia local dos registros anteriores à última substituição ou
           limpeza, até 768 KiB. O ponto guarda referências, e não cópias dos

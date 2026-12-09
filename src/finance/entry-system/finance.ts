@@ -1,3 +1,4 @@
+import { porquinhoAccountDelta, type Porquinhos } from "../porquinho/model.ts";
 import { validateAgreements } from "./reimbursements/validation.ts";
 import type { LedgerDraft, Settlement, InvoicePayment } from "./contracts.ts";
 import { validateLedgerDraft } from "./schema.ts";
@@ -44,6 +45,25 @@ export function invoiceBalance(l: LedgerDraft, id: string) {
     remaining: total - paid,
     status: paid === 0 ? "open" : paid === total ? "paid" : "partial",
   };
+}
+/** Open amounts across registered invoices, for the card limit estimate. */
+export function cardCommitted(l: LedgerDraft, cardId: string) {
+  return checkedSum(l.invoices.filter(invoice => invoice.cardId === cardId)
+    .map(invoice => invoiceBalance(l, invoice.id).remaining));
+}
+export function invoiceAllocations(l: LedgerDraft, id: string) {
+  const payments = l.invoicePayments.filter((payment) => payment.invoiceId === id);
+  const reversed = new Set(payments.map((payment) => payment.reversesId));
+  const byOperation = new Map<string, number>();
+  let unallocated = 0;
+  for (const payment of payments) {
+    if (payment.reversesId || reversed.has(payment.id)) continue;
+    if (!payment.allocations) unallocated += payment.amountCents;
+    for (const row of payment.allocations ?? []) {
+      byOperation.set(row.operationId, (byOperation.get(row.operationId) ?? 0) + row.amountCents);
+    }
+  }
+  return { byOperation, unallocated };
 }
 export function operationBalance(l: LedgerDraft, id: string) {
   const o = l.operations.find((x) => x.id === id);
@@ -102,6 +122,23 @@ export function validateFinancialLedger(
         reversed.add(original.id);
       }
     }
+  }
+  const reversedInvoicePayments = new Set(l.invoicePayments.flatMap((payment) =>
+    payment.reversesId ? [payment.reversesId] : [],
+  ));
+  const allocated = new Map<string, number>();
+  for (const payment of l.invoicePayments) {
+    if (payment.reversesId || reversedInvoicePayments.has(payment.id)) continue;
+    for (const allocation of payment.allocations ?? []) {
+      allocated.set(allocation.operationId, checkedSum([
+        allocated.get(allocation.operationId) ?? 0, allocation.amountCents,
+      ]));
+    }
+  }
+  for (const [id, amount] of allocated) {
+    const operation = l.operations.find((item) => item.id === id);
+    if (!operation || operation.cancelled || amount > operation.amountCents)
+      throw Error("Pagamento associado excede o valor da parcela.");
   }
   const paidTotals = settlementTotals(l);
   for (const o of l.operations) {
@@ -194,6 +231,7 @@ export function accountVariation(
   l: LedgerDraft,
   accountId: string,
   period?: string,
+  porquinhos?: Porquinhos,
 ) {
   const inPeriod = (date: string) => !period || date.slice(0, 7) === period;
   const operationTypes = new Map(l.operations.map((o) => [o.id, o.type]));
@@ -214,7 +252,7 @@ export function accountVariation(
     if (t.fromAccountId === accountId) rows.push(-t.amountCents);
     if (t.toAccountId === accountId) rows.push(t.amountCents);
   }
-  return checkedSum(rows);
+  return checkedSum([...rows, porquinhoAccountDelta(porquinhos, accountId, period)]);
 }
 export function combinedInvoiceStatus(
   l: LedgerDraft | undefined,

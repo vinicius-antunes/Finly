@@ -1,0 +1,175 @@
+.dashboard-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 8px 12px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+}
+.executive-dashboard .dashboard-editor h2 { margin: 0; }
+.executive-dashboard .dashboard-editor p { margin: 4px 0 0; }
+.dashboard-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dashboard-grid { min-inline-size: 0; }
+.dashboard-grid[data-editing="true"] .react-grid-item { user-select: none; touch-action: auto; }
+.dashboard-grid .react-grid-item { min-inline-size: 0; }
+.dashboard-grid .react-grid-item.cssTransforms { transition-duration: 200ms; }
+.dashboard-grid .react-grid-item.react-draggable-dragging,
+.dashboard-grid .react-grid-item.resizing { transition: none; }
+.dashboard-grid .react-grid-item.react-grid-placeholder {
+  background: color-mix(in oklab, var(--primary) 13%, var(--card));
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius);
+  opacity: 1;
+}
+.widget-positioned-content, .widget-container, .widget-card-content { inline-size: 100%; block-size: 100%; min-inline-size: 0; }
+.widget-container { container: widget / size; }
+.widget-card-content > .magic-card { min-height: 100%; }
+.dashboard-grid .widget-card-content {
+  border-radius: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--card);
+}
+.dashboard-grid .widget-card-content:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.dashboard-grid[data-editing="true"] .widget-card-content > :first-child { padding-block-start: 42px; }
+.dashboard-grid .widget-card-content .home-indicator { min-height: 100%; }
+.dashboard-grid .widget-card-content .home-indicator strong,
+.dashboard-grid .widget-card-content strong,
+.dashboard-grid .widget-card-content small { overflow-wrap: anywhere; }
+.dashboard-grid .widget-card-content .monthly-spending {
+  --dashboard-chart-height: clamp(90px, 48cqh, 240px);
+}
+.dashboard-grid .widget-tools {
+  position: absolute;
+  inset: 6px 6px auto;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.widget-tools > button {
+  pointer-events: auto;
+  width: 32px;
+  height: 32px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.widget-grip { cursor: grab; touch-action: none; }
+.react-draggable-dragging .widget-grip { cursor: grabbing; }
+.dashboard-grid .react-grid-item > .react-resizable-handle {
+  touch-action: none;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+}
+.dashboard-grid .react-grid-item > .react-resizable-handle::after {
+  inline-size: 9px;
+  block-size: 9px;
+  inset: auto 6px 6px auto;
+  border-color: var(--muted-foreground);
+}
+.react-grid-item.react-draggable-dragging .widget-positioned-content,
+.react-grid-item.resizing .widget-positioned-content {
+  filter: drop-shadow(0 5px 10px rgb(0 0 0 / .18));
+}
+@keyframes widget-jiggle {
+  0%, 100% { transform: rotate(-.24deg); }
+  50% { transform: rotate(.24deg); }
+}
+.widget-container[data-jiggle="true"] {
+  animation: widget-jiggle var(--widget-duration, 320ms) ease-in-out var(--widget-delay, 0ms) infinite;
+}
+.widget-card-content .widget-extra { display: flex; flex-direction: column; gap: 4px; }
+.widget-extra > button { align-self: flex-start; flex: none; max-width: 100%; white-space: normal; text-align: left; min-height: 36px; height: auto; }
+.widget-value { font-size: 22px; font-variant-numeric: tabular-nums; }
+.widget-rows { list-style: none; padding: 0; margin: 4px 0; }
+.widget-rows li { padding: 5px 0; overflow-wrap: anywhere; font-size: 13px; }
+.widget-rows li + li { border-top: 1px solid var(--border); }
+.widget-rows li[data-urgent="true"] > .widget-row-detail { color: var(--foreground); font-weight: 600; }
+.widget-row-detail { color: var(--muted-foreground); font-size: 12px; }
+.widget-rows button { text-align: start; color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+.widget-goal-progress { margin-block: 4px 2px; }
+.widget-chart { height: clamp(92px, 42cqh, 250px); width: 100%; aspect-ratio: auto; }
+.widget-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.widget-chart-legend span::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--primary);
+}
+.widget-chart-legend span:nth-child(2)::before { background: var(--muted-foreground); }
+.widget-invoice .home-indicator { min-height: auto !important; }
+.widget-invoice-details { border-top: 1px solid var(--border); padding: 4px 16px 8px; }
+@container widget (max-width: 254px) {
+  .widget-secondary, .widget-invoice-details,
+  .dashboard-grid .home-indicator > svg { display: none !important; }
+  .dashboard-grid .home-indicator { display: block; }
+  .dashboard-grid .home-balance > strong { font-size: 24px; }
+}
+@container widget (max-width: 395px) and (max-height: 255px) {
+  .monthly-spending .widget-month-total { display: block; font-size: 22px; }
+  .monthly-spending .monthly-bars, .monthly-spending .muted { display: none; }
+}
+@container widget (max-width: 320px) and (max-height: 205px) {
+  .widget-invoice .widget-secondary, .widget-invoice-details { display: none; }
+}
+@container widget (max-width: 440px) {
+  .widget-invoice-purchases { display: none; }
+}
+@container widget (max-height: 255px) {
+  .widget-invoice-purchases { display: none; }
+}
+.widget-dialog-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .52); z-index: 100; }
+.widget-dialog {
+  position: fixed;
+  z-index: 101;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(680px, calc(100% - 24px));
+  max-height: min(760px, calc(100dvh - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.widget-dialog[data-mode="reset"] { width: min(440px, calc(100% - 24px)); }
+.widget-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.widget-dialog h2 { font-size: 18px; font-weight: 650; }
+.widget-dialog p { margin: 4px 0 12px; font-size: 13px; line-height: 1.5; }
+.widget-catalog {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0 4px 0 0;
+  margin: 0;
+  list-style: none;
+}
+.widget-catalog li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.widget-catalog li > svg { width: 16px; height: 16px; color: var(--muted-foreground); margin-top: 3px; }
+.widget-catalog h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.widget-catalog p { margin: 2px 0; }
+.widget-catalog small { color: var(--muted-foreground); }
+.widget-catalog [aria-disabled="true"] { color: var(--muted-foreground); cursor: default; }
+@media (pointer: coarse) {
+  .widget-tools > button { width: 40px; height: 40px; }
+  .dashboard-grid[data-editing="true"] .widget-card-content > :first-child { padding-block-start: 52px; }
+  .dashboard-grid .react-grid-item > .react-resizable-handle { width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .widget-container { animation: none !important; }
+  .dashboard-grid .react-grid-item { transition: none !important; }
+}
+html[data-finly-reduce-motion] .widget-container { animation: none !important; }
+html[data-finly-reduce-motion] .dashboard-grid .react-grid-item { transition: none !important; }
+
+@container widget (max-width: 275px) {
+  .pig-widget-medium { display: none; }
+}
+@container widget (max-width: 520px) or (max-height: 325px) {
+  .pig-widget-large { display: none; }
+}

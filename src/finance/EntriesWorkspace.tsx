@@ -405,7 +405,7 @@ export function EntriesWorkspace({
           </label>
           <label>
             Valor mínimo
-            <PrivateInput
+            <PrivateInput currency
               aria-label="Valor mínimo"
               inputMode="decimal"
               value={filters.min}
@@ -414,7 +414,7 @@ export function EntriesWorkspace({
           </label>
           <label>
             Valor máximo
-            <PrivateInput
+            <PrivateInput currency
               aria-label="Valor máximo"
               inputMode="decimal"
               value={filters.max}

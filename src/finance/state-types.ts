@@ -1,3 +1,4 @@
+import type { Porquinhos } from "./porquinho/model.ts";
 import type { LedgerDraft } from "./entry-system/contracts.ts";
 import type { Planning } from "./planning/data.ts";
 import type { Receipt } from "./receipts/types.ts";
@@ -44,6 +45,8 @@ export type Pending = {
   original?: Record<string, unknown>;
 };
 export type State = {
+  experimentalProfile?: "finly-lab-v1";
+  porquinhos?: Porquinhos;
   receipts?: Receipt[];
   entryLedger?: LedgerDraft;
   planning?: Planning;

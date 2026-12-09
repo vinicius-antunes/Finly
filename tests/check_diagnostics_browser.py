@@ -1,4 +1,5 @@
 """Diagnostics on the production build with CSP, using only synthetic data."""
+from notification_test_helpers import after_notification_setup
 from functools import partial
 from http.server import ThreadingHTTPServer
 import json
@@ -38,6 +39,11 @@ def run():
                 context.add_init_script(f"""
                     localStorage.setItem('finly-v2', {json.dumps(raw)});
                     localStorage.setItem('finly-react-theme', '{theme}');
+                    localStorage.setItem('finly-notifications-v1', JSON.stringify({{
+                      started: new Date().toLocaleDateString('sv-SE'), onboarded: true,
+                      preferences: {{enabled: false, disabled: [], days: {{}}, limits: [80, 90, 100], backupDays: 7}},
+                      history: []
+                    }}));
                     window.finlyWrites = [];
                     window.cspErrors = [];
                     const write = Storage.prototype.setItem;
@@ -113,7 +119,7 @@ def run():
                     value: () => Promise.reject(Error('private-synthetic-quota')),
                 });
             """)
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.goto(url + "/#/configuracoes/diagnostico")
             expect(page.get_by_role("heading", name="Não foi possível abrir seus dados")).to_be_visible()
             page.get_by_text("Diagnóstico técnico", exact=True).click()
@@ -132,7 +138,7 @@ def run():
             context.add_init_script("""Object.defineProperty(window, 'localStorage', {
                 get() { throw Error('private-synthetic-storage'); }
             });""")
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             page.goto(url + "/#/configuracoes/diagnostico")
             page.get_by_text("Diagnóstico técnico", exact=True).click()
             page.locator('meta[name="finly-build"]').evaluate("node => node.remove()")

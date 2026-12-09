@@ -1,4 +1,5 @@
 """Exercise legacy recovery and production browser policy with synthetic data."""
+from notification_test_helpers import after_notification_setup
 import csv
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -67,7 +68,7 @@ def run():
                 window.policyViolations = [];
                 window.addEventListener('securitypolicyviolation', e => policyViolations.push(e.effectiveDirective));
             """)
-            page = context.new_page()
+            page = after_notification_setup(context.new_page())
             errors = []
             page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -83,6 +84,23 @@ def run():
             expect(page.locator("main h1")).to_have_text("Visão geral")
             page.goto(url + "/#/lancamentos?competencia=invalid")
             expect(page.locator("main h1")).to_have_text("Lançamentos")
+
+            # Public SGS requests are allowed with CORS. The same-origin request
+            # below must still be blocked by the deployed policy.
+            for code in (12, 4389):
+                endpoint = f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados/ultimos/1?formato=json"
+                page.route(endpoint, lambda route: route.fulfill(
+                    json=[{"data": "04/12/2026", "valor": "0.04"}],
+                    headers={"Access-Control-Allow-Origin": url},
+                ))
+                quote = page.evaluate("""async endpoint => {
+                    const res = await fetch(endpoint, {
+                        credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+                    });
+                    return res.json();
+                }""", endpoint)
+                assert quote == [{"data": "04/12/2026", "valor": "0.04"}]
+            assert page.evaluate("policyViolations") == []
 
             # An inline test script, a network request, and framing are blocked.
             page.evaluate("""() => {

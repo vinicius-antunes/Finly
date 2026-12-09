@@ -12,12 +12,15 @@ export type Card = {
   id: string;
   accountId: string;
   name: string;
+  limitCents?: Money;
   closingDay?: number;
   dueDay?: number;
   onClosingDay?: "current" | "next";
   archived?: boolean;
 };
+export type CategoryBehavior = { mode: "single" | "recurring"; frequency: "monthly" | "annual"; salary: boolean };
 export type Category = {
+  defaults?: Partial<Record<Exclude<EntryType, "transfer">, CategoryBehavior>>;
   previousNames?: string[];
   id: string;
   name: string;
@@ -147,6 +150,8 @@ export type InvoicePayment = {
   date: string;
   method: string;
   note: string;
+  allocations?: { operationId: string; amountCents: Money }[];
+  advance?: boolean;
   reversesId?: string;
 };
 export type LedgerDraft = {

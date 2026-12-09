@@ -8,20 +8,36 @@ export const destinations = [
   { id: "installments", path: "parcelas", label: "Parcelas e recorrências" },
   { id: "refunds", path: "reembolsos", label: "Reembolsos" },
   { id: "planning", path: "planejamentos", label: "Planejamentos" },
+  { id: "porquinho", path: "porquinho", label: "Porquinho" },
+  { id: "calendar", path: "calendario", label: "Calendário financeiro" },
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "aparencia", "backup", "diagnostico", "sobre"] as const;
+export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
-type Location = { screen: Screen; period: string; tab: SettingsTab };
+export const tabLabels: Record<SettingsTab, string> = {
+  financeiro: "Financeiro",
+  categorias: "Categorias",
+  aparencia: "Aparência",
+  privacidade: "Privacidade",
+  notificacoes: "Notificações",
+  backup: "Backup",
+  diagnostico: "Diagnóstico",
+  sobre: "Sobre",
+};
+type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string; porquinhoId?: string };
 export function parseLocation(hash: string): Location {
   const base = "https://finly.local";
   // Treat the fragment as a local route even when it contains a malformed host.
   const path = hash.replace(/^#/, "").replace(/^[/\\]+/, "");
   const u = new URL(base + "/" + path);
   const segments = u.pathname.split("/").filter(Boolean);
+  const screen = destinations.find((d) => d.path === segments[0])?.id ?? "overview";
+  const cardId = screen === "settings" && segments[1] === "financeiro" ? u.searchParams.get("cartao") : null;
   return {
-    screen: destinations.find((d) => d.path === segments[0])?.id ?? "overview",
+    screen,
+    ...(cardId ? { cardId } : {}),
+    ...(screen === "porquinho" && u.searchParams.get("reserva") ? { porquinhoId: u.searchParams.get("reserva")! } : {}),
     period: monthOK(u.searchParams.get("competencia"))
       ? u.searchParams.get("competencia")!
       : monthNow(),
@@ -34,13 +50,16 @@ export function routeHref(
   screen: Screen,
   period: string,
   tab: SettingsTab = "financeiro",
+  cardId?: string,
 ) {
   return (
     "#/" +
     destinations.find((d) => d.id === screen)!.path +
     (screen === "settings" ? "/" + tab : "") +
     "?competencia=" +
-    encodeURIComponent(period)
+    encodeURIComponent(period) +
+    (screen === "settings" && tab === "financeiro" && cardId ? "&cartao=" + encodeURIComponent(cardId) : "") +
+    (screen === "porquinho" && cardId ? "&reserva=" + encodeURIComponent(cardId) : "")
   );
 }
 export function useNavigation() {
@@ -65,7 +84,7 @@ export function useNavigation() {
     };
   }, []);
   function navigate(next: Location) {
-    const href = routeHref(next.screen, next.period, next.tab);
+    const href = routeHref(next.screen, next.period, next.tab, next.cardId ?? next.porquinhoId);
     if (window.location.hash !== href) history.pushState(null, "", href);
     setRoute(next);
   }
@@ -75,13 +94,15 @@ export function useNavigation() {
       navigate({
         ...route,
         screen,
+        cardId: undefined,
+        porquinhoId: undefined,
         tab: screen === "settings" ? "financeiro" : route.tab,
       }),
     setPeriod: (period: string) => {
       if (monthOK(period)) navigate({ ...route, period });
     },
     setTab: (tab: SettingsTab) =>
-      navigate({ ...route, screen: "settings", tab }),
+      navigate({ ...route, screen: "settings", tab, cardId: undefined }),
     href: (screen: Screen) => routeHref(screen, route.period),
   };
 }

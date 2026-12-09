@@ -1,0 +1,53 @@
+.pig-page { display: grid; gap: 16px; min-width: 0; }
+.pig-page .pig-panel { margin: 0; display: grid; gap: 12px; min-width: 0; }
+.pig-panel :is(h2, h3, p, dl, dd) { margin: 0; overflow-wrap: anywhere; }
+.pig-panel h2 { font-size: 1.0625rem; }
+.pig-panel h3 { font-size: .9375rem; font-weight: 650; }
+.pig-panel .muted, .pig-panel small, .pig-field > span { font-size: .8125rem; }
+.pig-panel small { color: var(--muted-foreground); }
+.pig-page .pig-summary, .pig-page .pig-cdi, .pig-section-head {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.pig-summary dl { display: flex; flex-wrap: wrap; gap: 12px 28px; min-width: 0; }
+.pig-summary dt { font-size: .875rem; }
+.pig-summary dd { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pig-actions, .pig-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.pig-actions button { white-space: normal; height: auto; min-height: 36px; }
+.pig-list { list-style: none; margin: 0; padding: 0; }
+.pig-list li {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 8px 16px;
+  align-items: center; padding: 12px 0; border-top: 1px solid var(--border);
+}
+.pig-list strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pig-form, .pig-results, .pig-review { display: grid; gap: 12px; min-width: 0; }
+.pig-results { border-top: 1px solid var(--border); padding-top: 12px; }
+.pig-form fieldset { min-width: 0; border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pig-form fieldset > :is(p, .pig-check) { grid-column: 1 / -1; margin: 0; }
+.pig-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.pig-field > :is(select, input:not([hidden])) {
+  width: 100%; min-width: 0; background: var(--background); color: var(--foreground);
+  border: 1px solid var(--border); border-radius: var(--radius); min-height: 40px; padding: 6px 10px;
+}
+.pig-field :is(input, select):focus-visible, .pig-details summary:focus-visible, .pig-panel .table-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pig-check { display: flex; align-items: center; gap: 8px; }
+.pig-check input { accent-color: var(--primary); }
+.pig-details { border-block-start: 1px solid var(--border); padding-block-start: 8px; min-width: 0; }
+.pig-details summary { cursor: pointer; padding: 4px 0; }
+.pig-chart { height: 180px; width: 100%; aspect-ratio: auto; margin-top: 8px; }
+.pig-panel .entries-table :is(td, th) { white-space: normal; }
+.pig-panel .entries-table small { display: block; }
+@media (max-width: 680px) {
+  .pig-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pig-list li .pig-actions { grid-column: 1 / -1; }
+  .pig-form fieldset { grid-template-columns: minmax(0, 1fr); }
+}
+
+.pig-summary dd small { display: block; font-weight: 400; margin-top: 2px; }
+.pig-dialog > :not(.entry-dialog-header) { margin-inline: 26px; }
+.pig-dialog > .pig-form { padding-bottom: 24px; }
+@media (max-width: 680px) { .pig-dialog > :not(.entry-dialog-header) { margin-inline: 16px; } }
+@media (max-width: 680px) {
+  .pig-page .pig-panel { padding: 16px; }
+  .pig-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px 12px; }
+  .pig-summary dd { font-size: clamp(1rem, 5vw, 1.25rem); }
+}

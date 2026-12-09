@@ -1,3 +1,4 @@
+from notification_test_helpers import after_notification_setup
 import ast,json,functools,http.server,threading,subprocess
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -14,7 +15,7 @@ def wide_amounts(browser, url):
     context = browser.new_context(reduced_motion='reduce', locale='pt-BR')
     try:
         context.add_init_script("localStorage.setItem('finly-v2'," + json.dumps(fixture) + ");")
-        page = context.new_page()
+        page = after_notification_setup(context.new_page())
         page.goto(url)
         budget = page.locator('.budget-amount')
         expect(budget.locator('strong')).to_have_text('R$ 1.999.999.999.999,98')
@@ -39,7 +40,7 @@ def wide_amounts(browser, url):
 
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root/'dist')));threading.Thread(target=s.serve_forever,daemon=True).start()
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);pg=b.new_page(viewport={'width':1920,'height':1080});pg.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)})");pg.goto(f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11');pg.locator('.recharts-bar-rectangle').last.wait_for();original=pg.evaluate("localStorage.getItem('finly-v2')");cards=pg.locator('.executive-dashboard .magic-card');assert cards.count()==9
+ b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);pg=after_notification_setup(b.new_page(viewport={'width':1920,'height':1080}));pg.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)})");pg.goto(f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11');pg.locator('.recharts-bar-rectangle').last.wait_for();original=pg.evaluate("localStorage.getItem('finly-v2')");cards=pg.locator('.executive-dashboard .magic-card');assert cards.count()==9
  for i in range(9):
   card=cards.nth(i);card.hover();assert card.get_attribute('data-active')=='true';assert card.evaluate('(e)=>getComputedStyle(e,"::before").pointerEvents')=='none'
  pg.locator('.monthly-spending').hover();pg.screenshot(path=str(art/'glow-chart.png'));pg.locator('.recharts-bar-rectangle').last.hover();pg.get_by_text('novembro de 2026',exact=True).wait_for();pg.screenshot(path=str(art/'tooltip.png'))

@@ -1,13 +1,16 @@
+import { profileStorage as localStorage, ensureBackupProfile } from "../experimental/profile.ts";
 import { V2_KEY, validate, empty, type State } from "./model.ts";
 export function load(): State | null {
   const raw = localStorage.getItem(V2_KEY);
   if (raw === null) return null;
   const s: unknown = JSON.parse(raw);
   validate(s);
+  ensureBackupProfile(s.experimentalProfile);
   return s;
 }
 export function save(next: State, expected: string | null) {
   validate(next);
+  ensureBackupProfile(next.experimentalProfile);
   if (localStorage.getItem(V2_KEY) !== expected)
     throw Error(
       "Os dados mudaram em outra aba. Atualize a página antes de continuar.",

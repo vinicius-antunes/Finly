@@ -1,3 +1,6 @@
+import { profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
+import type { FinancialEvent } from "./calendar/events";
+import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
 import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
 import { protectReplacement, recordExport } from "./backup-advanced/local";
@@ -19,11 +22,13 @@ import type { EntryType } from "./entry-system/contracts";
 import "./entry-system/ui/entry.css";
 import { reimbursementTotals } from "./entry-system/reimbursements/totals";
 import { CreditActivity } from "./entry-system/credit/CreditActivity";
-import { combinedInvoiceStatus } from "./entry-system/finance";
+import { NotificationList, NotificationSettings, NotificationWelcome } from "./notifications/Controls";
+import { useNotifications } from "./notifications/useNotifications";
+import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, CheckCircle2, X } from "lucide-react";
+import { Eye, EyeOff, Bell, CheckCircle2, SlidersHorizontal, X } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
@@ -35,10 +40,12 @@ import {
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { prepareBackup } from "./backup";
-import { useNavigation, destinations, tabs, routeHref } from "./navigation";
+import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   cloneElement,
+  lazy,
+  Suspense,
   useMemo,
   useId,
   type ReactElement,
@@ -48,6 +55,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -56,6 +64,10 @@ import {
 } from "@/components/navigation/FinanceSidebar";
 import { RaysBackdrop } from "@/components/visual/RaysBackdrop";
 import { savedTheme, PREF_KEY, type Theme } from "@/theme/theme";
+import { APPEARANCE_KEY, AppMotion, savedAppearance, useSystemReducedMotion, type Appearance } from "@/theme/appearance";
+import { settingsLabels } from "./settings/labels";
+import type { Setting } from "./settings/search";
+import { focusSetting } from "./settings/focus";
 import {
   empty,
   cents,
@@ -70,8 +82,10 @@ import {
   type Kind,
 } from "./model";
 import { load, save, download, initialize } from "./storage";
+const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
+const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
-  return privateValue ? <PrivateInput {...props} /> : <input {...props} />;
+  return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
 
 function SuccessToast({
@@ -122,13 +136,15 @@ function SuccessToast({
 function Field({
   label,
   children,
+  setting,
 }: {
   label: string;
+  setting?: string;
   children: ReactElement<{ id?: string }>;
 }) {
   const id = useId();
   return (
-    <div className="finance-field">
+    <div className="finance-field" data-setting={setting}>
       <label htmlFor={id}>{label}</label>
       {cloneElement(children, { id })}
     </div>
@@ -139,9 +155,11 @@ function Modal({
   children,
   onClose,
   compact = false,
+  hideCancel = false,
   className = "",
 }: {
   compact?: boolean;
+  hideCancel?: boolean;
   className?: string;
   title: string;
   children: ReactNode;
@@ -208,7 +226,7 @@ function Modal({
         </Button>
       )}
       {children}
-      {!compact && (
+      {!compact && !hideCancel && (
         <Button variant="outline" onClick={onClose}>
           Cancelar
         </Button>
@@ -285,16 +303,6 @@ export function FinanceRoot() {
     </main>
   );
 }
-const settingsLabels: Record<keyof Settings, string> = {
-  salary: "Salário líquido",
-  reserve: "Reserva protegida",
-  cushion: "Margem pessoal",
-  goal: "Meta à vista",
-  installmentCap: "Teto mensal de parcelas",
-  dueDay: "Dia de vencimento",
-  cardLabel: "Nome do cartão",
-  includeExpectedRefunds: "Incluir reembolsos previstos nas projeções",
-};
 function EntryForm({
   entry,
   initialKind,
@@ -592,7 +600,7 @@ function FinanceWorkspace({
   const privacy = usePrivacy();
   const [s, setS] = useState(initial),
     [theme, setTheme] = useState<Theme>(savedTheme),
-    [effects, setEffects] = useState(true),
+    [appearance, setAppearance] = useState(savedAppearance),
     [error, setError] = useState(""),
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
@@ -601,27 +609,69 @@ function FinanceWorkspace({
     screen,
     period,
     tab: settingsTab,
+    cardId: settingsCardId,
+    porquinhoId,
     setScreen,
     setPeriod,
     setTab,
   } = useNavigation();
+  const [editingDashboard, setEditingDashboard] = useState(false);
+  const [openRecurrences, setOpenRecurrences] = useState(false);
+  const dashboardTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (screen !== "overview") setEditingDashboard(false);
+    if (screen === "installments") setOpenRecurrences(false);
+  }, [screen]);
+  function closeDashboard() {
+    setEditingDashboard(false);
+    dashboardTrigger.current?.focus();
+  }
+  const systemReducedMotion = useSystemReducedMotion();
+  const reduceMotion = systemReducedMotion || appearance.reduceMotion;
+  const settingsPanel = useRef<HTMLDivElement>(null);
+  const [searchTarget, setSearchTarget] = useState<Setting>();
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-finly-reduce-motion", reduceMotion);
+    return () => root.removeAttribute("data-finly-reduce-motion");
+  }, [reduceMotion]);
+  useEffect(() => {
+    if (screen !== "settings" || searchTarget?.tab !== settingsTab || !settingsPanel.current) return;
+    focusSetting(settingsPanel.current, searchTarget);
+    setSearchTarget(undefined);
+  }, [screen, settingsTab, searchTarget]);
+
+  function changeAppearance<K extends keyof Appearance>(key: K, value: Appearance[K]) {
+    const next = { ...appearance, [key]: value };
+    setAppearance(next);
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+    } catch {
+      setError("Não foi possível salvar a preferência de aparência.");
+    }
+  }
+
   const [composer, setComposer] = useState<{
     type: EntryType;
     operationId?: string;
     duplicate?: boolean;
     mode?: "installments" | "recurring";
   }>();
+  const [composerMinimized, setComposerMinimized] = useState(false);
+  const [preparingCatalog, setPreparingCatalog] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<Target>();
   const [newKind, setNewKind] = useState<Kind>("credit");
   const [duplicating, setDuplicating] = useState(false);
   const [filters, setFilters] = useState({ ...initialFilters });
   function newEntry(kind: Kind) {
+    if (composer) { setComposerMinimized(false); return; }
     setNewKind(kind);
     setComposer({
       type: kind === "out" ? "expense" : kind === "credit" ? "card" : kind,
     });
   }
   function editOperation(id: string) {
+    if (composer) { setComposerMinimized(false); return true; }
     const operation = s.entryLedger?.operations.find((o) => o.id === id);
     if (!operation) return false;
     setComposer({ type: operation.type, operationId: operation.id });
@@ -633,6 +683,7 @@ function FinanceWorkspace({
     setEditing(s.transactions.find((row) => row.id === x.id) ?? x);
   }
   function duplicateEntry(x: Entry) {
+    if (composer) { setComposerMinimized(false); return; }
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       setComposer({
         type: s.entryLedger!.operations.find((o) => o.id === x.id)!.type,
@@ -676,7 +727,7 @@ function FinanceWorkspace({
   }, [theme]);
   useEffect(() => {
     function changed(e: StorageEvent) {
-      if (e.key === "finly-v2") {
+      if (e.key === scopedName("finly-v2")) {
         try {
           const next = load();
           if (!next) throw Error("Dados removidos em outra aba");
@@ -756,41 +807,34 @@ function FinanceWorkspace({
   );
   const showEntryViews = screen === "entries" || screen === "refunds";
   const views = useMemo(() => showEntryViews ? entryViews(s) : [], [s, showEntryViews]);
-  const alerts = [
-    ...(m.invoice &&
-    combinedInvoiceStatus(
-      s.entryLedger,
-      period,
-      entries
-        .filter((x) => x.legacyKind === "credit")
-        .reduce((n, x) => n + x.amountCents, 0),
-      s.invoiceStatuses[period],
-    ) !== "Paga"
-      ? [
-          {
-            id: "invoice:" + period,
-            text: "Fatura para conferir — " + displayMoney(m.invoice),
-          },
-        ]
-      : []),
-    ...entries
-      .filter(
-        (x) =>
-          (x.legacyKind === "reimbursement" && x.status !== "received") ||
-          (x.legacyKind === "credit" && !x.confirmed),
-      )
-      .map((x) => ({
-        id: x.id,
-        text:
-          (x.legacyKind === "reimbursement"
-            ? "Reembolso a receber: "
-            : "Compra prevista: ") + x.description,
-      })),
-    ...s.pending.map((x) => ({
-      id: x.id,
-      text: "Mês de referência a confirmar: " + x.description,
-    })),
-  ];
+  const notificationCenter = useNotifications(s);
+  function openNotificationSource(source: Source) {
+    setNotifications(false);
+    if (source.kind === "operation") { editOperation(source.id); return; }
+    const month = source.period ?? period;
+    if (source.kind === "card") window.location.hash = routeHref("settings", month, "financeiro", source.id);
+    else if (source.kind === "porquinho") window.location.hash = routeHref("porquinho", month, "financeiro", source.id);
+    else if (source.kind === "backup") window.location.hash = routeHref("settings", month, "backup");
+    else window.location.hash = routeHref(source.kind === "invoice" ? "invoice" : source.kind, month);
+  }
+  function openCalendarEvent(event: FinancialEvent) {
+    if (event.source.kind === "operation") editOperation(event.source.id);
+    else if (event.source.kind === "porquinho")
+      window.location.hash = routeHref("porquinho", event.period ?? period, "financeiro", event.source.id);
+    else if (event.source.kind === "card")
+      window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
+    else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0, 7));
+  }
+  function notificationSourceExists(source: Source) {
+    switch (source.kind) {
+      case "operation": return !!s.entryLedger?.operations.some(item => item.id === source.id);
+      case "card": return !!s.entryLedger?.cards.some(item => item.id === source.id);
+      case "invoice": return !!s.entryLedger?.invoices.some(item => item.id === source.id);
+      case "porquinho": return !!s.porquinhos?.items.some(item => item.id === source.id);
+      case "planning": return !!s.planning?.goals.some(item => item.id === source.id);
+      default: return true;
+    }
+  }
   const title = Object.fromEntries(
     destinations.map((d) => [d.id, d.label]),
   ) as Record<Screen, string>;
@@ -891,8 +935,9 @@ function FinanceWorkspace({
     );
   }
   return (
-    <SidebarProvider className="finly-shell finance-app">
-      <RaysBackdrop theme={theme} enabled={effects} />
+    <AppMotion.Provider value={reduceMotion}>
+    <SidebarProvider className="finly-shell finance-app" expandOnHover={appearance.sidebarHover}>
+      <RaysBackdrop theme={theme} enabled={appearance.lightRays} />
       <FinanceSidebar screen={screen} onNavigate={setScreen} period={period} />
       <div className="content">
         <header className="workspace-top">
@@ -924,9 +969,9 @@ function FinanceWorkspace({
             onClick={() => setNotifications(true)}
           >
             <Bell aria-hidden="true" />
-            {alerts.some((a) => !s.notificationReads[a.id]) && (
+            {notificationCenter.unread > 0 && (
               <span className="notification-count" aria-label="não lidas">
-                {alerts.filter((a) => !s.notificationReads[a.id]).length}
+                {notificationCenter.unread}
               </span>
             )}
           </Button>
@@ -944,7 +989,8 @@ function FinanceWorkspace({
                 <p className="muted home-subtitle">
                   {screen === "planning"
                     ? "Organize suas metas e planeje suas próximas conquistas."
-                    : "Organize seus registros e referências financeiras."}
+                    : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
+                      : "Organize seus registros e referências financeiras."}
                 </p>
               )}
             </div>
@@ -961,19 +1007,33 @@ function FinanceWorkspace({
                   />
                 </Field>
               </div>
-              <Button
-                onClick={() =>
-                  newEntry(
-                    screen === "refunds"
-                      ? "reimbursement"
-                      : screen === "invoice"
-                        ? "credit"
-                        : "out",
-                  )
-                }
-              >
-                Novo lançamento
-              </Button>
+              {screen !== "porquinho" && (
+                <Button
+                  onClick={() =>
+                    newEntry(
+                      screen === "refunds"
+                        ? "reimbursement"
+                        : screen === "invoice"
+                          ? "credit"
+                          : "out",
+                    )
+                  }
+                >
+                  Novo lançamento
+                </Button>
+              )}
+              {screen === "overview" && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button ref={dashboardTrigger} className="dashboard-trigger" size="icon" variant="outline"
+                      aria-label="Personalizar dashboard" aria-pressed={editingDashboard}
+                      onClick={() => setEditingDashboard(value => !value)}>
+                      <SlidersHorizontal aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent sideOffset={6}>Personalizar dashboard</TooltipContent>
+                </Tooltip>
+              )}
             </div>
           </div>
           {error && (
@@ -988,6 +1048,7 @@ function FinanceWorkspace({
               onClose={() => setNotice("")}
             />
           )}
+          {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
             <HomeOverview
               state={s}
@@ -1000,6 +1061,16 @@ function FinanceWorkspace({
               }}
               onInvoicePage={() => setScreen("invoice")}
               onRefunds={() => setScreen("refunds")}
+              editingDashboard={editingDashboard}
+              onCloseDashboard={closeDashboard}
+              reduceMotion={reduceMotion}
+              widgetData={{
+                state: s, period, metrics: m, notifications: notificationCenter, navigate: setScreen,
+                openNotifications: () => setNotifications(true), openEvent: openCalendarEvent,
+                openSubscriptions: () => { setOpenRecurrences(true); setScreen("installments"); },
+                openOperation: editOperation,
+                openCard: id => { window.location.hash = routeHref("settings", period, "financeiro", id); },
+              }}
             />
           )}
           {screen === "refunds" && s.entryLedger && (
@@ -1027,14 +1098,14 @@ function FinanceWorkspace({
               screen={screen}
               onCommit={commit}
               onEdit={(operationId) =>
-                setComposer({
+                composer ? setComposerMinimized(false) : setComposer({
                   type: s.entryLedger!.operations.find(
                     (o) => o.id === operationId,
                   )!.type,
                   operationId,
                 })
               }
-              onNewTransfer={() => setComposer({ type: "transfer" })}
+              onNewTransfer={() => composer ? setComposerMinimized(false) : setComposer({ type: "transfer" })}
             />
           )}
           {screen === "invoice" && (
@@ -1091,13 +1162,14 @@ function FinanceWorkspace({
           )}
           {screen === "installments" && (
             <InstallmentsWorkspace
+              initialTab={openRecurrences ? "recurrences" : "purchases"}
               state={s}
               period={period}
               onCommit={commit}
               onEdit={editOperation}
               onLegacyRows={rows}
               onNew={(recurring) =>
-                setComposer({
+                composer ? setComposerMinimized(false) : setComposer({
                   type: recurring ? "expense" : "card",
                   mode: recurring ? "recurring" : "installments",
                 })
@@ -1151,6 +1223,17 @@ function FinanceWorkspace({
               </section>
             </>
           )}{" "}
+          {screen === "porquinho" && (
+            <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
+              <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
+                onSaved={(next, serialized) => {
+                  raw.current = serialized;
+                  setS(next);
+                  setError("");
+                  setNotice("Porquinho atualizado.");
+                }} />
+            </Suspense>
+          )}
           {screen === "planning" && (
             <PlanningPage
               state={s}
@@ -1161,6 +1244,12 @@ function FinanceWorkspace({
           )}
           {screen === "settings" && (
             <>
+              <Suspense fallback={null}>
+                <SettingsSearch onSelect={setting => {
+                  setSearchTarget(setting);
+                  setTab(setting.tab);
+                }} />
+              </Suspense>
               <div
                 role="tablist"
                 aria-label="Seções de Configurações"
@@ -1194,11 +1283,12 @@ function FinanceWorkspace({
                       }
                     }}
                   >
-                    {["Financeiro", "Aparência", "Backup", "Diagnóstico", "Sobre"][i]}
+                    {tabLabels[t]}
                   </Button>
                 ))}
               </div>
               <div
+                ref={settingsPanel}
                 role="tabpanel"
                 className="settings-panel"
                 id={"panel-" + settingsTab}
@@ -1214,31 +1304,70 @@ function FinanceWorkspace({
                           (t, i) => (
                             <Button
                               key={t}
+                              data-setting={"theme-" + t}
                               variant="ghost"
                               className={t === theme ? "theme-active" : ""}
                               aria-pressed={t === theme}
                               onClick={() => setTheme(t)}
                             >
+                              <span aria-hidden="true" data-theme={t} className="theme-preview" />
                               {["Graphite Green", "Escuro Padrão", "Claro"][i]}
                             </Button>
                           ),
                         )}
-                        <label>
+                        <label className="inline-flex items-center gap-1">
                           <input
                             type="checkbox"
-                            checked={effects}
-                            onChange={(e) => setEffects(e.target.checked)}
+                            data-setting="light-rays"
+                            checked={appearance.lightRays}
+                            onChange={e => changeAppearance("lightRays", e.target.checked)}
                           />{" "}
                           Efeitos de luz
                         </label>
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" data-setting="sidebar-hover" checked={appearance.sidebarHover}
+                            onChange={e => changeAppearance("sidebarHover", e.target.checked)} />{" "}
+                          Expandir menu lateral ao passar o mouse
+                        </label>
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" data-setting="reduce-motion" checked={appearance.reduceMotion}
+                            aria-describedby={systemReducedMotion ? "system-motion-note" : undefined}
+                            onChange={e => changeAppearance("reduceMotion", e.target.checked)} />{" "}
+                          Reduzir animações
+                        </label>
+                        {systemReducedMotion && <small id="system-motion-note" className="muted">O sistema está reduzindo o movimento.</small>}
                       </div>
                     </section>
                   </>
                 )}
-                {settingsTab === "financeiro" && s.entryLedger && (
+                {settingsTab === "privacidade" && (
                   <section className="category-panel">
-                    <CatalogSettings state={s} onCommit={commit} />
+                    <h2>Privacidade</h2>
+                    <label className="inline-flex items-center gap-1">
+                      <input type="checkbox" data-setting="privacy" checked={privacy.hidden} onChange={privacy.toggle}
+                        aria-describedby="privacy-note" />{" "}
+                      Modo privacidade
+                    </label>
+                    <p id="privacy-note">Oculta valores na tela, com revelação individual nos campos disponíveis. Os dados locais continuam sem criptografia.</p>
                   </section>
+                )}
+                {(settingsTab === "financeiro" || settingsTab === "categorias") && (
+                  <section className="category-panel">
+                    {s.entryLedger ? (
+                      <CatalogSettings key={settingsTab} state={s} onCommit={commit}
+                        section={settingsTab === "categorias" ? "categories" : "finance"} focusCardId={settingsCardId} />
+                    ) : (
+                      <Button variant="outline" data-setting="prepare-catalog" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
+                    )}
+                  </section>
+                )}
+                {preparingCatalog && !s.entryLedger && (settingsTab === "financeiro" || settingsTab === "categorias") && (
+                  <Activation catalog state={s} onClose={() => setPreparingCatalog(false)}
+                    onCommit={next => {
+                      const saved = commit(next);
+                      if (saved) setPreparingCatalog(false);
+                      return saved;
+                    }} />
                 )}
                 {settingsTab === "financeiro" && (
                   <>
@@ -1277,7 +1406,7 @@ function FinanceWorkspace({
                         }}
                       >
                         {Object.entries(settingsLabels).map(([key, label]) => (
-                          <Field key={key} label={label}>
+                          <Field key={key} label={label} setting={key}>
                             {key === "includeExpectedRefunds" ? (
                               <input
                                 name={key}
@@ -1335,6 +1464,7 @@ function FinanceWorkspace({
                         </p>
                         <div className="finance-actions">
                           <Button
+                            data-setting="backup-json"
                             onClick={() => {
                               download(
                                 JSON.stringify(s, null, 2),
@@ -1348,6 +1478,7 @@ function FinanceWorkspace({
                           </Button>
 
                           <Button
+                            data-setting="backup-csv"
                             onClick={() =>
                               download(
                                 csv(entryViews(s)),
@@ -1358,7 +1489,7 @@ function FinanceWorkspace({
                           >
                             Exportar lançamentos CSV
                           </Button>
-                          <Button onClick={() => window.print()}>
+                          <Button data-setting="backup-print" onClick={() => window.print()}>
                             Imprimir
                           </Button>
                         </div>
@@ -1378,7 +1509,7 @@ function FinanceWorkspace({
                           Finly em JSON, ZIP ou .finly. A substituição só acontece
                           após sua confirmação.
                         </p>
-                        <Button
+                        <Button data-setting="backup-import"
                           onClick={() => {
                             setLegacyImport(undefined);
                             setRecoveryRaw(undefined);
@@ -1401,6 +1532,7 @@ function FinanceWorkspace({
                         <div className="finance-actions">
                           <Button
                             variant="outline"
+                            data-setting="backup-clear"
                             onClick={() => {
                               if (
                                 confirm(
@@ -1424,10 +1556,11 @@ function FinanceWorkspace({
                     </section>
                   </>
                 )}
+                {settingsTab === "notificacoes" && <NotificationSettings center={notificationCenter} />}
                 {settingsTab === "diagnostico" && <Diagnostics />}
                 {settingsTab === "sobre" && (
                   <section className="category-panel">
-                    <h2>Sobre o Finly</h2>
+                    <h2 data-setting="about" tabIndex={-1}>Sobre o Finly</h2>
                     <p>
                       Finanças pessoais com armazenamento local. Os dados ficam
                       neste navegador; não há sincronização automática.
@@ -1489,6 +1622,9 @@ function FinanceWorkspace({
             (s.entryLedger ? (
               <EntryComposer
                 compactLayout={screen === "entries"}
+                minimized={composerMinimized}
+                onMinimize={() => setComposerMinimized(true)}
+                onRestore={() => setComposerMinimized(false)}
                 state={s}
                 type={composer.type}
                 initialMode={composer.mode}
@@ -1496,14 +1632,16 @@ function FinanceWorkspace({
                 operationId={composer.operationId}
                 duplicate={composer.duplicate}
                 onCommit={commit}
-                onClose={() => setComposer(undefined)}
+                onClose={() => { setComposerMinimized(false); setComposer(undefined); }}
                 onDeleted={() => {
+                  setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
                     "Registro excluído com confirmação. Os demais vínculos foram preservados.",
                   );
                 }}
                 onSaved={(targetPeriod) => {
+                  setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
                     "Lançamento salvo com sucesso. Se não aparecer, confira os filtros da lista.",
@@ -1615,44 +1753,23 @@ function FinanceWorkspace({
               }}
             />
           )}
+          {!notificationCenter.local.onboarded && (
+            <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
+              onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>
+              <NotificationWelcome preferences={notificationCenter.local.preferences} onContinue={notificationCenter.configure} />
+            </Modal>
+          )}
           {notifications && (
-            <Modal
-              title="Notificações"
-              compact
-              onClose={() => setNotifications(false)}
-            >
-              {alerts.map((a) => (
-                <article
-                  className={
-                    s.notificationReads[a.id]
-                      ? "notification-item"
-                      : "notification-item unread"
-                  }
-                  key={a.id}
-                >
-                  <p>{a.text}</p>
-                  <Button
-                    disabled={s.notificationReads[a.id]}
-                    onClick={() =>
-                      commit({
-                        ...s,
-                        notificationReads: {
-                          ...s.notificationReads,
-                          [a.id]: true,
-                        },
-                      })
-                    }
-                  >
-                    {s.notificationReads[a.id] ? "Lida" : "Marcar como lida"}
-                  </Button>
-                </article>
-              ))}
-              {!alerts.length && <p>Nenhum aviso para este período.</p>}
+            <Modal title="Notificações" compact onClose={() => setNotifications(false)}>
+              <NotificationList center={notificationCenter} onSource={openNotificationSource}
+                sourceExists={notificationSourceExists}
+                onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
             </Modal>
           )}
         </main>
       </div>
     </SidebarProvider>
+    </AppMotion.Provider>
   );
 }
 function PendingRow({

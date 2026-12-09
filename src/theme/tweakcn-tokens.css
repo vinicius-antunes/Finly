@@ -1,6 +1,6 @@
 /* Derived from the supplied css.css; every exported token is retained here.
    Deliberate identity/contrast changes are in graphite-overrides.css and documented. */
-:root,html[data-theme="light"] {
+:root,html[data-theme="light"],.theme-preview[data-theme="light"] {
   --background: oklch(0.9940 0 0);
   --foreground: oklch(0 0 0);
   --card: oklch(0.9940 0 0);
@@ -54,7 +54,7 @@
   --tracking-normal: -0.025em;
   --spacing: 0.27rem;
 }
-html[data-theme="graphite"],html[data-theme="dark"] {
+html[data-theme="graphite"],.theme-preview[data-theme="graphite"],html[data-theme="dark"],.theme-preview[data-theme="dark"] {
   --background: oklch(0.2223 0.0060 271.1393);
   --foreground: oklch(0.9551 0 0);
   --card: oklch(0.2568 0.0076 274.6528);

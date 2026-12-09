@@ -1,4 +1,5 @@
 """Production backup and monetary entry regressions, with synthetic fixture data."""
+from notification_test_helpers import after_notification_setup
 from functools import partial
 from http.server import ThreadingHTTPServer
 from io import BytesIO
@@ -32,7 +33,7 @@ def main():
             browser = tool.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
             source = browser.new_context()
             source.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(raw)})")
-            page = source.new_page()
+            page = after_notification_setup(source.new_page())
             page.goto(url + "/#/configuracoes/backup")
             page.get_by_text("Histórico e lembretes", exact=True).click()
             page.get_by_label("Lembrar de exportar").select_option("7")
@@ -76,7 +77,7 @@ def main():
             expect(page.get_by_text("Lembrete de backup: exporte uma cópia atual.")).to_have_count(0)
 
             target = browser.new_context()
-            other = target.new_page()
+            other = after_notification_setup(target.new_page())
             other.goto(url + "/#/configuracoes/backup")
             other.get_by_role("button", name="Importar backup JSON ou ZIP", exact=True).click()
             dialog = other.get_by_role("dialog")
@@ -130,38 +131,36 @@ def main():
             assert json.loads(other.evaluate("localStorage.getItem('finly-v2')")) == expected
 
             money_context = browser.new_context()
-            page = money_context.new_page()
+            page = after_notification_setup(money_context.new_page())
             page.goto(url + "/#/lancamentos?competencia=2026-11")
             page.get_by_role("button", name="Novo lançamento", exact=True).click()
             dialog = page.get_by_role("dialog")
             dialog.get_by_role("tab", name="Despesa", exact=True).click()
             value = dialog.get_by_label("Valor (R$)", exact=True)
-            value.press_sequentially("1200")
-            expect(value).to_have_value("1.200")
-            value.press("Tab")
-            expect(value).to_have_value("1.200,00")
-            value.fill("1250,50")
-            expect(value).to_have_value("1.250,50")
+            for digit, expected_value in [
+                ("1", "R$ 0,01"), ("2", "R$ 0,12"),
+                ("3", "R$ 1,23"), ("4", "R$ 12,34"),
+                ("5", "R$ 123,45"),
+            ]:
+                value.press_sequentially(digit)
+                expect(value).to_have_value(expected_value)
             value.press("Control+a")
-            value.press_sequentially("10000")
-            expect(value).to_have_value("10.000")
-            value.evaluate("e => e.setSelectionRange(3, 3)")
+            value.press_sequentially("120000")
+            expect(value).to_have_value("R$ 1.200,00")
             value.press("Backspace")
-            expect(value).to_have_value("1.000")
-            assert value.evaluate("e=>e.selectionStart") == 1
+            expect(value).to_have_value("R$ 120,00")
             money_context.grant_permissions(["clipboard-read", "clipboard-write"])
-            page.evaluate("navigator.clipboard.writeText('1250,50')")
+            page.evaluate("navigator.clipboard.writeText('R$ 1.200,50')")
             value.press("Control+a")
             value.press("Control+v")
-            expect(value).to_have_value("1.250,50")
-            value.fill("1200,")
-            value.press("Tab")
-            expect(value).to_have_value("1.200,00")
-            page.evaluate("navigator.clipboard.writeText('25')")
-            value.fill("1200")
-            value.evaluate("e => e.setSelectionRange(2, 4)")
+            expect(value).to_have_value("R$ 1.200,50")
+            page.evaluate("navigator.clipboard.writeText('2,00')")
+            value.evaluate("e => e.setSelectionRange(5, 6)")
             value.press("Control+v")
-            expect(value).to_have_value("1.250")
+            expect(value).to_have_value("R$ 120.000,50")
+            value.press("Control+a")
+            value.press("Backspace")
+            expect(value).to_have_value("")
 
             for theme, width in [("graphite", 1440), ("dark", 390), ("light", 390)]:
                 other.set_viewport_size({"width": width, "height": 844})

@@ -1,4 +1,6 @@
 import {
+  CalendarDays,
+  PiggyBank,
   House,
   ReceiptText,
   CreditCard,
@@ -24,12 +26,14 @@ import {
 } from "@/components/ui/sidebar";
 export type { Screen } from "@/finance/navigation";
 const icons = {
+  calendar: CalendarDays,
   overview: House,
   entries: ReceiptText,
   invoice: CreditCard,
   installments: Layers,
   refunds: RefreshCw,
   planning: Target,
+  porquinho: PiggyBank,
   settings: Settings,
 };
 export function FinanceSidebar({

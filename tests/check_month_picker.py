@@ -1,4 +1,5 @@
 """Synthetic empty-state monthly picker interaction in real Chromium."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -8,7 +9,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')));threading.Thread(target=server.serve_forever,daemon=True).start()
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);page=b.new_page(viewport={'width':1440,'height':1000},locale='pt-BR');page.goto(f'http://127.0.0.1:{server.server_port}/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
+  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);page=after_notification_setup(b.new_page(viewport={'width':1440,'height':1000},locale='pt-BR'));page.goto(f'http://127.0.0.1:{server.server_port}/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
   def open():page.get_by_label('Mês de referência',exact=True).click();return page.get_by_role('dialog',name='Selecionar mês e ano',exact=True)
   d=open();assert d.get_by_role('button',name='Limpar',exact=True).count()==0;page.keyboard.press('Escape')
   for i,m in enumerate(['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],1):

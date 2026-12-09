@@ -89,7 +89,7 @@ export function Simulator({
         </label>
         <label>
           Preço total no cartão
-          <PrivateInput
+          <PrivateInput currency
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             inputMode="decimal"
@@ -120,7 +120,7 @@ export function Simulator({
         {mode === "down" && (
           <label>
             Entrada reservada
-            <PrivateInput
+            <PrivateInput currency
               value={down}
               onChange={(e) => setDown(e.target.value)}
               inputMode="decimal"

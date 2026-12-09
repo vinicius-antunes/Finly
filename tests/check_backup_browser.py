@@ -1,4 +1,5 @@
 """Single-window backup wizard, synthetic data only, real production-build browser."""
+from notification_test_helpers import after_notification_setup
 import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,7 +14,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(v2)});if(!localStorage.getItem('saldoclaro-v1'))localStorage.setItem('saldoclaro-v1','legado intocado')")
-  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();baseline=page.evaluate("localStorage.getItem('finly-v2')")
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();baseline=page.evaluate("localStorage.getItem('finly-v2')")
   assert page.get_by_text('Recuperação avançada',exact=True).count()==0
   trigger=page.get_by_role('button',name='Importar backup JSON ou ZIP',exact=True);trigger.click();m=page.get_by_role('dialog');assert m.count()==1
   assert m.get_by_role('button',name='Continuar',exact=True).is_disabled();assert m.get_by_role('button',name='Cancelar',exact=True).count()==1
@@ -43,7 +44,7 @@ try:
     window.addEventListener('storage', e => {
       if (e.key === 'finly-v2') window.backupStorageEvent = e.newValue;
     });""")
-  second_tab=ctx.new_page()
+  second_tab=after_notification_setup(ctx.new_page())
   second_tab.goto(url+'/#/fatura?competencia=2026-11')
   second_tab.get_by_label('Status da fatura',exact=True).select_option('paid')
   other_raw=second_tab.evaluate("localStorage.getItem('finly-v2')")

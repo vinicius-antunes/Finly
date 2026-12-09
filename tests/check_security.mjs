@@ -40,6 +40,6 @@ const legacy = readFileSync(new URL("../public/legacy/index.html", import.meta.u
 const [, legacyScript] = legacy.match(/<script>([\s\S]*?)<\/script>/);
 const digest = createHash("sha256").update(legacyScript).digest("base64");
 assert.match(headers, /frame-ancestors 'none'/);
-assert.match(headers, /connect-src 'none'/);
+assert.match(headers, /connect-src https:\/\/api\.bcb\.gov\.br;/);
 assert.ok(headers.includes(`script-src 'self' 'sha256-${digest}';`), "O hash CSP deve corresponder ao script legado.");
 console.log("PASS: neutralização CSV, contrato de pendências e política CSP com hash do script legado");

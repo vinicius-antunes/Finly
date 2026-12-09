@@ -1,6 +1,6 @@
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { BarChart, Bar, XAxis, CartesianGrid } from "recharts";
-import { useReducedMotion } from "motion/react";
+import { useAppReducedMotion } from "@/theme/appearance";
 import {
   ChartContainer,
   ChartTooltip,
@@ -12,7 +12,7 @@ export function SimulationChart({
   data: { period: string; existing: number; hypothetical: number }[];
 }) {
   const displayMoney = useDisplayMoney();
-  const reduce = useReducedMotion();
+  const reduce = useAppReducedMotion();
   if (usePrivacy().hidden) return <p role="status">Gráfico oculto pelo modo privacidade.</p>;
   return (
     <ChartContainer

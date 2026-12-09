@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Button } from "@/components/ui/button";
 import { FormField, MoneyInput, today } from "./fields";
@@ -73,9 +74,8 @@ export function PeopleFields({
               <>
                 <FormField label="Data prevista do reembolso">
                   {(a) => (
-                    <input
+                    <DatePicker
                       {...a}
-                      type="date"
                       value={p.date}
                       onChange={(e) => patch(i, { date: e.target.value })}
                     />
@@ -135,9 +135,8 @@ export function PeopleFields({
                       </FormField>
                       <FormField label={`Data prevista ${j + 1} (opcional)`}>
                         {(a) => (
-                          <input
+                          <DatePicker
                             {...a}
-                            type="date"
                             value={r.date}
                             onChange={(e) =>
                               patch(i, {

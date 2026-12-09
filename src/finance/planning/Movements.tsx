@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { PrivateInput } from "@/finance/privacy";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -80,7 +81,7 @@ export function Movements({
         </label>
         <label>
           Valor do aporte ou retirada
-          <PrivateInput
+          <PrivateInput currency
             name="value"
             inputMode="decimal"
             required
@@ -89,7 +90,7 @@ export function Movements({
         </label>
         <label>
           Data
-          <input type="date" name="date" defaultValue={today} required />
+          <DatePicker aria-label="Data" name="date" defaultValue={today} required />
         </label>
         <label>
           Mês de referência financeiro

@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { syntheticLedgerState } from "./fixtures/entry-ledger.mjs";
+import { configureCategory } from "../src/finance/entry-system/catalog.ts";
+import { validate } from "../src/finance/model.ts";
+const state=syntheticLedgerState();
+const original=structuredClone(state.entryLedger.operations);
+const category={id:"synthetic-category",name:"Aluguel",types:["expense"],archived:false,defaults:{expense:{mode:"recurring",frequency:"annual",salary:false}}};
+state.entryLedger=configureCategory(state.entryLedger,category);
+validate(JSON.parse(JSON.stringify(state)));
+assert.deepEqual(state.entryLedger.operations,original);
+assert.deepEqual(state.entryLedger.categories.find(c=>c.id===category.id),category);
+assert.throws(()=>configureCategory(state.entryLedger,{...category,defaults:{expense:{mode:"recurring",frequency:"monthly",salary:true}}}),/inválida/);
+assert.throws(()=>configureCategory(state.entryLedger,{...category,defaults:{reimbursement:{mode:"recurring",frequency:"monthly",salary:false}}}),/inválida/);
+console.log("PASS: configurações de categoria, preservação histórica e validação");

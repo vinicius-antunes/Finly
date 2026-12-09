@@ -54,6 +54,15 @@ export const newPerson = (): PersonDraft => ({
   period: today().slice(0, 7),
   rows: [],
 });
+/** Six calendar months, capped at the supported year boundary. */
+export function defaultRecurrenceHorizon(date: string): string {
+  const period = date.slice(0, 7);
+  if (!dateOK(date) || !periodOK(period)) return "";
+  const [year, month] = period.split("-").map(Number);
+  const remaining = (2099 - year) * 12 + (12 - month);
+  return monthOffset(period, Math.min(5, remaining));
+}
+
 export type EntryDraft = {
   id: string;
   type: EntryType;
@@ -180,7 +189,7 @@ export function initialDraft(
     purchaseId: "",
     frequency: "monthly",
     endsOn: "",
-    generateTo: monthOffset(today().slice(0, 7), 5),
+    generateTo: defaultRecurrenceHorizon(o?.operationDate ?? o?.expectedDate ?? today()),
     goalId: "",
     useReserve: "",
     reserveConfirmed: false,

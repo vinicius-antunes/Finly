@@ -1,7 +1,7 @@
 import type { State } from "./model.ts";
 import type { Operation } from "./entry-system/contracts.ts";
-import { invoiceBalance, settled } from "./entry-system/finance.ts";
-/** Read-only presentation; partial invoice payments have no per-installment allocation. */
+import { invoiceAllocations, invoiceBalance, settled } from "./entry-system/finance.ts";
+
 export function installmentPayment(s: State, o: Operation) {
   if (o.cancelled) return { paid: 0, remaining: 0, known: true };
   if (o.type !== "card") {
@@ -13,13 +13,10 @@ export function installmentPayment(s: State, o: Operation) {
   );
   if (!inv) return { paid: 0, remaining: o.amountCents, known: false };
   const b = invoiceBalance(s.entryLedger!, inv.id);
-  return b.status === "partial"
-    ? { paid: 0, remaining: o.amountCents, known: false }
-    : {
-        paid: b.status === "paid" ? o.amountCents : 0,
-        remaining: b.status === "paid" ? 0 : o.amountCents,
-        known: true,
-      };
+  if (b.remaining === 0) return { paid: o.amountCents, remaining: 0, known: true };
+  const { byOperation, unallocated } = invoiceAllocations(s.entryLedger!, inv.id);
+  const paid = byOperation.get(o.id) ?? 0;
+  return { paid, remaining: o.amountCents - paid, known: !unallocated || paid === o.amountCents };
 }
 
 /** Exact bounds, without inventing an allocation of shared invoice payments. */
@@ -37,13 +34,14 @@ export function pendingInstallments(s: State, ids: Set<string>) {
       }
       if (invoices.has(inv.id)) continue;
       invoices.add(inv.id);
-      const b = invoiceBalance(l, inv.id),
-        subset = inv.installmentIds
+      const b = invoiceBalance(l, inv.id);
+      const { byOperation, unallocated } = invoiceAllocations(l, inv.id);
+      const subset = inv.installmentIds
           .filter((id) => ids.has(id))
           .map((id) => l.operations.find((o) => o.id === id)!)
           .filter((o) => !o.cancelled)
-          .reduce((n, o) => n + o.amountCents, 0);
-      minimum += Math.max(0, subset - b.paid);
+          .reduce((n, o) => n + o.amountCents - (byOperation.get(o.id) ?? 0), 0);
+      minimum += Math.max(0, subset - unallocated);
       maximum += Math.min(subset, b.remaining);
     } else {
       const r = installmentPayment(s, o).remaining;

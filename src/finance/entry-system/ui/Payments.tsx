@@ -1,3 +1,4 @@
+import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import {
   ReceiptFields,
@@ -14,10 +15,12 @@ import { coordinatedSave, currentSnapshot } from "../../receipts/storage";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
+import type { InvoicePayment } from "../contracts";
 import { operationBalance, invoiceBalance } from "../finance";
 import {
   recordSettlement,
   recordInvoicePayment,
+  reverseInvoicePayment,
   cancelOperation,
 } from "../commands";
 import { receiveAgreement, cancelAgreement } from "../reimbursements/commands";
@@ -121,6 +124,8 @@ export function Payments({
           currentSnapshot(state),
           onCommit,
         );
+      else if (invoiceId && navigator.locks)
+        await coordinatedSave(next, [], currentSnapshot(state), onCommit);
       else if (!onCommit(next))
         throw Error(
           "Não foi possível salvar. Confira o armazenamento ou atualize os dados.",
@@ -207,9 +212,9 @@ export function Payments({
         </FormField>
         <FormField label="Data efetiva">
           {(p) => (
-            <input
+            <DatePicker
               {...p}
-              type="date"
+              required
               value={date}
               onChange={(e) => {
                 mark({ date: e.target.value });
@@ -379,7 +384,7 @@ export function Payments({
                         note: note || "Estorno confirmado",
                       };
                       return invoiceId
-                        ? recordInvoicePayment(l, { ...reversal, invoiceId })
+                        ? reverseInvoicePayment(l, p as InvoicePayment, id, date, reversal.note)
                         : agreement
                           ? receiveAgreement(
                               l,

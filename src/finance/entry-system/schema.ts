@@ -74,6 +74,7 @@ export function validateLedgerDraft(
     ref("accounts", c.accountId);
     require(maps.get("accounts")!.get(String(c.accountId))!.type ===
       "credit_card" && text(c.name, 100), "Cartão sem conta de cartão");
+    require(c.limitCents === undefined || money(c.limitCents), "Limite de cartão inválido");
     for (const k of ["closingDay", "dueDay"])
       require(c[k] === undefined ||
         (Number.isInteger(c[k]) &&
@@ -197,6 +198,19 @@ export function validateLedgerDraft(
       c.types.every((t) => kinds.includes(String(t))) &&
       new Set(c.types).size === c.types.length &&
       flag(c.archived), "Categoria inválida");
+    if (c.defaults !== undefined) {
+      require(object(c.defaults), "Configuração de categoria inválida");
+      for (const [type, value] of Object.entries(c.defaults as Obj)) {
+        require(["expense", "income", "card", "reimbursement"].includes(type) && object(value), "Configuração de categoria inválida");
+        const behavior = value as Obj;
+        require(["single", "recurring"].includes(String(behavior.mode)) &&
+          ["monthly", "annual"].includes(String(behavior.frequency)) &&
+          typeof behavior.salary === "boolean" &&
+          (type === "income" || behavior.salary === false) &&
+          (type !== "reimbursement" || behavior.mode === "single"),
+          "Configuração de categoria inválida");
+      }
+    }
     require(c.previousNames === undefined || (Array.isArray(c.previousNames) && c.previousNames.length <= 20000 && c.previousNames.every(name=>text(name,100))), "Histórico de categoria inválido");
   }
   for (const o of rows("operations")) {
@@ -266,6 +280,25 @@ export function validateLedgerDraft(
       dateOK(payment.date) &&
       text(payment.method, 100) &&
       typeof payment.note === "string", "Pagamento de fatura inválido");
+    require(payment.advance === undefined || flag(payment.advance), "Antecipação inválida");
+    if (payment.allocations !== undefined) {
+      require(!payment.reversesId && Array.isArray(payment.allocations) && payment.allocations.length > 0,
+        "Associação de parcelas inválida");
+      const ids = new Set<string>();
+      let total = 0;
+      for (const entry of payment.allocations as unknown[]) {
+        require(object(entry), "Associação de parcelas inválida");
+        const allocation = entry as Obj;
+        ref("operations", allocation.operationId);
+        require(money(allocation.amountCents) && Number(allocation.amountCents) > 0 &&
+          !ids.has(String(allocation.operationId)) &&
+          (maps.get("invoices")!.get(String(payment.invoiceId))!.installmentIds as unknown[]).includes(allocation.operationId),
+          "Associação de parcela inválida");
+        ids.add(String(allocation.operationId));
+        total += Number(allocation.amountCents);
+      }
+      require(Number.isSafeInteger(total) && total === payment.amountCents, "Valores associados não correspondem ao pagamento");
+    }
   }
   for (const p of rows("settlements")) {
     ref("operations", p.operationId);

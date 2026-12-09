@@ -1,5 +1,6 @@
 """Measure a production build using isolated Chromium profiles and synthetic data."""
 import argparse
+from datetime import datetime, timezone
 from functools import partial
 import gzip
 from http.server import ThreadingHTTPServer
@@ -9,12 +10,15 @@ from statistics import median
 import subprocess
 from threading import Thread
 from time import perf_counter
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 from pages_headers import PagesHandler
+from notification_test_helpers import after_notification_setup
 
 ROOT = Path(__file__).resolve().parents[1]
 PERIOD = "2026-11"
+REFERENCE_DATE = datetime(2026, 11, 15, 15, tzinfo=timezone.utc)
 PASSWORD = "senha-sintetica-performance"
 
 PROBE = """() => {
@@ -45,11 +49,19 @@ def viewport_ready(page):
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
 
-def measure(browser, url, fixture):
+def measure(browser, url, fixture, script_sizes):
     result = {}
-    context = browser.new_context(locale="pt-BR", reduced_motion="reduce", viewport={"width": 1440, "height": 900})
+    context = browser.new_context(locale="pt-BR", timezone_id="UTC", reduced_motion="reduce",
+                                  viewport={"width": 1440, "height": 900})
     context.add_init_script(f"({PROBE})()")
-    page = context.new_page()
+    page = after_notification_setup(context.new_page())
+    page.clock.set_fixed_time(REFERENCE_DATE)
+    requested = set()
+    def collect_script(response):
+        path = urlsplit(response.url).path
+        if response.url.startswith(url + "/") and path in script_sizes and response.ok:
+            requested.add(path)
+    page.on("response", collect_script)
     page.goto(url + "/build-info.json")
     local = page.evaluate("""data => {
         const start = performance.now();
@@ -64,12 +76,9 @@ def measure(browser, url, fixture):
     page.goto(url + f"/#/visao-geral?competencia={PERIOD}", wait_until="domcontentloaded")
     page.locator(".monthly-bars svg.recharts-surface").first.wait_for()
     viewport_ready(page)
-    result.update(page.evaluate("""() => ({
-        ...window.finlyMeasure,
-        startupJS: performance.getEntriesByType('resource')
-            .filter(entry => new URL(entry.name).pathname.endsWith('.js'))
-            .reduce((total, entry) => total + entry.decodedBodySize, 0),
-    })"""))
+    result.update(page.evaluate("window.finlyMeasure"))
+    result["startupJS"] = sum(script_sizes[path] for path in requested)
+    assert result["startupJS"] > 0
     cdp = context.new_cdp_session(page)
     cdp.send("Performance.enable")
     result["heapUsed"] = next(x["value"] for x in cdp.send("Performance.getMetrics")["metrics"] if x["name"] == "JSHeapUsedSize")
@@ -117,6 +126,41 @@ def measure(browser, url, fixture):
     viewport_ready(page)
     result["planning"] = elapsed(start)
 
+    if page.get_by_role("link", name="Porquinho", exact=True).count():
+        page.route("https://api.bcb.gov.br/**", lambda route: route.abort())
+        start = perf_counter()
+        page.get_by_role("link", name="Porquinho", exact=True).press("Enter")
+        page.get_by_role("button", name="Novo porquinho", exact=True).wait_for()
+        viewport_ready(page)
+        result["piggyOpen"] = elapsed(start)
+        start = perf_counter()
+        page.get_by_role("button", name="Notificações", exact=True).press("Enter")
+        page.get_by_role("dialog", name="Notificações").wait_for()
+        viewport_ready(page)
+        result["noticeOpen"] = elapsed(start)
+        page.keyboard.press("Escape")
+        page.get_by_role("link", name="Visão geral", exact=True).press("Enter")
+        start = perf_counter()
+        page.get_by_role("button", name="Personalizar dashboard").click()
+        grip = page.get_by_role("button", name="Mover ou redimensionar Saldo projetado")
+        grip.wait_for()
+        viewport_ready(page)
+        result["widgetEditorOpen"] = elapsed(start)
+        balance = page.locator('[data-widget="balance"]')
+        old = balance.bounding_box()
+        start = perf_counter()
+        grip.press("Shift+ArrowRight")
+        viewport_ready(page)
+        result["widgetResize"] = elapsed(start)
+        assert balance.bounding_box()["width"] > old["width"] + 2
+        start = perf_counter()
+        grip.press("ArrowDown")
+        viewport_ready(page)
+        result["widgetMove"] = elapsed(start)
+        assert balance.bounding_box()["y"] > old["y"] + 2
+        page.get_by_role("button", name="Cancelar", exact=True).click()
+        assert json.loads(page.evaluate("localStorage.getItem('finly-v2')")) == json.loads(fixture)
+
     page.goto(url + "/#/configuracoes/backup")
     page.get_by_text("Backup criptografado por senha", exact=True).click()
     page.get_by_label("Senha para criptografar", exact=True).fill(PASSWORD)
@@ -128,8 +172,9 @@ def measure(browser, url, fixture):
     encrypted = Path(download.value.path()).read_bytes()
     context.close()
 
-    restored_context = browser.new_context(reduced_motion="reduce")
-    target = restored_context.new_page()
+    restored_context = browser.new_context(locale="pt-BR", timezone_id="UTC", reduced_motion="reduce")
+    target = after_notification_setup(restored_context.new_page())
+    target.clock.set_fixed_time(REFERENCE_DATE)
     target.goto(url + "/#/configuracoes/backup")
     target.get_by_role("button", name="Importar backup JSON ou ZIP").click()
     dialog = target.get_by_role("dialog")
@@ -161,11 +206,13 @@ def main():
     Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}"
     files = list(args.dist.rglob("*"))
-    javascript = [f.read_bytes() for f in args.dist.glob("assets/*.js")]
+    scripts = {"/" + path.relative_to(args.dist).as_posix(): path.read_bytes()
+               for path in args.dist.glob("assets/*.js")}
+    script_sizes = {path: len(data) for path, data in scripts.items()}
     report = {
         "buildBytes": sum(f.stat().st_size for f in files if f.is_file()),
-        "reactJSBytes": sum(map(len, javascript)),
-        "reactJSGzipBytes": sum(len(gzip.compress(data, mtime=0)) for data in javascript),
+        "reactJSBytes": sum(script_sizes.values()),
+        "reactJSGzipBytes": sum(len(gzip.compress(data, mtime=0)) for data in scripts.values()),
     }
     try:
         with sync_playwright() as tool:
@@ -176,7 +223,7 @@ def main():
                 fixture = subprocess.check_output(
                     ["node", "tests/measure_performance.mjs", str(count), "--fixture"], cwd=ROOT, text=True,
                 )
-                runs = [measure(browser, url, fixture) for _ in range(args.repetitions)]
+                runs = [measure(browser, url, fixture, script_sizes) for _ in range(args.repetitions)]
                 report[count] = {key: round(median(sample[key] for sample in runs), 2) for key in runs[0]}
                 print(json.dumps(report, ensure_ascii=False), flush=True)
             browser.close()

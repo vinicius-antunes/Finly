@@ -1,3 +1,4 @@
+import { dateInMonth } from "./credit/dates.ts";
 import { dateOK } from "./schema.ts";
 import type {
   LedgerDraft,
@@ -7,7 +8,7 @@ import type {
   Transfer,
   Correction,
 } from "./contracts.ts";
-import { validateFinancialLedger, invoiceBalance } from "./finance.ts";
+import { validateFinancialLedger, invoiceAllocations, invoiceBalance, checkedSum } from "./finance.ts";
 function append<T extends { id: string }>(rows: T[], item: T) {
   const old = rows.find((x) => x.id === item.id);
   if (old) {
@@ -31,10 +32,69 @@ export function recordSettlement(l: LedgerDraft, p: Settlement) {
   return commit({ ...l, settlements: append(l.settlements, p) });
 }
 export function recordInvoicePayment(l: LedgerDraft, p: InvoicePayment) {
-  if (l.accounts.find((x) => x.id === p.accountId)?.archived)
+  if (!p.reversesId && l.accounts.find((x) => x.id === p.accountId)?.archived)
     throw Error("Conta arquivada");
   return commit({ ...l, invoicePayments: append(l.invoicePayments, p) });
 }
+/** Post one payment per invoice, with all selected amounts committed together. */
+export function recordInstallmentPayments(
+  ledger: LedgerDraft, input: {
+    id: string;
+    accountId: string;
+    date: string;
+    today: string;
+    advance: boolean;
+    rows: NonNullable<InvoicePayment["allocations"]>;
+  },
+) {
+  if (!input.rows.length || new Set(input.rows.map(row => row.operationId)).size !== input.rows.length)
+    throw Error("Selecione parcelas distintas.");
+  if (!dateOK(input.date) || input.date > input.today)
+    throw Error("Informe uma data efetiva até hoje.");
+  const byInvoice = new Map<string, NonNullable<InvoicePayment["allocations"]>>();
+  for (const row of input.rows) {
+    const operation = ledger.operations.find(item => item.id === row.operationId);
+    const invoice = ledger.invoices.find(item => item.installmentIds.includes(row.operationId));
+    if (!operation || operation.cancelled || operation.type !== "card" || !invoice)
+      throw Error("Parcela indisponível para pagamento.");
+    if (operation.operationDate && input.date < operation.operationDate)
+      throw Error("A data efetiva não pode ser anterior à compra.");
+    if (input.advance) {
+      const card = ledger.cards.find(item => item.id === invoice.cardId);
+      const dueDate = operation.dueDate ?? (card?.dueDay && dateInMonth(invoice.period, card.dueDay));
+      if (!dueDate || input.date >= dueDate)
+        throw Error("A antecipação exige uma data efetiva anterior ao vencimento conhecido.");
+    }
+    const rows = byInvoice.get(invoice.id) ?? [];
+    rows.push(row);
+    byInvoice.set(invoice.id, rows);
+  }
+  let next = ledger;
+  for (const [invoiceId, allocations] of byInvoice) {
+    const payment: InvoicePayment = {
+      id: `${input.id}:${invoiceId}`, invoiceId, accountId: input.accountId,
+      date: input.date, advance: input.advance, allocations,
+      amountCents: checkedSum(allocations.map(row => row.amountCents)),
+      method: input.advance ? "Antecipação" : "Pagamento de parcela", note: "",
+    };
+    if (!next.invoicePayments.some(row => row.id === payment.id)) {
+      const { byOperation, unallocated } = invoiceAllocations(next, invoiceId);
+      for (const row of allocations) {
+        const operation = next.operations.find(item => item.id === row.operationId)!;
+        if (row.amountCents > operation.amountCents - (byOperation.get(operation.id) ?? 0) - unallocated)
+          throw Error("O valor excede o saldo comprovado da parcela. Confira os pagamentos da fatura.");
+      }
+    }
+    next = recordInvoicePayment(next, payment);
+  }
+  return next;
+}
+
+export function reverseInvoicePayment(ledger: LedgerDraft, payment: InvoicePayment, id: string, date: string, note: string) {
+  const { invoiceId, amountCents, accountId, method } = payment;
+  return recordInvoicePayment(ledger, { id, invoiceId, amountCents, accountId, date, method, note, reversesId: payment.id });
+}
+
 export const recordTransfer = (l: LedgerDraft, t: Transfer) =>
   commit({ ...l, transfers: append(l.transfers, t) });
 export function confirmTransfer(l: LedgerDraft, id: string) {

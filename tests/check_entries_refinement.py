@@ -1,4 +1,5 @@
 """Entries presentation, accessibility, and read-only behavior in Chromium."""
+from notification_test_helpers import after_notification_setup
 from csv import DictReader
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -79,7 +80,7 @@ def check_layout(browser, url, theme, w, h, fixture):
     )
     try:
         seed(context, fixture, theme)
-        page = context.new_page()
+        page = after_notification_setup(context.new_page())
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(url)
@@ -168,7 +169,7 @@ def check_pagination(browser, url, fixture):
     context = browser.new_context(viewport={'width':1366,'height':768}, locale='pt-BR', accept_downloads=True)
     try:
         seed(context, fixture, 'graphite')
-        page = context.new_page()
+        page = after_notification_setup(context.new_page())
         page.goto(url)
         rows = page.locator('.entries-desktop .entry-row')
         expect(rows).to_have_count(50)
@@ -193,12 +194,12 @@ def check_pagination(browser, url, fixture):
             f'Mês de referência 2026-11 · {len(records)} registros'
         )
         listing_period.select_option('current')
-        page.get_by_label('Valor mínimo').fill('20')
-        page.get_by_label('Valor máximo').fill('10')
+        page.get_by_label('Valor mínimo').fill('20,00')
+        page.get_by_label('Valor máximo').fill('10,00')
         expect(page.get_by_role('alert')).to_contain_text('O valor mínimo não pode ser maior')
         expect(page.get_by_role('heading',name='Nenhum lançamento encontrado')).to_have_count(0)
         expect(export).to_be_disabled()
-        page.get_by_role('button',name='Remover filtro Máximo 10',exact=True).click()
+        page.get_by_role('button',name='Remover filtro Máximo R$ 10,00',exact=True).click()
         expect(export).to_be_enabled()
         page.get_by_label('Período da listagem').select_option('all')
         page.get_by_role('button',name='Remover filtro Todos os meses').click()
@@ -216,7 +217,7 @@ def check_empty(browser, url, fixture):
     context = browser.new_context(viewport={'width':390,'height':844},has_touch=True)
     try:
         seed(context, fixture, 'graphite')
-        page = context.new_page()
+        page = after_notification_setup(context.new_page())
         page.goto(url)
         expect(page.get_by_role('heading',name='Nenhum lançamento cadastrado')).to_be_visible()
         expect(page.get_by_role('button',name='Cadastrar primeiro lançamento')).to_be_visible()

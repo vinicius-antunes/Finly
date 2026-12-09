@@ -20,10 +20,15 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 
 ## Funcionalidades disponíveis
 
-- Visão Geral compacta com projeção, variação efetiva registrada, referências de reserva, cofrinhos, compromissos e gastos por competência.
-- Navegação com sete destinos, Sidebar por hover/fixação/teclado e drawer em dispositivos touch.
+- Central de notificações local com avisos financeiros, histórico e preferências. [Central de notificações](docs/evolution/FASE_03_ETAPA_02_NOTIFICACOES.md)
+- Configurações com busca por opção, prévias dos temas e preferências locais de aparência e privacidade. [Aparência e busca](docs/evolution/FASE_03_AJUSTES_05B.md)
+- Calendário financeiro mensal, semanal e em lista, com filtros e acesso à origem. [Datas e limites](docs/evolution/FASE_03_ETAPA_01_CALENDARIO.md) · [Fechamento, vencimento e melhor dia estimado dos cartões](docs/evolution/FASE_03_AJUSTES_04A.md)
+
+- Visão Geral compacta com nove widgets iniciais e galeria de 18. Use o ícone de ajustes no cabeçalho para organizar, redimensionar e salvar o layout nesta instalação. [Dashboard personalizável](docs/evolution/FASE_03_ETAPA_03_DASHBOARD.md)
+- Sidebar com navegação por hover, fixação e teclado, além do drawer em dispositivos touch.
+- Porquinho com reservas, histórico, conciliação, consulta ao CDI e comparação de projeções. [Porquinho](docs/evolution/FASE_03_ETAPA_04C_INTERFACE.md)
 - Novo lançamento com cinco abas: Despesa, Receita, Cartão, Reembolso e Transferência; campos contextuais, prévias e proteção contra descarte.
-- Contas, cartões e categorias personalizados; sugestões da última origem válida e campos desconhecidos mantidos como desconhecidos.
+- Contas, cartões e categorias personalizados; sugestões da última origem válida e campos desconhecidos mantidos como desconhecidos. [Cadastros, padrões por modalidade e limite opcional](docs/evolution/FASE_03_AJUSTES_05A.md)
 - Pagamentos/recebimentos parciais, identificação salarial explícita, transferências neutras e histórico de estornos/correções.
 - Contratos de cartão com fechamento/vencimento, centavos finais exatos, entrada, estimativas de juros, total contratado e ajustes individuais de parcelas/competências.
 - Recorrências mensais/anuais, previsão sob comando explícito, alteração de valor, pausa, retomada e cancelamento sem pagamentos automáticos.
@@ -78,6 +83,8 @@ O experimento Logo Design foi concluído com a identidade **Intervalo**, aplicad
 [Manual de identidade](docs/logo-design/kit-final/documentacao/MANUAL.md) · [Instalação da skill](docs/logo-design/ETAPA_01_INSTALACAO.md) · [Conceitos](docs/logo-design/ETAPA_02_CONCEITOS.md) · [Refinamento](docs/logo-design/ETAPA_03_REFINAMENTO_B.md) · [Kit final](docs/logo-design/ETAPA_04_IDENTIDADE_VISUAL.md) · [Integração e validação](docs/logo-design/ETAPA_05_INTEGRACAO.md)
 
 ## Finly Evolution
+
+A [base fictícia temporária](docs/evolution/SEED_DATA_TEMPORARIO.md) usa um build e armazenamento separados para avaliação visual. Os testes automatizados mantêm [fixtures sintéticas permanentes](docs/TESTES_SINTETICOS.md).
 
 O ciclo Finly Evolution começa pela fundação técnica. Consulte o [roadmap](docs/evolution/ROADMAP.md), a [auditoria de arquitetura da Etapa 1.1](docs/evolution/FASE_01_ETAPA_01_ARQUITETURA.md), a [auditoria de segurança e privacidade da Etapa 1.2](docs/evolution/FASE_01_ETAPA_02_SEGURANCA.md) e a [organização dos testes na Etapa 1.3](docs/evolution/FASE_01_ETAPA_03_TESTES.md).
 
