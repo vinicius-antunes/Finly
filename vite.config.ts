@@ -20,7 +20,8 @@ export default defineConfig(({ command, mode }) => {
   };
   const experimentOrigin = mode === "experimental" ? process.env.FINLY_EXPERIMENT_ORIGIN ?? "" : "";
   if (mode === "experimental" && (command !== "build" ||
-    !/^https:\/\/finly-lab-[a-z0-9-]+\.pages\.dev$|^http:\/\/(localhost|127\.0\.0\.1):4174$/.test(experimentOrigin)))
+    (experimentOrigin !== "https://finly-evolution.pages.dev" &&
+      !/^https:\/\/finly-lab-[a-z0-9-]+\.pages\.dev$|^http:\/\/(localhost|127\.0\.0\.1):4174$/.test(experimentOrigin))))
     throw Error("Configure FINLY_EXPERIMENT_ORIGIN com a origem de laboratório autorizada.");
 
   const identity = {

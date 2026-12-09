@@ -11,7 +11,7 @@ FINLY_EXPERIMENT_ORIGIN=http://127.0.0.1:4174 npm run build -- --mode experiment
 npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir /tmp/finly-lab-dist
 ```
 
-O endereço local autorizado é `http://127.0.0.1:4174`. Para publicação separada, use um projeto Cloudflare Pages de laboratório com domínio exato no formato `https://finly-lab-<nome>.pages.dev`. Defina `FINLY_EXPERIMENT_ORIGIN` para essa origem, Node.js 24, build `npm run build -- --mode experimental` e saída `dist`. O build recusa outra origem em execução. O build comum usa `npm run build`.
+O endereço local autorizado é `http://127.0.0.1:4174`. No Cloudflare Pages, o projeto experimental usa `https://finly-evolution.pages.dev` com a branch `codex/finly-evolution`. Defina `FINLY_EXPERIMENT_ORIGIN=https://finly-evolution.pages.dev`, Node.js 24, build `npm run build -- --mode experimental` e saída `dist`. Outros projetos de laboratório podem usar uma origem no formato `https://finly-lab-<nome>.pages.dev`. O build recusa outra origem em execução. O build comum usa `npm run build`.
 
 ## Isolamento
 
