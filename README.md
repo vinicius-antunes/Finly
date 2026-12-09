@@ -94,6 +94,8 @@ A Etapa 2.2 mede abertura, navegação, filtros e backup em builds de produção
 
 O **Modo privacidade** no cabeçalho mascara valores e oculta gráficos monetários. Use **Revelar valor** para editar um campo individual. A preferência fica neste navegador e os arquivos exportados conservam os valores. [Modo privacidade](docs/evolution/FASE_02_ETAPA_03_PRIVACIDADE.md) · [Validação final da Fase 2](docs/evolution/FASE_02_VALIDACAO_FINAL.md)
 
+O Importador Inteligente tem leitores locais e um motor que produz candidatos para revisão. O assistente de importação e a gravação fazem parte das próximas etapas. [Leitores](docs/evolution/FASE_04_ETAPA_01A_FUNDACAO_IMPORTADOR.md) · [Interpretação](docs/evolution/FASE_04_ETAPA_01B_INTERPRETACAO_IMPORTADOR.md)
+
 ## Legado e planejamento futuro
 
 `public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.

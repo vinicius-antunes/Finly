@@ -76,3 +76,6 @@ export async function readImportBatch(files: readonly File[], options: Options =
   }
   return results;
 }
+
+export { interpretImportBatch } from "./interpretation/browser.ts";
+export type { Candidate, Catalog, Interpretation, InterpretationOptions, MappingOverride } from "./interpretation/contracts.ts";

@@ -52,7 +52,7 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
             assert not page.workers
             page.wait_for_function("typeof reader === 'function'")
             result = page.evaluate("""async fixtures => {
-              const { readImportBatch } = await reader();
+              const { readImportBatch, interpretImportBatch } = await reader();
               const fromBase64 = (name, payload) => new File([Uint8Array.from(atob(payload), c => c.charCodeAt(0))], name);
               const before = { ledger: '{"revision":42,"transactions":[]}', legacy: 'legado', lab: 'sintético' };
               const keys = ['finly-v2', 'saldoclaro-v1', 'finly-lab-v1:finly-v2'];
@@ -79,6 +79,24 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
               });
               const [oversized] = await readImportBatch([new File([new Uint8Array(8*1024*1024 + 1)], "grande.csv")]);
               const [afterCancel] = await readImportBatch([files.at(-1)]);
+              const interpretationStages = [];
+              const interpretAt = performance.now();
+              const interpretation = await interpretImportBatch([big], {
+                onProgress: e => interpretationStages.push(e.rowsProcessed),
+              });
+              const interpretationMs = Math.round(performance.now() - interpretAt);
+              const interpretationAbort = new AbortController();
+              let abortName, abortAt;
+              try {
+                await interpretImportBatch([big], {
+                  signal: interpretationAbort.signal,
+                  onProgress: e => { if (e.rowsProcessed > 0) {
+                    abortAt = e.rowsProcessed;
+                    interpretationAbort.abort();
+                  } },
+                });
+              } catch (error) { abortName = error.name; }
+              const mixed = await interpretImportBatch(read);
               return {
                 statuses: read.map(item => [item.file.index, item.status, item.content?.format ?? item.code]),
                 dates: [read[0].content?.dateSystem, read[2].content?.dateSystem],
@@ -90,6 +108,11 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
                 untouched: keys.every((key, i) => localStorage.getItem(key) === Object.values(before)[i]),
                 idbUntouched: JSON.stringify(await indexedDB.databases()) === JSON.stringify(idbBefore),
                 activeWorkers: active.size,
+                interpretationRows: interpretation.counts.rowsRead,
+                interpretationCandidates: interpretation.counts.candidates,
+                january: interpretation.periods[0]?.period,
+                interpretationMs, interpretationStages,
+                abortName, abortAt, mixedFiles: mixed.files.length, mixedStatements: mixed.statements.length,
               };
             }""", fixtures)
             assert result["statuses"] == [[1, "read", "xlsx"], [2, "failed", "empty-file"], [3, "read", "xls"],
@@ -99,9 +122,15 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
             assert result["stages"] == [[index, stage] for index in range(1, 7) for stage in ["reading", "parsing", "done"]]
             assert result["cancelled"] == ["cancelled", "cancelled"] and result["afterCancel"] == "read"
             assert result["sizeCode"] == "file-limit" and result["largeRows"] == 40_000
+            assert result["interpretationRows"] == 40_000 and result["interpretationCandidates"] == 40_000
+            assert result["january"] == "2024-01"
+            assert result["interpretationStages"][0] == 0 and result["interpretationStages"][-1] == 40_000
+            assert result["abortName"] == "AbortError" and 0 < result["abortAt"] < 40_000
+            assert result["mixedFiles"] == 6 and result["mixedStatements"] == 2
             assert result["untouched"] and result["idbUntouched"] and result["activeWorkers"] == 0 and not external and not errors, (result, external, errors)
             browser.close()
         print(f'PASS Worker sob CSP, lote misto, cancelamento, retomada e bases intactas. CSV de 40.000 linhas em {result["elapsed"]} ms.')
+        print(f'PASS interpretação em worker e cancelamento durante o processamento. 40.000 candidatos em {result["interpretationMs"]} ms.')
         print("Chunks do ensaio (bytes):", {p.name: p.stat().st_size for p in sorted((dist / "assets").glob("*.js"))})
     finally:
         server.shutdown()

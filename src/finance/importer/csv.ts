@@ -65,9 +65,12 @@ function sample(text: string, delimiter: Delimiter) {
     throw error;
   }
   const widths = [...counts].filter(([width]) => width > 1);
-  const [width, votes] = widths.sort((a, b) => b[1] - a[1])[0] ?? [1, 0];
+  const [width] = widths.sort((a, b) => b[1] - a[1])[0] ?? [1, 0];
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-  return { delimiter, score: total ? votes * votes / total : 0, width };
+  // A batch can contain tables of distinct widths. A decimal separator often
+  // produces two columns, but offers less evidence than wider coherent rows.
+  const score = widths.reduce((sum, [columns, votes]) => sum + votes * votes * Math.log2(columns), 0);
+  return { delimiter, score: total ? score / total : 0, width };
 }
 
 export function readCsv(bytes: Uint8Array, budget: ReadBudget): ImportedContent {
