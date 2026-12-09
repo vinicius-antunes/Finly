@@ -1,6 +1,6 @@
 export type ImportFormat = "xlsx" | "xls" | "csv" | "ofx";
 export type Encoding = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252";
-export type ImportedFile = { index: number; name: string; size: number };
+export type ImportedFile = { index: number; name: string; size: number; sha256?: string };
 export type Point = { row: number; column: number };
 export type Range = { start: Point; end: Point };
 export type Diagnostic = {

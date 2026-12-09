@@ -189,3 +189,32 @@ export function possibleDuplicates(l: LedgerDraft, o: Operation) {
     )
     .map((x) => x.id);
 }
+
+/** Apply a reviewed set of additions once, with the same validation as individual commands. */
+export function postFinancialBatch(l: LedgerDraft, additions: Partial<Pick<LedgerDraft,
+  "operations" | "settlements" | "transfers" | "purchases" | "invoicePayments" | "claims" | "invoices">>) {
+  const next = { ...l };
+  function extend<K extends keyof typeof additions>(key: K) {
+    const rows = additions[key];
+    if (rows?.length) next[key] = [...l[key], ...structuredClone(rows)] as LedgerDraft[K];
+  }
+  if (additions.operations?.some(o => !dateOK(o.operationDate))) throw Error("Data da operação obrigatória");
+  const archived = new Set(l.accounts.filter(account => account.archived).map(account => account.id));
+  if (additions.settlements?.some(p => archived.has(p.accountId)) ||
+    additions.invoicePayments?.some(p => !p.reversesId && archived.has(p.accountId)))
+    throw Error("Conta arquivada");
+  for (const key of ["operations", "settlements", "transfers", "purchases", "invoicePayments", "claims"] as const) extend(key);
+  if (additions.invoices?.length) {
+    const replacements = new Map(additions.invoices.map(invoice => [invoice.id, invoice]));
+    next.invoices = l.invoices.map(invoice => {
+      const replacement = replacements.get(invoice.id);
+      replacements.delete(invoice.id);
+      if (replacement && (replacement.cardId !== invoice.cardId || replacement.period !== invoice.period ||
+        invoice.installmentIds.some((id, i) => replacement.installmentIds[i] !== id)))
+        throw Error("A fatura existente mudou.");
+      return replacement ? structuredClone(replacement) : invoice;
+    });
+    next.invoices.push(...structuredClone([...replacements.values()]));
+  }
+  return commit(next);
+}

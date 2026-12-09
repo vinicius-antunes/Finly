@@ -18,8 +18,12 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
     harness = Path(directory)
     (harness / "index.html").write_text('<!doctype html><html lang="pt-BR"><title>Teste do importador</title>'
                                        '<script type="module" src="./entry.js"></script></html>')
-    module = ROOT / "src/finance/importer/index.ts"
-    (harness / "entry.js").write_text(f"export {{}}; globalThis.reader = () => import({json.dumps(str(module))});")
+    modules = {"reader": "importer/index.ts", "integration": "importer/integration/index.ts",
+               "model": "model.ts", "contracts": "entry-system/contracts.ts"}
+    (harness / "entry.js").write_text("\n".join(
+        f"globalThis.{name} = () => import({json.dumps(str(ROOT / 'src/finance' / path))});"
+        for name, path in modules.items()
+    ))
     subprocess.run(["node", "--input-type=module", "-e", """
       import { build } from "vite";
       await build({
@@ -128,9 +132,63 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
             assert result["abortName"] == "AbortError" and 0 < result["abortAt"] < 40_000
             assert result["mixedFiles"] == 6 and result["mixedStatements"] == 2
             assert result["untouched"] and result["idbUntouched"] and result["activeWorkers"] == 0 and not external and not errors, (result, external, errors)
+            original = page.evaluate("""async () => {
+              const { empty } = await model();
+              const { emptyLedgerDraft } = await contracts();
+              const state = empty();
+              state.entryLedger = emptyLedgerDraft();
+              state.entryLedger.accounts.push({ id: "a", name: "Conta Sintética", type: "bank", archived: false });
+              localStorage.setItem("finly-v2", JSON.stringify(state));
+              return JSON.stringify(state);
+            }""")
+            other = context.new_page()
+            other.on("pageerror", lambda error: errors.append(str(error)))
+            other.goto(origin)
+            for tab in (page, other):
+                tab.wait_for_function("typeof integration === 'function'")
+                assert tab.evaluate("""async () => {
+                  const { readImportBatch, interpretImportBatch } = await reader();
+                  const { prepareImport } = await integration();
+                  const file = new File(["Data;Descrição;Valor;Tipo;Conta;Moeda;Status\\n2025-01-03;Despesa de teste;-1,20;Despesa;Conta Sintética;BRL;Pendente"], "teste.csv");
+                  const interpretation = await interpretImportBatch(await readImportBatch([file]), {
+                    catalog: {accounts: [{id: "a", name: "Conta Sintética", type: "bank", archived: false}]},
+                  });
+                  globalThis.preview = await prepareImport({ interpretation, at: "2026-12-25T12:00:00.000Z",
+                    selection: interpretation.candidates.map(candidate => ({ candidateId: candidate.id, reviewed: true })) });
+                  return [preview.canConfirm, preview.persistence.available, preview.operations.operations.length];
+                }""") == [True, False, 1]
+            winner = page.evaluate("""() => {
+              const state = JSON.parse(localStorage.getItem("finly-v2"));
+              state.revision += 1;
+              state.entryLedger.operations.push({id: "edicao-manual", type: "expense", description: "Despesa manual",
+                amountCents: 250, period: "2025-01", accountId: "a", cancelled: false});
+              localStorage.setItem("finly-v2", JSON.stringify(state));
+              return JSON.stringify(state);
+            }""")
+            # Force a stale read in the second tab even after it acquires the receipt lock.
+            other.evaluate("""original => {
+              const get = Storage.prototype.getItem;
+              Storage.prototype.getItem = function (key) { return key === "finly-v2" ? original : get.call(this, key); };
+            }""", original)
+            for tab, message in ((page, "A base mudou"), (other, "A confirmação está indisponível")):
+                failure, writes = tab.evaluate("""async () => {
+                  const { confirmImport } = await integration();
+                  let writes = 0;
+                  const set = Storage.prototype.setItem;
+                  Storage.prototype.setItem = function (...args) { writes++; return set.apply(this, args); };
+                  try { await confirmImport(preview, true); return ["", writes]; }
+                  catch (error) { return [error.message, writes]; }
+                  finally { Storage.prototype.setItem = set; }
+                }""")
+                assert message in failure and writes == 0, (failure, writes)
+            assert page.evaluate('localStorage.getItem("finly-v2")') == winner
+            assert page.evaluate('JSON.parse(localStorage.getItem("finly-v2")).entryLedger.operations.map(op => op.id)') == ["edicao-manual"]
+            assert page.evaluate('localStorage.getItem("finly-lab-v1:finly-v2")') == "sintético"
+            assert not external and not errors, (external, errors)
             browser.close()
         print(f'PASS Worker sob CSP, lote misto, cancelamento, retomada e bases intactas. CSV de 40.000 linhas em {result["elapsed"]} ms.')
         print(f'PASS interpretação em worker e cancelamento durante o processamento. 40.000 candidatos em {result["interpretationMs"]} ms.')
+        print("PASS duas abas reais, edição manual preservada, leitura forçada obsoleta e nenhuma gravação do importador.")
         print("Chunks do ensaio (bytes):", {p.name: p.stat().st_size for p in sorted((dist / "assets").glob("*.js"))})
     finally:
         server.shutdown()

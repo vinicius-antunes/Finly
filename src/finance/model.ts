@@ -1,3 +1,4 @@
+import { validateImportHistory } from "./importer/integration/history.ts";
 import { experimental, experimentProfile } from "../experimental/profile.ts";
 import { validatePorquinhos } from "./porquinho/model.ts";
 import { validateReceipts } from "./receipts/model.ts";
@@ -100,6 +101,7 @@ export function validate(s: unknown): asserts s is State {
     typeof s.settings.includeExpectedRefunds !== "boolean"
   )
     throw Error("Configurações inválidas");
+  if (s.importHistory !== undefined) validateImportHistory(s.importHistory);
   if (s.planning !== undefined) validatePlanning(s.planning);
   const ids = new Set<string>();
   for (const x of s.transactions) {

@@ -1,0 +1,73 @@
+import type { State } from "../../model.ts";
+import type { LedgerDraft } from "../../entry-system/contracts.ts";
+import type { Candidate, Interpretation, Nature } from "../interpretation/contracts.ts";
+import type { ImportTarget } from "./history.ts";
+
+export type ConfirmedFields = {
+  description?: string;
+  currency?: string;
+  nature?: Nature;
+  amountCents?: number;
+  accountId?: string;
+  destinationId?: string;
+  categoryId?: string | null;
+  cardId?: string;
+  operationDate?: string;
+  period?: string;
+  invoicePeriod?: string;
+  dueDate?: string;
+  settlementDate?: string;
+  status?: "pending" | "settled" | "cancelled";
+  cardConfirmed?: boolean;
+  invoiceId?: string;
+  advance?: boolean;
+  reversesId?: string;
+  reimbursementOperationId?: string;
+  purchase?: { key: string; originalCents: number };
+};
+export type ImportSelection = {
+  candidateId: string;
+  fields?: ConfirmedFields;
+  reviewed?: true;
+  allowSimilar?: true;
+  acceptInvoicePeriod?: true;
+  pairedCandidateId?: string;
+};
+export type Duplicate = {
+  status: "new" | "possible" | "proven" | "conflict";
+  reason?: string;
+  ids?: string[];
+};
+export type PreviewRow = {
+  candidateId: string;
+  status: "ready" | "blocked" | "ignored";
+  duplicate: Duplicate;
+  issues: string[];
+  targets?: ImportTarget[];
+};
+export type FinancialAppend = Partial<Pick<LedgerDraft, "operations" | "settlements" | "transfers" |
+  "purchases" | "invoicePayments" | "claims" | "invoices">>;
+export type ImportRequest = { interpretation: Interpretation; selection: ImportSelection[]; at: string; signal?: AbortSignal };
+export type Impact = {
+  periods: { period: string; income: number; expectedIncome: number; expenses: number; cash: number; projections: number; reimbursements: number;
+    invoices: number; pendingReimbursements: number }[];
+  years: { year: string; income: string; expenses: string; cash: string; invoices: string; reimbursements: string }[];
+  accounts: { accountId: string; cents: number }[];
+  invoices: { invoiceId: string; billed: number; paid: number; remaining: number }[];
+  transfers: number;
+  settlements: number;
+  invoicePayments: number;
+};
+export type ImportPreview = {
+  revision: number;
+  rows: PreviewRow[];
+  /** Financial eligibility of the selection, independent of the persistence gate. */
+  canConfirm: boolean;
+  persistence?: { available: false; reason: string };
+  issues: string[];
+  operations: FinancialAppend;
+  impact?: Impact;
+  capacity?: { jsonBytes: number; jsonLimit: number; zipBytes?: number; zipLimit: number; encryptedLimit: number };
+};
+export type PreparedCandidate = { candidate: Candidate; selected: ImportSelection; fields: ConfirmedFields; row: PreviewRow };
+export type SimulatedImport = { preview: ImportPreview; next?: State };
