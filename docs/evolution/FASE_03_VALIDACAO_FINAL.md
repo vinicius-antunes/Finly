@@ -51,10 +51,10 @@ Foram inspecionadas as nove páginas da navegação no Chromium com Graphite Gre
 | Gravidade | Suítes | Diagnóstico e correção |
 | --- | --- | --- |
 | Baixa | `check_entries_browser.py`, `check_entries_refinement.py`, `check_finance_browser.py`, `check_reimbursements_browser.py` | Os testes ainda digitavam reais sem os dígitos dos centavos ou esperavam rótulos sem `R$`. As entradas agora expressam o mesmo valor e as verificações do valor gravado e dos vínculos foram preservadas. |
-| Média | `check_installment_payments_browser.py` | A corrida dependia da ordem em que os cliques das duas abas chegavam à fila. O teste fixa a mesma data nas duas abas e verifica os dois pedidos pendentes antes de liberar a trava. Continua exigindo uma única gravação e um erro de concorrência na segunda aba. |
+| Alta | `check_installment_payments_browser.py` | A primeira revisão fixou a data e sincronizou a fila. A falha persistiu no GitHub Actions e a investigação confirmou o risco real de duas gravações para o mesmo snapshot. Veja a correção após o CI abaixo. |
 | Baixa | Origem da prévia Cloudflare e consulta ao CDI | O hostname da prévia difere do canônico. Foi documentado o endereço autorizado e o caminho para verificar o commit publicado. O bloqueio de rede impediu validar os serviços remotos a partir deste ambiente. |
 
-As correções da validação ficaram nos testes e na documentação. Os arquivos de aplicação compilados para esta etapa vieram de `8e52e0c`.
+As correções da primeira rodada ficaram nos testes e na documentação. Os arquivos da aplicação usados naquela rodada vieram de `8e52e0c`. A correção posterior de concorrência também alterou a rotina de gravação das parcelas.
 
 ## Testes executados
 
@@ -120,3 +120,23 @@ A referência histórica da Fase 2 com 10.000 registros foi 219,1 ms até o tít
 ## Parecer
 
 A Fase 3 atende aos critérios locais de integridade financeira, proteção do armazenamento, backups e funcionamento dos fluxos aprovados. As reexecuções resolveram as cinco falhas da primeira rodada. A branch está pronta para revisão de integração. A medição com perfis novos e a conferência direta do endereço canônico e da API do Banco Central são os limites desta validação. O Seed Data continua disponível exclusivamente no build experimental.
+
+## Correção de concorrência após o GitHub Actions
+
+A [suíte crítica do PR #8](https://github.com/vinicius-antunes/Finly/actions/runs/48304668064) reprovou `check_installment_payments_browser.py` em `53eda9a`, com 50 de 51 scripts aprovados. A versão anterior falhou em cinco de oito execuções paralelas no Chromium local. O rastreamento confirmou a ordem da fila e mostrou dois pagamentos com IDs diferentes. A primeira aba gravou a revisão 4. A segunda, mesmo já dentro da trava, ainda leu a revisão 3 no cache do LocalStorage e gravou outra revisão 4 antes de receber o evento de armazenamento. A segunda escrita substituiu a primeira. A quantidade final de pagamentos, sozinha, não revelava a sobrescrita.
+
+O pagamento individual ou em lote, inclusive seu estorno, reserva o hash do snapshot no IndexedDB antes da gravação financeira, dentro da mesma Web Lock. A segunda tentativa sobre o mesmo snapshot recebe o alerta de concorrência e conserva o formulário. O diário usa apenas o hash e o estado da reserva, separado dos registros de comprovantes. Uma falha de gravação libera a reserva quando a base continua igual. Uma restauração explícita reaproveita o snapshot restaurado ao liberar sua reserva anterior. O formato do backup e os lançamentos persistidos continuam usando o contrato existente.
+
+A regressão verifica a ordem de entrada na fila, força a leitura atrasada na aba perdedora e observa cada gravação. A revisão Unslop conferiu o alerta no formulário existente, a preservação dos campos e a navegação por teclado, com as verificações de largura nos três temas.
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+| --- | --- | --- | --- | --- |
+| Dois pagamentos concorrentes | Duas abas sobre a mesma parcela de 3.333 centavos | Uma gravação, revisão incrementada uma vez, ID vencedor preservado e alerta na outra aba | Uma gravação do primeiro pedido, 3.333 centavos na conta selecionada e alerta na segunda aba | Aprovado |
+| Falha de quota | Pagamento parcial de 1.000 centavos com falha em LocalStorage | Base intacta e nova tentativa possível | Base mantida, tentativa seguinte registrou exatamente 1.000 centavos | Aprovado |
+| Restauração da base original | Backup sintético anterior ao pagamento vencedor | Restaurar a base e poder pagar a mesma parcela | Base anterior restaurada e novo pagamento de 3.333 centavos com ID próprio | Aprovado |
+
+O IndexedDB precisa estar disponível para confirmar parcelas com essa proteção. Uma interrupção entre a reserva e a gravação pode deixar o snapshot protegido. A restauração explícita de uma cópia válida libera a reserva do snapshot restaurado. O proxy do ambiente permitiu consultar a anotação do check anterior, mas bloqueou o download do seu log completo.
+
+O teste dirigido passou em 11 execuções locais, seis com leitura atrasada controlada e cinco com a propagação natural entre abas. `npm run test:quick` aprovou os 32 scripts e o TypeScript, incluindo alocações de parcelas, faturas, integrações, backups, comprovantes, análise estática, agentes e publicação. O build de produção também passou.
+
+Passaram também as cinco regressões de navegador para backup criptografado, restauração JSON/ZIP, comprovantes, crédito e integrações. Elas verificaram falhas de gravação, integridade do ZIP, valores em centavos, preservação do legado e quitação sem duplicar despesas.

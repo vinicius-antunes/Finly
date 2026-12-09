@@ -4,6 +4,7 @@ import { V2_KEY, validate, type State } from "../model.ts";
 import { save } from "../storage.ts";
 import {
   allReceipts,
+  digest,
   TOTAL_LIMIT,
   verifyBlob,
   type PendingReceipt,
@@ -15,6 +16,8 @@ type Journal = {
   at: string;
   status: "prepared";
 };
+type InstallmentClaim = { id: string; status: "installment-claim" };
+const staleWrite = "Os dados mudaram em outra aba. Revise antes de salvar.";
 export type StoredBlob = { hash: string; blob: Blob };
 export class ReceiptDatabaseAbsent extends Error {}
 
@@ -103,10 +106,47 @@ const journalRows = (existingOnly = false) =>
     "readonly",
     (tx, done) => {
       const r = tx.objectStore("journal").getAll();
-      r.onsuccess = () => done(r.result);
+      r.onsuccess = () => done(r.result.filter(
+        (row: Journal | InstallmentClaim): row is Journal => row.status === "prepared",
+      ));
     },
     existingOnly,
   );
+async function installmentClaimId(raw: string) {
+  const bytes = new TextEncoder().encode(JSON.stringify(JSON.parse(raw)));
+  return "installment:" + await digest(bytes);
+}
+
+// LocalStorage caches can lag across renderers even after acquiring the Web Lock.
+// Claim the snapshot in IndexedDB before committing, while still holding the lock.
+async function claimInstallmentSnapshot(raw: string) {
+  const id = await installmentClaimId(raw);
+  const claimed = await transaction<boolean>(["journal"], "readwrite", (tx, done) => {
+    const journal = tx.objectStore("journal");
+    const existing = journal.getKey(id);
+    existing.onsuccess = () => {
+      if (existing.result !== undefined) { done(false); return; }
+      journal.add({ id, status: "installment-claim" } satisfies InstallmentClaim);
+      done(true);
+    };
+  });
+  if (!claimed) throw Error(staleWrite);
+  return id;
+}
+
+const releaseInstallmentClaim = (id: string, existingOnly = false) =>
+  transaction<void>(["journal"], "readwrite", (tx) => {
+    tx.objectStore("journal").delete(id);
+  }, existingOnly);
+
+async function forgetRestoredSnapshot(raw: string) {
+  try {
+    // A user-confirmed restore may intentionally reinstate a previously spent snapshot.
+    await releaseInstallmentClaim(await installmentClaimId(raw), true);
+  } catch {
+    // The restore is already committed. Failure to reset the claim must not invite a retry.
+  }
+}
 /** Preserve the actual raw CAS token, including whitespace/property order in older stored JSON. */
 export function currentSnapshot(s: State): string {
   const raw = localStorage.getItem(V2_KEY);
@@ -173,18 +213,33 @@ export function coordinatedSave(
   expected: string | null,
   commit?: (s: State) => boolean,
   beforeSave?: () => void,
+  intent?: "installment" | "restore",
 ): Promise<string> {
   return receiptLock(async () => {
     validate(next);
     if (localStorage.getItem(V2_KEY) !== expected)
-      throw Error("Os dados mudaram em outra aba. Revise antes de salvar.");
+      throw Error(staleWrite);
     if (!pending.length) {
-      beforeSave?.();
-      if (commit) {
-        if (!commit(next)) throw Error("Não foi possível salvar os dados.");
-        return localStorage.getItem(V2_KEY)!;
+      const claim = intent === "installment" && expected !== null
+        ? await claimInstallmentSnapshot(expected) : undefined;
+      try {
+        if (localStorage.getItem(V2_KEY) !== expected) throw Error(staleWrite);
+        beforeSave?.();
+        let raw: string;
+        if (commit) {
+          if (!commit(next)) throw Error("Não foi possível salvar os dados.");
+          raw = localStorage.getItem(V2_KEY)!;
+        } else raw = save(next, expected);
+        if (intent === "restore") await forgetRestoredSnapshot(raw);
+        return raw;
+      } catch (error) {
+        try {
+          if (claim && localStorage.getItem(V2_KEY) === expected) await releaseInstallmentClaim(claim);
+        } catch {
+          // Keep the original error. A failed cleanup leaves the snapshot protected.
+        }
+        throw error;
       }
-      return save(next, expected);
     }
     const current = await listBlobs(),
       additions = new Map(pending.map((p) => [p.receipt.sha256, p]));
@@ -228,6 +283,7 @@ export function coordinatedSave(
         );
       raw = localStorage.getItem(V2_KEY)!;
     } else raw = save(next, expected);
+    if (intent === "restore") await forgetRestoredSnapshot(raw);
     // Financial commit already succeeded: a journal cleanup failure must never turn success into a retry of a payment.
     try {
       await transaction<void>(["journal"], "readwrite", (tx) =>
@@ -255,7 +311,13 @@ export function cleanOrphans(expected: string) {
       // A competing receipt writer cannot enter until this transaction completes.
       for (const f of files)
         if (!refs.has(f.hash)) tx.objectStore("files").delete(f.hash);
-      tx.objectStore("journal").clear();
+      const journal = tx.objectStore("journal").openCursor();
+      journal.onsuccess = () => {
+        const cursor = journal.result;
+        if (!cursor) return;
+        if (cursor.value.status === "prepared") cursor.delete();
+        cursor.continue();
+      };
     });
   });
 }

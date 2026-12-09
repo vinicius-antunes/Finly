@@ -55,7 +55,7 @@ export function InstallmentPayments({ state, action, onCommit, onClose }: {
             amountCents: parseMoney(values[operation.id]),
           })),
         });
-      await coordinatedSave({ ...state, entryLedger: next }, [], currentSnapshot(state), onCommit);
+      await coordinatedSave({ ...state, entryLedger: next }, [], currentSnapshot(state), onCommit, undefined, "installment");
       onClose();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Não foi possível registrar a movimentação.");

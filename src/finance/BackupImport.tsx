@@ -226,6 +226,7 @@ export function BackupImport({
             );
           protectReplacement(prepared.current.raw, "restauração");
         },
+        "restore",
       );
       // Every ZIP file has already been validated and prepared before financial replacement.
       if (localStorage.getItem("finly-v2") !== serialized) {
