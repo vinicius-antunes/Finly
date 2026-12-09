@@ -37,6 +37,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
     define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin) },
+    worker: { format: "es" },
     plugins: [
       react(),
       tailwindcss(),
