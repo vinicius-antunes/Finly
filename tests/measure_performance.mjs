@@ -7,6 +7,7 @@ import { metrics, money, validate, V2_KEY } from "../src/finance/model.ts";
 import { monthlySpending } from "../src/finance/monthlySpending.ts";
 import { prepareBackup } from "../src/finance/backup.ts";
 import { load, save } from "../src/finance/storage.ts";
+import { defaults, generateNotices } from "../src/finance/notifications/rules.ts";
 import { period, syntheticPerformanceState } from "./fixtures/performance.mjs";
 
 const count = Number(process.argv[2]);
@@ -35,6 +36,7 @@ if (process.argv.includes("--fixture")) {
     listAll: () => selectEntries(realEntries, period, { ...initialFilters, all: true }),
     queryAll: () => selectEntries(realEntries, period, { ...initialFilters, all: true, query: "mérCado" }),
     chart: () => monthlySpending(ledgerChartEntries(state), period),
+    notifications: () => generateNotices(state, period + "-15", defaults, period + "-01"),
     load: () => load(),
     save: () => save(state, serialized),
     jsonExport: () => JSON.stringify(state, null, 2),

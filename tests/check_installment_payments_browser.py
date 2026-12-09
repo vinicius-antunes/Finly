@@ -99,6 +99,7 @@ try:
 
         # Both tabs prepare the same remaining payment before the shared lock is released.
         other = after_notification_setup(context.new_page())
+        other.clock.set_fixed_time(datetime(2026, 11, 25, 12, tzinfo=timezone.utc))
         other.goto(page.url)
         other_card = other.locator(".contract-card").filter(has_text="Contrato sintético com centavos")
         other_card.get_by_text("Ver parcelas e detalhes", exact=True).click()
@@ -113,9 +114,13 @@ try:
                 acquired();
             })))""")
         before_race = ledger()["invoicePayments"]
-        dialog.get_by_role("button", name="Confirmar pagamento").click()
+        pending_writes = """async count => (await navigator.locks.query()).pending
+            .filter(lock => lock.name === 'finly-receipts-write').length === count"""
+        dialog.get_by_role("button", name="Confirmar pagamento").press("Enter")
+        page.wait_for_function(pending_writes, arg=1)
         other_dialog = other.get_by_role("dialog", name="Registrar pagamento de parcelas")
-        other_dialog.get_by_role("button", name="Confirmar pagamento").click()
+        other_dialog.get_by_role("button", name="Confirmar pagamento").press("Enter")
+        page.wait_for_function(pending_writes, arg=2)
         assert ledger()["invoicePayments"] == before_race
         page.evaluate("window.releaseTestLock()")
         expect(dialog).to_be_hidden()

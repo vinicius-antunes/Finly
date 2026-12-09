@@ -1,6 +1,6 @@
 """Phase 4 read-only integration and complete JSON roundtrip, synthetic data only."""
 from notification_test_helpers import after_notification_setup
-import functools,http.server,json,subprocess,threading,re
+import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from backup_helpers import restore_backup
@@ -22,7 +22,7 @@ try:
    purchase.click()
    dialog = page.get_by_role('dialog')
    expect(dialog.get_by_label('Descrição',exact=True)).to_have_value('Compra planejada sintética')
-   expect(dialog.get_by_label('Valor (R$)',exact=True)).to_have_value(re.compile(r'^50(?:[,.]00)?$'))
+   expect(dialog.get_by_label('Valor (R$)',exact=True)).to_have_value('R$\u00a050,00')
    assert page.url.endswith('#/planejamentos?competencia=2026-11')
    dialog.get_by_role('button',name='Cancelar',exact=True).click()
    expect(dialog).to_be_hidden()

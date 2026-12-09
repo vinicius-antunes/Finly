@@ -12,4 +12,6 @@ Este é o planejamento do próximo ciclo sobre a versão estável com Unslop, in
 
 Cada entrega deve confirmar a integridade dos cálculos, dos dados, dos backups e do fluxo de uso vigente. Qualquer mudança futura no armazenamento exige uma decisão explícita sobre compatibilidade, validação e recuperação. O ciclo começa pela auditoria arquitetural da Etapa 1.1.
 
+A [validação final da Fase 3](FASE_03_VALIDACAO_FINAL.md) consolidou 77 scripts aprovados, os testes do Seed Data e a revisão Unslop. A fase está pronta para revisão de integração. A conferência do endereço publicado e da comunicação real com a API do CDI ficou limitada pela rede do ambiente de testes.
+
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.

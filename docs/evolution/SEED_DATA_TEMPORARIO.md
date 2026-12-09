@@ -13,6 +13,8 @@ npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir /tmp/finly
 
 O endereço local autorizado é `http://127.0.0.1:4174`. No Cloudflare Pages, o projeto experimental usa `https://finly-evolution.pages.dev` com a branch `codex/finly-evolution`. Defina `FINLY_EXPERIMENT_ORIGIN=https://finly-evolution.pages.dev`, Node.js 24, build `npm run build -- --mode experimental` e saída `dist`. Outros projetos de laboratório podem usar uma origem no formato `https://finly-lab-<nome>.pages.dev`. O build recusa outra origem em execução. O build comum usa `npm run build`.
 
+Se a prévia do GitHub Actions exibir o aviso de origem, abra o endereço canônico `https://finly-evolution.pages.dev`. A URL de prévia por commit tem outro hostname. No endereço canônico, use `/build-info.json` para conferir a branch, o commit e o ambiente `experimental`.
+
 ## Isolamento
 
 A base e as preferências usam chaves com prefixo `finly-lab-v1:`. Comprovantes usam o IndexedDB `finly-lab-v1:finly-receipts`. Eventos entre abas e a trava de escrita usam o mesmo escopo. O código ignora a chave legada sem lê-la, e a distribuição do laboratório omite a página legada e seu script de tema. Os backups incluem identidade de perfil. O importador atual rejeita arquivos de outro perfil, inclusive no build estável.
