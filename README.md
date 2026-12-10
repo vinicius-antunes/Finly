@@ -36,6 +36,7 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 - Planejamentos com aportes manuais, histórico, simulação e uso confirmado da reserva em uma única gravação financeira.
 - Comprovantes locais em IndexedDB, miniaturas/download, integridade, diagnóstico de órfãos e backup completo ZIP.
 - Lançamentos paginados com busca, totais e CSV sobre **todos os resultados filtrados**, preservando o contexto da edição.
+- Importador Inteligente em Lançamentos e Configurações, com leitura local de XLSX, XLS, CSV e OFX, revisão editável e prévia do impacto. A confirmação está disponível no laboratório local isolado com IndexedDB. [Interface do Importador](docs/evolution/FASE_04_ETAPA_01D_INTERFACE_IMPORTADOR.md)
 - Graphite Green, Escuro Padrão e Claro, com preferências locais, efeitos de luz opcionais e movimento reduzido.
 
 O novo motor é preparado **explicitamente** em Novo lançamento, com exportação, prévia e confirmação. Registros anteriores mantêm edição compatível; não são recriados nem convertidos silenciosamente.

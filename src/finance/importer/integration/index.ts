@@ -25,6 +25,7 @@ export async function prepareImport(request: ImportRequest) {
   const reviewed = structuredClone(input);
   const session = { id: crypto.randomUUID(), at: request.at };
   const { preview } = await simulateImport(state, { ...reviewed, signal }, session);
+  preview.sessionId = session.id;
   preview.persistence = snapshot && !snapshot.adoption && preview.canConfirm && authorityReadyToWrite() ? { available: true } : {
     available: false,
     reason: !snapshot ? blocked : snapshot.adoption ? isolated :

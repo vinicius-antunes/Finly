@@ -40,6 +40,7 @@ import {
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { prepareBackup } from "./backup";
+import { setSkipImportGuide } from "./importer/ui/preferences";
 import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
@@ -86,6 +87,7 @@ import { authorityRevision, authorityToken, confirmedSnapshot, financialAuthorit
 const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module => ({ default: module.AuthorityRoot })));
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
+const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
@@ -616,6 +618,7 @@ function FinanceWorkspace({
     [error, setError] = useState(""),
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
+    [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
     [notifications, setNotifications] = useState(false);
   const {
     screen,
@@ -1056,7 +1059,7 @@ function FinanceWorkspace({
                 </p>
               )}
             </div>
-            <div className="home-header-actions">
+            <div className={"home-header-actions" + (screen === "entries" ? " importer-header-actions" : "")}>
               <div className="finance-actions home-toolbar">
                 <Field label="Mês de referência">
                   <MonthPicker
@@ -1084,6 +1087,7 @@ function FinanceWorkspace({
                   Novo lançamento
                 </Button>
               )}
+              {screen === "entries" && <Button variant="outline" onClick={() => setIntelligentImport({ guide: false })}>Importar</Button>}
               {screen === "overview" && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1510,6 +1514,20 @@ function FinanceWorkspace({
                         <Button type="submit">Salvar ajustes</Button>
                       </form>
                     </section>
+                    <section className="category-panel finance-stack">
+                      <h2>Importador Inteligente</h2>
+                      <p>Revise movimentações de planilhas e extratos antes de incluí-las no Finly.</p>
+                      <div className="finance-actions">
+                        <Button data-setting="intelligent-import" onClick={() => setIntelligentImport({ guide: false })}>Iniciar importação</Button>
+                        <Button variant="outline" onClick={() => setIntelligentImport({ guide: true })}>Ver orientações</Button>
+                        <Button variant="outline" onClick={() => {
+                          try {
+                            setSkipImportGuide(false);
+                            setNotice("As orientações aparecerão na próxima importação.");
+                          } catch { setError("Não foi possível salvar a preferência de importação."); }
+                        }}>Reativar orientações</Button>
+                      </div>
+                    </section>
                   </>
                 )}
                 {settingsTab === "backup" && (
@@ -1821,6 +1839,22 @@ function FinanceWorkspace({
                 );
               }}
             />
+          )}
+          {intelligentImport && (
+            <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setIntelligentImport(undefined)}>
+              <p role="status">Carregando o assistente…</p>
+            </Modal>}>
+              <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
+                onClose={() => setIntelligentImport(undefined)}
+                onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
+                onImported={async receipt => {
+                  const latest = await confirmedSnapshot();
+                  if (!latest || latest.sequence < receipt.sequence ||
+                    (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
+                  acceptConfirmed(latest.state, latest.token);
+                  return true;
+                }} />
+            </Suspense>
           )}
           {!notificationCenter.local.onboarded && (
             <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel

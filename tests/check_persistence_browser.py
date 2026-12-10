@@ -144,7 +144,18 @@ def race_and_recovery(browser, origin):
           void store.commit(next, interrupted);
           return interrupted;
         }""") == interrupted
-        a.wait_for_function("async id => (await store.operationStatus(id)).status === 'confirmed'", arg=interrupted)
+        # wait_for_function treats a Promise as truthy before its result is available.
+        observed = a.evaluate("""async id => {
+          const deadline = performance.now() + 10000;
+          let outcome;
+          do {
+            outcome = await store.operationStatus(id);
+            if (outcome.status === 'confirmed') return outcome;
+            await new Promise(resolve => setTimeout(resolve, 25));
+          } while (performance.now() < deadline);
+          return outcome;
+        }""", interrupted)
+        assert observed["status"] == "confirmed", observed
         b.close()
         reopened = page_for(context, origin + "/stable/")
         recovered = reopened.evaluate("id => store.operationStatus(id)", interrupted)

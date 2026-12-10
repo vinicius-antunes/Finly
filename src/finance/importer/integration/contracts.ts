@@ -60,6 +60,7 @@ export type Impact = {
 };
 export type ImportPreview = {
   revision: number;
+  sessionId?: string;
   rows: PreviewRow[];
   /** Financial eligibility of the selection, independent of the persistence gate. */
   canConfirm: boolean;

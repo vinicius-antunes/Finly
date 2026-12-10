@@ -1,0 +1,46 @@
+.importer-dialog{width:min(1120px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;scroll-padding-bottom:72px}
+.importer-dialog h2{margin:0 0 16px}
+.importer-dialog .finance-stack{gap:12px;margin-block:0}
+.importer-flow>*{min-width:0}
+.importer-flow p,.importer-flow h3{margin:0}
+.importer-flow h3{font-size:1.125rem}
+.importer-flow summary{cursor:pointer;font-weight:600}
+.importer-flow ul{list-style:disc;margin:8px 0 0;padding-inline-start:20px}
+.importer-flow li+li{margin-top:4px}
+.importer-summary,.importer-panel,.importer-progress{border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.importer-summary,.importer-panel{background:var(--card)}
+.importer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:8px}
+.importer-inline{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.importer-inline>label:first-child{flex:1 1 14rem}
+.importer-flow label{display:grid;align-content:start;gap:4px;min-width:0}
+.importer-flow label.importer-check{display:flex;align-items:flex-start;gap:8px}
+.importer-flow .importer-check input{margin-top:.4em}
+.importer-flow select{width:100%;max-width:100%}
+.importer-flow input[type="file"]{max-width:100%;height:auto}
+.importer-flow fieldset{min-width:0;border:0;padding:0;margin:0}
+.importer-flow .importer-files{list-style:none;padding:0}
+.importer-files li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.importer-files li>*{min-width:0}
+.importer-files strong,.importer-token,.importer-evidence{overflow-wrap:anywhere}
+.importer-flow small{display:block;color:var(--muted-foreground);font-size:.8125rem}
+.importer-table-scroll{overflow:auto;max-width:100%;border:1px solid var(--border);border-radius:var(--radius)}
+.importer-table{border-collapse:collapse;width:100%;line-height:1.4;font-size:.875rem}
+.importer-table th,.importer-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.importer-table thead th{background:var(--muted);color:var(--foreground)}
+.importer-table tbody th{min-width:10rem;max-width:24rem;overflow-wrap:anywhere}
+.importer-table tbody tr:last-child>*{border-bottom:0}
+.importer-table .importer-money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.importer-nowrap{white-space:nowrap}
+.importer-table td input{min-width:1rem;min-height:1rem}
+.importer-evidence{margin-top:8px;font-size:.875rem}
+.importer-evidence div+div{margin-top:8px}
+.importer-evidence dt{font-weight:600}
+.importer-evidence dd{margin:0}
+.importer-pagination,.importer-progress{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.importer-progress{position:sticky;bottom:0;background:var(--card);z-index:1}
+.importer-dialog :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+@media(max-width:600px){
+  .importer-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:16px}
+  .importer-flow .finance-actions:not(.importer-pagination)>button{min-height:44px}
+  .importer-inline>label{flex:1 1 7rem}
+}
