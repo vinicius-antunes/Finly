@@ -85,11 +85,11 @@ async function transaction<T>(
     db.close();
   }
 }
-export const getBlob = (hash: string) =>
+export const getBlob = (hash: string, existingOnly = false) =>
   transaction<Blob | undefined>(["files"], "readonly", (tx, done) => {
     const r = tx.objectStore("files").get(hash);
     r.onsuccess = () => done(r.result?.blob);
-  });
+  }, existingOnly);
 export const listBlobs = (existingOnly = false) =>
   transaction<StoredBlob[]>(
     ["files"],

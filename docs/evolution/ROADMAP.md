@@ -21,7 +21,7 @@ A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrit
 | Subetapa | Estado |
 | --- | --- |
 | **4.1C.2A · Fundação transacional** | Implementada e validada em uma camada isolada. [Relatório](FASE_04_ETAPA_01C2A_FUNDACAO_INDEXEDDB.md) |
-| **4.1C.2B · Migração segura** | Planejada. Preparar backup, conferência da origem, adoção explícita e recuperação antes do corte. |
+| **4.1C.2B · Migração segura** | Mecanismo isolado implementado e validado com dados sintéticos. Inclui backup restaurável, adoção explícita, recuperação e diagnóstico de divergência. [Relatório](FASE_04_ETAPA_01C2B_MIGRACAO_INDEXEDDB.md) |
 | **4.1C.2C · Integração** | Planejada. Integrar os escritores, leitores, comprovantes e restauração à autoridade comum. |
 | **4.1C.2D · Validação e liberação** | Planejada. Validar transição entre versões e concorrência de ponta a ponta antes de habilitar a confirmação do Importador. |
 

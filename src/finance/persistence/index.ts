@@ -1,19 +1,21 @@
-import { ensureBackupProfile } from "../../experimental/profile.ts";
+import { ensureBackupProfile, experimental, experimentProfile } from "../../experimental/profile.ts";
 import { BACKUP_LIMIT } from "../backup.ts";
 import { validate } from "../model.ts";
 import { digest } from "../receipts/model.ts";
 import type { State } from "../state-types.ts";
 import {
-  PersistenceError, type CommitKind, type CommitReceipt, type CommitResult, type CommitToken,
+  PersistenceError, type AdoptionEvidence, type AdoptionOptions, type AdoptionRecord,
+  type CommitKind, type CommitReceipt, type CommitResult, type CommitToken,
   type FinancialPersistence, type FinancialSnapshot, type InitialOrigin, type OperationId, type OperationStatus,
 } from "./contracts.ts";
 import { authorityStore, databaseName, openDatabase, operationsStore, schemaVersion, sequenceIndex, transact } from "./database.ts";
 
 export { PersistenceError } from "./contracts.ts";
-export type { CommitReceipt, CommitResult, CommitToken, FinancialPersistence, FinancialSnapshot, InitialOrigin, OperationId, OperationStatus } from "./contracts.ts";
+export type { AdoptionRecord, BackupFormat, CommitReceipt, CommitResult, CommitToken, FinancialPersistence, FinancialSnapshot, InitialOrigin, OperationId, OperationStatus } from "./contracts.ts";
 
 const receiptLimit = 128;
 const headKey = "head";
+const adoptionKey = "adoption";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sha256 = /^[0-9a-f]{64}$/;
 const initial = databaseName + "/initial";
@@ -21,7 +23,7 @@ const encoder = new TextEncoder();
 
 type StoredReceipt = CommitReceipt & { fingerprint: string; origin: InitialOrigin };
 type Head = StoredReceipt & { raw: string };
-type Metadata = { head: Head | null; previous: StoredReceipt | null };
+type Metadata = { head: Head | null; previous: StoredReceipt | null; adoption?: AdoptionRecord };
 
 function tokenSequence(token: string) {
   if (typeof token !== "string" || token.length > 100) return undefined;
@@ -74,6 +76,27 @@ function sameReceipt(a: StoredReceipt, b: StoredReceipt) {
     a.revision === b.revision && a.kind === b.kind && a.origin === b.origin && a.fingerprint === b.fingerprint;
 }
 
+function evidenceOf(value: AdoptionEvidence): AdoptionEvidence {
+  if (!value || value.version !== 1 || value.profile !== (experimental ? experimentProfile : "stable") ||
+    typeof value.sourceHash !== "string" || !sha256.test(value.sourceHash) ||
+    typeof value.backupHash !== "string" || !sha256.test(value.backupHash) ||
+    (value.backupFormat !== "json" && value.backupFormat !== "zip" && value.backupFormat !== "finly") ||
+    typeof value.build !== "string" || !/^[0-9a-f]{7,40}$/.test(value.build) || value.transition !== "dedicated-session")
+    throw new PersistenceError("invalid-metadata");
+  const { version, profile, sourceHash, backupHash, backupFormat, build, transition } = value;
+  return { version, profile, sourceHash, backupHash, backupFormat, build, transition };
+}
+
+function adoptionOf(value: AdoptionRecord | undefined, head: Head | null) {
+  if (value === undefined) return undefined;
+  const evidence = evidenceOf(value);
+  const initial = checkReceipt({ ...value.initial, fingerprint: value.stateHash, origin: "existing-v2" });
+  if (!head || head.origin !== "existing-v2" || initial.kind !== "initialize" || typeof value.blocked !== "boolean" ||
+    (head.sequence === 1 && !sameReceipt(initial, head)))
+    throw new PersistenceError("invalid-metadata");
+  return { ...evidence, initial: publicReceipt(initial), stateHash: initial.fingerprint, blocked: value.blocked };
+}
+
 function confirmedReceipt(value: unknown, head: Head | null) {
   const receipt = checkReceipt(value);
   if (!head || receipt.sequence > head.sequence || receipt.sequence <= head.sequence - receiptLimit ||
@@ -85,28 +108,35 @@ function confirmedReceipt(value: unknown, head: Head | null) {
 function metadata(db: IDBDatabase, operationId?: OperationId) {
   return transact<Metadata>(db, "readonly", (tx, read, done) => {
     const operations = tx.objectStore(operationsStore);
-    read(tx.objectStore(authorityStore).get(headKey), value => {
+    const authority = tx.objectStore(authorityStore);
+    read(authority.get(headKey), value => {
       if (value === undefined) {
         read(operations.count(), count => {
           if (count) throw new PersistenceError("invalid-metadata");
-          done({ head: null, previous: null });
+          read(authority.get(adoptionKey), adoption => {
+            if (adoption !== undefined) throw new PersistenceError("invalid-metadata");
+            done({ head: null, previous: null });
+          });
         });
         return;
       }
       const head = checkReceipt(value) as Head;
       if (typeof head.raw !== "string") throw new PersistenceError("invalid-metadata");
+      function finish(previous: StoredReceipt | null) {
+        read(authority.get(adoptionKey), value => done({ head, previous, adoption: adoptionOf(value, head) }));
+      }
       read(operations.count(), count => {
         if (count !== Math.min(head.sequence, receiptLimit)) throw new PersistenceError("invalid-metadata");
         read(operations.get(head.operationId), value => {
           const last = confirmedReceipt(value, head);
           if (last.sequence !== head.sequence) throw new PersistenceError("invalid-metadata");
           if (!operationId || operationId === last.operationId) {
-            done({ head, previous: operationId ? last : null });
+            finish(operationId ? last : null);
             return;
           }
           read(operations.get(operationId), value => {
             const previous = value === undefined ? null : confirmedReceipt(value, head);
-            done({ head, previous });
+            finish(previous);
           });
         });
       });
@@ -130,11 +160,11 @@ async function validState(raw: string, persisted = false) {
   }
 }
 
-async function snapshot(head: Head | null): Promise<FinancialSnapshot | null> {
+async function snapshot(head: Head | null, adoption?: AdoptionRecord): Promise<FinancialSnapshot | null> {
   if (head === null) return null;
   const { state, fingerprint } = await validState(head.raw, true);
   if (state.revision !== head.revision || fingerprint !== head.fingerprint) throw new PersistenceError("invalid-metadata");
-  return { ...publicReceipt(head), state, origin: head.origin };
+  return { ...publicReceipt(head), state, origin: head.origin, ...(adoption ? { adoption } : {}) };
 }
 
 export async function openFinancialPersistence(): Promise<FinancialPersistence> {
@@ -170,12 +200,15 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     return channel;
   }
 
-  async function write(next: State, operationId: OperationId, kind: CommitKind, origin?: InitialOrigin, signal?: AbortSignal) {
+  async function write(next: State, operationId: OperationId, kind: CommitKind, origin?: InitialOrigin, signal?: AbortSignal, options?: AdoptionOptions) {
     requireOpen();
     if (signal?.aborted) throw new PersistenceError("aborted");
     const expected = operationBase(operationId);
     if (kind === "initialize" ? expected !== null || !validOrigin(origin) : expected === null || (kind !== "update" && kind !== "restore"))
       throw new PersistenceError("invalid-operation");
+    if (options && (kind !== "initialize" || origin !== "existing-v2" || typeof options.sourceIsCurrent !== "function"))
+      throw new PersistenceError("invalid-operation");
+    const evidence = options && evidenceOf(options.evidence);
     let raw: string;
     try { raw = JSON.stringify(next); } catch { throw new PersistenceError("invalid-state"); }
     const { state, fingerprint } = await validState(raw);
@@ -186,37 +219,48 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     const result = await transact<CommitResult>(db, "readwrite", (tx, read, done) => {
       const authority = tx.objectStore(authorityStore), operations = tx.objectStore(operationsStore);
       read(authority.get(headKey), (current: Head | undefined) => {
-        read(operations.get(operationId), record => {
-          if (record !== undefined) {
-            if (current) checkReceipt(current);
-            const receipt = confirmedReceipt(record, current ?? null);
-            if (receipt.fingerprint !== fingerprint || kind !== receipt.kind || (origin !== undefined && origin !== receipt.origin))
-              throw new PersistenceError("reused");
-            done({ receipt: publicReceipt(receipt), replayed: true });
-            return;
-          }
-          if ((current?.token ?? null) !== expected) throw new PersistenceError("conflict");
-          // The verified payload may have changed between validation and the write transaction.
-          if (head ? !current || !sameReceipt(checkReceipt(current), head) || current.raw !== head.raw : current !== undefined)
-            throw new PersistenceError("conflict");
-          if (kind === "update" && head && state.revision < head.revision) throw new PersistenceError("invalid-revision");
-          const sequence = (head?.sequence ?? 0) + 1;
-          if (!Number.isSafeInteger(sequence)) throw new PersistenceError("invalid-metadata");
-          const receipt: StoredReceipt = {
-            token: databaseName + "/" + sequence + "/" + crypto.randomUUID(), sequence, operationId, kind,
-            revision: state.revision, origin: head?.origin ?? origin!, fingerprint,
-          };
-          authority.put({ ...receipt, raw } satisfies Head, headKey);
-          operations.add(receipt);
-          if (sequence > receiptLimit) {
-            read(operations.index(sequenceIndex).getKey(sequence - receiptLimit), expired => {
-              if (expired === undefined) throw new PersistenceError("invalid-metadata");
-              operations.delete(expired);
-              done({ receipt: publicReceipt(receipt), replayed: false });
-            });
-          } else done({ receipt: publicReceipt(receipt), replayed: false });
+        read(authority.get(adoptionKey), value => {
+          const adoption = adoptionOf(value, current ?? null);
+          if (kind !== "initialize" && adoption?.blocked) throw new PersistenceError("source-changed");
+          read(operations.get(operationId), record => apply(current, adoption, record));
         });
       });
+
+      function apply(current: Head | undefined, adoption: AdoptionRecord | undefined, record: unknown) {
+        if (record !== undefined) {
+          if (current) checkReceipt(current);
+          const receipt = confirmedReceipt(record, current ?? null);
+          if (receipt.fingerprint !== fingerprint || kind !== receipt.kind || (origin !== undefined && origin !== receipt.origin))
+            throw new PersistenceError("reused");
+          if (kind === "initialize" && JSON.stringify(evidence) !==
+            JSON.stringify(adoption?.initial.operationId === operationId ? evidenceOf(adoption) : undefined))
+            throw new PersistenceError("reused");
+          done({ receipt: publicReceipt(receipt), replayed: true });
+          return;
+        }
+        if ((current?.token ?? null) !== expected) throw new PersistenceError("conflict");
+        // The verified payload may have changed between validation and the write transaction.
+        if (head ? !current || !sameReceipt(checkReceipt(current), head) || current.raw !== head.raw : current !== undefined)
+          throw new PersistenceError("conflict");
+        if (kind === "update" && head && state.revision < head.revision) throw new PersistenceError("invalid-revision");
+        if (options && !options.sourceIsCurrent()) throw new PersistenceError("source-changed");
+        const sequence = (head?.sequence ?? 0) + 1;
+        if (!Number.isSafeInteger(sequence)) throw new PersistenceError("invalid-metadata");
+        const receipt: StoredReceipt = {
+          token: databaseName + "/" + sequence + "/" + crypto.randomUUID(), sequence, operationId, kind,
+          revision: state.revision, origin: head?.origin ?? origin!, fingerprint,
+        };
+        authority.put({ ...receipt, raw } satisfies Head, headKey);
+        if (evidence) authority.add({ ...evidence, initial: publicReceipt(receipt), stateHash: fingerprint, blocked: false } satisfies AdoptionRecord, adoptionKey);
+        operations.add(receipt);
+        if (sequence > receiptLimit) {
+          read(operations.index(sequenceIndex).getKey(sequence - receiptLimit), expired => {
+            if (expired === undefined) throw new PersistenceError("invalid-metadata");
+            operations.delete(expired);
+            done({ receipt: publicReceipt(receipt), replayed: false });
+          });
+        } else done({ receipt: publicReceipt(receipt), replayed: false });
+      }
     }, signal);
 
     if (!result.replayed) {
@@ -228,11 +272,27 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
 
   const read = async () => {
     requireOpen();
-    return snapshot((await metadata(db)).head);
+    const { head, adoption } = await metadata(db);
+    return snapshot(head, adoption);
   };
   return {
     read,
-    initialize: (state, id, origin, signal) => write(state, id, "initialize", origin, signal),
+    initialize: (state, id, origin, signal, options) => write(state, id, "initialize", origin, signal, options),
+    blockAdoption(token) {
+      requireOpen();
+      return transact<void>(db, "readwrite", (tx, read, done) => {
+        const authority = tx.objectStore(authorityStore);
+        read(authority.get(headKey), raw => {
+          const head = checkReceipt(raw) as Head;
+          read(authority.get(adoptionKey), value => {
+            const adoption = adoptionOf(value, head);
+            if (!adoption || adoption.initial.token !== token) throw new PersistenceError("conflict");
+            if (!adoption.blocked) authority.put({ ...adoption, blocked: true }, adoptionKey);
+            done();
+          });
+        });
+      });
+    },
     commit: (state, id, { kind = "update", signal } = {}) => write(state, id, kind, undefined, signal),
     async operationStatus(id): Promise<OperationStatus> {
       requireOpen();

@@ -4,6 +4,26 @@ export type CommitToken = string;
 export type OperationId = string;
 export type InitialOrigin = "new-installation" | "existing-v2" | "backup";
 export type CommitKind = "initialize" | "update" | "restore";
+export type BackupFormat = "json" | "zip" | "finly";
+export type AdoptionEvidence = {
+  version: 1;
+  profile: "stable" | "finly-lab-v1";
+  sourceHash: string;
+  backupHash: string;
+  backupFormat: BackupFormat;
+  build: string;
+  transition: "dedicated-session";
+};
+export type AdoptionRecord = AdoptionEvidence & {
+  initial: CommitReceipt;
+  stateHash: string;
+  blocked: boolean;
+};
+export type AdoptionOptions = {
+  evidence: AdoptionEvidence;
+  /** Recheck the synchronous source immediately before enqueuing the initial commit. */
+  sourceIsCurrent(): boolean;
+};
 
 export type CommitReceipt = {
   token: CommitToken;
@@ -12,7 +32,7 @@ export type CommitReceipt = {
   revision: number;
   kind: CommitKind;
 };
-export type FinancialSnapshot = CommitReceipt & { state: State; origin: InitialOrigin };
+export type FinancialSnapshot = CommitReceipt & { state: State; origin: InitialOrigin; adoption?: AdoptionRecord };
 export type OperationStatus =
   | { status: "confirmed"; receipt: CommitReceipt }
   | { status: "unconfirmed" | "not-committed" | "unknown" };
@@ -31,6 +51,8 @@ const messages = {
   "invalid-operation": "O identificador da operação é inválido ou pertence a outro perfil.",
   reused: "O identificador já foi confirmado com outros dados.",
   conflict: "A base mudou. Confira o estado atual e prepare a alteração novamente.",
+  "source-changed": "A origem da migração mudou. Preserve as duas bases e confira a divergência.",
+  "source-unavailable": "A origem da migração ficou indisponível. Confira o armazenamento antes de continuar.",
   "invalid-revision": "Selecione uma restauração explícita para substituir por uma revisão anterior.",
 } as const;
 
@@ -46,7 +68,8 @@ export class PersistenceError extends Error {
 
 export interface FinancialPersistence {
   read(): Promise<FinancialSnapshot | null>;
-  initialize(state: State, operationId: OperationId, origin: InitialOrigin, signal?: AbortSignal): Promise<CommitResult>;
+  initialize(state: State, operationId: OperationId, origin: InitialOrigin, signal?: AbortSignal, adoption?: AdoptionOptions): Promise<CommitResult>;
+  blockAdoption(token: CommitToken): Promise<void>;
   commit(state: State, operationId: OperationId, options?: { kind?: "update" | "restore"; signal?: AbortSignal }): Promise<CommitResult>;
   operationStatus(operationId: OperationId): Promise<OperationStatus>;
   diagnostics(): Promise<{ schemaVersion: number; status: "empty" | "ready"; sequence: number }>;

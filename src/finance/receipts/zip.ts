@@ -33,14 +33,14 @@ type Manifest = {
 };
 const pathFor = (r: Receipt) =>
   `attachments/${[...new TextEncoder().encode(r.id)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-export async function prepareExport(s: State) {
+export async function prepareExport(s: State, existingOnly = false) {
   validate(s);
   const rows = allReceipts(s),
     pending: PendingReceipt[] = [],
     problems: string[] = [];
   for (const r of rows) {
     try {
-      const blob = await getBlob(r.sha256);
+      const blob = await getBlob(r.sha256, existingOnly);
       if (!blob) throw Error("arquivo ausente");
       await verifyBlob(r, blob);
       pending.push({ receipt: r, blob });
@@ -58,8 +58,8 @@ export async function prepareExport(s: State) {
     records: s.transactions.length + (s.entryLedger?.operations.length ?? 0),
   };
 }
-export async function exportZip(s: State): Promise<Uint8Array<ArrayBuffer>> {
-  const p = await prepareExport(s);
+export async function exportZip(s: State, existingOnly = false): Promise<Uint8Array<ArrayBuffer>> {
+  const p = await prepareExport(s, existingOnly);
   if (p.problems.length)
     throw Error(
       "Backup completo bloqueado: há comprovantes ausentes ou corrompidos. " +
