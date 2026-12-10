@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useDisplayMoney } from "@/finance/privacy";
 import { DatePicker } from "@/components/ui/date-picker";
 import { PeriodInput } from "@/components/ui/month-picker";
@@ -65,7 +66,7 @@ export function EntryComposer({
   duplicate?: boolean;
   compactLayout?: boolean;
   initialMode?: "installments" | "recurring";
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onClose: () => void;
   onSaved: (period: string) => void;
   onDeleted: () => void;
@@ -218,7 +219,7 @@ export function EntryComposer({
           currentSnapshot(state),
           onCommit,
         );
-      else if (!onCommit(next))
+      else if (!await onCommit(next))
         throw Error(
           "Não foi possível salvar. Verifique o armazenamento e os dados de outra aba.",
         );
@@ -924,7 +925,7 @@ export function EntryComposer({
                       paymentDirty ||
                       catalogDirty
                     }
-                    onClick={() => {
+                    onClick={async () => {
                       try {
                         if (
                           allReceipts(state).some((r) => r.target.id === old.id)
@@ -942,7 +943,7 @@ export function EntryComposer({
                           )
                         )
                           return;
-                        if (!onCommit(next))
+                        if (!await onCommit(next))
                           throw Error(
                             "Não foi possível excluir. Revise os dados atuais.",
                           );

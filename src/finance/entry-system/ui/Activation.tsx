@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { profileStorage as localStorage } from "../../../experimental/profile.ts";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export function Activation(props: Parameters<typeof ProtectedActivation>[0]) {
         if (!live) return;
         if (
           localStorage.getItem("saldoclaro-v1") !== legacyRaw ||
-          !props.onCommit(next)
+          !await props.onCommit(next)
         )
           throw Error("Não foi possível salvar");
       } catch {
@@ -67,7 +68,7 @@ function ProtectedActivation({
   catalog,
 }: {
   state: State;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onClose: () => void;
   onLegacy?: () => void;
   catalog?: boolean;
@@ -191,7 +192,7 @@ function ProtectedActivation({
                 backupExported: backup,
                 confirmed: ack,
               });
-              if (!onCommit(next)) throw Error();
+              if (!await onCommit(next)) throw Error();
             } catch {
               setError(
                 "Os dados mudaram ou não puderam ser salvos. Exporte um backup e revise novamente.",

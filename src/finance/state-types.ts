@@ -1,3 +1,4 @@
+import type { ImportHistory } from "./importer/integration/history.ts";
 import type { Porquinhos } from "./porquinho/model.ts";
 import type { LedgerDraft } from "./entry-system/contracts.ts";
 import type { Planning } from "./planning/data.ts";
@@ -45,6 +46,7 @@ export type Pending = {
   original?: Record<string, unknown>;
 };
 export type State = {
+  importHistory?: ImportHistory;
   experimentalProfile?: "finly-lab-v1";
   porquinhos?: Porquinhos;
   receipts?: Receipt[];

@@ -12,11 +12,11 @@ export function GoalForm({
 }: {
   goal?: Goal;
   period: string;
-  save: (g: Goal) => void;
+  save: (g: Goal) => Promise<void>;
   cancel: () => void;
 }) {
   const [error, setError] = useState("");
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
       const f = new FormData(e.currentTarget),
@@ -40,7 +40,7 @@ export function GoalForm({
       };
       if (!g.name || !g.target)
         throw Error("Nome e meta positiva obrigatórios");
-      save(
+      await save(
         initial
           ? move(
               g,

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = {"check_agent_setup.py", "check_public_release.py"}
 CRITICAL = {
     "check_entry_draft_browser.py",
+    "check_importer_ui_browser.py",
     "check_calendar_browser.py",
     "check_dashboard_customization_browser.py",
     "check_notifications_browser.py",
@@ -21,6 +22,8 @@ CRITICAL = {
     "check_date_picker_browser.py",
     "check_installment_payments_browser.py",
     "check_privacy_browser.py",
+    "check_persistence_browser.py",
+    "check_persistence_migration_browser.py",
     "check_porquinho_browser.py",
     "check_backup_advanced_browser.py", "check_accessibility.py", "check_backup_browser.py", "check_integration_browser.py",
     "check_diagnostics_browser.py", "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
@@ -72,7 +75,12 @@ def main():
             for name in ("dist", "node_modules"):
                 (snapshot / name).symlink_to(ROOT / name, target_is_directory=True)
             with ThreadPoolExecutor(max_workers=3 if scope == "all" else 1) as pool:
-                results.extend(pool.map(lambda p: run(p.name, ["python3", f"tests/{p.name}"], snapshot), browser))
+                def run_browser(path):
+                    # This suite builds an isolated lab that embeds the actual git identity.
+                    cwd = ROOT if path.name == "check_financial_authority_browser.py" else snapshot
+                    return run(path.name, ["python3", f"tests/{path.name}"], cwd)
+
+                results.extend(pool.map(run_browser, browser))
     print(f"{sum(results)}/{len(results)} scripts aprovados, {len(results) - sum(results)} reprovados; "
           f"{sum(checks)}/{len(checks)} verificações de preparação; {monotonic() - start:.1f}s")
     return 0 if all(checks) and all(results) else 1

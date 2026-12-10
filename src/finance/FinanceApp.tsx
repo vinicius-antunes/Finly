@@ -1,9 +1,9 @@
-import { profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
+import { authorityEnabled, profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
 import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
-import { protectReplacement, recordExport } from "./backup-advanced/local";
+import { protectAuthorityReplacement, protectReplacement, recordExport } from "./backup-advanced/local";
 import { MoneyInput } from "./entry-system/ui/fields";
 import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
@@ -40,6 +40,7 @@ import {
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { prepareBackup } from "./backup";
+import { setSkipImportGuide } from "./importer/ui/preferences";
 import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
@@ -82,8 +83,11 @@ import {
   type Kind,
 } from "./model";
 import { load, save, download, initialize } from "./storage";
+import { authorityRevision, authorityToken, confirmedSnapshot, financialAuthority, saveConfirmed, type FinancialCommit } from "./persistence/runtime";
+const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module => ({ default: module.AuthorityRoot })));
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
+const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
@@ -235,6 +239,11 @@ function Modal({
   );
 }
 export function FinanceRoot() {
+  if (authorityEnabled) return <Suspense fallback={<main role="status">Conferindo armazenamento…</main>}><IndexedRoot App={FinanceApp} /></Suspense>;
+  return <LegacyFinanceRoot />;
+}
+
+function LegacyFinanceRoot() {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [recovering, setRecovering] = useState(false),
@@ -319,7 +328,7 @@ function EntryForm({
   compactLayout?: boolean;
   categories: Entry[];
   period: string;
-  onSave: (rows: Entry[]) => void;
+  onSave: (rows: Entry[]) => Promise<void>;
   onClose: () => void;
 }) {
   const displayMoney = useDisplayMoney();
@@ -331,11 +340,14 @@ function EntryForm({
     ),
     [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
+  const submitting = useRef(false);
   const close = () => {
     if (!dirty || confirm("Descartar as alterações não salvas?")) onClose();
   };
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     try {
       const f = new FormData(e.currentTarget),
         description = String(f.get("description")).trim(),
@@ -371,7 +383,7 @@ function EntryForm({
               : true,
         note: String(f.get("note")),
       };
-      onSave(
+      await onSave(
         entry && !duplicate
           ? [
               {
@@ -393,6 +405,8 @@ function EntryForm({
           ? e.message
           : "Não foi possível salvar. Confira os dados.",
       );
+    } finally {
+      submitting.current = false;
     }
   }
   return (
@@ -604,6 +618,7 @@ function FinanceWorkspace({
     [error, setError] = useState(""),
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
+    [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
     [notifications, setNotifications] = useState(false);
   const {
     screen,
@@ -709,23 +724,62 @@ function FinanceWorkspace({
     [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
     try {
+      if (authorityEnabled) return authorityToken(initial);
       return localStorage.getItem("finly-v2");
     } catch {
       return null;
     }
   });
   const raw = useRef(initialRaw);
+  const [newerData, setNewerData] = useState(false);
+  const [refreshRequired, setRefreshRequired] = useState(false);
+  const viewedSequence = useRef(authorityEnabled ? authorityRevision(initial).sequence : 0);
+  const observedSequence = useRef(viewedSequence.current);
+  function acceptConfirmed(next: State, token: string) {
+    if (authorityEnabled) {
+      const revision = authorityRevision(next);
+      viewedSequence.current = revision.sequence;
+      setRefreshRequired(revision.refreshRequired === true);
+      setNewerData(observedSequence.current > viewedSequence.current);
+    }
+    raw.current = token;
+    setS(next);
+  }
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme =
       theme === "light" ? "light" : "dark";
-    try {
-      localStorage.setItem(PREF_KEY, theme);
-    } catch {
-      setError("Não foi possível salvar o tema");
-    }
+    try { localStorage.setItem(PREF_KEY, theme); }
+    catch { setError("Não foi possível salvar o tema"); }
   }, [theme]);
   useEffect(() => {
+    if (authorityEnabled) {
+      let active = true;
+      let unsubscribe: (() => void) | undefined;
+      const refresh = () => {
+        void confirmedSnapshot().then(next => {
+          if (!active || !next) return;
+          observedSequence.current = Math.max(observedSequence.current, next.sequence);
+          if (observedSequence.current > viewedSequence.current) setNewerData(true);
+        }).catch(cause => { if (active) setError(String(cause)); });
+      };
+      void financialAuthority().then(store => { if (active) unsubscribe = store.subscribe(refresh); })
+        .catch(cause => { if (active) setError(String(cause)); });
+      const sourceChanged = (event: StorageEvent) => {
+        if (event.key === null || event.key === scopedName("finly-v2")) refresh();
+      };
+      const visible = () => { if (!document.hidden) refresh(); };
+      window.addEventListener("focus", refresh);
+      window.addEventListener("storage", sourceChanged);
+      document.addEventListener("visibilitychange", visible);
+      return () => {
+        active = false;
+        unsubscribe?.();
+        window.removeEventListener("focus", refresh);
+        window.removeEventListener("storage", sourceChanged);
+        document.removeEventListener("visibilitychange", visible);
+      };
+    }
     function changed(e: StorageEvent) {
       if (e.key === scopedName("finly-v2")) {
         try {
@@ -741,8 +795,19 @@ function FinanceWorkspace({
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  function commit(next: State) {
+  const commit: FinancialCommit = async (next, options) => {
     try {
+      if (authorityEnabled) {
+        const expected = authorityToken(s);
+        if (refreshRequired)
+          throw Error("A gravação foi confirmada. Abra a versão atual antes de gravar novamente.");
+        if (newerData || expected !== raw.current || (options?.expected && options.expected !== expected))
+          throw Error("Os dados mudaram. Revise a versão atual antes de gravar.");
+        const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, expected, options);
+        acceptConfirmed(saved.state, saved.token);
+        setError("");
+        return true;
+      }
       if (
         JSON.stringify(s) !== JSON.stringify(JSON.parse(raw.current ?? "null"))
       )
@@ -758,7 +823,7 @@ function FinanceWorkspace({
       setError(String(e));
       return false;
     }
-  }
+  };
   function remove(x: Entry) {
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       editEntry(x);
@@ -994,7 +1059,7 @@ function FinanceWorkspace({
                 </p>
               )}
             </div>
-            <div className="home-header-actions">
+            <div className={"home-header-actions" + (screen === "entries" ? " importer-header-actions" : "")}>
               <div className="finance-actions home-toolbar">
                 <Field label="Mês de referência">
                   <MonthPicker
@@ -1022,6 +1087,7 @@ function FinanceWorkspace({
                   Novo lançamento
                 </Button>
               )}
+              {screen === "entries" && <Button variant="outline" onClick={() => setIntelligentImport({ guide: false })}>Importar</Button>}
               {screen === "overview" && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1039,6 +1105,14 @@ function FinanceWorkspace({
           {error && (
             <p role="alert" className="warning-banner">
               {error}
+            </p>
+          )}
+          {authorityEnabled && (newerData || refreshRequired) && (
+            <p role="alert" className="warning-banner">
+              {refreshRequired
+                ? "A gravação foi confirmada. Abra a versão atual para conferir os dados."
+                : "Outra aba gravou uma revisão mais recente. Confira seus campos antes de abrir a versão atual."}{" "}
+              <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
           )}
           {notice && (
@@ -1227,8 +1301,7 @@ function FinanceWorkspace({
             <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
               <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
                 onSaved={(next, serialized) => {
-                  raw.current = serialized;
-                  setS(next);
+                  acceptConfirmed(next, serialized);
                   setError("");
                   setNotice("Porquinho atualizado.");
                 }} />
@@ -1363,8 +1436,8 @@ function FinanceWorkspace({
                 )}
                 {preparingCatalog && !s.entryLedger && (settingsTab === "financeiro" || settingsTab === "categorias") && (
                   <Activation catalog state={s} onClose={() => setPreparingCatalog(false)}
-                    onCommit={next => {
-                      const saved = commit(next);
+                    onCommit={async (next, options) => {
+                      const saved = await commit(next, options);
                       if (saved) setPreparingCatalog(false);
                       return saved;
                     }} />
@@ -1376,7 +1449,7 @@ function FinanceWorkspace({
                       <h2>Referências financeiras</h2>
                       <form
                         className="finance-form"
-                        key={s.revision}
+                        key={authorityEnabled ? authorityToken(s) : s.revision}
                         onSubmit={(e) => {
                           e.preventDefault();
                           try {
@@ -1441,6 +1514,20 @@ function FinanceWorkspace({
                         <Button type="submit">Salvar ajustes</Button>
                       </form>
                     </section>
+                    <section className="category-panel finance-stack">
+                      <h2>Importador Inteligente</h2>
+                      <p>Revise movimentações de planilhas e extratos antes de incluí-las no Finly.</p>
+                      <div className="finance-actions">
+                        <Button data-setting="intelligent-import" onClick={() => setIntelligentImport({ guide: false })}>Iniciar importação</Button>
+                        <Button variant="outline" onClick={() => setIntelligentImport({ guide: true })}>Ver orientações</Button>
+                        <Button variant="outline" onClick={() => {
+                          try {
+                            setSkipImportGuide(false);
+                            setNotice("As orientações aparecerão na próxima importação.");
+                          } catch { setError("Não foi possível salvar a preferência de importação."); }
+                        }}>Reativar orientações</Button>
+                      </div>
+                    </section>
                   </>
                 )}
                 {settingsTab === "backup" && (
@@ -1465,13 +1552,14 @@ function FinanceWorkspace({
                         <div className="finance-actions">
                           <Button
                             data-setting="backup-json"
-                            onClick={() => {
-                              download(
-                                JSON.stringify(s, null, 2),
-                                "Finly-v2-backup.json",
-                              );
-                              if (!recordExport("JSON"))
-                                setError("Backup gerado. Histórico local indisponível.");
+                            onClick={async () => {
+                              try {
+                                const source = authorityEnabled ? (await confirmedSnapshot())?.state : s;
+                                if (!source) throw Error("Nenhum estado confirmado está disponível.");
+                                download(JSON.stringify(source, null, 2), "Finly-v2-backup.json");
+                                if (!recordExport("JSON"))
+                                  setError("Backup gerado. Histórico local indisponível.");
+                              } catch (cause) { setError(String(cause)); }
                             }}
                           >
                             Exportar backup JSON
@@ -1533,15 +1621,15 @@ function FinanceWorkspace({
                           <Button
                             variant="outline"
                             data-setting="backup-clear"
-                            onClick={() => {
+                            onClick={async () => {
                               if (
                                 confirm(
                                   `Exporte um backup antes. Limpar TODOS os dados v2? ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
                                 )
                               )
                                 try {
-                                  protectReplacement(raw.current, "limpeza");
-                                  commit(empty());
+                                  if (authorityEnabled) await commit(empty(), { recovery: protectAuthorityReplacement(s, "limpeza") });
+                                  else { protectReplacement(raw.current, "limpeza"); await commit(empty()); }
                                 } catch (e) {
                                   setError(
                                     e instanceof Error ? e.message : "Não foi possível limpar os dados.",
@@ -1681,7 +1769,7 @@ function FinanceWorkspace({
                 setEditing(undefined);
                 setDuplicating(false);
               }}
-              onSave={(rows) => {
+              onSave={async (rows) => {
                 if (
                   editing &&
                   !duplicating &&
@@ -1699,7 +1787,7 @@ function FinanceWorkspace({
                         x.id === editing.id ? rows[0] : x,
                       )
                     : [...s.transactions, ...rows];
-                if (commit({ ...s, transactions: next })) {
+                if (await commit({ ...s, transactions: next })) {
                   let visible = true;
                   try {
                     visible = selectEntries(next, period, filters).some((x) =>
@@ -1744,14 +1832,29 @@ function FinanceWorkspace({
               }}
               onRestored={(next, serialized) => {
                 setRecoveryRaw(undefined);
-                raw.current = serialized;
-                setS(next);
+                acceptConfirmed(next, serialized);
                 setImporting(false);
                 setNotice(
                   `Backup importado com sucesso. ${next.transactions.length + (next.entryLedger?.operations.length ?? 0)} lançamentos restaurados.`,
                 );
               }}
             />
+          )}
+          {intelligentImport && (
+            <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setIntelligentImport(undefined)}>
+              <p role="status">Carregando o assistente…</p>
+            </Modal>}>
+              <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
+                onClose={() => setIntelligentImport(undefined)}
+                onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
+                onImported={async receipt => {
+                  const latest = await confirmedSnapshot();
+                  if (!latest || latest.sequence < receipt.sequence ||
+                    (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
+                  acceptConfirmed(latest.state, latest.token);
+                  return true;
+                }} />
+            </Suspense>
           )}
           {!notificationCenter.local.onboarded && (
             <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel

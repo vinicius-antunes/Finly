@@ -1,6 +1,7 @@
-import { profileStorage as localStorage, ensureBackupProfile } from "../experimental/profile.ts";
+import { profileStorage as localStorage, ensureBackupProfile, authorityEnabled } from "../experimental/profile.ts";
 import { V2_KEY, validate, empty, type State } from "./model.ts";
 export function load(): State | null {
+  if (authorityEnabled) throw Error("Leia o estado financeiro pelo IndexedDB.");
   const raw = localStorage.getItem(V2_KEY);
   if (raw === null) return null;
   const s: unknown = JSON.parse(raw);
@@ -9,6 +10,7 @@ export function load(): State | null {
   return s;
 }
 export function save(next: State, expected: string | null) {
+  if (authorityEnabled) throw Error("Grave o estado financeiro pelo IndexedDB.");
   validate(next);
   ensureBackupProfile(next.experimentalProfile);
   if (localStorage.getItem(V2_KEY) !== expected)

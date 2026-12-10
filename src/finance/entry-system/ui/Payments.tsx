@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import {
@@ -36,7 +37,7 @@ export function Payments({
   state: State;
   operationId?: string;
   invoiceId?: string;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const displayMoney = useDisplayMoney();
@@ -126,7 +127,7 @@ export function Payments({
         );
       else if (invoiceId && navigator.locks)
         await coordinatedSave(next, [], currentSnapshot(state), onCommit);
-      else if (!onCommit(next))
+      else if (!await onCommit(next))
         throw Error(
           "Não foi possível salvar. Confira o armazenamento ou atualize os dados.",
         );
@@ -423,7 +424,7 @@ export function InvoicePayments({
 }: {
   state: State;
   invoiceId: string;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onClose: () => void;
 }) {
   const [dirty, setDirty] = useState(false);

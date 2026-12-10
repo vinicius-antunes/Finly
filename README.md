@@ -7,16 +7,100 @@
 
 O Finly contém a aplicação React, as sete fases de **Novo lançamento** e as melhorias do experimento Unslop. A branch `main` é a referência estável; novas mudanças seguem por pull request.
 
-## Executar a aplicação React
+## Instalação e execução
 
-Requer Node.js 24 e npm.
+Requisitos: Git, Node.js 24 (com npm) e um navegador moderno. Não é necessário instalar um banco de dados ou configurar um servidor de aplicação. Confira a versão com `node --version` e `npm --version`.
 
-```sh
-npm ci
-npm run dev -- --port 5173
+### 1. Baixar o projeto
+
+No terminal do VS Code ou PowerShell, escolha uma das branches:
+
+```powershell
+# Versão em desenvolvimento (Evolution)
+git clone --single-branch --branch codex/finly-evolution https://github.com/vinicius-antunes/Finly.git Finly-Evolution
+cd Finly-Evolution
+npm.cmd ci
 ```
 
-Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm run build` e publique `dist/`. Não há backend, login, integração bancária, telemetria ou sincronização automática. Uma instalação nova começa vazia; dados existentes nunca são substituídos durante a inicialização.
+Para a versão estável, em uma pasta separada:
+
+```powershell
+git clone --single-branch --branch main https://github.com/vinicius-antunes/Finly.git Finly
+cd Finly
+npm.cmd ci
+```
+
+Em Linux/macOS ou no Prompt de Comando, use `npm` em vez de `npm.cmd`. O uso de `npm.cmd` no PowerShell evita depender da política de execução de scripts do npm. Se já tiver um clone na branch desejada, confira `git status`, preserve alterações locais e execute `git pull --ff-only` e `npm.cmd ci` para atualizar.
+
+### 2. Executar localmente — modo comum
+
+```powershell
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Abra http://127.0.0.1:5173. Para encerrar, use Ctrl+C. Uma instalação nova no modo comum começa vazia; a inicialização não substitui dados existentes. Na Evolution, este modo permite revisar importações, mas não confirmar sua gravação.
+
+Para gerar e testar o build de produção:
+
+```powershell
+npm.cmd run build
+npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+Abra http://127.0.0.1:4173. A saída do build é `dist/`.
+
+### 3. Laboratório Evolution — IndexedDB e Importador
+
+Use **a branch `codex/finly-evolution`** e um perfil descartável do navegador em uma origem local exclusiva, sem dados ou builds anteriores. Este modo usa Seed Data fictício e permite testar a confirmação transacional do Importador. Não use backups pessoais para o ensaio.
+
+PowerShell:
+
+```powershell
+$env:FINLY_EXPERIMENT_ORIGIN = "http://127.0.0.1:4174"
+$env:FINLY_EXPERIMENT_INDEXEDDB = "1"
+npm.cmd run build -- --mode experimental --outDir dist-lab --emptyOutDir
+npm.cmd run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir dist-lab
+```
+
+Linux/macOS:
+
+```sh
+FINLY_EXPERIMENT_ORIGIN=http://127.0.0.1:4174 FINLY_EXPERIMENT_INDEXEDDB=1 npm run build -- --mode experimental --outDir dist-lab --emptyOutDir
+npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir dist-lab
+```
+
+Abra exatamente http://127.0.0.1:4174 (não troque por localhost nem por outro endereço). O modo experimental exige build e preview; não use `npm run dev -- --mode experimental`. Em **Lançamentos → Importar** ou **Configurações → Financeiro → Importador Inteligente**, teste com arquivos sintéticos.
+
+Se houver uma base legada nessa origem, siga a migração explícita e o backup verificado; a confirmação do Importador permanece bloqueada para bases adotadas na origem antiga. Não apague o armazenamento para contornar o bloqueio. Consulte [Seed Data e laboratório](docs/evolution/SEED_DATA_TEMPORARIO.md) e [validação IndexedDB](docs/evolution/FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md).
+
+Após encerrar o laboratório, remova as variáveis no PowerShell antes de gerar builds comuns:
+
+```powershell
+Remove-Item Env:FINLY_EXPERIMENT_ORIGIN, Env:FINLY_EXPERIMENT_INDEXEDDB -ErrorAction SilentlyContinue
+```
+
+Não versionar `dist-lab/`, arquivos financeiros, extratos ou backups.
+
+## Publicar no Cloudflare Pages
+
+No painel do Cloudflare, crie ou selecione um projeto Pages conectado ao repositório `vinicius-antunes/Finly`. Mantenha o projeto estável e o laboratório em projetos separados. Em configurações de build, use:
+
+| Campo | Finly estável | Finly Evolution (laboratório hospedado atual) |
+| --- | --- | --- |
+| Branch de produção | `main` | `codex/finly-evolution` |
+| Framework preset | Vite (ou None, com os comandos abaixo) | Vite (ou None, com os comandos abaixo) |
+| Root directory | raiz do repositório (em branco) | raiz do repositório (em branco) |
+| Build command | `npm run build` | `npm run build -- --mode experimental` |
+| Build output directory | `dist` | `dist` |
+| Variável `NODE_VERSION` | `24` | `24` |
+| Variável `FINLY_EXPERIMENT_ORIGIN` | não definir | `https://finly-evolution.pages.dev` |
+| Variável `FINLY_EXPERIMENT_INDEXEDDB` | não definir | **não definir** |
+
+Salve as configurações e execute o deploy. No laboratório hospedado, abra o [endereço canônico](https://finly-evolution.pages.dev); URLs de preview por commit podem ter hostname incompatível com a proteção de origem. Confira a branch e o commit publicados em `/build-info.json`.
+
+**Importante:** a publicação experimental atual permite ler, mapear e revisar arquivos, mas não gravar importações. O opt-in IndexedDB é exclusivo do laboratório local autorizado nesta versão. A ativação hospedada exigirá uma nova origem HTTPS exclusiva, autorização e validação do corte; não tente contornar a restrição. A versão estável não contém o Seed Data do laboratório.
+
+Não há backend, login, integração bancária, telemetria ou sincronização automática nesta versão. Dados financeiros são locais ao perfil e à origem do navegador; trocar porta, hostname, domínio, navegador ou dispositivo não transfere os registros. Exporte e verifique um backup antes de mudar de origem.
 
 ## Funcionalidades disponíveis
 
@@ -36,6 +120,7 @@ Abra o endereço informado pelo Vite. Para hospedagem estática, execute `npm ru
 - Planejamentos com aportes manuais, histórico, simulação e uso confirmado da reserva em uma única gravação financeira.
 - Comprovantes locais em IndexedDB, miniaturas/download, integridade, diagnóstico de órfãos e backup completo ZIP.
 - Lançamentos paginados com busca, totais e CSV sobre **todos os resultados filtrados**, preservando o contexto da edição.
+- Importador Inteligente em Lançamentos e Configurações, com leitura local de XLSX, XLS, CSV e OFX, revisão editável e prévia do impacto. A confirmação está disponível no laboratório local isolado com IndexedDB. [Interface do Importador](docs/evolution/FASE_04_ETAPA_01D_INTERFACE_IMPORTADOR.md)
 - Graphite Green, Escuro Padrão e Claro, com preferências locais, efeitos de luz opcionais e movimento reduzido.
 
 O novo motor é preparado **explicitamente** em Novo lançamento, com exportação, prévia e confirmação. Registros anteriores mantêm edição compatível; não são recriados nem convertidos silenciosamente.
@@ -94,9 +179,11 @@ A Etapa 2.2 mede abertura, navegação, filtros e backup em builds de produção
 
 O **Modo privacidade** no cabeçalho mascara valores e oculta gráficos monetários. Use **Revelar valor** para editar um campo individual. A preferência fica neste navegador e os arquivos exportados conservam os valores. [Modo privacidade](docs/evolution/FASE_02_ETAPA_03_PRIVACIDADE.md) · [Validação final da Fase 2](docs/evolution/FASE_02_VALIDACAO_FINAL.md)
 
+O Importador Inteligente tem leitores locais, interpretação e contratos para revisar candidatos e calcular o impacto financeiro. A adoção do IndexedDB exige prévia, backup verificável e confirmação explícita. A confirmação transacional do Importador está disponível pela API no laboratório local autorizado em origem isolada. A versão estável e o laboratório hospedado atual conservam o LocalStorage e o bloqueio da confirmação. [Leitores](docs/evolution/FASE_04_ETAPA_01A_FUNDACAO_IMPORTADOR.md) · [Interpretação](docs/evolution/FASE_04_ETAPA_01B_INTERPRETACAO_IMPORTADOR.md) · [Integração e prévia](docs/evolution/FASE_04_ETAPA_01C_INTEGRACAO_IMPORTADOR.md) · [Fundação IndexedDB](docs/evolution/FASE_04_ETAPA_01C2A_FUNDACAO_INDEXEDDB.md) · [Adoção e recuperação](docs/evolution/FASE_04_ETAPA_01C2B_MIGRACAO_INDEXEDDB.md) · [Validação e ativação experimental](docs/evolution/FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md)
+
 ## Legado e planejamento futuro
 
-`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. Não há importação bancária CSV, integração automática, OCR ou serviço de nuvem implementado.
+`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. A Evolution oferece leitura e revisão de extratos CSV, XLSX, XLS e OFX; a confirmação permanece restrita ao laboratório IndexedDB local autorizado. Não há conexão bancária automática, OCR ou sincronização financeira em nuvem implementados.
 
 ## Desenvolvimento assistido
 

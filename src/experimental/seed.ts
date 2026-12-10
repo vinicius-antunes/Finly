@@ -152,7 +152,11 @@ export async function initializeExperiment() {
     if (profileStorage.getItem(seedMarker) !== null) return;
     if (profileStorage.getItem(V2_KEY) === null) save(buildSeed(today()), null);
     profileStorage.setItem(seedMarker, "1");
-    if (profileStorage.getItem("finly-notifications-v1") === null)
-      profileStorage.setItem("finly-notifications-v1", JSON.stringify({ onboarded: true, started: today() }));
+    initializeSeedNotifications();
   });
+}
+
+export function initializeSeedNotifications() {
+  if (profileStorage.getItem("finly-notifications-v1") === null)
+    profileStorage.setItem("finly-notifications-v1", JSON.stringify({ onboarded: true, started: today() }));
 }

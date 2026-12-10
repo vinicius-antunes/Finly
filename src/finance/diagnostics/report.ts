@@ -106,11 +106,15 @@ export async function runDiagnostics() {
   let raw: string | null | undefined;
   let state: State | undefined;
   try {
-    raw = localStorage.getItem(V2_KEY);
+    if (authorityEnabled) {
+      const current = await confirmedSnapshot();
+      raw = current ? JSON.stringify(current.state) : null;
+    } else raw = localStorage.getItem(V2_KEY);
     checks.localStorage = {
       status: "Operacional",
       detail:
-        "Leitura concluída. Gravação e quota de LocalStorage não foram testadas.",
+        authorityEnabled ? "Leitura concluída pela autoridade IndexedDB." :
+          "Leitura concluída. Gravação e quota de LocalStorage não foram testadas.",
     };
   } catch {
     checks.localStorage = {
@@ -263,3 +267,5 @@ export async function runDiagnostics() {
     ],
   };
 }
+import { authorityEnabled } from "../../experimental/profile.ts";
+import { confirmedSnapshot } from "../persistence/runtime.ts";

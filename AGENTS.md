@@ -6,7 +6,9 @@ Finly é um aplicativo local-first de controle financeiro pessoal. A aplicação
 ## Antes de alterar código
 - Leia `README.md` e apenas os contratos/documentos pertinentes: migração, aceitação, privacidade e relatórios em `docs/new-entry/` e `docs/unslop/`, conforme o escopo.
 - Implemente uma fase por vez. Preserve funcionamento local, sem servidor, login, integração bancária, telemetria ou serviço pago obrigatório.
-- Mantenha `main` estável. Use branches `codex/...` e pull requests, sem merge automático.
+- Use `codex/finly-evolution` como ambiente de desenvolvimento e homologação: implemente, execute testes sintéticos, avalie experimentos e registre evidências nessa branch. `main` é exclusivamente a versão estável aprovada; não desenvolva funcionalidades diretamente nela.
+- Promova entregas aprovadas por pull request, sem merge automático. Valide o build público comum, instalação nova vazia, preservação de registros existentes, backups e regressões antes de publicar. Não habilite Seed Data, perfil experimental ou opt-in IndexedDB de laboratório na produção.
+- Preserve as fixtures, regressões e verificações essenciais no código-fonte para auditoria e CI; não distribua arquivos de teste ou dados fictícios no build público. Testes de desenvolvimento e cenários experimentais são executados prioritariamente na Evolution. A main executa apenas verificações necessárias à publicação e manutenção da estabilidade.
 - Preserve o build estático (`npm run build`, saída `dist/`) e o fallback legado.
 
 ## Regras financeiras inegociáveis

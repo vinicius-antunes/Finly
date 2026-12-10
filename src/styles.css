@@ -1326,9 +1326,12 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
   align-items:center;
 }
 .finance-app .home-heading .home-header-actions>button { justify-content:center; }
+.finance-app .home-heading .importer-header-actions { grid-template-columns:minmax(170px,auto) auto auto; }
 @media(max-width:640px) {
   .finance-app .home-heading .home-header-actions { grid-template-columns:minmax(0,1fr); gap:12px; width:100%; }
   .finance-app .home-heading .home-header-actions>button { width:100%; }
+  .finance-app .home-heading .importer-header-actions {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .finance-app .home-heading .importer-header-actions>.home-toolbar {grid-column:1/-1}
 }
 
 .private-value-control {

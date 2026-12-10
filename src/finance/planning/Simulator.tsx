@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { PrivateInput } from "@/finance/privacy";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -17,7 +18,7 @@ export function Simulator({
   state: State;
   goal: Goal;
   period: string;
-  commit: (s: State) => boolean;
+  commit: FinancialCommit;
 }) {
   const displayMoney = useDisplayMoney();
   const [mode, setMode] = useState("credit"),
@@ -47,7 +48,7 @@ export function Simulator({
           : 0;
     result = simulate(state, goal, v);
   } catch {}
-  function finish() {
+  async function finish() {
     try {
       if (!result) throw Error("Confira a simulação");
       if (
@@ -56,7 +57,7 @@ export function Simulator({
         )
       )
         return;
-      commit(
+      await commit(
         purchase(state, goal, v, create, new Date().toISOString().slice(0, 10)),
       );
     } catch (e) {

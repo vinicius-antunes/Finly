@@ -56,6 +56,7 @@ export async function prepareBackup(raw: string): Promise<State> {
 }
 export type CurrentBackup = {
   raw: string | null;
+  token?: string;
   state: State | null;
   invalid: boolean;
 };

@@ -67,7 +67,7 @@ export default function PorquinhoForm({ action, state, snapshot, period, onClose
     setBusy(true);
     setError("");
     try {
-      const result = await savePorquinho(expected, command);
+      const result = await savePorquinho(expected, command, state);
       onSaved(result.state, result.raw);
       onClose();
     } catch (cause) {

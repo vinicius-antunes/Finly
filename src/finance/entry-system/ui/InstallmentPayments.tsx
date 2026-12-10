@@ -1,3 +1,5 @@
+import { authorityEnabled } from "@/experimental/profile";
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +19,7 @@ export type InstallmentPaymentAction =
 export function InstallmentPayments({ state, action, onCommit, onClose }: {
   state: State;
   action: InstallmentPaymentAction;
-  onCommit: (state: State) => boolean;
+  onCommit: FinancialCommit;
   onClose: () => void;
 }) {
   const ledger = state.entryLedger!;
@@ -43,7 +45,7 @@ export function InstallmentPayments({ state, action, onCommit, onClose }: {
     setBusy(true);
     setError("");
     try {
-      if (!navigator.locks) throw Error("Abra o Finly em um navegador atualizado para registrar pagamentos com segurança.");
+      if (!authorityEnabled && !navigator.locks) throw Error("Abra o Finly em um navegador atualizado para registrar pagamentos com segurança.");
       const currentDay = today();
       if (!dateOK(date) || date > currentDay) throw Error("Informe uma data efetiva até hoje.");
       const next = reversal

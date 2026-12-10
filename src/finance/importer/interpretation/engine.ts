@@ -1,0 +1,405 @@
+import type { Cell, ImportResult, ImportedFile, OfxField, OfxStatement, Sheet } from "../contracts.ts";
+import { dateOK, periodOK } from "../../entry-system/schema.ts";
+import type { Candidate, Evidence, Field, Interpretation, InterpretationOptions, InterpretationProgress, Nature, PreliminaryTotal, Source } from "./contracts.ts";
+import { catalogIndexes, category, classify, installment, matchEntity, type CatalogIndexes } from "./classify.ts";
+import { currencyOf, dateValue, evidence, key, monetary, orderClue, periodClue, rawText, type PeriodClue } from "./normalize.ts";
+import { meaningful, planSheet, sourceOf, updateClues, type RegionPlan } from "./regions.ts";
+
+type Row = Sheet["rows"][number];
+type Fields = Candidate["original"];
+type Clue = { period: PeriodClue; source: Source };
+const summaryPattern = /^(?:total|totais|subtotal|subtotais)(?: geral| do mes| do periodo| (?:de |das |dos )?(?:despesas|receitas|saidas|entradas|compras|fatura|debitos|creditos))?$|^(?:saldo|balance)(?: inicial| final| anterior| atual| disponivel| bancario| opening| closing)?$|^(?:grand total|sub total|opening balance|closing balance|net total|total expenses|total income)$/;
+const sectionPattern = /^(?:receitas?|despesas?|income|expenses?|entradas?|saidas?)$/;
+
+function described(source?: Source) {
+  const raw = rawText(source);
+  return evidence(raw && typeof source?.raw === "string" ? raw : undefined,
+    raw && typeof source?.raw === "string" ? "Descrição informada na origem." : "A descrição está ausente ou inválida.", [source]);
+}
+
+function parseAmount(original: Fields, plan?: RegionPlan): { amount: Evidence<number>; side?: "debit" | "credit" } {
+  const generic = original.amount;
+  const debit = rawText(original.debit) ? monetary(original.debit, plan?.separator, plan?.moneyEvidence) : undefined;
+  const credit = rawText(original.credit) ? monetary(original.credit, plan?.separator, plan?.moneyEvidence) : undefined;
+  const invalid = debit?.confidence === "insufficient" ? debit : credit?.confidence === "insufficient" ? credit : undefined;
+  if (invalid) return { amount: invalid };
+  if (debit?.value && credit?.value) return { amount: evidence<number>(undefined,
+    "Débito e crédito estão preenchidos na mesma linha.", [original.debit, original.credit]) };
+  const side = debit?.value ? "debit" : credit?.value ? "credit" : undefined;
+  if (side) {
+    const value = (side === "debit" ? debit : credit)!;
+    const amount = side === "debit" ? -Math.abs(value.value!) : value.value!;
+    const independent = rawText(generic) ? monetary(generic, plan?.separator, plan?.moneyEvidence) : undefined;
+    if ((side === "credit" && amount < 0) || (independent && (independent.value === undefined ||
+      Math.abs(independent.value) !== Math.abs(amount) || (side === "credit" && independent.value < 0))))
+      return { amount: evidence<number>(undefined, "O sinal ou o valor diverge da coluna de débito ou crédito.", [original[side], generic]) };
+    return { amount: evidence(amount, value.confidence === "secure" ? "Valor identificado pela coluna de débito ou crédito." : value.reason,
+      [...value.sources, generic], value.confidence), side };
+  }
+  return { amount: monetary(generic ?? original.debit ?? original.credit, plan?.separator, plan?.moneyEvidence) };
+}
+
+type RowContext = {
+  plan?: RegionPlan;
+  system?: 1900 | 1904;
+  excelDates?: Set<number>;
+  sheetClue?: Clue;
+  titleClue?: Clue;
+  invoiceClue?: Clue;
+  section?: Source;
+  statement?: "bank" | "credit-card";
+  posting?: Source;
+  availability?: Source;
+  ofxFields?: Source[];
+  ids?: Source[];
+  reversal?: Source;
+  hidden: boolean;
+};
+function issueFields(candidate: Candidate, extra: string[]) {
+  const f = candidate.fields;
+  for (const item of [f.description, f.amountCents, f.currency, f.nature, f.operationDate, f.period]) {
+    if (item.confidence !== "secure") extra.push(item.reason);
+  }
+  if (f.amountCents.value === 0) extra.push("Valor zerado precisa de revisão.");
+  for (const [field, item] of [
+    ["invoicePeriod", f.invoicePeriod], ["dueDate", f.dueDate], ["settlementDate", f.settlementDate],
+    ["status", f.status], ["category", f.categoryId], ["account", f.accountId], ["destination", f.destinationId], ["card", f.cardId],
+  ] as const) if (rawText(candidate.original[field]) && item.confidence !== "secure") extra.push(item.reason);
+  if (f.installment.sources.length && f.installment.confidence !== "secure") extra.push(f.installment.reason);
+  if (candidate.hidden) extra.push("A origem contém aba, linha ou coluna oculta. Confira antes de incluir.");
+  const unsupported = f.period.value !== undefined && !periodOK(f.period.value);
+  if (unsupported || [f.operationDate, f.dueDate, f.settlementDate].some(field => field.value !== undefined && !dateOK(field.value)) ||
+    (f.invoicePeriod.value !== undefined && !periodOK(f.invoicePeriod.value)))
+    extra.push("Há datas ou competências fora do intervalo aceito pelo Finly.");
+  candidate.issues = [...new Set(extra)];
+  const required = [f.description, f.amountCents, f.currency, f.nature, f.period];
+  candidate.confidence = unsupported || required.some(item => item.confidence === "insufficient") || f.amountCents.value === 0 ? "insufficient"
+    : candidate.issues.length ? "probable" : "secure";
+  candidate.needsReview = candidate.confidence !== "secure";
+}
+
+function candidateFor(id: string, source: Source, original: Fields, ctx: RowContext, catalog: CatalogIndexes): Candidate {
+  const issues: string[] = [];
+  const { plan, sheetClue, titleClue, statement, posting } = ctx;
+  const yearConflict = sheetClue?.period.year && titleClue?.period.year && sheetClue.period.year !== titleClue.period.year;
+  const monthConflict = sheetClue?.period.month && titleClue?.period.month && sheetClue.period.month !== titleClue.period.month;
+  if (yearConflict || monthConflict) issues.push("O período da aba diverge do título da seção.");
+  const opts = (at?: Source) => ({
+    order: plan?.order, year: yearConflict ? undefined : titleClue?.period.year ?? sheetClue?.period.year,
+    month: monthConflict ? undefined : titleClue?.period.month ?? sheetClue?.period.month,
+    system: ctx.system, excel: !!at?.at && ctx.excelDates?.has(at.at.column), ofx: !!statement,
+  });
+  const parsed = dateValue(original.operationDate ?? posting, opts(original.operationDate));
+  const rowOrder = orderClue(rawText(original.operationDate));
+  if (rowOrder && plan?.order && rowOrder !== plan.order)
+    issues.push("A ordem de dia e mês desta linha diverge do padrão sugerido para a tabela.");
+  const day = (at?: Source) => {
+    const value = dateValue(at, opts(at));
+    return evidence(value.value?.day, value.value && !value.value.day ? "A origem indica mês e ano, com dia indisponível." : value.reason,
+      [...value.sources, ...(value.confidence === "probable" ? [sheetClue?.source, titleClue?.source, ...plan?.dateEvidence ?? []] : [])],
+      value.value?.day ? value.confidence : "insufficient");
+  };
+  const operationDate = original.operationDate ? day(original.operationDate) :
+    evidence<string>(undefined, posting ? "O extrato informa a data do registro bancário. Confira a data da operação." : "Data da operação ausente.",
+      [posting]);
+  const explicit = dateValue(original.period, { ...opts(original.period), ofx: false, periodOnly: true });
+  const periodValue = explicit.value?.period ?? parsed.value?.period;
+  const clueYear = titleClue?.period.year ?? sheetClue?.period.year, clueMonth = titleClue?.period.month ?? sheetClue?.period.month;
+  const labelSources = [titleClue?.source, sheetClue?.source];
+  if (periodValue && [sheetClue, titleClue].some(clue => clue && (
+    (clue.period.year && clue.period.year !== Number(periodValue.slice(0, 4))) ||
+    (clue.period.month && clue.period.month !== Number(periodValue.slice(5, 7)))
+  ))) issues.push("A competência indicada pelos dados da linha diverge da aba ou do título.");
+  if (rawText(original.period) && explicit.confidence === "insufficient") issues.push(explicit.reason);
+  if (explicit.value?.period && parsed.value?.period && explicit.value.period !== parsed.value.period)
+    issues.push("A competência financeira informada difere do mês da operação ou do registro bancário.");
+  const period = periodValue ? evidence(periodValue, explicit.value?.period ? "Competência financeira informada na origem." :
+    original.operationDate ? "Competência sugerida pelo mês da operação." : "Competência sugerida pelo mês do registro bancário.",
+    [...explicit.sources, ...parsed.sources, ...(parsed.confidence === "probable" ? labelSources : [])],
+    explicit.value?.period ? explicit.confidence : original.operationDate ? parsed.confidence : "probable")
+    : clueYear && clueMonth && !yearConflict && !monthConflict ? evidence(clueYear + "-" + String(clueMonth).padStart(2, "0"),
+      "Mês e ano sugeridos pelo título e pelo nome da aba.", labelSources, "probable")
+      : evidence<string>(undefined, "A competência financeira não está determinada.", labelSources);
+
+  const invoice = dateValue(original.invoicePeriod, { ...opts(original.invoicePeriod), ofx: false, periodOnly: true });
+  const invoiceClue = ctx.invoiceClue;
+  const invoiceYear = invoiceClue?.period.year ?? sheetClue?.period.year;
+  const invoiceMonth = invoiceClue?.period.month;
+  const titleInvoice = invoiceYear && invoiceMonth ? invoiceYear + "-" + String(invoiceMonth).padStart(2, "0") : undefined;
+  if (invoice.value?.period && titleInvoice && invoice.value.period !== titleInvoice) issues.push("A competência da fatura diverge do título.");
+  const invoicePeriod = invoice.value?.period ? evidence(invoice.value.period, "Competência de fatura identificada na coluna correspondente.", invoice.sources, invoice.confidence)
+    : titleInvoice && !rawText(original.invoicePeriod) ? evidence(titleInvoice, "Competência de fatura sugerida pelo título.", [invoiceClue?.source, sheetClue?.source], "probable")
+      : evidence<string>(undefined, invoice.reason, invoice.sources);
+  const { amount, side } = parseAmount(original, plan);
+  const statusText = key(rawText(original.status));
+  const paidColumn = /^(pago|paid)$/.test(key(rawText(plan?.region.mapping.status?.sources.at(-1))));
+  const status = /^(pago|paga|recebido|recebida|liquidado|liquidada|paid|settled|received)$/.test(statusText) ||
+    (paidColumn && (/^(sim|yes|true)$/.test(statusText) || original.status?.raw === true)) ? "settled"
+    : /^(pendente|previsto|prevista|pending|unpaid|aberto|aberta)$/.test(statusText) ||
+      (paidColumn && (/^(nao|no|false)$/.test(statusText) || original.status?.raw === false)) ? "pending"
+      : /^(cancelado|cancelada|cancelled|canceled|void)$/.test(statusText) ? "cancelled" : undefined;
+  const nature = ctx.reversal ? evidence<Nature>("reversal", "O OFX identifica a operação anterior que foi revertida.", [ctx.reversal])
+    : classify(original.description, original.kind, ctx.section, amount, side, original.account, original.destination, original.card, statement);
+  const currency = currencyOf(amount.sources[0], original.currency);
+  const fields: Candidate["fields"] = {
+    description: described(original.description), amountCents: amount, currency, nature, operationDate,
+    ...(posting ? { postingDate: day(posting) } : {}),
+    ...(ctx.availability ? { availabilityDate: day(ctx.availability) } : {}),
+    period, invoicePeriod, dueDate: day(original.dueDate), settlementDate: day(original.settlementDate),
+    status: evidence(status, status ? "Situação indicada explicitamente na origem." : "Situação de pagamento ausente ou ambígua.", [original.status]),
+    categoryId: category(original.category, original.description, nature.value, catalog),
+    accountId: matchEntity(original.account, catalog.accounts, "Conta de origem"),
+    destinationId: matchEntity(original.destination, catalog.accounts, "Conta de destino"),
+    cardId: matchEntity(original.card, catalog.cards, "Cartão"),
+    installment: installment(original.part, original.parts, original.installment, original.description),
+    institution: evidence(rawText(original.institution) || undefined, rawText(original.institution) ? "Instituição informada na origem." : "Instituição ausente.", [original.institution]),
+  };
+  if (nature.value === "transfer" && fields.accountId.value && fields.accountId.value === fields.destinationId.value)
+    issues.push("Origem e destino correspondem à mesma conta.");
+  if (nature.value === "income" && (amount.value ?? 0) < 0)
+    issues.push("A origem indica receita, mas o valor tem sinal negativo.");
+  if (status === "pending" && fields.settlementDate.value)
+    issues.push("A origem informa data de pagamento ou recebimento e situação pendente.");
+  if (plan && (Object.values(plan.region.mapping).some(field => field?.confidence === "insufficient") ||
+    (["description", "operationDate", "amount"] as const).some(field => plan.region.mapping[field]?.confidence === "probable")))
+    issues.push("Confira o mapeamento sugerido para esta tabela.");
+  const candidate: Candidate = { id, source, regionId: plan?.region.id, fields, original,
+    externalIds: ctx.ids ?? (original.externalId ? [original.externalId] : []), ofxFields: ctx.ofxFields, issues: [],
+    hidden: ctx.hidden, confidence: "secure", needsReview: false };
+  issueFields(candidate, issues);
+  return candidate;
+}
+
+function summary(text: string) {
+  return text.length < 120 && (summaryPattern.test(key(text)) ||
+    /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
+}
+
+function lowerBound(rows: Row[], start: number) {
+  let low = 0, high = rows.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (rows[mid].row < start) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, system: 1900 | 1904 | undefined,
+  overrides: NonNullable<InterpretationOptions["mappings"]>, catalog: CatalogIndexes, checkpoint: () => void) {
+  const sheetSource = sourceOf(file, sheet);
+  const sheetPeriod = periodClue(sheet.name);
+  const sheetClue = sheetPeriod && { period: sheetPeriod, source: sheetSource };
+  let titleClue: Clue | undefined, invoiceClue: Clue | undefined, section: Source | undefined;
+  const plans = planSheet(file, sheet, overrides, checkpoint);
+  const headers = new Map<number, Set<number>>();
+  result.regions.push(...plans.map(plan => plan.region));
+  for (const plan of plans) {
+    for (const row of plan.region.headerRows) {
+      const columns = headers.get(row) ?? new Set<number>();
+      for (let column = plan.region.start.column; column <= plan.region.end.column; column++) columns.add(column);
+      headers.set(row, columns);
+    }
+    const first = lowerBound(sheet.rows, plan.region.start.row);
+    const sample = sheet.rows.slice(first, first + 32).filter(row => row.row <= plan.region.end.row);
+    updateClues(plan, file, sheet, sample);
+  }
+  const hiddenRows = new Set(sheet.hiddenRows), hiddenColumns = new Set(sheet.hiddenColumns);
+  const byColumn = new Map<number, RegionPlan>();
+  let pending = 0;
+  for (const row of sheet.rows) {
+    checkpoint();
+    result.counts.rowsRead++;
+    const header = headers.get(row.row);
+    const cells = row.cells.filter(cell => meaningful(cell) && !header?.has(cell.column));
+    const anchor = sourceOf(file, sheet, row, cells[0]);
+    const ignore = (reason: string, source = anchor) => result.ignored.push({ source, reason });
+    if (header) ignore("Cabeçalho da tabela.", sourceOf(file, sheet, row, row.cells.find(cell => header.has(cell.column))));
+    if (!cells.length) {
+      if (!header) ignore("Linha em branco.");
+      continue;
+    }
+    const texts = cells.filter(cell => cell.kind === "text" && cell.formula === undefined);
+    const title = texts.length <= 2 && texts.length === cells.length
+      ? texts.map(cell => String(cell.value)).join(" ") : "";
+    const titlePeriod = title && periodClue(title);
+    if (titlePeriod || (title && sectionPattern.test(key(title)))) {
+      if (!hiddenRows.has(row.row) && !texts.some(cell => hiddenColumns.has(cell.column))) {
+        const clueSource = { ...anchor, raw: title };
+        if (titlePeriod) {
+          if (/^(fatura|invoice)\b/.test(key(title))) invoiceClue = { period: titlePeriod, source: clueSource };
+          else titleClue = { period: titlePeriod, source: clueSource };
+        } else section = clueSource;
+      }
+      ignore("Título ou seção de contexto.");
+      continue;
+    }
+    while (pending < plans.length && plans[pending].region.start.row <= row.row) {
+      const plan = plans[pending++], r = plan.region;
+      for (let column = r.start.column; column <= r.end.column; column++) byColumn.set(column, plan);
+    }
+    const segments = new Map<RegionPlan, Cell[]>();
+    for (const cell of cells) {
+      const plan = byColumn.get(cell.column);
+      if (!plan || plan.region.end.row < row.row) continue;
+      const group = segments.get(plan) ?? [];
+      group.push(cell);
+      segments.set(plan, group);
+    }
+    for (const [plan, segment] of segments) {
+      const r = plan.region;
+      const values = new Map(segment.map(cell => [cell.column, cell]));
+      const excelDates = new Set(segment.filter(cell => cell.kind === "excel-date").map(cell => cell.column));
+      const original: Fields = {};
+      for (const [field, col] of Object.entries(r.mapping)) {
+        const cell = col?.value === undefined ? undefined : values.get(col.value);
+        if (cell) original[field as Field] = sourceOf(file, sheet, row, cell);
+      }
+      const description = rawText(original.description);
+      const position = sourceOf(file, sheet, row, segment[0]);
+      const hasAmount = original.amount || original.debit || original.credit;
+      const hasDate = original.operationDate || original.period;
+      if (summary(description || rawText(position)) || segment.some(cell =>
+        cell.formula && /^\s*(?:SUM|SUBTOTAL|AGGREGATE|SUMIF|SUMIFS)\s*\(/i.test(cell.formula))) {
+        ignore("Total, subtotal, saldo ou fórmula de resumo.", position);
+      } else if (hasAmount && (description || hasDate || rawText(original.kind)) || description && hasDate) {
+        const hidden = r.hidden || hiddenRows.has(row.row) || Object.values(original).some(field => field.at && hiddenColumns.has(field.at.column));
+        result.candidates.push(candidateFor(r.id + ":" + row.row, position, original,
+          { plan, system, excelDates, sheetClue, titleClue, invoiceClue, section, hidden }, catalog));
+      } else ignore("Linha auxiliar ou sem campos mínimos para sugerir uma movimentação.", position);
+    }
+    if (!segments.size) ignore(summary(rawText(anchor)) ? "Total, subtotal ou saldo de referência." : "Linha fora de uma tabela reconhecida.");
+  }
+}
+
+function ofxSource(file: ImportedFile, field: OfxField): Source {
+  return { file, at: field.at, raw: field.raw, text: field.value, path: field.path };
+}
+function ofx(file: ImportedFile, statements: OfxStatement[], fields: OfxField[], result: Interpretation, catalog: CatalogIndexes, checkpoint: () => void) {
+  const institution = fields.find(field => field.path.at(-1) === "ORG") ?? fields.find(field => field.path.at(-1) === "FID");
+  const organization = institution && ofxSource(file, institution);
+  for (const [index, statement] of statements.entries()) {
+    const source = { file, at: statement.at, raw: null };
+    result.statements.push({ source, kind: statement.kind, institution: organization,
+      fields: statement.fields.map(field => ofxSource(file, field)), balances: statement.balances.map(field => ofxSource(file, field)) });
+    if (statement.kind === "investment") {
+      result.counts.rowsRead += statement.transactions.length;
+      result.ignored.push({ source, reason: "Extrato de investimentos aguardando validação.", count: statement.transactions.length });
+      continue;
+    }
+    const bankFields = new Map(statement.fields.map(field => [field.path.at(-1), field]));
+    const lookup = (name: string) => { const field = bankFields.get(name); return field && ofxSource(file, field); };
+    for (const [row, transaction] of statement.transactions.entries()) {
+      checkpoint();
+      result.counts.rowsRead++;
+      const names = new Map(transaction.fields.map(field => [field.path.at(-1), field]));
+      const get = (name: string) => { const field = names.get(name); return field && ofxSource(file, field); };
+      const ids = transaction.externalIds.map(field => ofxSource(file, field));
+      const destination = transaction.fields.find(field => field.path.includes("BANKACCTTO") && field.path.at(-1) === "ACCTID");
+      const original: Fields = {
+        description: get("NAME") ?? get("MEMO"), operationDate: get("DTUSER"), amount: get("TRNAMT"),
+        currency: get("CURSYM") ?? lookup("CURDEF"), kind: get("TRNTYPE"), institution: organization ?? lookup("BANKID"),
+        account: statement.kind === "bank" ? lookup("ACCTID") : undefined,
+        card: statement.kind === "credit-card" ? lookup("ACCTID") : undefined,
+        destination: destination && ofxSource(file, destination),
+        externalId: get("FITID"), dueDate: get("DTDUE"),
+      };
+      const candidate = candidateFor(file.index + ":ofx:" + (index + 1) + ":" + (row + 1),
+        { file, at: transaction.at, raw: null }, original,
+        { statement: statement.kind, posting: get("DTPOSTED"), availability: get("DTAVAIL"),
+          reversal: get("REVERSALFITID"), ids, ofxFields: transaction.fields.map(field => ofxSource(file, field)), hidden: false }, catalog);
+      if (get("CORRECTFITID")) {
+        candidate.issues.push("O OFX referencia uma correção. Confira a movimentação original.");
+        candidate.needsReview = true;
+        if (candidate.confidence === "secure") candidate.confidence = "probable";
+      }
+      result.candidates.push(candidate);
+    }
+  }
+}
+
+type Accumulator = Map<Nature, { count: number; signed: bigint; absolute: bigint }>;
+function add(accumulator: Accumulator, nature: Nature, cents: number) {
+  const entry = accumulator.get(nature) ?? { count: 0, signed: 0n, absolute: 0n };
+  entry.count++;
+  entry.signed += BigInt(cents);
+  entry.absolute += BigInt(Math.abs(cents));
+  accumulator.set(nature, entry);
+}
+function totals(accumulator: Accumulator): Partial<Record<Nature, PreliminaryTotal>> {
+  return Object.fromEntries([...accumulator].map(([nature, value]) => [nature, {
+    count: value.count, signedCents: String(value.signed), absoluteCents: String(value.absolute),
+  }]));
+}
+
+export function interpret(results: readonly ImportResult[], options: InterpretationOptions = {},
+  onProgress?: (progress: InterpretationProgress) => void, signal?: AbortSignal): Interpretation {
+  const result: Interpretation = { files: [], regions: [], candidates: [], ignored: [], statements: [], periods: [], years: [], totals: {},
+    counts: { rowsRead: 0, candidates: 0, ignored: 0, needsReview: 0, withoutPeriod: 0 } };
+  const catalog = catalogIndexes(options.catalog);
+  for (const item of results) {
+    signal?.throwIfAborted();
+    const { file } = item;
+    if (item.status !== "read") {
+      result.files.push({ file, status: item.status, ...(item.status === "failed" ? { code: item.code } : {}) });
+      continue;
+    }
+    const start = result.counts.rowsRead;
+    const firstCandidate = result.candidates.length;
+    let steps = 0, previousRows = 0;
+    const checkpoint = () => {
+      if (++steps % 512 === 0) {
+        const rowsProcessed = result.counts.rowsRead - start;
+        if (rowsProcessed > previousRows) onProgress?.({ file, rowsProcessed });
+        previousRows = rowsProcessed;
+        signal?.throwIfAborted();
+      }
+    };
+    result.files.push({ file, status: item.status, diagnostics: item.diagnostics, omittedDiagnostics: item.omittedDiagnostics });
+    const { content } = item;
+    onProgress?.({ file, rowsProcessed: 0 });
+    signal?.throwIfAborted();
+    if (content.format === "ofx") ofx(file, content.statements, content.fields, result, catalog, checkpoint);
+    else for (const sheet of content.sheets) workbook(result, sheet, file, "dateSystem" in content ? content.dateSystem : undefined,
+      options.mappings?.filter(mapping => mapping.fileIndex === file.index && mapping.sheetIndex === sheet.index) ?? [], catalog, checkpoint);
+    if (item.diagnostics.some(diagnostic => diagnostic.code === "delimiter-ambiguous" || diagnostic.code === "encoding-ambiguous")) {
+      for (let row = firstCandidate; row < result.candidates.length; row++) {
+        const candidate = result.candidates[row];
+        candidate.issues.push("Confira o separador ou a codificação do arquivo indicado no diagnóstico de leitura.");
+        candidate.needsReview = true;
+        if (candidate.confidence === "secure") candidate.confidence = "probable";
+      }
+    }
+    onProgress?.({ file, rowsProcessed: result.counts.rowsRead - start });
+    signal?.throwIfAborted();
+  }
+  const overall: Accumulator = new Map();
+  const groups = new Map<string, { ids: string[]; totals: Accumulator }>();
+  const years = new Map<string, { periods: Set<string>; count: number; totals: Accumulator }>();
+  for (const candidate of result.candidates) {
+    const { amountCents, nature, period, currency, status } = candidate.fields;
+    const include = amountCents.value !== undefined && nature.value && nature.value !== "unknown" &&
+      currency.confidence !== "insufficient" && !candidate.hidden && status.value !== "cancelled";
+    if (include && nature.value && amountCents.value !== undefined) add(overall, nature.value, amountCents.value);
+    if (period.value) {
+      const group = groups.get(period.value) ?? { ids: [] as string[], totals: new Map() };
+      group.ids.push(candidate.id);
+      if (include && nature.value && amountCents.value !== undefined) add(group.totals, nature.value, amountCents.value);
+      groups.set(period.value, group);
+      const year = period.value.slice(0, 4);
+      const yearly = years.get(year) ?? { periods: new Set<string>(), count: 0, totals: new Map() };
+      yearly.periods.add(period.value);
+      yearly.count++;
+      if (include && nature.value && amountCents.value !== undefined) add(yearly.totals, nature.value, amountCents.value);
+      years.set(year, yearly);
+    } else result.counts.withoutPeriod++;
+    if (candidate.needsReview) result.counts.needsReview++;
+  }
+  result.periods = [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([period, group]) => ({ period, candidateIds: group.ids, totals: totals(group.totals) }));
+  result.years = [...years].sort(([a], [b]) => a.localeCompare(b)).map(([year, group]) =>
+    ({ year, periods: [...group.periods].sort(), count: group.count, totals: totals(group.totals) }));
+  result.totals = totals(overall);
+  result.counts.candidates = result.candidates.length;
+  result.counts.ignored = result.ignored.reduce((sum, row) => sum + (row.count ?? 1), 0);
+  return result;
+}

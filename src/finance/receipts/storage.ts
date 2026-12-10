@@ -1,5 +1,6 @@
-import { profileStorage as localStorage, scopedName } from "../../experimental/profile.ts";
-import { recoveryPoint } from "../backup-advanced/local.ts";
+import { authorityEnabled, profileStorage as localStorage, scopedName } from "../../experimental/profile.ts";
+import { recoveryPoint, protectAuthorityReplacement } from "../backup-advanced/local.ts";
+import { authorityToken, confirmedSnapshot, financialAuthority, saveConfirmed, type FinancialCommit } from "../persistence/runtime.ts";
 import { V2_KEY, validate, type State } from "../model.ts";
 import { save } from "../storage.ts";
 import {
@@ -85,13 +86,15 @@ async function transaction<T>(
     db.close();
   }
 }
-export const getBlob = (hash: string) =>
-  transaction<Blob | undefined>(["files"], "readonly", (tx, done) => {
+export const getBlob = (hash: string, existingOnly = false, legacy = false) =>
+  authorityEnabled && !legacy ? financialAuthority().then(store => store.receiptFile(hash)) :
+    transaction<Blob | undefined>(["files"], "readonly", (tx, done) => {
     const r = tx.objectStore("files").get(hash);
     r.onsuccess = () => done(r.result?.blob);
-  });
-export const listBlobs = (existingOnly = false) =>
-  transaction<StoredBlob[]>(
+  }, existingOnly);
+export const listBlobs = (existingOnly = false, legacy = false) =>
+  authorityEnabled && !legacy ? financialAuthority().then(store => store.receiptFiles()) :
+    transaction<StoredBlob[]>(
     ["files"],
     "readonly",
     (tx, done) => {
@@ -149,6 +152,7 @@ async function forgetRestoredSnapshot(raw: string) {
 }
 /** Preserve the actual raw CAS token, including whitespace/property order in older stored JSON. */
 export function currentSnapshot(s: State): string {
+  if (authorityEnabled) return authorityToken(s);
   const raw = localStorage.getItem(V2_KEY);
   try {
     if (raw !== null && JSON.stringify(JSON.parse(raw)) === JSON.stringify(s))
@@ -190,7 +194,7 @@ export async function storageHealth(s: State, existingOnly = false) {
       );
     }
   }
-  const journals = await journalRows(existingOnly);
+  const journals = authorityEnabled ? [] : await journalRows(existingOnly);
   return {
     count: rows.length,
     physicalCount: blobs.length,
@@ -206,15 +210,48 @@ export async function storageHealth(s: State, existingOnly = false) {
       })),
   };
 }
-/** Prepare and verify blobs first, then synchronous financial CAS; interrupted/failed writes remain recoverable orphans, never auto-deleted. */
+export async function restoreAuthorityBackup(next: State, pending: PendingReceipt[], expected: string | null) {
+  const current = await confirmedSnapshot();
+  if (!current || current.token !== expected) throw Error(staleWrite);
+  const files = new Map(pending.map(file => [file.receipt.sha256, file]));
+  const missing = allReceipts(next).filter(receipt => !files.has(receipt.sha256));
+  if (missing.length) {
+    const local = new Map((await listBlobs()).map(file => [file.hash, file.blob]));
+    for (const receipt of missing) {
+      const blob = local.get(receipt.sha256);
+      if (!blob) throw Error("Há comprovantes ausentes. Selecione um backup ZIP ou .finly com os arquivos.");
+      files.set(receipt.sha256, { receipt, blob });
+    }
+  }
+  const recovery = protectAuthorityReplacement(current.state, "restauração");
+  return saveConfirmed(next, current.token, { kind: "restore", receipts: [...files.values()], recovery });
+}
+
+type ReceiptCommit = FinancialCommit | ((s: State) => boolean);
+
+export function coordinatedSave(next: State, pending: PendingReceipt[], expected: string | null,
+  commit?: undefined, beforeSave?: () => void, intent?: "installment" | "restore"): Promise<string>;
+export function coordinatedSave(next: State, pending: PendingReceipt[], expected: string | null,
+  commit: ReceiptCommit, beforeSave?: () => void, intent?: "installment" | "restore"): Promise<void>;
+/** Use a single write authority. The legacy journal remains isolated below the active branch. */
 export function coordinatedSave(
   next: State,
   pending: PendingReceipt[],
   expected: string | null,
-  commit?: (s: State) => boolean,
+  commit?: ReceiptCommit,
   beforeSave?: () => void,
   intent?: "installment" | "restore",
-): Promise<string> {
+): Promise<string | void> {
+  if (authorityEnabled) return (async () => {
+    if (!expected) throw Error(staleWrite);
+    beforeSave?.();
+    if (commit) {
+      if (!await commit(next, { receipts: pending, expected })) throw Error("Não foi possível salvar os dados.");
+      return;
+    }
+    if (intent === "restore") return (await restoreAuthorityBackup(next, pending, expected)).receipt.token;
+    return (await saveConfirmed(next, expected, { receipts: pending })).receipt.token;
+  })();
   return receiptLock(async () => {
     validate(next);
     if (localStorage.getItem(V2_KEY) !== expected)
@@ -227,7 +264,7 @@ export function coordinatedSave(
         beforeSave?.();
         let raw: string;
         if (commit) {
-          if (!commit(next)) throw Error("Não foi possível salvar os dados.");
+          if (!await commit(next)) throw Error("Não foi possível salvar os dados.");
           raw = localStorage.getItem(V2_KEY)!;
         } else raw = save(next, expected);
         if (intent === "restore") await forgetRestoredSnapshot(raw);
@@ -277,7 +314,7 @@ export function coordinatedSave(
     // No await between CAS callback and financial persistence. Non-receipt writers retain their own synchronous CAS.
     let raw: string;
     if (commit) {
-      if (localStorage.getItem(V2_KEY) !== expected || !commit(next))
+      if (localStorage.getItem(V2_KEY) !== expected || !await commit(next))
         throw Error(
           "Não foi possível salvar. Seus arquivos selecionados foram preservados; revise o armazenamento e outras abas.",
         );
@@ -296,6 +333,10 @@ export function coordinatedSave(
   });
 }
 export function cleanOrphans(expected: string) {
+  if (authorityEnabled) return (async () => {
+    if ((await confirmedSnapshot())?.token !== expected) throw Error(staleWrite);
+    await (await financialAuthority()).cleanOrphans(expected);
+  })();
   return receiptLock(async () => {
     const s: unknown = JSON.parse(expected);
     validate(s);

@@ -11,6 +11,7 @@ export type Setting = {
 };
 
 const settings: Setting[] = [
+  { tab: "financeiro", target: "intelligent-import", label: "Importador Inteligente", terms: "extrato planilha excel csv ofx revisão orientações" },
   ...Object.entries(settingsLabels).map(([target, label]): Setting => ({
     tab: "financeiro", target, label: target === "cardLabel" ? "Nome do cartão principal" : label,
     terms: "referências financeiras ajustes " + ({

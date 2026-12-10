@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -29,7 +30,7 @@ export function OperationsManager({
   state: State;
   period: string;
   screen: string;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onEdit: (id: string) => void;
   onNewTransfer: () => void;
 }) {
@@ -39,9 +40,9 @@ export function OperationsManager({
   const [receiptTarget, setReceiptTarget] = useState<Target>();
   const l = state.entryLedger;
   if (!l) return null;
-  function apply(fn: () => NonNullable<State["entryLedger"]>) {
+  async function apply(fn: () => NonNullable<State["entryLedger"]>) {
     try {
-      if (!onCommit({ ...state, entryLedger: fn() }))
+      if (!await onCommit({ ...state, entryLedger: fn() }))
         throw Error(
           "Os dados não puderam ser salvos. Atualize e tente novamente.",
         );

@@ -19,10 +19,13 @@ export default defineConfig(({ command, mode }) => {
     }
   };
   const experimentOrigin = mode === "experimental" ? process.env.FINLY_EXPERIMENT_ORIGIN ?? "" : "";
+  const indexedDBExperiment = process.env.FINLY_EXPERIMENT_INDEXEDDB === "1";
   if (mode === "experimental" && (command !== "build" ||
     (experimentOrigin !== "https://finly-evolution.pages.dev" &&
       !/^https:\/\/finly-lab-[a-z0-9-]+\.pages\.dev$|^http:\/\/(localhost|127\.0\.0\.1):4174$/.test(experimentOrigin))))
     throw Error("Configure FINLY_EXPERIMENT_ORIGIN com a origem de laboratório autorizada.");
+  if (indexedDBExperiment && !/^http:\/\/(localhost|127\.0\.0\.1):4174$/.test(experimentOrigin))
+    throw Error("A integração IndexedDB desta etapa está disponível no laboratório local autorizado.");
 
   const identity = {
     version: JSON.parse(
@@ -36,7 +39,8 @@ export default defineConfig(({ command, mode }) => {
   const metadata = JSON.stringify(identity);
   return {
     resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
-    define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin) },
+    define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin), __FINLY_INDEXEDDB__: JSON.stringify(indexedDBExperiment) },
+    worker: { format: "es" },
     plugins: [
       react(),
       tailwindcss(),

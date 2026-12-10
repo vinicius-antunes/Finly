@@ -1,0 +1,549 @@
+"""Synthetic Chromium flows for both shell entry points and the importer workers."""
+import json
+import os
+import subprocess
+from datetime import datetime, timezone
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from time import perf_counter
+
+from playwright.sync_api import expect, sync_playwright
+
+from pages_headers import PagesHandler
+from check_financial_authority_browser import head
+from date_picker_helpers import select_date
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXED = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+LAB = os.environ.get("FINLY_IMPORTER_LAB_DIST")
+EVIDENCE = os.environ.get("FINLY_IMPORTER_EVIDENCE")
+PREFIX = "finly-lab-v1:" if LAB else ""
+GUIDE = PREFIX + "finly-importer-skip-guide"
+
+
+def button(scope, name):
+    return scope.get_by_role("button", name=name, exact=True)
+
+
+def fixture():
+    return subprocess.check_output(["node", "--input-type=module", "-e",
+        "import {syntheticCreditState} from './tests/fixtures/credit-ledger.mjs';"
+        "console.log(JSON.stringify(syntheticCreditState()))"], cwd=ROOT, text=True).strip()
+
+
+def tab(context, origin, area="lancamentos"):
+    page = context.new_page()
+    page.clock.set_fixed_time(FIXED)
+    page.goto(origin + "/#/" + area + "?competencia=2026-11")
+    if area == "lancamentos":
+        expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible(timeout=20000)
+    else:
+        expect(page.locator("main h1")).to_be_visible(timeout=15000)
+    return page
+
+
+def synthetic_context(browser, **kwargs):
+    context = browser.new_context(locale="pt-BR", timezone_id="UTC", reduced_motion="reduce", **kwargs)
+    context.add_init_script(f"localStorage.setItem('{PREFIX}finly-notifications-v1', '{{\"onboarded\":true}}');")
+    if not LAB:
+        raw = json.dumps(fixture())
+        context.add_init_script(f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {raw});")
+    return context
+
+
+def open_importer(page):
+    button(page, "Importar").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    return dialog
+
+
+def screenshot(page, name):
+    if EVIDENCE:
+        destination = Path(EVIDENCE)
+        destination.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(destination / (name + ".png")), animations="disabled")
+
+
+def csv_payload(account, descriptions, filename="movimentos.csv"):
+    header = "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Vencimento"
+    rows = [f"{date};{description};{value};Despesa;{account};BRL;Pendente;{date}" for date, description, value in descriptions]
+    return {"name": filename, "mimeType": "text/csv", "buffer": ("\n".join([header, *rows]) + "\n").encode()}
+
+
+def read(dialog, payloads):
+    dialog.locator("input[type=file]").set_input_files(payloads)
+    button(dialog, "Ler arquivos").click()
+    expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible(timeout=20000)
+
+
+def prepare(dialog):
+    button(dialog, "Preparar impacto financeiro").click()
+    expect(dialog.get_by_role("heading", name="Conferir impacto financeiro")).to_be_visible(timeout=25000)
+
+
+def edit(dialog, name):
+    row = dialog.get_by_role("row").filter(has_text=name)
+    row.get_by_role("button", name="Revisar candidato", exact=False).click()
+    expect(dialog.get_by_role("heading", name="Edição da linha")).to_be_visible()
+
+
+def test_review(browser, origin):
+    with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
+        page = tab(context, origin)
+        stable = page.evaluate("localStorage.getItem('finly-v2')")
+        dialog = open_importer(page)
+        expect(dialog.get_by_role("heading", name="Antes de importar")).to_be_visible()
+        screenshot(page, "01-orientacoes")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        expect(button(page, "Importar")).to_be_focused()
+        dialog = open_importer(page)
+        dialog.get_by_label("Não mostrar novamente", exact=True).check()
+        button(dialog, "Continuar para importação").click()
+        expect(dialog.get_by_role("heading", name="Selecionar arquivos")).to_be_focused()
+        assert page.evaluate("key => localStorage.getItem(key)", GUIDE) == "true"
+        dialog.locator("input[type=file]").set_input_files(
+            {"name": "formato.txt", "mimeType": "text/plain", "buffer": b"sintetico"})
+        expect(dialog.get_by_role("alert")).to_contain_text("Formato incompatível")
+        payload = csv_payload("Conta sintética A", [
+            ("2024-01-03", "Mercado janeiro", "-12,34"), ("2024-12-13", "Transporte dezembro", "-17,90"),
+            ("2025-01-08", "Farmácia janeiro", "-24,33"),
+        ])
+        read(dialog, payload)
+        expect(dialog.get_by_text("3 candidatos reconhecidos", exact=True)).to_be_visible()
+        dialog.get_by_text("Períodos reconhecidos", exact=False).click()
+        expect(dialog.get_by_text("01/2024, 12/2024", exact=False)).to_be_visible()
+        dialog.get_by_text("Mapeamento de tabelas", exact=True).click()
+        button(dialog, "Revisar mapeamento").first.click()
+        expect(dialog.get_by_role("heading", name="Mapear colunas")).to_be_visible()
+        dialog.get_by_label("Ordem da data").select_option("dmy")
+        dialog.get_by_label("Separador decimal").select_option("comma")
+        button(dialog, "Reprocessar mapeamento").click()
+        expect(dialog.get_by_role("status").filter(has_text="Mapeamento atualizado.")).to_be_visible()
+        edit(dialog, "Mercado janeiro")
+        dialog.get_by_label("Descrição", exact=True).fill("Mercado revisado")
+        dialog.get_by_label("Valor", exact=True).fill("20,56")
+        select_date(dialog.get_by_label("Data da operação", exact=True), "2024-01-04")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        expect(dialog.get_by_text("Mercado revisado", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("04/01/2024", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("20,56", exact=False).first).to_be_visible()
+        dialog.get_by_label("Ano", exact=True).select_option("2025")
+        expect(dialog.get_by_text("1 selecionado(s) · 1 no filtro")).to_be_visible()
+        dialog.get_by_label("Buscar por descrição").fill("farmacia")
+        expect(dialog.get_by_text("Farmácia janeiro", exact=True)).to_be_visible()
+        dialog.get_by_label("Buscar por descrição").fill("ausente")
+        expect(dialog.get_by_text("Nenhum candidato corresponde aos filtros.")).to_be_visible()
+        button(dialog, "Limpar filtros").click()
+        screenshot(page, "02-revisao")
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)")).to_be_visible()
+        expect(button(dialog, "Confirmar importação")).to_be_disabled()
+        expect(dialog.get_by_text("A confirmação está indisponível", exact=False)).to_be_visible()
+        screenshot(page, "03-impacto")
+        assert page.evaluate("localStorage.getItem('finly-v2')") == stable
+        page.keyboard.press("Escape")
+        page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
+        button(page, "Iniciar importação").click()
+        expect(page.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
+        page.keyboard.press("Escape")
+        button(page, "Ver orientações").click()
+        expect(page.get_by_role("heading", name="Antes de importar")).to_be_visible()
+        page.keyboard.press("Escape")
+        for label, theme in (("Graphite Green", "graphite"), ("Escuro Padrão", "dark"), ("Claro", "light")):
+            page.goto(origin + "/#/configuracoes/aparencia?competencia=2026-11")
+            button(page, label).click()
+            page.goto(origin + "/#/lancamentos?competencia=2026-11")
+            page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+            current = open_importer(page)
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            expect(current.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
+            page.keyboard.press("Escape")
+        button(page, "Modo privacidade").click()
+        private = open_importer(page)
+        read(private, payload)
+        expect(private.get_by_text("Mercado janeiro", exact=True)).to_have_count(0)
+        expect(private.get_by_text("R$ ••••••", exact=True)).to_have_count(3)
+        expect(private.get_by_label("Buscar por descrição")).to_have_count(0)
+        page.keyboard.press("Escape")
+        page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
+        button(page, "Reativar orientações").click()
+        button(page, "Iniciar importação").click()
+        expect(page.get_by_role("heading", name="Antes de importar")).to_be_visible()
+    print("Entradas, orientação, preferência, mapeamento, edição, filtros, persistência da seleção e bloqueio estável OK", flush=True)
+
+
+def test_formats_and_cancel(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        files = subprocess.check_output(["node", "--input-type=module", "-e",
+            "import {workbook, bankOfx} from './tests/fixtures/importer.mjs';"
+            "console.log(JSON.stringify([workbook('xlsx'),workbook('xls'),bankOfx].map(v=>Array.from(v))))"],
+            cwd=ROOT, text=True)
+        payloads = [{"name": name, "mimeType": "application/octet-stream", "buffer": bytes(data)}
+                    for name, data in zip(("ano.xlsx", "ano.xls", "extrato.ofx"), json.loads(files))]
+        payloads.append({"name": "arquivo-corrompido.xlsx", "mimeType": "application/octet-stream", "buffer": b"invalido"})
+        dialog.locator("input[type=file]").set_input_files(payloads)
+        dialog.get_by_role("button", name="Remover arquivo 3", exact=True).click()
+        dialog.locator("input[type=file]").set_input_files(payloads[2:3])
+        button(dialog, "Ler arquivos").click()
+        expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible(timeout=25000)
+        expect(dialog.get_by_text("4 arquivo(s) · 24 aba(s) · 1 com falha")).to_be_visible()
+        summary = dialog.get_by_role("region", name="Resumo do reconhecimento")
+        expect(summary.get_by_text("extrato.ofx", exact=True)).to_be_visible()
+        expect(summary.get_by_text("arquivo-corrompido.xlsx", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("Mapeamento de tabelas")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot(page, "04-mobile")
+        page.keyboard.press("Escape")
+        page.evaluate("""() => { window.Worker = class {
+          postMessage() { window.workerStarted = true; }
+          terminate() { window.workerCancelled = true; }
+        }; }""")
+        dialog = open_importer(page)
+        dialog.locator("input[type=file]").set_input_files(payloads[:1])
+        button(dialog, "Ler arquivos").click()
+        page.wait_for_function("() => window.workerStarted === true")
+        button(dialog, "Cancelar processamento").click()
+        expect(dialog.get_by_role("status").filter(has_text="Processamento cancelado.")).to_be_visible()
+        assert page.evaluate("window.workerCancelled === true")
+        expect(dialog.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
+    print("XLSX, XLS, OFX, seleção múltipla, remoção, erro estrutural, mobile e cancelamento com encerramento de worker OK", flush=True)
+
+
+def encoded_rows(rows):
+    header = ["Data", "Descrição", "Valor", "Tipo", "Conta", "Moeda", "Status", "Data de pagamento",
+              "Cartão", "Mês da fatura", "Parcela", "Total de parcelas"]
+    return {"name": "movimentacoes.csv", "mimeType": "text/csv",
+            "buffer": ("\n".join(";".join(row) for row in [header, *rows]) + "\n").encode()}
+
+
+def close_dialog(page, dialog):
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+
+
+def test_financial_review(browser, origin):
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        rows = [
+            ["2025-03-01", "Transferência enviada", "-50,00", "Transferência", "Conta sintética A", "BRL", "Pago", "2025-03-02"],
+            ["2025-03-01", "Transferência recebida", "50,00", "Transferência", "Conta sintética B", "BRL", "Pago", "2025-03-02"],
+        ]
+        dialog = open_importer(page)
+        read(dialog, encoded_rows(rows))
+        edit(dialog, "Transferência enviada")
+        peer = dialog.get_by_label("Outro lado da transferência", exact=True)
+        peer.select_option(value=peer.get_by_role("option", name="Transferência recebida", exact=False).get_attribute("value"))
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        edit(dialog, "Transferência recebida")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("2 selecionado(s) · 2 apto(s) · 0 impedimento(s)")).to_be_visible()
+        expect(dialog.get_by_text("1 transferência(s) · 0 pagamento(s) de fatura", exact=False)).to_be_visible()
+        close_dialog(page, dialog)
+
+        dialog = open_importer(page)
+        read(dialog, encoded_rows([["2026-05-10", "Compra sintética parcela 1/2", "100,01", "Compra no cartão",
+                                   "", "BRL", "", "", "Segundo cartão sintético", "2026-06", "1", "2"]]))
+        edit(dialog, "Compra sintética parcela 1/2")
+        dialog.get_by_label("Compra no cartão", exact=True).select_option("true")
+        dialog.get_by_label("Referência comum às parcelas", exact=True).fill("contrato-sintetico")
+        dialog.get_by_label("Valor original da compra", exact=True).fill("200,01")
+        dialog.get_by_label("Confirmo o mês e o vencimento indicados pela origem").check()
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 0 apto(s) · 1 impedimento(s)")).to_be_visible()
+        expect(dialog.locator("option").filter(has_text="parcelamento").first).to_be_attached()
+        close_dialog(page, dialog)
+
+        dialog = open_importer(page)
+        read(dialog, encoded_rows([["2026-11-25", "Pagamento sintético da fatura", "-25,00", "Pagamento de fatura",
+                                   "Conta sintética A", "BRL", "Pago", "2026-11-25", "Cartão sintético", "2026-11"]]))
+        edit(dialog, "Pagamento sintético da fatura")
+        dialog.get_by_label("Tipo", exact=True).select_option("invoice-payment")
+        dialog.get_by_label("Fatura existente", exact=True).select_option("invoice-a")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("0 transferência(s) · 1 pagamento(s) de fatura", exact=False)).to_be_visible()
+        close_dialog(page, dialog)
+
+        page.evaluate("""() => {
+            const state = JSON.parse(localStorage.getItem('finly-v2'));
+            state.entryLedger.operations.push({id:'similar-sintetico', description:'Compra semelhante sintética',
+                type:'expense', amountCents:10000, period:'2026-11', operationDate:'2026-11-13',
+                accountId:'cash-a', cancelled:false});
+            localStorage.setItem('finly-v2', JSON.stringify(state));
+        }""")
+        dialog = open_importer(page)
+        read(dialog, csv_payload("Conta sintética A", [("2026-11-13", "Compra semelhante sintética", "-100,00")]))
+        dialog.get_by_role("checkbox", name="Selecionar candidato 1", exact=True).check()
+        prepare(dialog)
+        button(dialog, "Voltar à revisão").click()
+        expect(dialog.get_by_role("row").filter(has_text="Compra semelhante sintética")
+               .get_by_text("Possível duplicidade", exact=True)).to_be_visible()
+        edit(dialog, "Compra semelhante sintética")
+        dialog.get_by_label("Confirmei que é uma movimentação diferente da existente").check()
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)")).to_be_visible()
+        close_dialog(page, dialog)
+
+        dialog = open_importer(page)
+        read(dialog, lab_payload("Conta sintética A", "Limite de capacidade sintético"))
+        edit(dialog, "Limite de capacidade sintético")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        page.evaluate("""() => {
+            const state = JSON.parse(localStorage.getItem('finly-v2'));
+            state.transactions.push({id:'sintetico-limite',description:'Limite',amountCents:0,
+                period:'2025-01',legacyKind:'out',accountId:'legacy-cash',category:'',owner:'',
+                status:'planned',confirmed:false,note:'x'.repeat(4*1024*1024)});
+            localStorage.setItem('finly-v2',JSON.stringify(state));
+        }""")
+        prepare(dialog)
+        expect(dialog.get_by_text("Confira os impedimentos", exact=False)).to_be_visible()
+        expect(dialog.locator("option").filter(has_text="4 MiB").first).to_be_attached()
+        expect(button(dialog, "Confirmar importação")).to_be_disabled()
+    print("Pareamento de transferências, fatura existente, parcela incompleta e capacidade financeira revisados pela interface OK", flush=True)
+
+
+def lab_payload(account, label):
+    return csv_payload(account, [("2026-11-20", label, "-12,34")])
+
+
+def prepare_lab(page, account, label):
+    dialog = open_importer(page)
+    read(dialog, lab_payload(account, label))
+    edit(dialog, label)
+    dialog.get_by_label("Conferi as informações desta linha").check()
+    button(dialog, "Salvar revisão").click()
+    prepare(dialog)
+    expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)")).to_be_visible()
+    return dialog
+
+
+def authorize(dialog):
+    dialog.get_by_label("Autorizo a gravação deste lote na minha base financeira").check()
+    button(dialog, "Confirmar importação").click()
+
+
+def test_commit(browser, origin):
+    with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
+        page = tab(context, origin)
+        assert page.evaluate("localStorage.getItem('finly-v2')") is None
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        initial = head(page)
+        account = next(item["name"] for item in initial["state"]["entryLedger"]["accounts"]
+                       if item["type"] != "credit_card" and not item["archived"])
+        dialog = prepare_lab(page, account, "Compra sintética importada")
+        expect(button(dialog, "Confirmar importação")).to_be_disabled()
+        start = perf_counter()
+        authorize(dialog)
+        expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+        print("Confirmação sintética (ms)", round((perf_counter() - start) * 1000), flush=True)
+        finished = head(page)
+        assert finished["sequence"] == initial["sequence"] + 1
+        rows = [row for row in finished["state"]["entryLedger"]["operations"] if row["description"] == "Compra sintética importada"]
+        assert len(rows) == 1 and rows[0]["amountCents"] == 1234 and rows[0]["period"] == "2026-11"
+        batches = finished["state"]["importHistory"]["batches"]
+        assert len(batches) == 1 and rows[0]["id"].startswith(f"imp:{batches[0]['id']}:")
+        expect(dialog.get_by_text("Sessão " + batches[0]["id"], exact=False)).to_be_visible()
+        screenshot(page, "05-recibo")
+        button(dialog, "Voltar aos Lançamentos").click()
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_text("Compra sintética importada", exact=True).first).to_be_visible()
+        assert page.evaluate("key => localStorage.getItem(key)", PREFIX + "finly-v2") is None
+
+        repeated = open_importer(page)
+        read(repeated, lab_payload(account, "Compra sintética importada"))
+        repeated.get_by_role("checkbox", name="Selecionar candidato 1", exact=True).check()
+        prepare(repeated)
+        expect(repeated.get_by_text("1 selecionado(s) · 0 apto(s) · 1 impedimento(s)")).to_be_visible()
+        button(repeated, "Voltar à revisão").click()
+        duplicate = repeated.get_by_role("checkbox", name="Selecionar candidato 1", exact=True)
+        duplicate.uncheck()
+        expect(duplicate).to_be_disabled()
+        expect(repeated.get_by_role("row").filter(has_text="Compra sintética importada")
+               .get_by_text("Duplicidade comprovada", exact=True)).to_be_visible()
+        edit(repeated, "Compra sintética importada")
+        expect(button(repeated, "Salvar revisão")).to_be_disabled()
+        button(repeated, "Voltar à lista").click()
+        expect(duplicate).not_to_be_checked()
+        expect(button(repeated, "Preparar impacto financeiro")).to_be_disabled()
+        page.keyboard.press("Escape")
+        assert head(page) == finished
+
+        old = prepare_lab(page, account, "Prévia concorrente")
+        other = tab(context, origin)
+        peer = prepare_lab(other, account, "Importação da outra aba")
+        authorize(peer)
+        expect(peer.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+        authorize(old)
+        expect(old.get_by_role("alert")).to_contain_text("mudou desde a prévia")
+        expect(old.get_by_role("checkbox", name="Selecionar candidato 1", exact=True)).to_be_checked()
+        assert head(page)["sequence"] == finished["sequence"] + 1
+        page.keyboard.press("Escape")
+
+        quota = prepare_lab(page, account, "Tentativa de quota")
+        page.evaluate("""() => {
+            const add = IDBObjectStore.prototype.add;
+            IDBObjectStore.prototype.add = function (...args) {
+                if (this.name === 'operations' && this.transaction.db.name.endsWith(':finly-financial-state'))
+                    throw new DOMException('Quota sintética', 'QuotaExceededError');
+                return add.apply(this, args);
+            };
+            window.undoQuota = () => { IDBObjectStore.prototype.add = add; };
+        }""")
+        authorize(quota)
+        expect(quota.get_by_role("alert")).to_contain_text("Espaço insuficiente")
+        expect(quota.get_by_role("checkbox", name="Selecionar candidato 1", exact=True)).to_be_checked()
+        page.evaluate("window.undoQuota()")
+        assert head(page)["sequence"] == finished["sequence"] + 1
+        page.keyboard.press("Escape")
+
+        uncertain = prepare_lab(page, account, "Confirmação persistida sem resposta")
+        page.evaluate("""() => {
+            const transaction = IDBDatabase.prototype.transaction;
+            let hidden = false;
+            IDBDatabase.prototype.transaction = function (...args) {
+                if (!this.name.endsWith(':finly-financial-state')) return transaction.apply(this, args);
+                if (hidden) throw new DOMException('Recibo sintético indisponível', 'InvalidStateError');
+                const tx = transaction.apply(this, args);
+                if (args[1] === 'readwrite') tx.addEventListener('complete', event => {
+                    hidden = true;
+                    event.stopImmediatePropagation();
+                    tx.onabort?.call(tx);
+                }, { capture: true, once: true });
+                return tx;
+            };
+            window.undoDisconnect = () => { IDBDatabase.prototype.transaction = transaction; };
+        }""")
+        authorize(uncertain)
+        expect(uncertain.get_by_role("alert")).to_contain_text("ainda precisa ser conferida")
+        expect(button(uncertain, "Preparar impacto financeiro")).to_be_disabled()
+        page.evaluate("window.undoDisconnect()")
+        pending = head(page)
+        assert pending["sequence"] == finished["sequence"] + 2
+        button(uncertain, "Reabrir para conferir o recibo").click()
+        expect(page.get_by_text("A última operação foi confirmada", exact=False)).to_be_visible()
+        assert head(page) == pending
+        assert len([row for row in pending["state"]["entryLedger"]["operations"]
+                    if row["description"] == "Confirmação persistida sem resposta"]) == 1
+        partial_rows = csv_payload(account, [("2026-11-21", "Seleção parcial A", "-140,07"),
+                                            ("2026-11-22", "Seleção parcial B", "-150,08")])
+        for label in ("Seleção parcial A", "Seleção parcial B"):
+            partial_import = open_importer(page)
+            read(partial_import, partial_rows)
+            edit(partial_import, label)
+            partial_import.get_by_label("Conferi as informações desta linha").check()
+            button(partial_import, "Salvar revisão").click()
+            prepare(partial_import)
+            authorize(partial_import)
+            expect(partial_import.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            button(partial_import, "Voltar aos Lançamentos").click()
+        partial_final = head(page)
+        assert partial_final["sequence"] == pending["sequence"] + 2
+        selected_rows = [row for row in partial_final["state"]["entryLedger"]["operations"]
+                         if row["description"].startswith("Seleção parcial")]
+        assert [(row["description"], row["amountCents"]) for row in selected_rows] == [
+            ("Seleção parcial A", 14007), ("Seleção parcial B", 15008)]
+    print("Recibo, IDs e centavos persistidos; atualização da tela, duplicidade, conflito, quota, resultado incerto e isolamento OK", flush=True)
+
+
+def test_performance(browser, origin):
+    data = []
+    for count in (100, 1000, 10000, 40000):
+        with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
+            page = tab(context, origin)
+            page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+            start = perf_counter()
+            dialog = open_importer(page)
+            expect(dialog.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
+            opened = perf_counter()
+            content = "Data;Descrição;Valor\n" + "".join(
+                f"2025-01-10;Documento sintético {row:05d};-12,34\n" for row in range(count))
+            dialog.locator("input[type=file]").set_input_files({"name": "lote.csv", "mimeType": "text/csv", "buffer": content.encode()})
+            start_processing = perf_counter()
+            page.evaluate("""() => {
+                const Original = window.Worker;
+                window.importTiming = [];
+                window.Worker = class extends Original {
+                    constructor(...args) {
+                        super(...args);
+                        const start = performance.now();
+                        this.addEventListener('message', ({data}) => {
+                            if (data.stage === 'done' || data.type === 'result')
+                                window.importTiming.push([data.stage === 'done' ? 'ler' : 'interpretar', performance.now() - start]);
+                        });
+                    }
+                };
+            }""")
+            button(dialog, "Ler arquivos").click()
+            expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible(timeout=35000)
+            expect(dialog.get_by_role("row")).to_have_count(26)
+            interpreted = perf_counter()
+            expect(dialog.get_by_text(f"{count} candidatos reconhecidos", exact=True)).to_be_visible()
+            search = dialog.get_by_label("Buscar por descrição")
+            search.fill(f"{count - 1:05d}")
+            expect(dialog.get_by_role("row")).to_have_count(2)
+            searched = perf_counter()
+            button(dialog, "Limpar filtros").click()
+            dialog.get_by_label("Ano", exact=True).select_option("2025")
+            expect(dialog.get_by_role("row")).to_have_count(26)
+            filtered = perf_counter()
+            button(dialog, "Selecionar registros filtrados").click()
+            expect(dialog.get_by_role("status").filter(has_text=f"{count} selecionado(s)")).to_be_visible()
+            selected = perf_counter()
+            edit(dialog, "Documento sintético 00000")
+            expect(dialog.get_by_label("Descrição", exact=True)).to_have_value("Documento sintético 00000")
+            button(dialog, "Voltar à lista").click()
+            edited = perf_counter()
+            prepare(dialog)
+            prepared = perf_counter()
+            assert dialog.get_by_role("row").count() <= 26
+            worker = {step: round(ms) for step, ms in page.evaluate("window.importTiming")}
+            data.append({"candidatos": count, "abrir": round((opened-start)*1000), **worker,
+                         "ler_interpretar_renderizar": round((interpreted-start_processing)*1000),
+                         "buscar": round((searched-interpreted)*1000), "filtrar": round((filtered-searched)*1000),
+                         "selecionar": round((selected-filtered)*1000), "editar": round((edited-selected)*1000),
+                         "preparar": round((prepared-edited)*1000)})
+    print("Medições Chromium (ms)", json.dumps(data, ensure_ascii=False), flush=True)
+
+
+def main():
+    dest = Path(LAB) if LAB else ROOT / "dist"
+    with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as automation:
+                chromium = Path("/usr/bin/chromium")
+                browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
+                origin = "http://127.0.0.1:" + str(server.server_port)
+                if LAB:
+                    test_commit(browser, origin)
+                elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
+                    test_performance(browser, origin)
+                else:
+                    test_review(browser, origin)
+                    test_formats_and_cancel(browser, origin)
+                    test_financial_review(browser, origin)
+                browser.close()
+        finally:
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    main()
