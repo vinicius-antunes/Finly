@@ -9,6 +9,7 @@ Este é o planejamento do próximo ciclo sobre a versão estável com Unslop, in
 | **3 · Experiência financeira** | Calendário financeiro, central de notificações e dashboard personalizável, Porquinho e rendimentos CDI. | A [Etapa 3.1](FASE_03_ETAPA_01_CALENDARIO.md) entrega o calendário com fonte compartilhada de eventos de leitura. A [Etapa 3.2](FASE_03_ETAPA_02_NOTIFICACOES.md) entrega a Central de notificações local. A [Etapa 3.3](FASE_03_ETAPA_03_DASHBOARD.md) entrega a galeria e a personalização local da Visão Geral. A Etapa 3.4, **Porquinho e rendimentos CDI**, está aprovada. A [preparação](FASE_03_ETAPA_04_PREPARACAO.md) entrega somente o módulo de consulta ao CDI e o padrão de testes sintéticos. A [3.4A](FASE_03_ETAPA_04A_PORQUINHO.md) entrega a fundação financeira e a [3.4B](FASE_03_ETAPA_04B_RENDIMENTOS.md) entrega o motor matemático. A [3.4C](FASE_03_ETAPA_04C_INTERFACE.md) entrega a página do Porquinho, movimentações, simulação e conciliação. A [3.4D](FASE_03_ETAPA_04D_INTEGRACOES.md) integra destinações, contribuições, calendário, avisos e widget. Reutilizar as leituras dos módulos financeiros. Manter as datas de compra, vencimento, pagamento e mês de referência distintas. |
 | **4 · Expansão financeira** | Importador inteligente de planilhas e extratos com estruturas variadas, reconhecimento de campos, classificação, detecção de duplicidades e revisão humana. Investimentos com poupança, CDB, renda fixa, simuladores e indicadores econômicos atualizados. | Validar e apresentar a prévia do importador antes da gravação. Em investimentos, distinguir simulações, dados externos datados e valores efetivamente registrados. |
 | **5 · PWA** | Aplicativo instalável, funcionamento offline e atualizações seguras. | Validar o ciclo de atualização preservando os dados locais e a capacidade de recuperação. |
+| **6 · Integração bancária inteligente** | Conexões opcionais somente leitura, consulta de movimentações e conciliação com o Importador Inteligente. | Depois da PWA, validar viabilidade gratuita e uso individual autorizado, segurança, consentimentos e isolamento. |
 
 Cada entrega deve confirmar a integridade dos cálculos, dos dados, dos backups e do fluxo de uso vigente. Qualquer mudança futura no armazenamento exige uma decisão explícita sobre compatibilidade, validação e recuperação. O ciclo começa pela auditoria arquitetural da Etapa 1.1.
 
@@ -26,3 +27,41 @@ A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrit
 | **4.1C.2D · Validação e liberação** | Confirmação transacional habilitada no laboratório local. O corte remoto depende de uma origem HTTPS exclusiva autorizada e verificada. [Relatório](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md) |
 
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.
+
+## Fase 6 — Integração bancária inteligente
+
+Planejamento aprovado para depois da Fase 5; nenhuma integração bancária está implementada. O Finly continua local-first e funcional sem conexão com bancos. A integração será opcional, somente leitura, com revisão humana antes da gravação financeira. Open Finance via Meu Pluggy é o candidato inicial, não uma contratação nem uma garantia de disponibilidade.
+
+| Etapa | Escopo planejado |
+| --- | --- |
+| 6.1 · Pesquisa e viabilidade | Verificar documentação e termos vigentes, cobertura dos bancos, contas/cartões, histórico, limites, consentimento, custos e possibilidade de distribuição gratuita com integrações individuais. Testar primeiro com sandbox/dados sintéticos. |
+| 6.2 · Arquitetura e segurança | Escolher serviço intermediário autenticado (Cloudflare Workers gratuito ou conector local, se viável), proteger credenciais, isolar usuários, minimizar dados e revisar riscos. Não expor secrets no frontend, GitHub ou backups. |
+| 6.3 · Conexões bancárias | Integrar autorização, instituições, contas, cartões e consentimentos; vincular aos cadastros do Finly, renovar, revogar e desconectar. |
+| 6.4 · Sincronização | Consultar histórico disponível, compras, Pix, receitas, transferências, faturas, parcelas, saldos, limites e investimentos conforme cobertura. Paginação, sincronização incremental, falhas, limites, data da última atualização. Não prometer atualização instantânea. |
+| 6.5 · Integração financeira | Reutilizar o Importador Inteligente: classificação, recorrências, transferências próprias, deduplicação entre fontes, conciliação com registros manuais e gravação transacional IndexedDB após revisão. Não inventar informações nem contar despesas duas vezes. |
+| 6.6 · Interface | Configurações → Financeiro → Conexões bancárias; vinculação, preferências, histórico de consultas, revisão de movimentações e identificação discreta da origem dos lançamentos. Sem novo item na sidebar ou redesenho. |
+| 6.7 · Integrações complementares | Visão Geral, notificações, Planejamentos, Porquinhos e Investimentos quando houver evidência suficiente; distinguir saldos bancários consultados dos saldos registrados e projeções. |
+| 6.8 · Validação final | Segurança, privacidade, isolamento, consentimento/revogação, falhas, deduplicação, integridade financeira, desempenho, backups, PWA e custo zero. |
+
+**Condições de viabilidade e custo:** meta de R$ 0 de custo adicional, sem API paga, cobrança automática ou dependência de teste temporário. A proposta é cada usuário ter sua própria conta e credenciais Meu Pluggy, até cinco conexões pessoais por titular, sem compartilhar integração ou dados. A gratuidade e a autorização para distribuir um aplicativo que use essas integrações independentes devem ser confirmadas com o provedor na 6.1; não são garantidas pelo limite de cinco conexões. Revalidar planos, limites e cobertura antes de implementar. Se a gratuidade, os termos ou a segurança não permitirem o modelo, interromper a integração e manter importação manual, sem contratar serviço sem autorização.
+
+**Limites:** nunca solicitar senha bancária ao usuário no Finly, iniciar Pix, efetuar pagamentos ou movimentar dinheiro. Não armazenar dados financeiros na nuvem por padrão, não enviar dados à IA externa e não incluir informações sensíveis em logs. Consultas automáticas somente com autorização e controle do usuário. A revisão humana é o padrão; eventual confirmação automática por regras aprovadas será objeto de decisão posterior. Avaliar período inicial e notificações na fase própria. Preservar os três temas, identidade visual, layout, dados e backups.
+
+## Melhorias adicionais — backlog
+
+| ID | Melhoria | Estado |
+| --- | --- | --- |
+| AJ-001 | Formatação monetária automática semelhante à de aplicativos bancários | Entregue na 2.1 |
+| AJ-002 | Remover a alça visual de nove pontos para movimentar widgets no modo Personalizar da Visão Geral. | Pendente |
+| AJ-003 | Arrastar o widget clicando e segurando no próprio card, exceto controles interativos. Entregar junto com AJ-002. | Pendente |
+
+AJ-002/003: somente no modo de personalização; usar cursores grab/grabbing; manter remoção, redimensionamento, acessibilidade por teclado, dispositivos touch e persistência do layout. Impedir acionamentos acidentais de botões, links e campos. Preservar aparência e três temas. Não interromper o roadmap atual para implementar. Backup automático e restauração seletiva permanecem ideias adiadas para avaliação, sem implementação aprovada nesta atualização.
+
+## Fluxo de branches e publicação
+
+- `codex/finly-evolution`: desenvolvimento e homologação, testes automatizados, fixtures sintéticas permanentes, Seed Data fictício temporário, documentação técnica e experimentos isolados.
+- `main`: produção; receber somente funcionalidades aprovadas via PR. Usar build comum `npm run build`, saída `dist`, sem modo experimental ou variáveis de laboratório. Instalação nova vazia; preservar registros de usuários existentes.
+- Manter verificações e fixtures essenciais no código-fonte para CI/auditoria, sem distribuir cenários de teste ou valores fictícios no aplicativo de produção. Testes de desenvolvimento prioritariamente na Evolution.
+- Antes do merge, validar o head exato do PR, build público, ausência de Seed Data ativo, preservação dos dados, backups, regressões financeiras, privacidade e revisão Unslop proporcional. Não publicar com verificações pendentes ou falhas. Conferir deploy e `build-info.json` depois do merge.
+- A entrega intermediária 4.1A–D libera leitura/revisão/prévia do Importador, não confirmação pública nem migração automática. A 4.1E e a 4.1F continuam pendentes. A ativação definitiva da autoridade IndexedDB exige validação e autorização específicas.
+- A retirada futura do Seed Data deve remover apenas a inicialização fictícia e, quando autorizado, o armazenamento experimental descartável. Nunca apagar dados pessoais ou regressões sintéticas permanentes nem desativar a autoridade IndexedDB de produção por causa dessa limpeza.
