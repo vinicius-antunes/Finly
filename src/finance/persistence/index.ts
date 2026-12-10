@@ -1,21 +1,24 @@
-import { ensureBackupProfile, experimental, experimentProfile } from "../../experimental/profile.ts";
+import { authorityEnabled, ensureBackupProfile, experimental, experimentProfile } from "../../experimental/profile.ts";
 import { BACKUP_LIMIT } from "../backup.ts";
 import { validate } from "../model.ts";
-import { digest } from "../receipts/model.ts";
+import { allReceipts, digest, TOTAL_LIMIT, verifyBlob, type PendingReceipt } from "../receipts/model.ts";
 import type { State } from "../state-types.ts";
 import {
   PersistenceError, type AdoptionEvidence, type AdoptionOptions, type AdoptionRecord,
   type CommitKind, type CommitReceipt, type CommitResult, type CommitToken,
-  type FinancialPersistence, type FinancialSnapshot, type InitialOrigin, type OperationId, type OperationStatus,
+  type FinancialPersistence, type FinancialSnapshot, type InitialOrigin, type OperationId, type OperationStatus, type RecoveryPoint,
 } from "./contracts.ts";
-import { authorityStore, databaseName, openDatabase, operationsStore, schemaVersion, sequenceIndex, transact } from "./database.ts";
+import { authorityStore, databaseName, filesStore, openDatabase, operationsStore, schemaVersion, sequenceIndex, transact } from "./database.ts";
 
 export { PersistenceError } from "./contracts.ts";
-export type { AdoptionRecord, BackupFormat, CommitReceipt, CommitResult, CommitToken, FinancialPersistence, FinancialSnapshot, InitialOrigin, OperationId, OperationStatus } from "./contracts.ts";
+export type { AdoptionRecord, BackupFormat, CommitReceipt, CommitResult, CommitToken, FinancialPersistence, FinancialSnapshot, InitialOrigin, OperationId, OperationStatus, RecoveryPoint, WriteOptions } from "./contracts.ts";
 
 const receiptLimit = 128;
 const headKey = "head";
 const adoptionKey = "adoption";
+const recoveryKey = "recovery";
+type StoredFile = { hash: string; blob: Blob };
+type StoredRecovery = Omit<RecoveryPoint, "state">;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sha256 = /^[0-9a-f]{64}$/;
 const initial = databaseName + "/initial";
@@ -200,7 +203,8 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     return channel;
   }
 
-  async function write(next: State, operationId: OperationId, kind: CommitKind, origin?: InitialOrigin, signal?: AbortSignal, options?: AdoptionOptions) {
+  async function write(next: State, operationId: OperationId, kind: CommitKind, origin?: InitialOrigin, signal?: AbortSignal, options?: AdoptionOptions,
+    pending: PendingReceipt[] = [], recovery?: RecoveryPoint) {
     requireOpen();
     if (signal?.aborted) throw new PersistenceError("aborted");
     const expected = operationBase(operationId);
@@ -212,6 +216,22 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     let raw: string;
     try { raw = JSON.stringify(next); } catch { throw new PersistenceError("invalid-state"); }
     const { state, fingerprint } = await validState(raw);
+    const targets = new Map(allReceipts(state).map(receipt => [receipt.sha256, receipt]));
+    const attachments = new Map<string, Blob>();
+    const protectedPoint = recovery && { raw: recovery.raw, reason: recovery.reason, at: recovery.at };
+    if (protectedPoint && JSON.stringify(protectedPoint).length * 2 > 768 * 1024) throw new PersistenceError("capacity");
+    if (recovery) {
+      const previous: unknown = JSON.parse(recovery.raw);
+      validate(previous);
+      ensureBackupProfile(previous.experimentalProfile);
+      for (const receipt of allReceipts(previous)) targets.set(receipt.sha256, receipt);
+    }
+    for (const entry of pending) {
+      const target = targets.get(entry.receipt.sha256);
+      if (!target || !authorityEnabled) throw new PersistenceError("invalid-state");
+      await verifyBlob(target, entry.blob);
+      attachments.set(target.sha256, entry.blob);
+    }
     const { head } = await metadata(db);
     await snapshot(head);
     requireOpen();
@@ -243,23 +263,43 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
         if (head ? !current || !sameReceipt(checkReceipt(current), head) || current.raw !== head.raw : current !== undefined)
           throw new PersistenceError("conflict");
         if (kind === "update" && head && state.revision < head.revision) throw new PersistenceError("invalid-revision");
-        if (options && !options.sourceIsCurrent()) throw new PersistenceError("source-changed");
         const sequence = (head?.sequence ?? 0) + 1;
         if (!Number.isSafeInteger(sequence)) throw new PersistenceError("invalid-metadata");
         const receipt: StoredReceipt = {
           token: databaseName + "/" + sequence + "/" + crypto.randomUUID(), sequence, operationId, kind,
           revision: state.revision, origin: head?.origin ?? origin!, fingerprint,
         };
-        authority.put({ ...receipt, raw } satisfies Head, headKey);
-        if (evidence) authority.add({ ...evidence, initial: publicReceipt(receipt), stateHash: fingerprint, blocked: false } satisfies AdoptionRecord, adoptionKey);
-        operations.add(receipt);
-        if (sequence > receiptLimit) {
-          read(operations.index(sequenceIndex).getKey(sequence - receiptLimit), expired => {
-            if (expired === undefined) throw new PersistenceError("invalid-metadata");
-            operations.delete(expired);
-            done({ receipt: publicReceipt(receipt), replayed: false });
-          });
-        } else done({ receipt: publicReceipt(receipt), replayed: false });
+        if (protectedPoint && !evidence && current?.raw !== protectedPoint.raw) throw new PersistenceError("conflict");
+        function persist() {
+          if (options && !options.sourceIsCurrent()) throw new PersistenceError("source-changed");
+          authority.put({ ...receipt, raw } satisfies Head, headKey);
+          if (evidence) authority.add({ ...evidence, initial: publicReceipt(receipt), stateHash: fingerprint, blocked: false } satisfies AdoptionRecord, adoptionKey);
+          if (protectedPoint) authority.put(protectedPoint, recoveryKey);
+          operations.add(receipt);
+          if (sequence > receiptLimit) {
+            read(operations.index(sequenceIndex).getKey(sequence - receiptLimit), expired => {
+              if (expired === undefined) throw new PersistenceError("invalid-metadata");
+              operations.delete(expired);
+              done({ receipt: publicReceipt(receipt), replayed: false });
+            });
+          } else done({ receipt: publicReceipt(receipt), replayed: false });
+        }
+        if (!authorityEnabled || (!targets.size && !attachments.size)) { persist(); return; }
+        const files = tx.objectStore(filesStore);
+        read(files.getAll(), (rows: StoredFile[]) => {
+          const byHash = new Map(rows.map(row => [row.hash, row.blob]));
+          let total = rows.reduce((sum, row) => sum + row.blob.size, 0);
+          for (const [hash, blob] of attachments) {
+            if (byHash.has(hash)) continue;
+            byHash.set(hash, blob);
+            total += blob.size;
+            files.add({ hash, blob });
+          }
+          if (total > TOTAL_LIMIT) throw new PersistenceError("quota");
+          for (const [hash, target] of targets)
+            if (byHash.get(hash)?.size !== target.size) throw new PersistenceError("invalid-state");
+          persist();
+        });
       }
     }, signal);
 
@@ -277,7 +317,8 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
   };
   return {
     read,
-    initialize: (state, id, origin, signal, options) => write(state, id, "initialize", origin, signal, options),
+    initialize: (state, id, origin, signal, options) =>
+      write(state, id, "initialize", origin, signal, options, options?.receipts, options?.recovery),
     blockAdoption(token) {
       requireOpen();
       return transact<void>(db, "readwrite", (tx, read, done) => {
@@ -293,7 +334,57 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
         });
       });
     },
-    commit: (state, id, { kind = "update", signal } = {}) => write(state, id, kind, undefined, signal),
+    commit: (state, id, { kind = "update", signal, receipts, recovery } = {}) =>
+      write(state, id, kind, undefined, signal, undefined, receipts, recovery),
+    receiptFiles() {
+      requireOpen();
+      return transact<StoredFile[]>(db, "readonly", (tx, read, done) => read(tx.objectStore(filesStore).getAll(), done));
+    },
+    receiptFile(hash) {
+      requireOpen();
+      return transact<Blob | undefined>(db, "readonly", (tx, read, done) =>
+        read(tx.objectStore(filesStore).get(hash), (row: StoredFile | undefined) => done(row?.blob)));
+    },
+    recoveryPoint() {
+      requireOpen();
+      return transact<RecoveryPoint | null>(db, "readonly", (tx, read, done) => {
+        read(tx.objectStore(authorityStore).get(recoveryKey), (point: StoredRecovery | undefined) => {
+          if (!point) { done(null); return; }
+          const state: unknown = JSON.parse(point.raw);
+          validate(state);
+          ensureBackupProfile(state.experimentalProfile);
+          done({ ...point, state });
+        });
+      });
+    },
+    async cleanOrphans(expected) {
+      requireOpen();
+      const checked = await metadata(db);
+      const verified = await snapshot(checked.head, checked.adoption);
+      if (!verified || verified.token !== expected || verified.adoption?.blocked) throw new PersistenceError("conflict");
+      const protectedHashes = new Set(allReceipts(verified.state).map(row => row.sha256));
+      await transact<void>(db, "readwrite", (tx, read, done) => {
+        const authority = tx.objectStore(authorityStore);
+        read(authority.get(headKey), (head: Head | undefined) => {
+          if (!head || head.token !== expected || head.raw !== checked.head?.raw) throw new PersistenceError("conflict");
+          read(authority.get(adoptionKey), adoption => {
+            if (adoptionOf(adoption, head)?.blocked) throw new PersistenceError("source-changed");
+            read(authority.get(recoveryKey), (point: StoredRecovery | undefined) => {
+              if (point) {
+                const previous: unknown = JSON.parse(point.raw);
+                validate(previous);
+                for (const row of allReceipts(previous)) protectedHashes.add(row.sha256);
+              }
+              const files = tx.objectStore(filesStore);
+              read(files.getAllKeys(), hashes => {
+                for (const hash of hashes) if (typeof hash === "string" && !protectedHashes.has(hash)) files.delete(hash);
+                done();
+              });
+            });
+          });
+        });
+      });
+    },
     async operationStatus(id): Promise<OperationStatus> {
       requireOpen();
       const expected = operationBase(id);

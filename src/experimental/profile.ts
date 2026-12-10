@@ -1,7 +1,9 @@
 declare const __FINLY_EXPERIMENT_ORIGIN__: string;
+declare const __FINLY_INDEXEDDB__: boolean;
 export const experimentOrigin = typeof __FINLY_EXPERIMENT_ORIGIN__ === "string" ? __FINLY_EXPERIMENT_ORIGIN__ : "";
 export const experimentProfile = "finly-lab-v1";
 export const experimental = !!experimentOrigin;
+export const authorityEnabled = experimental && typeof __FINLY_INDEXEDDB__ === "boolean" && __FINLY_INDEXEDDB__;
 
 export function ensureExperimentOrigin() {
   if (experimental && globalThis.location?.origin !== experimentOrigin)
@@ -19,11 +21,13 @@ export const profileStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">
   },
   setItem(key, value) {
     ensureExperimentOrigin();
+    if (authorityEnabled && key === "finly-v2") throw Error("Grave os dados pela autoridade IndexedDB.");
     if (experimental && key === "saldoclaro-v1") throw Error("Armazenamento legado indisponível no perfil experimental.");
     globalThis.localStorage.setItem(scopedName(key), value);
   },
   removeItem(key) {
     ensureExperimentOrigin();
+    if (authorityEnabled && key === "finly-v2") throw Error("Preserve a origem da migração.");
     if (experimental && key === "saldoclaro-v1") throw Error("Armazenamento legado indisponível no perfil experimental.");
     globalThis.localStorage.removeItem(scopedName(key));
   },

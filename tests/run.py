@@ -74,7 +74,12 @@ def main():
             for name in ("dist", "node_modules"):
                 (snapshot / name).symlink_to(ROOT / name, target_is_directory=True)
             with ThreadPoolExecutor(max_workers=3 if scope == "all" else 1) as pool:
-                results.extend(pool.map(lambda p: run(p.name, ["python3", f"tests/{p.name}"], snapshot), browser))
+                def run_browser(path):
+                    # This suite builds an isolated lab that embeds the actual git identity.
+                    cwd = ROOT if path.name == "check_financial_authority_browser.py" else snapshot
+                    return run(path.name, ["python3", f"tests/{path.name}"], cwd)
+
+                results.extend(pool.map(run_browser, browser))
     print(f"{sum(results)}/{len(results)} scripts aprovados, {len(results) - sum(results)} reprovados; "
           f"{sum(checks)}/{len(checks)} verificações de preparação; {monotonic() - start:.1f}s")
     return 0 if all(checks) and all(results) else 1

@@ -13,13 +13,13 @@ export function Movements({
 }: {
   goal: Goal;
   period: string;
-  save: (g: Goal) => void;
+  save: (g: Goal) => Promise<void>;
 }) {
   const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState("deposit"),
     [error, setError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
       const f = new FormData(e.currentTarget),
@@ -49,7 +49,7 @@ export function Movements({
                 p,
                 String(f.get("note")),
               );
-      save(next);
+      await save(next);
       setError("");
     } catch (e) {
       setError(String(e));
@@ -175,14 +175,14 @@ export function Movements({
                         !m.reversalOf &&
                         !goal.movements.some((x) => x.reversalOf === m.id) && (
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               try {
                                 if (
                                   confirm(
                                     "Desfazer com lançamento de estorno, preservando o histórico?",
                                   )
                                 )
-                                  save(undo(goal, m.id, today, period));
+                                  await save(undo(goal, m.id, today, period));
                               } catch (e) {
                                 setError(String(e));
                               }

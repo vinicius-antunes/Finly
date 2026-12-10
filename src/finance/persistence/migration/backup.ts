@@ -15,7 +15,7 @@ export async function generateBackup(raw: string, state: State, format: BackupFo
   }
   if (format !== "zip" && format !== "finly") throw new MigrationError("invalid-backup");
   try {
-    const zip = await exportZip(state, true);
+    const zip = await exportZip(state, true, true);
     return format === "zip" ? new Blob([zip], { type: "application/zip" }) : await encryptBackup(zip, password ?? "");
   } catch {
     throw new MigrationError("invalid-backup");

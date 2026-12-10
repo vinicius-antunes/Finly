@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { goalAllocation, goalProgress } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
@@ -44,7 +45,7 @@ export function PlanningPage({
 }: {
   state: State;
   period: string;
-  commit: (s: State) => boolean;
+  commit: FinancialCommit;
   onOpenOperation: (id: string) => void;
 }) {
   const { hidden } = usePrivacy();
@@ -92,9 +93,9 @@ export function PlanningPage({
       </p>
     );
   }
-  function save(goal: Goal) {
+  async function save(goal: Goal) {
     if (
-      !commit({
+      !await commit({
         ...state,
         planning: {
           version: 1,
@@ -215,7 +216,7 @@ export function PlanningPage({
                 <select
                   aria-label="Situação do objetivo"
                   value={g.status}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     try {
                       if (
                         g.purchaseIds !== undefined &&
@@ -227,7 +228,7 @@ export function PlanningPage({
                           "Alterar situação? Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
                         )
                       )
-                        save({
+                        await save({
                           ...g,
                           status: e.target.value as Goal["status"],
                         });
@@ -281,9 +282,9 @@ export function PlanningPage({
                 {["deferred", "skipped"].map((status, i) => (
                   <button
                     key={status}
-                    onClick={() => {
+                    onClick={async () => {
                       try {
-                        save({
+                        await save({
                           ...g,
                           months: {
                             ...g.months,

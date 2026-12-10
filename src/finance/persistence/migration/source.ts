@@ -1,7 +1,7 @@
 import { ensureBackupProfile, ensureExperimentOrigin, experimentProfile, experimental, profileStorage } from "../../../experimental/profile.ts";
 import { BACKUP_LIMIT, backupSummary } from "../../backup.ts";
 import { metrics, monthOK, validate, V2_KEY, type State } from "../../model.ts";
-import { allReceipts, digest, verifyBlob } from "../../receipts/model.ts";
+import { allReceipts, digest, verifyBlob, type PendingReceipt } from "../../receipts/model.ts";
 import { listBlobs, ReceiptDatabaseAbsent } from "../../receipts/storage.ts";
 import { MigrationError } from "./contracts.ts";
 
@@ -52,22 +52,25 @@ export function sameState(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && sameState(left[key], right[key]));
 }
 
-export async function verifySourceReceipts(state: State) {
+export async function verifySourceReceipts(state: State): Promise<PendingReceipt[]> {
   const rows = allReceipts(state);
-  if (!rows.length) return;
+  if (!rows.length) return [];
   let blobs: Awaited<ReturnType<typeof listBlobs>>;
   try {
-    blobs = await listBlobs(true);
+    blobs = await listBlobs(true, true);
   } catch (error) {
     throw new MigrationError(error instanceof ReceiptDatabaseAbsent ? "receipt-integrity" : "receipt-unavailable");
   }
   const byHash = new Map(blobs.map(row => [row.hash, row.blob]));
+  const copies: PendingReceipt[] = [];
   for (const row of rows) {
     const blob = byHash.get(row.sha256);
     if (!blob) throw new MigrationError("receipt-integrity");
     try { await verifyBlob(row, blob); }
     catch { throw new MigrationError("receipt-integrity"); }
+    copies.push({ receipt: row, blob });
   }
+  return copies;
 }
 
 export function summarize(state: State) {

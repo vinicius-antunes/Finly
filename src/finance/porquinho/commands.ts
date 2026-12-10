@@ -1,5 +1,7 @@
 import { validate, type State } from "../model.ts";
 import { coordinatedSave } from "../receipts/storage.ts";
+import { authorityEnabled } from "../../experimental/profile.ts";
+import { authorityToken, saveConfirmed } from "../persistence/runtime.ts";
 import { isAccountMovement, type ContributionPlan, type Porquinho, type Posting, type RateChange } from "./model.ts";
 
 export type PorquinhoCommand =
@@ -74,7 +76,12 @@ export function applyPorquinho(state: State, input: PorquinhoCommand): State {
 }
 
 /** Uses the same origin-wide lock and snapshot comparison as protected backup restoration. */
-export async function savePorquinho(expectedRaw: string, command: PorquinhoCommand) {
+export async function savePorquinho(expectedRaw: string, command: PorquinhoCommand, draft?: State) {
+  if (authorityEnabled) {
+    if (!draft || authorityToken(draft) !== expectedRaw) throw Error("Revise o Porquinho na versão atual.");
+    const saved = await saveConfirmed(applyPorquinho(draft, command), expectedRaw);
+    return { state: saved.state, raw: saved.token };
+  }
   const state: unknown = JSON.parse(expectedRaw);
   validate(state);
   const next = applyPorquinho(state, command);

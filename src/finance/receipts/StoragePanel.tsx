@@ -1,3 +1,6 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { authorityEnabled } from "../../experimental/profile";
+import { confirmedSnapshot } from "../persistence/runtime";
 import { recordExport } from "../backup-advanced/local";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +19,7 @@ export function StoragePanel({
   onCommit,
 }: {
   state: State;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
 }) {
   const [health, setHealth] =
       useState<Awaited<ReturnType<typeof storageHealth>>>(),
@@ -293,8 +296,8 @@ export function StoragePanel({
                   void run(async () => {
                     if (
                       previewSource !== JSON.stringify(state) ||
-                      JSON.stringify(JSON.parse(currentSnapshot(state))) !==
-                        previewSource
+                      (authorityEnabled ? (await confirmedSnapshot())?.token !== currentSnapshot(state) :
+                        JSON.stringify(JSON.parse(currentSnapshot(state))) !== previewSource)
                     )
                       throw Error(
                         "Os dados mudaram. Confira o backup novamente.",

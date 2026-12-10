@@ -4,11 +4,14 @@ import { Button } from "@/components/ui/button";
 import type { State } from "../model";
 import { download } from "../storage";
 import { currentSnapshot } from "../receipts/storage";
+import { authorityEnabled } from "../../experimental/profile";
+import { confirmedSnapshot } from "../persistence/runtime";
 import { encryptBackup } from "./encryption";
 import {
   exportHistory,
   recordExport,
   recoveryPoint,
+  readRecoveryPoint,
   reminderDays,
   reminderDue,
   saveReminder,
@@ -24,20 +27,24 @@ export function AdvancedBackup({
   onRecovery: (raw: string) => void;
 }) {
   const [history, setHistory] = useState(exportHistory);
-  const [point, setPoint] = useState(recoveryPoint);
+  const [point, setPoint] = useState(() => authorityEnabled ? null : recoveryPoint());
   const [days, setDays] = useState(reminderDays);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
+    let active = true;
     function refresh() {
       setHistory(exportHistory());
-      setPoint(recoveryPoint());
+      void readRecoveryPoint().then(next => { if (active) setPoint(next); })
+        .catch(cause => { if (active) setError(String(cause)); });
       setDays(reminderDays());
     }
+    refresh();
     window.addEventListener("finly-backup-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      active = false;
       window.removeEventListener("finly-backup-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
@@ -68,7 +75,7 @@ export function AdvancedBackup({
       const expected = currentSnapshot(state);
       const { exportZip } = await import("../receipts/zip");
       const zip = await exportZip(state);
-      if (currentSnapshot(state) !== expected)
+      if ((authorityEnabled ? (await confirmedSnapshot())?.token : currentSnapshot(state)) !== expected)
         throw Error("Os dados mudaram. Confira e exporte novamente.");
       const encrypted = await encryptBackup(zip, password);
       download(encrypted, "Finly-backup-completo.finly");

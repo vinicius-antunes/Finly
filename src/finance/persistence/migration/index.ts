@@ -1,5 +1,6 @@
-import { ensureExperimentOrigin } from "../../../experimental/profile.ts";
+import { authorityEnabled, ensureExperimentOrigin } from "../../../experimental/profile.ts";
 import { BACKUP_LIMIT } from "../../backup.ts";
+import { recoveryPoint } from "../../backup-advanced/local.ts";
 import type { State } from "../../model.ts";
 import {
   createOperationId, openFinancialPersistence, PersistenceError, type AdoptionRecord, type BackupFormat,
@@ -139,7 +140,7 @@ async function adoptedResult(store: FinancialPersistence, current: FinancialSnap
       await hashSource(raw) !== adoption.sourceHash ||
       (current.sequence === 1 && !sameState(v2Source(raw, null), current.state)))
       throw new MigrationError("authority-divergent");
-    await verifySourceReceipts(current.state);
+    if (current.sequence === 1) await verifySourceReceipts(current.state);
     assertSource(raw);
     return { status: "adopted", operationId, adoption };
   } catch (error) {
@@ -191,15 +192,22 @@ export async function adoptMigration(confirmation: MigrationConfirmation, signal
   const store = await openFinancialPersistence();
   try {
     if (await store.read()) return await recoverWith(store, operationId, draft);
-    await verifySourceReceipts(draft.state);
+    const receipts = await verifySourceReceipts(draft.state);
+    const recovery = authorityEnabled ? recoveryPoint() ?? undefined : undefined;
+    if (recovery) receipts.push(...await verifySourceReceipts(recovery.state));
     assertSource(draft.raw);
     let initialToken: AdoptionRecord["initial"]["token"];
     try {
       const result = await store.initialize(draft.state, operationId, "existing-v2", signal, {
         evidence: { version: 1, profile, sourceHash: draft.sourceHash, backupHash: backup.fileHash,
           backupFormat: backup.format, build: draft.build, transition: "dedicated-session" },
+        receipts: authorityEnabled ? receipts : undefined,
+        recovery,
         sourceIsCurrent: () => {
-          try { return localSource().raw === draft.raw; }
+          try {
+            return localSource().raw === draft.raw &&
+              (!authorityEnabled || recoveryPoint()?.raw === recovery?.raw);
+          }
           catch { throw new PersistenceError("source-unavailable"); }
         },
       });

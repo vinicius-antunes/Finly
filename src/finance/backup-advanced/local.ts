@@ -1,5 +1,7 @@
-import { profileStorage as localStorage } from "../../experimental/profile.ts";
+import { authorityEnabled, profileStorage as localStorage } from "../../experimental/profile.ts";
 import { V2_KEY, empty, validate, type State } from "../model.ts";
+import type { RecoveryPoint } from "../persistence/index.ts";
+import { financialAuthority } from "../persistence/runtime.ts";
 
 const POINT_KEY = "finly-backup-recovery-v1";
 const HISTORY_KEY = "finly-backup-history-v1";
@@ -89,6 +91,31 @@ export function recoveryPoint() {
   }
 }
 
+export function readRecoveryPoint() {
+  return authorityEnabled ? financialAuthority().then(store => store.recoveryPoint()) : Promise.resolve(recoveryPoint());
+}
+
+export function makeRecoveryPoint(state: State, reason: Reason, raw = JSON.stringify(state)): RecoveryPoint | undefined {
+  const baseline = empty();
+  if (
+    !state.transactions.length && !state.pending.length && !state.entryLedger && !state.planning &&
+    !state.porquinhos?.items.length && !state.receipts?.length && !state.migration &&
+    Object.keys(state.invoiceStatuses).length === 0 && Object.keys(state.notificationReads).length === 0 &&
+    JSON.stringify(state.settings) === JSON.stringify(baseline.settings) &&
+    JSON.stringify(state.accounts) === JSON.stringify(baseline.accounts)
+  ) return;
+  return { raw, reason, at: new Date().toISOString(), state };
+}
+
+const externalBackupConfirmation =
+  "Não foi possível guardar o ponto de recuperação local. Só prossiga se já tiver um backup externo. Continuar sem ponto local?";
+
+export function protectAuthorityReplacement(state: State, reason: Reason) {
+  const point = makeRecoveryPoint(state, reason);
+  if (!point || JSON.stringify(point).length * 2 <= POINT_LIMIT) return point;
+  if (!window.confirm(externalBackupConfirmation)) throw Error("Operação cancelada. Os dados foram preservados.");
+}
+
 export function saveRecoveryPoint(expected: string | null, reason: Reason) {
   // Refuse to capture a different revision than the one being replaced.
   if (localStorage.getItem(V2_KEY) !== expected)
@@ -103,26 +130,10 @@ export function saveRecoveryPoint(expected: string | null, reason: Reason) {
     // The recovery screen already offers the existing raw download.
     return;
   }
-  const baseline = empty();
-  if (
-    !state.transactions.length &&
-    !state.pending.length &&
-    !state.entryLedger &&
-    !state.planning &&
-    !state.porquinhos?.items.length &&
-    !state.receipts?.length &&
-    !state.migration &&
-    Object.keys(state.invoiceStatuses).length === 0 &&
-    Object.keys(state.notificationReads).length === 0 &&
-    JSON.stringify(state.settings) === JSON.stringify(baseline.settings) &&
-    JSON.stringify(state.accounts) === JSON.stringify(baseline.accounts)
-  )
-    return;
-  const serialized = JSON.stringify({
-    raw: expected,
-    reason,
-    at: new Date().toISOString(),
-  });
+  const point = makeRecoveryPoint(state, reason, expected);
+  if (!point) return;
+  const { raw, at } = point;
+  const serialized = JSON.stringify({ raw, reason, at });
   if (serialized.length * 2 > POINT_LIMIT)
     throw Error("A base excede o limite de 768 KiB do ponto local.");
   localStorage.setItem(POINT_KEY, serialized);
@@ -136,11 +147,7 @@ export function protectReplacement(expected: string | null, reason: Reason) {
   } catch {
     if (localStorage.getItem(V2_KEY) !== expected)
       throw Error("Os dados atuais mudaram. Confira novamente.");
-    if (
-      !window.confirm(
-        "Não foi possível guardar o ponto de recuperação local. Só prossiga se já tiver um backup externo. Continuar sem ponto local?",
-      )
-    )
+    if (!window.confirm(externalBackupConfirmation))
       throw Error("Operação cancelada. Os dados foram preservados.");
   }
 }

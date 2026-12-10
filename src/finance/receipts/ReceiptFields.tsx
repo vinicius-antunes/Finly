@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useId, useRef, useState } from "react";
 import { Paperclip, FileText, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -235,7 +236,7 @@ export function SavedReceipts({
 }: {
   state: State;
   targets: Target[];
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
 }) {
   const rows = targets.flatMap((t) => linked(state, t)),
     [error, setError] = useState("");
@@ -251,14 +252,14 @@ export function SavedReceipts({
               type="button"
               variant="ghost"
               aria-label={"Excluir comprovante " + r.name}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   confirm(
                     `Excluir o vínculo de ${r.name} com ${r.target.kind} ${r.target.id}? O binário compartilhado será preservado até uma limpeza confirmada, sem remover outros vínculos.`,
                   )
                 ) {
                   if (
-                    !onCommit(
+                    !await onCommit(
                       withReceipts(
                         state,
                         allReceipts(state).filter((x) => x.id !== r.id),
@@ -286,7 +287,7 @@ export function ReceiptManager({
 }: {
   state: State;
   target: Target;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onClose: () => void;
 }) {
   const [pending, setPending] = useState<PendingReceipt[]>([]),
@@ -340,8 +341,8 @@ export function ReceiptManager({
         <SavedReceipts
           state={state}
           targets={[target]}
-          onCommit={(s) => {
-            const ok = onCommit(s);
+          onCommit={async (s, options) => {
+            const ok = await onCommit(s, options);
             if (ok)
               base.current = JSON.stringify({
                 ...s,

@@ -1,6 +1,6 @@
-import { profileStorage as localStorage } from "../experimental/profile.ts";
+import { authorityEnabled, profileStorage as localStorage } from "../experimental/profile.ts";
 import { decryptBackup, ENCRYPTED_LIMIT } from "./backup-advanced/encryption";
-import { protectReplacement, recoveryPoint } from "./backup-advanced/local";
+import { protectReplacement, recoveryPoint, readRecoveryPoint } from "./backup-advanced/local";
 import { ZIP_LIMIT } from "./receipts/model";
 import { allReceipts, type PendingReceipt } from "./receipts/model";
 import { coordinatedSave, storageHealth } from "./receipts/storage";
@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "./model";
 import { download } from "./storage";
+import { confirmedSnapshot } from "./persistence/runtime";
 import {
   BACKUP_LIMIT,
   BackupError,
@@ -68,6 +69,12 @@ type Prepared = {
   problems: string[];
   zip: boolean;
 };
+async function confirmedBackup(): Promise<CurrentBackup> {
+  if (!authorityEnabled) return readCurrentBackup();
+  const current = await confirmedSnapshot();
+  if (!current) throw new BackupError("Abra a autoridade financeira antes de restaurar.");
+  return { raw: JSON.stringify(current.state), token: current.token, state: current.state, invalid: false };
+}
 export function BackupImport({
   onClose,
   onRestored,
@@ -103,7 +110,8 @@ export function BackupImport({
       setDetails(e.details);
     } else {
       setError(
-        "Não foi possível concluir a operação. Confira se o armazenamento está disponível e tente novamente. Nenhum dado foi substituído.",
+        authorityEnabled ? "Confira o estado atual e o recibo antes de repetir a restauração." :
+          "Não foi possível concluir a operação. Confira se o armazenamento está disponível e tente novamente. Nenhum dado foi substituído.",
       );
       setDetails(e instanceof Error ? e.message : "Erro desconhecido.");
     }
@@ -140,6 +148,8 @@ export function BackupImport({
             ? "O arquivo criptografado ultrapassa o limite de 106 MiB mais cabeçalho."
             : "O arquivo ultrapassa o limite (JSON: 4 MiB; ZIP: 106 MiB).",
         );
+      if (authorityEnabled && recoveryRaw && (await readRecoveryPoint())?.raw !== recoveryRaw)
+        throw new BackupError("O ponto de recuperação mudou. Abra a opção novamente.");
       if (!/\.(json|zip|finly)$/i.test(file.name))
         throw new BackupError(
           "Selecione um arquivo de backup com extensão .json, .zip ou .finly.",
@@ -148,7 +158,7 @@ export function BackupImport({
         setEncrypted(file);
         return;
       }
-      const current = readCurrentBackup();
+      const current = await confirmedBackup();
       const restored = isZip
         ? await (
             await import("./receipts/zip")
@@ -207,6 +217,8 @@ export function BackupImport({
     try {
       setError("");
       setDetails("");
+      if (authorityEnabled && recoveryRaw && (await readRecoveryPoint())?.raw !== recoveryRaw)
+        throw new BackupError("O ponto de recuperação mudou. Abra a opção novamente.");
       if (
         legacySource.current !== null &&
         localStorage.getItem("saldoclaro-v1") !== legacySource.current
@@ -217,9 +229,9 @@ export function BackupImport({
       const serialized = await coordinatedSave(
         prepared.state,
         prepared.pending,
-        prepared.current.raw,
+        prepared.current.token ?? prepared.current.raw,
         undefined,
-        () => {
+        authorityEnabled ? undefined : () => {
           if (recoveryRaw && recoveryPoint()?.raw !== recoveryRaw)
             throw new BackupError(
               "O ponto de recuperação mudou. Abra a opção novamente.",
@@ -228,6 +240,12 @@ export function BackupImport({
         },
         "restore",
       );
+      if (authorityEnabled) {
+        const completed = await confirmedSnapshot();
+        if (!completed) throw Error("Confira o recibo da restauração ao reabrir a aplicação.");
+        onRestored(completed.state, completed.token);
+        return;
+      }
       // Every ZIP file has already been validated and prepared before financial replacement.
       if (localStorage.getItem("finly-v2") !== serialized) {
         setError(
@@ -238,7 +256,7 @@ export function BackupImport({
       }
       onRestored(prepared.state, serialized);
     } catch (e) {
-      if (localStorageAvailableChanged(prepared.current.raw)) {
+      if (await availableChanged(prepared.current)) {
         setError(
           "Os dados atuais mudaram desde a conferência. Volte à seleção e confira o backup novamente antes de restaurar.",
         );
@@ -435,9 +453,9 @@ export function BackupImport({
           {prepared.current.raw !== null && (
             <Button
               variant="outline"
-              onClick={() => {
+              onClick={async () => {
                 try {
-                  const latest = localStorage.getItem("finly-v2");
+                  const latest = (await confirmedBackup()).raw;
                   if (latest === null)
                     throw Error("Não existem dados atuais para baixar.");
                   download(latest, "Finly-dados-atuais.json");
@@ -517,9 +535,10 @@ export function BackupImport({
     </dialog>
   );
 }
-function localStorageAvailableChanged(expected: string | null) {
+async function availableChanged(expected: CurrentBackup) {
   try {
-    return localStorage.getItem("finly-v2") !== expected;
+    const latest = await confirmedBackup();
+    return (latest.token ?? latest.raw) !== (expected.token ?? expected.raw);
   } catch {
     return false;
   }

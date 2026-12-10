@@ -209,12 +209,20 @@ def test_reopen_without_result(browser, origin):
         op = a.evaluate("prepare()")
         a.evaluate("""() => {
           BroadcastChannel.prototype.postMessage = () => { throw Error("consumidor indisponível"); };
+          const transaction = IDBDatabase.prototype.transaction;
+          IDBDatabase.prototype.transaction = function (...args) {
+            const tx = transaction.apply(this, args);
+            if (this.name === "finly-financial-state" && args[1] === "readwrite")
+              tx.addEventListener("complete", () => { window.migrationTransactionCompleted = true; }, { once: true });
+            return tx;
+          };
           void flow.adoptMigration(job);
         }""")
-        b.wait_for_function("async id => (await getAuthority())?.operationId === id", arg=op)
+        a.wait_for_function("() => window.migrationTransactionCompleted === true")
         a.close()
         recovered = b.evaluate("id => flow.recoverMigration(id)", op)
-        assert recovered["status"] == "adopted" and recovered["adoption"]["initial"]["sequence"] == 1
+        assert recovered["status"] == "adopted" and recovered["adoption"]["initial"]["sequence"] == 1, recovered
+        assert recovered["adoption"]["initial"]["operationId"] == op
         assert b.evaluate("getAuthority()")["state"] == json.loads(raw)
 
 

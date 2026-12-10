@@ -1,4 +1,5 @@
 import type { State } from "../state-types.ts";
+import type { PendingReceipt } from "../receipts/types.ts";
 
 export type CommitToken = string;
 export type OperationId = string;
@@ -23,7 +24,11 @@ export type AdoptionOptions = {
   evidence: AdoptionEvidence;
   /** Recheck the synchronous source immediately before enqueuing the initial commit. */
   sourceIsCurrent(): boolean;
+  receipts?: PendingReceipt[];
+  recovery?: RecoveryPoint;
 };
+export type RecoveryPoint = { raw: string; at: string; reason: "restauração" | "limpeza"; state: State };
+export type WriteOptions = { kind?: "update" | "restore"; signal?: AbortSignal; receipts?: PendingReceipt[]; recovery?: RecoveryPoint };
 
 export type CommitReceipt = {
   token: CommitToken;
@@ -70,7 +75,11 @@ export interface FinancialPersistence {
   read(): Promise<FinancialSnapshot | null>;
   initialize(state: State, operationId: OperationId, origin: InitialOrigin, signal?: AbortSignal, adoption?: AdoptionOptions): Promise<CommitResult>;
   blockAdoption(token: CommitToken): Promise<void>;
-  commit(state: State, operationId: OperationId, options?: { kind?: "update" | "restore"; signal?: AbortSignal }): Promise<CommitResult>;
+  commit(state: State, operationId: OperationId, options?: WriteOptions): Promise<CommitResult>;
+  receiptFiles(): Promise<{ hash: string; blob: Blob }[]>;
+  receiptFile(hash: string): Promise<Blob | undefined>;
+  recoveryPoint(): Promise<RecoveryPoint | null>;
+  cleanOrphans(expected: CommitToken): Promise<void>;
   operationStatus(operationId: OperationId): Promise<OperationStatus>;
   diagnostics(): Promise<{ schemaVersion: number; status: "empty" | "ready"; sequence: number }>;
   subscribe(listener: () => void): () => void;

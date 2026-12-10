@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useState, useId, useRef, type Ref } from "react";
 import { MASKED_MONEY, usePrivacy } from "@/finance/privacy";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export function CatalogSettings({
   section = "all",
 }: {
   state: State;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onDirtyChange?: (dirty: boolean) => void;
   focusCardId?: string;
   section?: "all" | "finance" | "categories";
@@ -67,9 +68,9 @@ export function CatalogSettings({
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   if (!l) return null;
-  function apply(fn: () => NonNullable<State["entryLedger"]>) {
+  async function apply(fn: () => NonNullable<State["entryLedger"]>) {
     try {
-      if (!onCommit({ ...state, entryLedger: fn() }))
+      if (!await onCommit({ ...state, entryLedger: fn() }))
         throw Error("Não foi possível salvar. Os dados foram preservados.");
       setError("");
       return true;
@@ -158,12 +159,12 @@ export function CatalogSettings({
         <Button
           type="button"
           variant="outline"
-          onClick={() => {
+          onClick={async () => {
             if (!name.trim()) {
               setError("Informe o nome da conta.");
               return;
             }
-            const saved = apply(() => {
+            const saved = await apply(() => {
               const old = l.accounts.find(row => row.id === editingAccount);
               if (editingAccount && !old) throw Error("Conta não encontrada.");
               return configureAccount(l, old
@@ -255,8 +256,8 @@ export function CatalogSettings({
         <Button
           type="button"
           variant="outline"
-          onClick={() => {
-            const saved = apply(() => {
+          onClick={async () => {
+            const saved = await apply(() => {
               const old = l.cards.find(row => row.id === editingCard);
               if (editingCard && !old) throw Error("Cartão não encontrado.");
               return configureCard(l, {
@@ -312,8 +313,8 @@ export function CatalogSettings({
         <Button
           type="button"
           variant="outline"
-          onClick={() => {
-            const saved = apply(() =>
+          onClick={async () => {
+            const saved = await apply(() =>
               configureCategory(l, {
                 id: crypto.randomUUID(),
                 name: category,
@@ -388,7 +389,7 @@ export function CatalogSettings({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
+              onClick={async () => {
                 const to = prompt(
                   "Reclassificar para qual categoria? Digite o nome da categoria ativa.",
                 );
@@ -411,7 +412,7 @@ export function CatalogSettings({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
+              onClick={async () => {
                 if (
                   confirm(
                     "Excluir esta categoria? Categorias em uso serão protegidas.",
@@ -465,7 +466,7 @@ export function CategoryPicker({
   type: EntryType;
   value: string;
   onChange: (v: string, category?: Category) => void;
-  onCreate: (s: State) => boolean;
+  onCreate: FinancialCommit;
   error?: string;
 }) {
   const listId = useId();
@@ -500,7 +501,7 @@ export function CategoryPicker({
         matching?.archived || matching?.types.includes(type)) continue;
     choices.push({
       label: name,
-      run: () => {
+      run: async () => {
         try {
           const id = matching?.id ?? crypto.randomUUID();
           const next = configureCategory(l, matching
@@ -509,7 +510,7 @@ export function CategoryPicker({
                 defaults: type === "transfer" ? undefined : {
                   [type]: categoryBehavior({ id, name, types: [type], archived: false }, type),
                 } });
-          if (!onCreate({ ...state, entryLedger: next })) throw Error();
+          if (!await onCreate({ ...state, entryLedger: next })) throw Error();
           choose(id, next.categories.find((category) => category.id === id));
         } catch {
           setError("Não foi possível criar ou atualizar a categoria.");
@@ -528,7 +529,7 @@ export function CategoryPicker({
   )
     choices.push({
       label: `Criar “${query.trim()}”`,
-      run: () => {
+      run: async () => {
         try {
           const id = crypto.randomUUID();
           const next = configureCategory(l, {
@@ -537,7 +538,7 @@ export function CategoryPicker({
             types: [type],
             archived: false,
           });
-          if (!onCreate({ ...state, entryLedger: next })) throw Error();
+          if (!await onCreate({ ...state, entryLedger: next })) throw Error();
           choose(id, next.categories.find((category) => category.id === id));
         } catch {
           setError("Não foi possível criar a categoria.");

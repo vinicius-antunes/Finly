@@ -1,3 +1,4 @@
+import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { InstallmentPayments, type InstallmentPaymentAction } from "./entry-system/ui/InstallmentPayments";
 import type { Operation } from "./entry-system/contracts";
 import { useDisplayMoney } from "@/finance/privacy";
@@ -44,7 +45,7 @@ export function InstallmentsWorkspace({
   state: State;
   initialTab?: "purchases" | "recurrences";
   period: string;
-  onCommit: (s: State) => boolean;
+  onCommit: FinancialCommit;
   onEdit: (id: string) => void;
   onLegacyRows: (rows: Entry[]) => ReactNode;
   onDeleteGroup: (id: string) => void;
@@ -693,8 +694,8 @@ export function InstallmentsWorkspace({
         )}
       </div>
       {paymentAction && <InstallmentPayments state={s} action={paymentAction} onClose={() => setPaymentAction(undefined)}
-        onCommit={next => {
-          const saved = onCommit(next);
+        onCommit={async (next, options) => {
+          const saved = await onCommit(next, options);
           if (saved) setSelected(new Set());
           return saved;
         }} />}
