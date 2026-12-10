@@ -94,7 +94,7 @@ A Etapa 2.2 mede abertura, navegação, filtros e backup em builds de produção
 
 O **Modo privacidade** no cabeçalho mascara valores e oculta gráficos monetários. Use **Revelar valor** para editar um campo individual. A preferência fica neste navegador e os arquivos exportados conservam os valores. [Modo privacidade](docs/evolution/FASE_02_ETAPA_03_PRIVACIDADE.md) · [Validação final da Fase 2](docs/evolution/FASE_02_VALIDACAO_FINAL.md)
 
-O Importador Inteligente tem leitores locais, interpretação e contratos para revisar candidatos e calcular o impacto financeiro antes de confirmar. A interface está planejada. A confirmação no navegador depende de proteção transacional compartilhada pelas gravações financeiras. [Leitores](docs/evolution/FASE_04_ETAPA_01A_FUNDACAO_IMPORTADOR.md) · [Interpretação](docs/evolution/FASE_04_ETAPA_01B_INTERPRETACAO_IMPORTADOR.md) · [Integração e prévia](docs/evolution/FASE_04_ETAPA_01C_INTEGRACAO_IMPORTADOR.md)
+O Importador Inteligente tem leitores locais, interpretação e contratos para revisar candidatos e calcular o impacto financeiro. A interface está planejada. A confirmação no navegador permanece bloqueada enquanto a mudança de persistência aguarda aprovação. [Leitores](docs/evolution/FASE_04_ETAPA_01A_FUNDACAO_IMPORTADOR.md) · [Interpretação](docs/evolution/FASE_04_ETAPA_01B_INTERPRETACAO_IMPORTADOR.md) · [Integração e prévia](docs/evolution/FASE_04_ETAPA_01C_INTEGRACAO_IMPORTADOR.md) · [Auditoria de concorrência](docs/evolution/FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md)
 
 ## Legado e planejamento futuro
 

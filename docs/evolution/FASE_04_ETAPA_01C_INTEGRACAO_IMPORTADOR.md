@@ -1,6 +1,6 @@
 # Fase 4.1C — Integração financeira do Importador Inteligente
 
-Base `82264c6` na branch `codex/finly-evolution`. A etapa entrega a prévia financeira e o contrato de confirmação transacional. A confirmação no navegador fica bloqueada conforme o requisito de segurança da seção 15.
+Base `82264c6` na branch `codex/finly-evolution`. A etapa entrega a prévia financeira e o contrato de confirmação transacional. A [auditoria 4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) reproduziu o conflito entre escritores no Chromium. A confirmação no navegador continua bloqueada enquanto a mudança de autoridade da persistência aguarda aprovação.
 
 ## Preparação e impacto financeiro
 
@@ -34,7 +34,7 @@ O estado proposto e os metadados são validados em conjunto. Continuam vigentes 
 
 `storage.save` faz a comparação síncrona no LocalStorage. Há usos diretos em `FinanceApp.tsx` e nos fluxos de lançamentos e planejamento. `receipts/storage.ts` já dispõe de uma reserva em IndexedDB para operações específicas de pagamento de parcelas, além da Web Lock compartilhada. Esses caminhos ainda não compartilham uma autoridade de revisão. A aquisição da trava na presença de um cache obsoleto pode fazer a comparação local passar mesmo depois de outra gravação.
 
-`confirmImport` exige confirmação explícita e acusa uma revisão alterada quando visível. Quando a revisão parece coincidir, também bloqueia a gravação. A operação não toca no estado financeiro, comprovantes ou reservas. A ponte `confirmWithAtomicStore` revalida a prévia no snapshot fornecido por um escritor transacional que precisa proteger todos os escritores. Esse contrato foi exercitado com armazenamento sintético e não tem adaptador ativo no navegador. Antes de habilitar a confirmação, a revisão comum precisa cobrir alteração manual, outros módulos e reservas interrompidas.
+`confirmImport` exige confirmação explícita e acusa uma revisão alterada quando visível. Quando a revisão parece coincidir, também bloqueia a gravação. Após a 4.1C.1, a recusa funciona mesmo sem Web Locks ou IndexedDB. A ponte `confirmWithAtomicStore` revalida a prévia no snapshot fornecido por um escritor transacional que precisa proteger todos os escritores. Esse contrato foi exercitado com armazenamento sintético e não tem adaptador ativo no navegador. Antes de habilitar a confirmação, a revisão comum precisa cobrir alteração manual, outros módulos e reservas interrompidas.
 
 ## Desempenho, dependência e revisão
 

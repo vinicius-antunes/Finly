@@ -14,14 +14,105 @@ from pages_headers import PagesHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+def check_uncoordinated_writers(browser, origin):
+    # A disposable context shows the remaining failure of the current protocol.
+    # The application's import path is still blocked and is not used to cause the overwrite.
+    with browser.new_context() as context:
+        manual, payment = context.new_page(), context.new_page()
+        for tab in (manual, payment):
+            tab.goto(origin)
+            tab.wait_for_function("typeof financeStorage === 'function'")
+        original = manual.evaluate("""async () => {
+          const { syntheticCreditState } = await creditFixture();
+          const raw = JSON.stringify(syntheticCreditState());
+          localStorage.setItem("finly-v2", raw);
+          return raw;
+        }""")
+        payment.wait_for_function("raw => localStorage.getItem('finly-v2') === raw", arg=original)
+        for tab in (manual, payment):
+            tab.evaluate("""() => {
+              globalThis.writes = [];
+              const set = Storage.prototype.setItem;
+              Storage.prototype.setItem = function (key, value) {
+                set.call(this, key, value);
+                if (key === "finly-v2") writes.push(JSON.parse(value));
+              };
+            }""")
+        manual.evaluate("""() => new Promise(acquired => {
+          navigator.locks.request("finly-receipts-write", () => new Promise(release => {
+            globalThis.releaseTestLock = release;
+            acquired();
+          }));
+        })""")
+        payment.evaluate("""async snapshot => {
+          const { recordInstallmentPayments } = await financeCommands();
+          const { coordinatedSave } = await receiptStorage();
+          const state = JSON.parse(snapshot);
+          const purchase = state.entryLedger.purchases.find(row => row.id === "synthetic-contract");
+          const entryLedger = recordInstallmentPayments(state.entryLedger, {
+            id: "parcela-vencedora",
+            accountId: "cash-a",
+            date: "2026-11-20",
+            today: "2026-11-25",
+            advance: false,
+            rows: [{ operationId: purchase.installmentIds[0], amountCents: 3333 }],
+          });
+          const get = Storage.prototype.getItem;
+          Storage.prototype.getItem = function (key) {
+            return key === "finly-v2" ? snapshot : get.call(this, key);
+          };
+          globalThis.restoreReads = () => { Storage.prototype.getItem = get; };
+          globalThis.paymentResult = coordinatedSave(
+            { ...state, entryLedger, revision: state.revision + 1 }, [], snapshot, undefined, undefined, "installment",
+          );
+        }""", original)
+        manual.wait_for_function("""async () => (await navigator.locks.query()).pending
+          .some(lock => lock.name === "finly-receipts-write")""")
+        manual_result = manual.evaluate("""async snapshot => {
+          const { save } = await financeStorage();
+          const state = JSON.parse(snapshot);
+          state.revision++;
+          state.entryLedger.operations.push({ id: "lancamento-manual", type: "expense", amountCents: 250,
+            description: "Lançamento sintético", accountId: "cash-a", period: "2026-11",
+            operationDate: "2026-11-20", cancelled: false });
+          return JSON.parse(save(state, snapshot));
+        }""", original)
+        assert manual.evaluate("writes") == [manual_result]
+        assert manual_result["entryLedger"]["operations"][-1]["id"] == "lancamento-manual"
+        assert manual_result["entryLedger"]["operations"][-1]["amountCents"] == 250
+        assert payment.evaluate("writes") == []
+        manual.evaluate("releaseTestLock()")
+        payment_result = payment.evaluate("""async () => {
+          try { return JSON.parse(await paymentResult); } finally { restoreReads(); }
+        }""")
+        assert payment.evaluate("writes") == [payment_result]
+        before = json.loads(original)
+        assert manual_result["revision"] == payment_result["revision"] == before["revision"] + 1
+        assert payment_result["entryLedger"]["operations"] == before["entryLedger"]["operations"]
+        assert payment_result["planning"] == before["planning"]
+        assert payment_result["entryLedger"]["settlements"] == before["entryLedger"]["settlements"]
+        payments = payment_result["entryLedger"]["invoicePayments"]
+        assert payments[:-1] == before["entryLedger"]["invoicePayments"]
+        assert payments[-1]["id"].startswith("parcela-vencedora") and payments[-1]["amountCents"] == 3333
+        assert payments[-1]["accountId"] == "cash-a"
+        manual.wait_for_function("state => JSON.stringify(JSON.parse(localStorage.getItem('finly-v2'))) === JSON.stringify(state)",
+                                 arg=payment_result)
+        reopened = context.new_page()
+        reopened.goto(origin)
+        assert reopened.evaluate("JSON.parse(localStorage.getItem('finly-v2'))") == payment_result
+
+
 with TemporaryDirectory(prefix="finly-importer-") as directory:
     harness = Path(directory)
     (harness / "index.html").write_text('<!doctype html><html lang="pt-BR"><title>Teste do importador</title>'
                                        '<script type="module" src="./entry.js"></script></html>')
-    modules = {"reader": "importer/index.ts", "integration": "importer/integration/index.ts",
-               "model": "model.ts", "contracts": "entry-system/contracts.ts"}
+    modules = {"reader": "src/finance/importer/index.ts", "integration": "src/finance/importer/integration/index.ts",
+               "model": "src/finance/model.ts", "contracts": "src/finance/entry-system/contracts.ts",
+               "financeStorage": "src/finance/storage.ts", "receiptStorage": "src/finance/receipts/storage.ts",
+               "financeCommands": "src/finance/entry-system/commands.ts", "creditFixture": "tests/fixtures/credit-ledger.mjs"}
     (harness / "entry.js").write_text("\n".join(
-        f"globalThis.{name} = () => import({json.dumps(str(ROOT / 'src/finance' / path))});"
+        f"globalThis.{name} = () => import({json.dumps(str(ROOT / path))});"
         for name, path in modules.items()
     ))
     subprocess.run(["node", "--input-type=module", "-e", """
@@ -165,10 +256,12 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
               localStorage.setItem("finly-v2", JSON.stringify(state));
               return JSON.stringify(state);
             }""")
-            # Force a stale read in the second tab even after it acquires the receipt lock.
+            # Force a stale read and disable both APIs. The write remains unavailable under all three conditions.
             other.evaluate("""original => {
               const get = Storage.prototype.getItem;
               Storage.prototype.getItem = function (key) { return key === "finly-v2" ? original : get.call(this, key); };
+              Object.defineProperty(navigator, "locks", { value: undefined });
+              Object.defineProperty(globalThis, "indexedDB", { value: undefined });
             }""", original)
             for tab, message in ((page, "A base mudou"), (other, "A confirmação está indisponível")):
                 failure, writes = tab.evaluate("""async () => {
@@ -185,10 +278,13 @@ with TemporaryDirectory(prefix="finly-importer-") as directory:
             assert page.evaluate('JSON.parse(localStorage.getItem("finly-v2")).entryLedger.operations.map(op => op.id)') == ["edicao-manual"]
             assert page.evaluate('localStorage.getItem("finly-lab-v1:finly-v2")') == "sintético"
             assert not external and not errors, (external, errors)
+            context.close()
+            check_uncoordinated_writers(browser, origin)
             browser.close()
         print(f'PASS Worker sob CSP, lote misto, cancelamento, retomada e bases intactas. CSV de 40.000 linhas em {result["elapsed"]} ms.')
         print(f'PASS interpretação em worker e cancelamento durante o processamento. 40.000 candidatos em {result["interpretationMs"]} ms.')
-        print("PASS duas abas reais, edição manual preservada, leitura forçada obsoleta e nenhuma gravação do importador.")
+        print("PASS duas abas reais, edição manual preservada pelo bloqueio do importador com leitura obsoleta e APIs ausentes.")
+        print("IMPEDIMENTO REPRODUZIDO: edição manual e pagamento gravaram a mesma revisão. Apenas o pagamento de 3333 centavos permaneceu.")
         print("Chunks do ensaio (bytes):", {p.name: p.stat().st_size for p in sorted((dist / "assets").glob("*.js"))})
     finally:
         server.shutdown()

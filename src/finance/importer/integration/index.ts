@@ -1,6 +1,5 @@
 import { profileStorage } from "../../../experimental/profile.ts";
 import { V2_KEY, type State } from "../../model.ts";
-import { receiptLock } from "../../receipts/storage.ts";
 import type { ImportPreview, ImportRequest } from "./contracts.ts";
 import { simulateImport, type Session } from "./prepare.ts";
 
@@ -10,7 +9,7 @@ export { suggestTransferPairs } from "./reconcile.ts";
 type Review = { raw: string; request: ImportRequest; session: Session };
 const previews = new WeakMap<ImportPreview, Review>();
 const stale = "A base mudou desde a prévia. Confira os dados e prepare novamente.";
-const blocked = "A confirmação está indisponível enquanto outras gravações do Finly puderem usar uma revisão antiga.";
+const blocked = "A confirmação está indisponível nesta versão. Você pode revisar a prévia sem alterar os dados.";
 
 export async function prepareImport(request: ImportRequest) {
   const raw = profileStorage.getItem(V2_KEY);
@@ -36,13 +35,12 @@ function reviewOf(preview: ImportPreview, confirmed: boolean, signal?: AbortSign
 
 export async function confirmImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal): Promise<never> {
   const review = reviewOf(preview, confirmed, signal);
-  return receiptLock(async () => {
-    signal?.throwIfAborted();
-    if (profileStorage.getItem(V2_KEY) !== review.raw) throw Error(stale);
-    // Manual writers still call synchronous save(), outside the shared receipt lock.
-    // A cache hit here cannot prove global snapshot freshness.
-    throw Error(blocked);
-  });
+  // A differing snapshot is useful for feedback. A matching one is never permission to write.
+  let raw: string | null;
+  try { raw = profileStorage.getItem(V2_KEY); }
+  catch { throw Error(blocked); }
+  if (raw !== review.raw) throw Error(stale);
+  throw Error(blocked);
 }
 
 /**
