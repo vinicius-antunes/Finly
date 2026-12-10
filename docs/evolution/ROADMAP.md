@@ -16,6 +16,13 @@ A [validação final da Fase 3](FASE_03_VALIDACAO_FINAL.md) consolidou 77 script
 
 A [4.1A](FASE_04_ETAPA_01A_FUNDACAO_IMPORTADOR.md) concluiu os leitores XLSX, XLS, CSV e OFX e a leitura local em lote. A [4.1B](FASE_04_ETAPA_01B_INTERPRETACAO_IMPORTADOR.md) entrega interpretação em worker, candidatos com evidências, agrupamento cronológico e reprocessamento de mapeamentos. A [4.1C](FASE_04_ETAPA_01C_INTEGRACAO_IMPORTADOR.md) integra validação, deduplicação, prévia financeira e metadados compatíveis com backups. A confirmação no navegador permanece bloqueada até haver um mecanismo transacional compartilhado pelas gravações financeiras. Seguem planejadas 4.1D para interface, 4.1E para histórico e aprendizado e 4.1F para validação final.
 
-A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrita entre edição manual e pagamento de parcela no protocolo atual. A proposta de usar IndexedDB como autoridade financeira e o procedimento de transição de versões aguardam aprovação. A prévia permanece disponível com a confirmação bloqueada.
+A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrita entre edição manual e pagamento de parcela no protocolo atual. A mudança arquitetural para IndexedDB foi aprovada. A prévia permanece disponível com a confirmação bloqueada.
+
+| Subetapa | Estado |
+| --- | --- |
+| **4.1C.2A · Fundação transacional** | Implementada e validada em uma camada isolada. [Relatório](FASE_04_ETAPA_01C2A_FUNDACAO_INDEXEDDB.md) |
+| **4.1C.2B · Migração segura** | Planejada. Preparar backup, conferência da origem, adoção explícita e recuperação antes do corte. |
+| **4.1C.2C · Integração** | Planejada. Integrar os escritores, leitores, comprovantes e restauração à autoridade comum. |
+| **4.1C.2D · Validação e liberação** | Planejada. Validar transição entre versões e concorrência de ponta a ponta antes de habilitar a confirmação do Importador. |
 
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.

@@ -21,6 +21,7 @@ CRITICAL = {
     "check_date_picker_browser.py",
     "check_installment_payments_browser.py",
     "check_privacy_browser.py",
+    "check_persistence_browser.py",
     "check_porquinho_browser.py",
     "check_backup_advanced_browser.py", "check_accessibility.py", "check_backup_browser.py", "check_integration_browser.py",
     "check_diagnostics_browser.py", "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
