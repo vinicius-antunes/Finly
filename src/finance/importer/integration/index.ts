@@ -1,7 +1,7 @@
 import { authorityEnabled, profileStorage } from "../../../experimental/profile.ts";
 import { V2_KEY, type State } from "../../model.ts";
-import { confirmedSnapshot, saveConfirmed } from "../../persistence/runtime.ts";
-import type { CommitToken } from "../../persistence/index.ts";
+import { authorityReadyToWrite, confirmedSnapshot, saveConfirmed } from "../../persistence/runtime.ts";
+import type { CommitReceipt, CommitToken } from "../../persistence/index.ts";
 import type { ImportPreview, ImportRequest } from "./contracts.ts";
 import { simulateImport, type Session } from "./prepare.ts";
 
@@ -12,6 +12,7 @@ type Review = { raw: string; token?: CommitToken; request: ImportRequest; sessio
 const previews = new WeakMap<ImportPreview, Review>();
 const stale = "A base mudou desde a prévia. Confira os dados e prepare novamente.";
 const blocked = "A confirmação está indisponível nesta versão. Você pode revisar a prévia sem alterar os dados.";
+const isolated = "A confirmação exige um perfil experimental em origem isolada. Confira o backup antes de prosseguir.";
 
 export async function prepareImport(request: ImportRequest) {
   const snapshot = authorityEnabled ? await confirmedSnapshot() : undefined;
@@ -24,7 +25,11 @@ export async function prepareImport(request: ImportRequest) {
   const reviewed = structuredClone(input);
   const session = { id: crypto.randomUUID(), at: request.at };
   const { preview } = await simulateImport(state, { ...reviewed, signal }, session);
-  preview.persistence = { available: false, reason: blocked };
+  preview.persistence = snapshot && !snapshot.adoption && preview.canConfirm && authorityReadyToWrite() ? { available: true } : {
+    available: false,
+    reason: !snapshot ? blocked : snapshot.adoption ? isolated :
+      preview.canConfirm ? "Confira a gravação pendente antes de confirmar." : "Revise a seleção.",
+  };
   if (preview.canConfirm) previews.set(preview, { raw, token: snapshot?.token, request: reviewed, session });
   return preview;
 }
@@ -36,32 +41,30 @@ function reviewOf(preview: ImportPreview, confirmed: boolean, signal?: AbortSign
   return review;
 }
 
-export async function confirmImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal): Promise<never> {
+export async function confirmImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal): Promise<CommitReceipt> {
   const review = reviewOf(preview, confirmed, signal);
-  if (authorityEnabled) {
-    if ((await confirmedSnapshot())?.token !== review.token) throw Error(stale);
+  if (!authorityEnabled) {
+    let raw: string | null;
+    try { raw = profileStorage.getItem(V2_KEY); }
+    catch { throw Error(blocked); }
+    if (raw !== review.raw) throw Error(stale);
     throw Error(blocked);
   }
-  // A differing snapshot is useful for feedback. A matching one is never permission to write.
-  let raw: string | null;
-  try { raw = profileStorage.getItem(V2_KEY); }
-  catch { throw Error(blocked); }
-  if (raw !== review.raw) throw Error(stale);
-  throw Error(blocked);
+  return confirmExperimentalImport(preview, confirmed, signal);
 }
 
-/** Internal path for synthetic integration tests in the explicitly enabled local lab. */
-export function confirmExperimentalImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal) {
+/** The opt-in laboratory and the public API share this single transactional writer. */
+export async function confirmExperimentalImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal) {
   const review = reviewOf(preview, confirmed, signal);
   const token = review.token;
   if (!authorityEnabled || !token) throw Error(blocked);
-  const store: AtomicImportStore = {
+  const store: AtomicImportStore<CommitReceipt> = {
     async transact(prepare, abortSignal) {
       const observed = await confirmedSnapshot();
       if (!observed || observed.token !== token) throw Error(stale);
+      if (observed.adoption) throw Error(isolated);
       const next = await prepare(JSON.stringify(observed.state));
-      await saveConfirmed(JSON.parse(next) as State, token, { signal: abortSignal });
-      return next;
+      return (await saveConfirmed(JSON.parse(next) as State, token, { signal: abortSignal })).receipt;
     },
   };
   return confirmWithAtomicStore(preview, confirmed, store, signal);
@@ -72,11 +75,11 @@ export function confirmExperimentalImport(preview: ImportPreview, confirmed: boo
  * authoritative read and atomic compare-and-write against all financial writers.
  * No adapter for the current browser LocalStorage is supplied.
  */
-export type AtomicImportStore = {
-  transact: (prepare: (effectiveRaw: string) => Promise<string>, signal?: AbortSignal) => Promise<string>;
+export type AtomicImportStore<Result = string> = {
+  transact: (prepare: (effectiveRaw: string) => Promise<string>, signal?: AbortSignal) => Promise<Result>;
 };
 
-export async function confirmWithAtomicStore(preview: ImportPreview, confirmed: boolean, store: AtomicImportStore, signal?: AbortSignal) {
+export async function confirmWithAtomicStore<Result>(preview: ImportPreview, confirmed: boolean, store: AtomicImportStore<Result>, signal?: AbortSignal) {
   const review = reviewOf(preview, confirmed, signal);
   return store.transact(async effectiveRaw => {
     signal?.throwIfAborted();

@@ -5,14 +5,15 @@ import { confirmedSnapshot, financialAuthority, recoverPendingWrite, saveConfirm
 import { readContent } from "../../src/finance/importer/read.ts";
 import { interpret } from "../../src/finance/importer/interpretation/engine.ts";
 import { confirmExperimentalImport, confirmImport, prepareImport } from "../../src/finance/importer/integration/index.ts";
-import { postOperation, recordInstallmentPayments, recordTransfer } from "../../src/finance/entry-system/commands.ts";
+import { postOperation, recordInstallmentPayments, recordTransfer, reverseInvoicePayment } from "../../src/finance/entry-system/commands.ts";
 import { move } from "../../src/finance/planning/rules.ts";
 import { savePorquinho } from "../../src/finance/porquinho/commands.ts";
 import { inspectFile, withReceipts } from "../../src/finance/receipts/model.ts";
-import { cleanOrphans, coordinatedSave, listBlobs } from "../../src/finance/receipts/storage.ts";
+import { cleanOrphans, coordinatedSave, listBlobs, restoreAuthorityBackup } from "../../src/finance/receipts/storage.ts";
 import { exportZip, importZip } from "../../src/finance/receipts/zip.ts";
 import { encryptBackup, decryptBackup } from "../../src/finance/backup-advanced/encryption.ts";
 import { prepareBackup } from "../../src/finance/backup.ts";
+import { adoptMigration, authorizeMigration, prepareMigration, verifyMigrationBackup } from "../../src/finance/persistence/migration/index.ts";
 
 const day = "2026-11-20";
 const clock = day + "T12:00:00.000Z";
@@ -20,8 +21,11 @@ const equal = (found, expected) => {
   if (JSON.stringify(found) !== JSON.stringify(expected))
     throw Error("Esperado " + JSON.stringify(expected) + ", obtido " + JSON.stringify(found));
 };
-const reject = async operation => {
-  try { await operation(); } catch { return; }
+const reject = async (operation, code) => {
+  try { await operation(); } catch (error) {
+    if (code) equal(error.code, code);
+    return;
+  }
   throw Error("Operação deveria ter sido recusada");
 };
 const write = async (base, changes, options) => saveConfirmed(
@@ -36,17 +40,26 @@ function manual(base, id, amountCents) {
   }) });
 }
 
-async function importReview(base, label, count = 1) {
+async function readImport(base, label, count, years = false) {
   const accounts = base.state.entryLedger.accounts;
   const raw = ["Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Vencimento"];
-  for (let i = 0; i < count; i += 1)
-    raw.push(`2025-01-03;${label} ${i};-12,34;Despesa;${accounts[0].name};BRL;Pendente;2025-01-03`);
+  for (let i = 0; i < count; i += 1) {
+    const date = years ? `${2024 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}-03` : "2025-01-03";
+    raw.push(`${date};${label} ${i};-12,34;Despesa;${accounts[0].name};BRL;Pendente;${date}`);
+  }
   const bytes = new TextEncoder().encode(raw.join("\n"));
   const { result } = await readContent({ name: "sintetico.csv", index: 1, size: bytes.length }, bytes);
-  const interpretation = interpret([result], { catalog: { accounts } });
-  const review = await prepareImport({ interpretation, at: clock,
-    selection: interpretation.candidates.map(candidate => ({ candidateId: candidate.id, reviewed: true })) });
-  if (!review.canConfirm) throw Error("Prévia sintética inválida " + JSON.stringify(review.rows[0]));
+  return interpret([result], { catalog: { accounts } });
+}
+
+function reviewImport(interpretation, candidates = interpretation.candidates) {
+  return prepareImport({ interpretation, at: clock,
+    selection: candidates.map(candidate => ({ candidateId: candidate.id, reviewed: true })) });
+}
+
+async function importReview(base, label, count = 1) {
+  const review = await reviewImport(await readImport(base, label, count));
+  equal(review.persistence.available, true);
   return review;
 }
 
@@ -54,14 +67,48 @@ const actions = new Map();
 window.authorityTest = {
   async initialize(count) {
     const state = count ? syntheticPerformanceState(count) : syntheticCreditState();
+    if (count) {
+      const cards = syntheticCreditState().entryLedger;
+      for (const [field, rows] of Object.entries(cards))
+        if (Array.isArray(rows)) state.entryLedger[field] = [...(state.entryLedger[field] ?? []), ...rows];
+    }
     await (await financialAuthority()).initialize(state, createOperationId(null), "new-installation");
     return (await confirmedSnapshot()).token;
+  },
+  async initializeSchemaOne(legacyBackup = false) {
+    const base = syntheticCreditState();
+    let state = base;
+    if (legacyBackup) {
+      const blob = new Blob(["%PDF-1.4\nArquivo da origem anterior\n%%EOF\n"], { type: "application/pdf" });
+      const pending = await inspectFile(blob, "origem-antiga.pdf", blob.type);
+      state = withReceipts(base, [{ ...pending.receipt, target: { kind: "operation", id: base.entryLedger.operations[0].id } }]);
+      await coordinatedSave(state, [pending], null);
+    }
+    if (legacyBackup) {
+      const zip = await exportZip(state);
+      const build = "80733e0";
+      const draft = await prepareMigration(build);
+      const backup = await verifyMigrationBackup(draft, { format: "zip", file: new Blob([zip]) });
+      const result = await adoptMigration(authorizeMigration(draft, backup, {
+        confirmed: true, backupSaved: true, otherTabsClosed: true, transition: "dedicated-session", build,
+      }));
+      equal(result.status, "adopted");
+      return { receipt: result.adoption.initial, state: JSON.parse(JSON.stringify(state)), zip: Array.from(zip) };
+    }
+    const store = await openFinancialPersistence();
+    try {
+      const receipt = (await store.initialize(state, createOperationId(null), "new-installation")).receipt;
+      return { receipt, state: JSON.parse(JSON.stringify(state)) };
+    } finally { store.close(); }
   },
   async prepare(kind, id) {
     const base = await confirmedSnapshot();
     let action;
     const { entryLedger: ledger } = base.state;
     if (kind === "manual") action = () => manual(base, id, 1875);
+    if (kind === "account") action = () => write(base, { entryLedger: { ...ledger, accounts: ledger.accounts.map(
+      (account, index) => index === 0 ? { ...account, name: id } : account,
+    ) } });
     if (kind === "transfer") action = () => write(base, { entryLedger: recordTransfer(ledger, {
       id, amountCents: 312, date: day, confirmed: true, fromAccountId: "cash-a", toAccountId: "cash-b",
       period: "2026-11", note: "",
@@ -83,10 +130,13 @@ window.authorityTest = {
         rows: [{ operationId: invoice.installmentIds[0], amountCents: 50 }],
       }) });
     };
+    if (kind === "reversal") action = () => write(base, { entryLedger:
+      reverseInvoicePayment(ledger, ledger.invoicePayments[0], id, day, "Estorno sintético"),
+    });
     if (kind === "import") {
       const preview = await importReview(base, id);
-      await reject(() => confirmImport(preview, true));
-      action = () => confirmExperimentalImport(preview, true);
+      await reject(() => confirmImport(preview, false));
+      action = () => confirmImport(preview, true);
     }
     if (kind === "restore") {
       const restored = await prepareBackup(JSON.stringify(base.state));
@@ -125,7 +175,61 @@ window.authorityTest = {
     equal(next.sequence, current.sequence + 1);
     equal(next.revision, current.revision);
     if (next.token === current.token) throw Error("Restauração reutilizou token");
+    const withoutFiles = await restoreAuthorityBackup(withReceipts(next.state, []), [], next.token);
+    await cleanOrphans(withoutFiles.token);
+    const point = await store.recoveryPoint();
+    equal(point.state, current.state);
+    equal((await listBlobs()).length, 1);
+    await restoreAuthorityBackup(await prepareBackup(point.raw), [], withoutFiles.token);
+    equal((await confirmedSnapshot()).state, current.state);
     return (await listBlobs()).length;
+  },
+  async refusesCorruptLocalRestore() {
+    const before = await confirmedSnapshot();
+    await reject(() => restoreAuthorityBackup(before.state, [], before.token));
+    equal((await confirmedSnapshot()).token, before.token);
+  },
+  async restoreArchive(bytes) {
+    const before = await confirmedSnapshot();
+    const restored = await importZip(new Blob([Uint8Array.from(bytes)]));
+    return (await restoreAuthorityBackup(restored.state, restored.pending, before.token)).receipt;
+  },
+  async importHistory() {
+    const base = await confirmedSnapshot();
+    const interpretation = await readImport(base, "Registro multianual", 24, true);
+    const first = await confirmImport(await reviewImport(interpretation, interpretation.candidates.slice(0, 12)), true);
+    equal(first.sequence, base.sequence + 1);
+    const partiallyRepeated = await reviewImport(interpretation);
+    equal(partiallyRepeated.canConfirm, false);
+    equal(partiallyRepeated.rows.filter(row => row.duplicate.status === "proven").length, 12);
+    const second = await confirmExperimentalImport(await reviewImport(interpretation, interpretation.candidates.slice(12)), true);
+    equal(second.sequence, first.sequence + 1);
+    const repeated = await reviewImport(interpretation);
+    equal(repeated.rows.filter(row => row.duplicate.status === "proven").length, 24);
+    await reject(() => confirmImport(repeated, true));
+    const current = await confirmedSnapshot();
+    equal(current.token, second.token);
+    const imported = current.state.entryLedger.operations.filter(row => row.description.startsWith("Registro multianual"));
+    equal(imported.length, 24);
+    for (const year of ["2024", "2025"]) {
+      const rows = imported.filter(row => row.period.startsWith(year));
+      equal(new Set(rows.map(row => row.period)).size, 12);
+      equal(rows.reduce((sum, row) => sum + row.amountCents, 0), 14808);
+    }
+    equal(current.state.importHistory.batches.length, 2);
+    const zip = await exportZip(current.state);
+    const restored = await importZip(new Blob([zip]));
+    await restoreAuthorityBackup(restored.state, restored.pending, current.token);
+    equal((await confirmedSnapshot()).state, current.state);
+  },
+  async adoptedImportIsBlocked() {
+    const before = await confirmedSnapshot();
+    const review = await reviewImport(await readImport(before, "Importação na origem antiga", 1));
+    equal(review.canConfirm, true);
+    equal(review.persistence.available, false);
+    await reject(() => confirmImport(review, true));
+    await reject(() => confirmExperimentalImport(review, true));
+    equal((await confirmedSnapshot()).token, before.token);
   },
   async failures() {
     const store = await financialAuthority();
@@ -138,20 +242,23 @@ window.authorityTest = {
     };
     IDBObjectStore.prototype.put = function (...args) { return quota.call(this, put, ...args); };
     IDBObjectStore.prototype.add = function (...args) { return quota.call(this, add, ...args); };
-    try { await reject(() => manual(before, "quota", 123)); }
+    try { await reject(() => manual(before, "quota", 123), "quota"); }
     finally { IDBObjectStore.prototype.put = put; IDBObjectStore.prototype.add = add; }
     equal((await confirmedSnapshot()).token, before.token);
     const cancelled = new AbortController();
     cancelled.abort();
-    await reject(() => write(before, { notificationReads: {} }, { signal: cancelled.signal }));
+    await reject(() => write(before, { notificationReads: {} }, { signal: cancelled.signal }), "aborted");
     equal((await confirmedSnapshot()).token, before.token);
     const read = store.read;
     let reads = 0;
     store.read = () => ++reads === 2 ? Promise.reject(Error("Resposta interrompida")) : read();
-    try { await reject(() => manual(before, "confirmacao-interrompida", 87)); }
+    let saved;
+    try { saved = await manual(before, "confirmacao-interrompida", 87); }
     finally { store.read = read; }
     const after = await confirmedSnapshot();
     equal(after.sequence, before.sequence + 1);
+    equal(saved.receipt.operationId, after.operationId);
+    await reject(() => manual(after, "tentativa-incerta", 87), "outcome-unknown");
     // Replaying the committed identity does not advance the head.
     const explicit = await openFinancialPersistence();
     try { equal((await explicit.commit(after.state, after.operationId)).replayed, true); }
@@ -160,11 +267,82 @@ window.authorityTest = {
     equal(localStorage.getItem("finly-lab-v1:finly-v2"), null);
     return after.operationId;
   },
+  async responseLost(withPeer) {
+    const store = await financialAuthority();
+    const before = await confirmedSnapshot();
+    const commit = store.commit;
+    store.commit = async (...args) => {
+      await commit(...args);
+      if (withPeer) {
+        const channel = new BroadcastChannel("authority-receipt-test");
+        await new Promise((resolve, reject) => {
+          channel.onmessage = event => event.data === true ? resolve() : reject(Error(String(event.data)));
+          channel.postMessage("committed");
+        }).finally(() => channel.close());
+      }
+      throw Error("Resposta ao commit interrompida");
+    };
+    let result;
+    try { result = await manual(before, "recibo-confirmado", 2345); }
+    finally { store.commit = commit; }
+    equal(result.receipt.sequence, before.sequence + 1);
+    equal(result.sequence, before.sequence + (withPeer ? 2 : 1));
+    equal(result.state.entryLedger.operations.filter(row => row.id === "recibo-confirmado").length, 1);
+    return [result.receipt.operationId, result.operationId];
+  },
+  armSecondWrite() {
+    const channel = new BroadcastChannel("authority-receipt-test");
+    channel.onmessage = async () => {
+      try {
+        await manual(await confirmedSnapshot(), "segunda-operacao-legitima", 110);
+        channel.postMessage(true);
+      } catch (error) { channel.postMessage(error.message); }
+      finally { channel.close(); }
+    };
+    window.secondWriteChannel = channel;
+  },
   async recover(id) {
     const result = await recoverPendingWrite();
     equal(result.status, "confirmed");
     equal(result.receipt.operationId, id);
     return result.receipt.sequence;
+  },
+  async uncertainImport() {
+    const store = await financialAuthority();
+    const before = await confirmedSnapshot();
+    const review = await importReview(before, "Importação incerta");
+    const commit = store.commit, status = store.operationStatus;
+    store.commit = async (...args) => {
+      await commit(...args);
+      throw Error("Resposta à importação interrompida");
+    };
+    store.operationStatus = () => Promise.reject(Error("Recibo temporariamente indisponível"));
+    try { await reject(() => confirmImport(review, true), "outcome-unknown"); }
+    finally { store.commit = commit; store.operationStatus = status; }
+    const after = await confirmedSnapshot();
+    equal(after.sequence, before.sequence + 1);
+    equal(after.state.importHistory.batches.length, 1);
+    equal(after.state.entryLedger.operations.filter(row => row.description === "Importação incerta 0").length, 1);
+    const pendingReview = await reviewImport(await readImport(after, "Outra importação ainda bloqueada", 1));
+    equal(pendingReview.canConfirm, true);
+    equal(pendingReview.persistence.available, false);
+    await reject(() => confirmImport(pendingReview, true), "outcome-unknown");
+    equal((await confirmedSnapshot()).token, after.token);
+    return after.operationId;
+  },
+  async watchNext() {
+    const store = await financialAuthority();
+    const now = await confirmedSnapshot();
+    const stop = store.subscribe(async () => {
+      const snapshot = await confirmedSnapshot();
+      if (snapshot.sequence <= now.sequence) return;
+      window.nextObserved = snapshot.token;
+      stop();
+    });
+  },
+  async measurePropagation() {
+    const base = await confirmedSnapshot();
+    return (await manual(base, "benchmark-sincronizacao", 99)).receipt.token;
   },
   async benchmark() {
     const measured = {};
@@ -176,7 +354,13 @@ window.authorityTest = {
     }
     const state = await measure("leitura", confirmedSnapshot);
     const after = await measure("cadastro", () => manual(state, "individual-benchmark", 12345));
-    const review = await measure("previa25", () => importReview(after, "Lote sintético", 25));
+    const ledger = after.state.entryLedger;
+    const invoice = ledger.invoices.find(row => row.cardId === "second-card" && row.period === "2026-11");
+    const paid = await measure("pagamento", () => write(after, { entryLedger: recordInstallmentPayments(ledger, {
+      id: "bench-pagamento", date: day, today: day, accountId: "cash-a", advance: false,
+      rows: [{ operationId: invoice.installmentIds[0], amountCents: 50 }],
+    }) }));
+    const review = await measure("previa25", () => importReview(paid, "Lote sintético", 25));
     await measure("gravação25", () => confirmExperimentalImport(review, true));
     const current = await confirmedSnapshot();
     const zip = await measure("backupZIP", () => exportZip(current.state));

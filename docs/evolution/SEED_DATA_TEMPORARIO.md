@@ -30,7 +30,7 @@ FINLY_EXPERIMENT_INDEXEDDB=1 FINLY_EXPERIMENT_ORIGIN=http://127.0.0.1:4174 npm r
 npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir /tmp/finly-indexeddb-lab
 ```
 
-Use um perfil separado para comparar o build experimental anterior na mesma origem. O modo ativo emprega o banco `finly-lab-v1:finly-financial-state`. Se encontrar uma base experimental v2, solicite e verifique o backup pelo fluxo de adoção. O opt-in é exclusivo do laboratório local e a configuração do Cloudflare acima continua com o modo experimental anterior. [Relatório da integração](FASE_04_ETAPA_01C2C_INTEGRACAO_INDEXEDDB.md)
+Use um perfil separado para comparar o build experimental anterior na mesma origem. O modo ativo emprega o banco `finly-lab-v1:finly-financial-state`. Se encontrar uma base experimental v2, solicite e verifique o backup pelo fluxo de adoção. O opt-in continua exclusivo do laboratório local. Nesse modo, a API de confirmação do Importador usa a autoridade transacional. A configuração atual do Cloudflare mantém o modo experimental anterior. Para testar a transição, use duas origens do laboratório e restaure explicitamente um ZIP sintético verificado, preservando a base de origem. [Validação e procedimento para ativação hospedada](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md)
 
 ## Retirada ao final da Fase 5
 

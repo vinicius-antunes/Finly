@@ -3,14 +3,13 @@ import { V2_KEY, type State } from "../model.ts";
 import { allReceipts, digest, verifyBlob } from "../receipts/model.ts";
 import {
   createOperationId, openFinancialPersistence, PersistenceError,
-  type CommitToken, type FinancialSnapshot, type OperationId, type WriteOptions,
+  type CommitReceipt, type CommitToken, type FinancialSnapshot, type OperationStatus, type WriteOptions,
 } from "./index.ts";
 
-const observed = new WeakMap<State, Pick<FinancialSnapshot, "token" | "sequence">>();
+const observed = new WeakMap<State, Pick<FinancialSnapshot, "token" | "sequence"> & { refreshRequired?: boolean }>();
 const pendingKey = scopedName("financial-operation-pending");
 let connection: ReturnType<typeof openFinancialPersistence> | undefined;
 let writing = false;
-let attempt: { expected: CommitToken; raw: string; kind: WriteOptions["kind"]; id: OperationId } | undefined;
 let checkedSource: { expected: string; raw: string } | undefined;
 
 export type FinancialCommit = (next: State, options?: WriteOptions & { expected?: CommitToken }) => Promise<boolean>;
@@ -32,14 +31,22 @@ export function authorityRevision(state: State) {
 
 export const authorityToken = (state: State) => authorityRevision(state).token;
 
+export function authorityReadyToWrite() {
+  try { return authorityEnabled && !writing && sessionStorage.getItem(pendingKey) === null; }
+  catch { return false; }
+}
+
+function sourceRaw() {
+  try { return profileStorage.getItem(V2_KEY); }
+  catch { throw new PersistenceError("source-unavailable"); }
+}
+
 export async function confirmedSnapshot(): Promise<FinancialSnapshot | null> {
   const store = await financialAuthority();
   const snapshot = await store.read();
   if (!snapshot) return null;
   if (snapshot.adoption?.blocked) throw new PersistenceError("source-changed");
-  let raw: string | null;
-  try { raw = profileStorage.getItem(V2_KEY); }
-  catch { throw new PersistenceError("source-unavailable"); }
+  const raw = sourceRaw();
   const expected = snapshot.adoption?.sourceHash;
   if (expected) {
     if (!raw || (checkedSource?.raw !== raw || checkedSource.expected !== expected) &&
@@ -55,31 +62,53 @@ export async function confirmedSnapshot(): Promise<FinancialSnapshot | null> {
   return snapshot;
 }
 
+function forgetPending() {
+  try { sessionStorage.removeItem(pendingKey); } catch { /* The receipt remains queryable. */ }
+}
+
+export type ConfirmedWrite = FinancialSnapshot & { receipt: CommitReceipt };
+
 /** Confirm only a state derived from the observed token, including explicit restores. */
-export async function saveConfirmed(state: State, expected: CommitToken, options: WriteOptions = {}) {
+export async function saveConfirmed(state: State, expected: CommitToken, options: WriteOptions = {}): Promise<ConfirmedWrite> {
   if (writing) throw new PersistenceError("conflict");
   writing = true;
   try {
+    if (sessionStorage.getItem(pendingKey)) throw new PersistenceError("outcome-unknown");
     const store = await financialAuthority();
     const current = await confirmedSnapshot();
     if (!current || current.token !== expected) throw new PersistenceError("conflict");
-    const raw = JSON.stringify(state);
-    const kind = options.kind ?? "update";
-    if (attempt && (attempt.expected !== expected || attempt.raw !== raw || attempt.kind !== kind)) {
-      if ((await store.operationStatus(attempt.id)).status === "unknown")
-        throw new PersistenceError("closed");
-      attempt = undefined;
+    const previousSource = current.adoption ? checkedSource!.raw : null;
+    const proposed = structuredClone(state);
+    const operationId = createOperationId(expected);
+    sessionStorage.setItem(pendingKey, operationId);
+    let receipt: CommitReceipt;
+    try {
+      ({ receipt } = await store.commit(proposed, operationId, {
+        ...options, sourceIsCurrent: () => sourceRaw() === previousSource,
+      }));
+    } catch (error) {
+      let status: OperationStatus;
+      try { status = await store.operationStatus(operationId); }
+      catch { throw new PersistenceError("outcome-unknown"); }
+      if (status.status === "unknown") throw new PersistenceError("outcome-unknown");
+      if (status.status === "confirmed") receipt = status.receipt;
+      else {
+        forgetPending();
+        throw error;
+      }
     }
-    const operation = attempt ??= { expected, raw, kind, id: createOperationId(expected) };
-    // Persist only the ID, so a lost response can be resolved after a reload.
-    sessionStorage.setItem(pendingKey, operation.id);
-    await store.commit(state, operation.id, options);
-    const latest = await confirmedSnapshot();
-    if (!latest) throw new PersistenceError("invalid-metadata");
-    attempt = undefined;
-    try { sessionStorage.removeItem(pendingKey); } catch { /* The receipt remains queryable. */ }
-    if (options.recovery && typeof window !== "undefined") window.dispatchEvent(new Event("finly-backup-updated"));
-    return latest;
+    try {
+      const latest = await confirmedSnapshot();
+      if (latest && (latest.token === receipt.token || latest.sequence > receipt.sequence)) {
+        forgetPending();
+        return { ...latest, receipt };
+      }
+    } catch { /* The receipt already confirmed the write. Keep it for startup recovery. */ }
+    finally {
+      if (options.recovery && typeof window !== "undefined") window.dispatchEvent(new Event("finly-backup-updated"));
+    }
+    observed.set(proposed, { token: receipt.token, sequence: receipt.sequence, refreshRequired: true });
+    return { ...current, ...receipt, state: proposed, receipt };
   } finally {
     writing = false;
   }
@@ -89,8 +118,8 @@ export async function recoverPendingWrite() {
   const id = sessionStorage.getItem(pendingKey);
   if (!id) return undefined;
   const result = await (await financialAuthority()).operationStatus(id);
-  if (result.status === "unknown") throw new PersistenceError("closed");
-  sessionStorage.removeItem(pendingKey);
+  if (result.status === "unknown") throw new PersistenceError("outcome-unknown");
+  forgetPending();
   return result;
 }
 
@@ -100,9 +129,12 @@ export async function assertCompleteSnapshot(current: FinancialSnapshot) {
   const verified = new Set<string>();
   for (const receipt of allReceipts(current.state)) {
     const file = files.get(receipt.sha256);
-    if (!file || file.size !== receipt.size) throw new PersistenceError("invalid-metadata");
-    if (verified.has(receipt.sha256)) continue;
-    await verifyBlob(receipt, file);
-    verified.add(receipt.sha256);
+    if (!file) throw new PersistenceError("receipt-missing");
+    if (file.size !== receipt.size) throw new PersistenceError("receipt-corrupt");
+    const signature = `${receipt.sha256}:${receipt.mime}`;
+    if (verified.has(signature)) continue;
+    try { await verifyBlob(receipt, file); }
+    catch { throw new PersistenceError("receipt-corrupt"); }
+    verified.add(signature);
   }
 }

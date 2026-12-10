@@ -23,6 +23,6 @@ A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrit
 | **4.1C.2A · Fundação transacional** | Implementada e validada em uma camada isolada. [Relatório](FASE_04_ETAPA_01C2A_FUNDACAO_INDEXEDDB.md) |
 | **4.1C.2B · Migração segura** | Mecanismo isolado implementado e validado com dados sintéticos. Inclui backup restaurável, adoção explícita, recuperação e diagnóstico de divergência. [Relatório](FASE_04_ETAPA_01C2B_MIGRACAO_INDEXEDDB.md) |
 | **4.1C.2C · Integração** | Integração implementada com opt-in no laboratório local. A confirmação pública do Importador permanece bloqueada. [Relatório](FASE_04_ETAPA_01C2C_INTEGRACAO_INDEXEDDB.md) |
-| **4.1C.2D · Validação e liberação** | Planejada. Validar transição entre versões e concorrência de ponta a ponta antes de habilitar a confirmação do Importador. |
+| **4.1C.2D · Validação e liberação** | Confirmação transacional habilitada no laboratório local. O corte remoto depende de uma origem HTTPS exclusiva autorizada e verificada. [Relatório](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md) |
 
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.

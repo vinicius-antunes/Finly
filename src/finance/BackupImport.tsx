@@ -3,7 +3,7 @@ import { decryptBackup, ENCRYPTED_LIMIT } from "./backup-advanced/encryption";
 import { protectReplacement, recoveryPoint, readRecoveryPoint } from "./backup-advanced/local";
 import { ZIP_LIMIT } from "./receipts/model";
 import { allReceipts, type PendingReceipt } from "./receipts/model";
-import { coordinatedSave, storageHealth } from "./receipts/storage";
+import { coordinatedSave, restoreAuthorityBackup, storageHealth } from "./receipts/storage";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "./model";
@@ -226,12 +226,17 @@ export function BackupImport({
         throw new BackupError(
           "Os dados antigos mudaram. Selecione novamente a recuperação avançada antes de restaurar.",
         );
+      if (authorityEnabled) {
+        const completed = await restoreAuthorityBackup(prepared.state, prepared.pending, prepared.current.token ?? null);
+        onRestored(completed.state, completed.token);
+        return;
+      }
       const serialized = await coordinatedSave(
         prepared.state,
         prepared.pending,
         prepared.current.token ?? prepared.current.raw,
         undefined,
-        authorityEnabled ? undefined : () => {
+        () => {
           if (recoveryRaw && recoveryPoint()?.raw !== recoveryRaw)
             throw new BackupError(
               "O ponto de recuperação mudou. Abra a opção novamente.",
@@ -240,12 +245,6 @@ export function BackupImport({
         },
         "restore",
       );
-      if (authorityEnabled) {
-        const completed = await confirmedSnapshot();
-        if (!completed) throw Error("Confira o recibo da restauração ao reabrir a aplicação.");
-        onRestored(completed.state, completed.token);
-        return;
-      }
       // Every ZIP file has already been validated and prepared before financial replacement.
       if (localStorage.getItem("finly-v2") !== serialized) {
         setError(

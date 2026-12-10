@@ -210,28 +210,47 @@ export async function storageHealth(s: State, existingOnly = false) {
       })),
   };
 }
-/** Prepare and verify blobs first, then synchronous financial CAS; interrupted/failed writes remain recoverable orphans, never auto-deleted. */
+export async function restoreAuthorityBackup(next: State, pending: PendingReceipt[], expected: string | null) {
+  const current = await confirmedSnapshot();
+  if (!current || current.token !== expected) throw Error(staleWrite);
+  const files = new Map(pending.map(file => [file.receipt.sha256, file]));
+  const missing = allReceipts(next).filter(receipt => !files.has(receipt.sha256));
+  if (missing.length) {
+    const local = new Map((await listBlobs()).map(file => [file.hash, file.blob]));
+    for (const receipt of missing) {
+      const blob = local.get(receipt.sha256);
+      if (!blob) throw Error("Há comprovantes ausentes. Selecione um backup ZIP ou .finly com os arquivos.");
+      files.set(receipt.sha256, { receipt, blob });
+    }
+  }
+  const recovery = protectAuthorityReplacement(current.state, "restauração");
+  return saveConfirmed(next, current.token, { kind: "restore", receipts: [...files.values()], recovery });
+}
+
+type ReceiptCommit = FinancialCommit | ((s: State) => boolean);
+
+export function coordinatedSave(next: State, pending: PendingReceipt[], expected: string | null,
+  commit?: undefined, beforeSave?: () => void, intent?: "installment" | "restore"): Promise<string>;
+export function coordinatedSave(next: State, pending: PendingReceipt[], expected: string | null,
+  commit: ReceiptCommit, beforeSave?: () => void, intent?: "installment" | "restore"): Promise<void>;
+/** Use a single write authority. The legacy journal remains isolated below the active branch. */
 export function coordinatedSave(
   next: State,
   pending: PendingReceipt[],
   expected: string | null,
-  commit?: FinancialCommit | ((s: State) => boolean),
+  commit?: ReceiptCommit,
   beforeSave?: () => void,
   intent?: "installment" | "restore",
-): Promise<string> {
+): Promise<string | void> {
   if (authorityEnabled) return (async () => {
     if (!expected) throw Error(staleWrite);
-    const snapshot = await confirmedSnapshot();
-    if (!snapshot || snapshot.token !== expected) throw Error(staleWrite);
     beforeSave?.();
     if (commit) {
       if (!await commit(next, { receipts: pending, expected })) throw Error("Não foi possível salvar os dados.");
-      const saved = await confirmedSnapshot();
-      if (!saved) throw Error(staleWrite);
-      return saved.token;
+      return;
     }
-    const recovery = intent === "restore" ? protectAuthorityReplacement(snapshot.state, "restauração") : undefined;
-    return (await saveConfirmed(next, expected, { kind: intent === "restore" ? "restore" : "update", receipts: pending, recovery })).token;
+    if (intent === "restore") return (await restoreAuthorityBackup(next, pending, expected)).receipt.token;
+    return (await saveConfirmed(next, expected, { receipts: pending })).receipt.token;
   })();
   return receiptLock(async () => {
     validate(next);

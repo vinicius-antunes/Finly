@@ -1,7 +1,7 @@
 import { authorityEnabled, ensureBackupProfile, experimental, experimentProfile } from "../../experimental/profile.ts";
 import { BACKUP_LIMIT } from "../backup.ts";
 import { validate } from "../model.ts";
-import { allReceipts, digest, TOTAL_LIMIT, verifyBlob, type PendingReceipt } from "../receipts/model.ts";
+import { allReceipts, digest, TOTAL_LIMIT, verifyBlob, type PendingReceipt, type Receipt } from "../receipts/model.ts";
 import type { State } from "../state-types.ts";
 import {
   PersistenceError, type AdoptionEvidence, type AdoptionOptions, type AdoptionRecord,
@@ -163,18 +163,28 @@ async function validState(raw: string, persisted = false) {
   }
 }
 
-async function snapshot(head: Head | null, adoption?: AdoptionRecord): Promise<FinancialSnapshot | null> {
-  if (head === null) return null;
-  const { state, fingerprint } = await validState(head.raw, true);
-  if (state.revision !== head.revision || fingerprint !== head.fingerprint) throw new PersistenceError("invalid-metadata");
-  return { ...publicReceipt(head), state, origin: head.origin, ...(adoption ? { adoption } : {}) };
-}
-
 export async function openFinancialPersistence(): Promise<FinancialPersistence> {
   const db = await openDatabase();
   const listeners = new Set<() => void>();
   let closed = false;
   let channel: BroadcastChannel | undefined;
+  let validated: { raw: string; fingerprint: string; revision: number } | undefined;
+
+  async function snapshot(head: Head | null, adoption?: AdoptionRecord): Promise<FinancialSnapshot | null> {
+    if (head === null) return null;
+    let state: State;
+    if (validated?.raw === head.raw && validated.fingerprint === head.fingerprint && validated.revision === head.revision) {
+      // Exact bytes were validated on this connection. Each reader still receives its own object.
+      state = JSON.parse(head.raw) as State;
+    } else {
+      const checked = await validState(head.raw, true);
+      if (checked.state.revision !== head.revision || checked.fingerprint !== head.fingerprint)
+        throw new PersistenceError("invalid-metadata");
+      state = checked.state;
+      validated = { raw: head.raw, fingerprint: checked.fingerprint, revision: head.revision };
+    }
+    return { ...publicReceipt(head), state, origin: head.origin, ...(adoption ? { adoption } : {}) };
+  }
 
   function close() {
     if (closed) return;
@@ -204,7 +214,7 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
   }
 
   async function write(next: State, operationId: OperationId, kind: CommitKind, origin?: InitialOrigin, signal?: AbortSignal, options?: AdoptionOptions,
-    pending: PendingReceipt[] = [], recovery?: RecoveryPoint) {
+    pending: PendingReceipt[] = [], recovery?: RecoveryPoint, sourceIsCurrent?: () => boolean) {
     requireOpen();
     if (signal?.aborted) throw new PersistenceError("aborted");
     const expected = operationBase(operationId);
@@ -216,7 +226,16 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     let raw: string;
     try { raw = JSON.stringify(next); } catch { throw new PersistenceError("invalid-state"); }
     const { state, fingerprint } = await validState(raw);
-    const targets = new Map(allReceipts(state).map(receipt => [receipt.sha256, receipt]));
+    const targets = new Map<string, Receipt>();
+    function addTargets(value: State) {
+      for (const receipt of allReceipts(value)) {
+        const known = targets.get(receipt.sha256);
+        if (known && (known.size !== receipt.size || known.mime !== receipt.mime))
+          throw new PersistenceError("invalid-state");
+        targets.set(receipt.sha256, receipt);
+      }
+    }
+    addTargets(state);
     const attachments = new Map<string, Blob>();
     const protectedPoint = recovery && { raw: recovery.raw, reason: recovery.reason, at: recovery.at };
     if (protectedPoint && JSON.stringify(protectedPoint).length * 2 > 768 * 1024) throw new PersistenceError("capacity");
@@ -224,7 +243,7 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
       const previous: unknown = JSON.parse(recovery.raw);
       validate(previous);
       ensureBackupProfile(previous.experimentalProfile);
-      for (const receipt of allReceipts(previous)) targets.set(receipt.sha256, receipt);
+      addTargets(previous);
     }
     for (const entry of pending) {
       const target = targets.get(entry.receipt.sha256);
@@ -271,7 +290,8 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
         };
         if (protectedPoint && !evidence && current?.raw !== protectedPoint.raw) throw new PersistenceError("conflict");
         function persist() {
-          if (options && !options.sourceIsCurrent()) throw new PersistenceError("source-changed");
+          const checkSource = options?.sourceIsCurrent ?? sourceIsCurrent;
+          if (checkSource && !checkSource()) throw new PersistenceError("source-changed");
           authority.put({ ...receipt, raw } satisfies Head, headKey);
           if (evidence) authority.add({ ...evidence, initial: publicReceipt(receipt), stateHash: fingerprint, blocked: false } satisfies AdoptionRecord, adoptionKey);
           if (protectedPoint) authority.put(protectedPoint, recoveryKey);
@@ -290,10 +310,10 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
           const byHash = new Map(rows.map(row => [row.hash, row.blob]));
           let total = rows.reduce((sum, row) => sum + row.blob.size, 0);
           for (const [hash, blob] of attachments) {
-            if (byHash.has(hash)) continue;
+            total += blob.size - (byHash.get(hash)?.size ?? 0);
             byHash.set(hash, blob);
-            total += blob.size;
-            files.add({ hash, blob });
+            // A verified backup can repair an existing blob at the same content address.
+            files.put({ hash, blob });
           }
           if (total > TOTAL_LIMIT) throw new PersistenceError("quota");
           for (const [hash, target] of targets)
@@ -304,6 +324,7 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
     }, signal);
 
     if (!result.replayed) {
+      validated = { raw, fingerprint, revision: state.revision };
       try { events()?.postMessage("committed"); } catch { /* The transaction has already committed. */ }
       notify();
     }
@@ -334,8 +355,8 @@ export async function openFinancialPersistence(): Promise<FinancialPersistence> 
         });
       });
     },
-    commit: (state, id, { kind = "update", signal, receipts, recovery } = {}) =>
-      write(state, id, kind, undefined, signal, undefined, receipts, recovery),
+    commit: (state, id, { kind = "update", signal, receipts, recovery, sourceIsCurrent } = {}) =>
+      write(state, id, kind, undefined, signal, undefined, receipts, recovery, sourceIsCurrent),
     receiptFiles() {
       requireOpen();
       return transact<StoredFile[]>(db, "readonly", (tx, read, done) => read(tx.objectStore(filesStore).getAll(), done));

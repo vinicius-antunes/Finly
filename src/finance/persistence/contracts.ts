@@ -28,7 +28,13 @@ export type AdoptionOptions = {
   recovery?: RecoveryPoint;
 };
 export type RecoveryPoint = { raw: string; at: string; reason: "restauração" | "limpeza"; state: State };
-export type WriteOptions = { kind?: "update" | "restore"; signal?: AbortSignal; receipts?: PendingReceipt[]; recovery?: RecoveryPoint };
+export type WriteOptions = {
+  kind?: "update" | "restore";
+  signal?: AbortSignal;
+  receipts?: PendingReceipt[];
+  recovery?: RecoveryPoint;
+  sourceIsCurrent?: () => boolean;
+};
 
 export type CommitReceipt = {
   token: CommitToken;
@@ -50,9 +56,12 @@ const messages = {
   "incompatible-schema": "A versão do armazenamento precisa de uma versão compatível do Finly.",
   quota: "Espaço insuficiente para gravar. Exporte um backup e libere espaço.",
   aborted: "A transação foi interrompida. Confira se a operação foi registrada antes de tentar novamente.",
+  "outcome-unknown": "A última gravação ainda precisa ser conferida. Reabra o Finly para consultar o recibo antes de tentar de novo.",
   "invalid-state": "O estado financeiro é inválido ou pertence a outro perfil.",
   capacity: "O estado excede o limite de 4 MiB do backup JSON.",
   "invalid-metadata": "Os dados de controle do armazenamento são inconsistentes. Consulte um backup para recuperação.",
+  "receipt-missing": "Há comprovantes ausentes nesta base. Confira um backup ZIP ou .finly para recuperação.",
+  "receipt-corrupt": "Há comprovantes com integridade inválida. Preserve a base e confira um backup completo.",
   "invalid-operation": "O identificador da operação é inválido ou pertence a outro perfil.",
   reused: "O identificador já foi confirmado com outros dados.",
   conflict: "A base mudou. Confira o estado atual e prepare a alteração novamente.",

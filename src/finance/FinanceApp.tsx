@@ -729,11 +729,14 @@ function FinanceWorkspace({
   });
   const raw = useRef(initialRaw);
   const [newerData, setNewerData] = useState(false);
+  const [refreshRequired, setRefreshRequired] = useState(false);
   const viewedSequence = useRef(authorityEnabled ? authorityRevision(initial).sequence : 0);
   const observedSequence = useRef(viewedSequence.current);
   function acceptConfirmed(next: State, token: string) {
     if (authorityEnabled) {
-      viewedSequence.current = authorityRevision(next).sequence;
+      const revision = authorityRevision(next);
+      viewedSequence.current = revision.sequence;
+      setRefreshRequired(revision.refreshRequired === true);
       setNewerData(observedSequence.current > viewedSequence.current);
     }
     raw.current = token;
@@ -793,6 +796,8 @@ function FinanceWorkspace({
     try {
       if (authorityEnabled) {
         const expected = authorityToken(s);
+        if (refreshRequired)
+          throw Error("A gravação foi confirmada. Abra a versão atual antes de gravar novamente.");
         if (newerData || expected !== raw.current || (options?.expected && options.expected !== expected))
           throw Error("Os dados mudaram. Revise a versão atual antes de gravar.");
         const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, expected, options);
@@ -1098,9 +1103,11 @@ function FinanceWorkspace({
               {error}
             </p>
           )}
-          {authorityEnabled && newerData && (
+          {authorityEnabled && (newerData || refreshRequired) && (
             <p role="alert" className="warning-banner">
-              Outra aba gravou uma revisão mais recente. Confira seus campos antes de abrir a versão atual.{" "}
+              {refreshRequired
+                ? "A gravação foi confirmada. Abra a versão atual para conferir os dados."
+                : "Outra aba gravou uma revisão mais recente. Confira seus campos antes de abrir a versão atual."}{" "}
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
           )}

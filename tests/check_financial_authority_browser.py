@@ -8,15 +8,18 @@ from datetime import datetime, timezone
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from statistics import median
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
 from date_picker_helpers import select_date
+from backup_helpers import restore_backup
 from pages_headers import PagesHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1:4174"
+OLD_ORIGIN = "http://localhost:4174"
 PREFIX = "finly-lab-v1:"
 KEY = PREFIX + "finly-v2"
 DATE = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
@@ -125,6 +128,51 @@ def test_unavailable_authority(browser):
     print("IndexedDB indisponível: nenhuma inicialização ou gravação de fallback", flush=True)
 
 
+def test_volatile_browser_state(browser):
+    with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+        page = open_base(context)
+        route(page)
+        expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        initial = head(page)
+        context.set_offline(True)
+        offline = expense(page, "Operação sintética offline", 2398)
+        confirm_expense(offline).click()
+        expect(offline).to_be_hidden()
+        committed = head(page)
+        assert committed["sequence"] == initial["sequence"] + 1
+        assert [row["amountCents"] for row in committed["state"]["entryLedger"]["operations"]
+                if row["description"] == "Operação sintética offline"] == [2398]
+        context.set_offline(False)
+
+        # Refuse reads after the native transaction commits. Writes have already completed.
+        page.evaluate("""() => {
+            const transaction = IDBDatabase.prototype.transaction;
+            let written = false;
+            IDBDatabase.prototype.transaction = function (...args) {
+                if (written && args[1] === 'readonly' && this.name.endsWith(':finly-financial-state'))
+                    throw new DOMException('Conexão de leitura simulada', 'InvalidStateError');
+                const tx = transaction.apply(this, args);
+                if (args[1] === 'readwrite' && this.name.endsWith(':finly-financial-state'))
+                    tx.addEventListener('complete', () => { written = true; }, { once: true });
+                return tx;
+            };
+            window.restoreFinanceRead = () => { IDBDatabase.prototype.transaction = transaction; };
+        }""")
+        saved = expense(page, "Gravação confirmada sem leitura", 3475)
+        confirm_expense(saved).click()
+        expect(saved).to_be_hidden()
+        expect(page.get_by_text("A gravação foi confirmada. Abra a versão atual", exact=False)).to_be_visible()
+        page.evaluate("window.restoreFinanceRead()")
+        page.reload()
+        expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        final = head(page)
+        assert final["sequence"] == initial["sequence"] + 2
+        assert [row["amountCents"] for row in final["state"]["entryLedger"]["operations"]
+                if row["description"] == "Gravação confirmada sem leitura"] == [3475]
+        assert page.evaluate("key => localStorage.getItem(key)", KEY) is None
+    print("Gravação offline e sucesso após falha de leitura posterior, sem duplicação, OK", flush=True)
+
+
 def test_adoption_and_writes(browser):
     raw = subprocess.check_output(
         ["node", "--input-type=module", "-e",
@@ -177,6 +225,7 @@ def test_adoption_and_writes(browser):
         assert initial["sequence"] == 1 and initial["state"] == json.loads(raw)
         assert initial["state"]["receipts"][0]["id"] == "comprovante-de-origem"
         assert page.evaluate("key => localStorage.getItem(key)", KEY) == raw
+        probe(context).evaluate("authorityTest.adoptedImportIsBlocked()")
         print("Adoção explícita, ZIP equivalente, comprovante e conteúdo v2 preservados OK", flush=True)
 
         peer = tab(context)
@@ -244,14 +293,34 @@ def test_adoption_and_writes(browser):
         expect(loser.get_by_role("alert").first).to_be_visible()
         assert head(peer) == race_head
 
-        # Simulate an old build changing the legacy source after a cutover.
-        page.evaluate("key => localStorage.setItem(key, 'escritor-legado-sintetico')", KEY)
-        peer.reload()
-        expect(peer.get_by_role("heading", name="Migração do laboratório para IndexedDB")).to_be_visible()
-        expect(peer.get_by_role("alert").first).to_be_visible()
-        assert head(peer) == race_head
-        assert peer.evaluate("key => localStorage.getItem(key)", KEY) == "escritor-legado-sintetico"
-        print("Duas abas, uma gravação; reconciliação e proteção contra escritor antigo OK", flush=True)
+        stale = probe(context)
+        assert stale.evaluate("authorityTest.prepare('manual', 'origem-obsoleta')") == race_head["token"]
+        for app in (page, peer, observer):
+            app.close()
+        # The first read sees an old cached value even though an old build wrote a different valid v2.
+        legacy = stale.evaluate("""([key, raw]) => {
+            const changed = JSON.parse(raw);
+            changed.settings.salary += 101;
+            changed.revision++;
+            const replacement = JSON.stringify(changed);
+            localStorage.setItem(key, replacement);
+            const get = Storage.prototype.getItem;
+            let staleReads = 1;
+            Storage.prototype.getItem = function (name) {
+                if (this === localStorage && name === key && staleReads-- > 0) return raw;
+                return get.call(this, name);
+            };
+            return replacement;
+        }""", [KEY, raw])
+        assert "origem da migração mudou" in stale.evaluate("authorityTest.run('origem-obsoleta')")
+        assert head(stale) == race_head
+        reopened = tab(context)
+        route(reopened)
+        expect(reopened.get_by_role("heading", name="Migração do laboratório para IndexedDB")).to_be_visible()
+        expect(reopened.get_by_role("alert").first).to_be_visible()
+        assert head(reopened) == race_head
+        assert reopened.evaluate("key => localStorage.getItem(key)", KEY) == legacy
+        print("Duas abas, uma gravação; leitura legada obsoleta recusada no commit, com duas bases preservadas", flush=True)
 
 
 def probe(context):
@@ -263,7 +332,8 @@ def probe(context):
 
 def test_transactions(browser):
     for left, right in (("transfer", "transfer"), ("plan", "pig"), ("import", "manual"),
-                        ("import", "payment"), ("restore", "manual"), ("receipt", "clean")):
+                        ("import", "payment"), ("payment", "reversal"), ("account", "manual"),
+                        ("import", "import"), ("import", "restore"), ("restore", "manual"), ("receipt", "clean")):
         with browser.new_context() as context:
             a, b = probe(context), probe(context)
             token = a.evaluate("authorityTest.initialize()")
@@ -324,6 +394,16 @@ def test_transactions(browser):
                     assert len(ledger["invoicePayments"]) == len(before["invoicePayments"]) + 1
                     assert ledger["invoicePayments"][-1]["id"].startswith(winner_id + ":")
                     assert ledger["invoicePayments"][-1]["allocations"][0]["amountCents"] == 50
+                if winner == "reversal":
+                    assert len(ledger["invoicePayments"]) == len(before["invoicePayments"]) + 1
+                    reversal = ledger["invoicePayments"][-1]
+                    assert (reversal["id"], reversal["reversesId"], reversal["amountCents"]) == (
+                        winner_id, before["invoicePayments"][0]["id"], before["invoicePayments"][0]["amountCents"],
+                    )
+                if winner == "account":
+                    assert ledger["accounts"][0]["name"] == winner_id
+                    assert ledger["accounts"][0]["id"] == before["accounts"][0]["id"]
+                    assert ledger["operations"] == before["operations"]
                 if winner == "restore":
                     assert current["state"] == initial["state"] and current["revision"] == initial["revision"]
             assert a.evaluate("key => localStorage.getItem(key)", KEY) is None
@@ -339,42 +419,166 @@ def test_transactions(browser):
         assert head(page)["operationId"] == operation
         print("Quota, aborto, resposta interrompida, repetição e recuperação após recarregar OK", flush=True)
 
+    with browser.new_context() as context:
+        a, b = probe(context), probe(context)
+        a.evaluate("authorityTest.initialize()")
+        b.evaluate("authorityTest.armSecondWrite()")
+        receipt, latest = a.evaluate("authorityTest.responseLost(true)")
+        final = head(a)
+        assert receipt != latest == final["operationId"] and final["sequence"] == 3
+        for identifier, amount in (("recibo-confirmado", 2345), ("segunda-operacao-legitima", 110)):
+            assert [row["amountCents"] for row in final["state"]["entryLedger"]["operations"]
+                    if row["id"] == identifier] == [amount]
+        a.evaluate("authorityTest.importHistory()")
+        assert head(a)["sequence"] == 6
+        print("Recibo da primeira gravação, segunda gravação legítima e histórico multianual recuperável OK", flush=True)
+
+    with browser.new_context() as context:
+        page = probe(context)
+        page.evaluate("authorityTest.initialize()")
+        operation = page.evaluate("authorityTest.uncertainImport()")
+        page.reload()
+        page.wait_for_function("() => window.authorityTest !== undefined")
+        assert page.evaluate("id => authorityTest.recover(id)", operation) == 2
+        assert head(page)["operationId"] == operation
+        print("Importação com recibo temporariamente indisponível recuperada uma vez", flush=True)
+
+
+def old_probe(context, origin=ORIGIN):
+    page = tab(context)
+    path = "/probe-v1/" if origin == ORIGIN else "/probe-legacy/"
+    page.goto(origin + path + "index.html")
+    page.wait_for_function("() => window.authorityTest !== undefined")
+    return page
+
+
+def test_schema_upgrade_and_isolated_restore(browser):
+    with browser.new_context(locale="pt-BR") as context:
+        old = old_probe(context)
+        initial = old.evaluate("authorityTest.initializeSchemaOne()")
+        old.evaluate("""name => new Promise((done, fail) => {
+            const request = indexedDB.open(name, 1);
+            request.onsuccess = () => { window.oldConnection = request.result; done(); };
+            request.onerror = () => fail(request.error);
+        })""", PREFIX + "finly-financial-state")
+        current = open_base(context)
+        route(current)
+        expect(current.get_by_role("alert")).to_contain_text("bloqueando a abertura")
+        old.evaluate("window.oldConnection.close()")
+        current.get_by_role("button", name="Conferir armazenamento novamente").click()
+        expect(current.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        upgraded = head(current)
+        assert upgraded["token"] == initial["receipt"]["token"]
+        assert upgraded["state"] == initial["state"]
+
+    with browser.new_context(locale="pt-BR") as context:
+        old = old_probe(context)
+        initial = old.evaluate("authorityTest.initializeSchemaOne(true)")
+        current = open_base(context)
+        route(current)
+        expect(current.get_by_role("alert")).to_contain_text("comprovantes ausentes")
+        untouched = head(current)
+        assert untouched["state"] == initial["state"] and untouched["token"] == initial["receipt"]["token"]
+        assert old.evaluate("key => JSON.parse(localStorage.getItem(key))", KEY) == initial["state"]
+
+    with browser.new_context(locale="pt-BR") as context:
+        old = old_probe(context, OLD_ORIGIN)
+        original = old.evaluate("authorityTest.initializeSchemaOne(true)")
+        current = open_base(context)
+        route(current, "configuracoes/backup")
+        expect(current.get_by_role("button", name="Importar backup JSON ou ZIP")).to_be_visible()
+        seeded = head(current)
+        restore_backup(current, bytes(original["zip"]), "origem-antiga.zip")
+        restored = head(current)
+        assert restored["state"] == original["state"]
+        assert restored["sequence"] == seeded["sequence"] + 1 and restored["token"] != seeded["token"]
+        old.evaluate("key => localStorage.setItem(key, 'gravacao-legada-sintetica')", KEY)
+        current.reload()
+        expect(current.get_by_role("button", name="Importar backup JSON ou ZIP")).to_be_visible()
+        assert head(current) == restored and current.evaluate("key => localStorage.getItem(key)", KEY) is None
+
+        # Corrupt the persisted blob while preserving both the link and its declared size.
+        current.evaluate("""([name, hash, size]) => new Promise((resolve, reject) => {
+            const open = indexedDB.open(name, 2);
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+                const db = open.result;
+                const tx = db.transaction('financial-files', 'readonly');
+                const read = tx.objectStore('financial-files').get(hash);
+                tx.oncomplete = () => {
+                    const blob = read.result.blob;
+                    blob.arrayBuffer().then(buffer => {
+                        const bytes = new Uint8Array(buffer);
+                        bytes[12] ^= 1;
+                        if (bytes.length !== size) throw Error('Tamanho sintético mudou');
+                        const replace = db.transaction('financial-files', 'readwrite');
+                        replace.objectStore('financial-files').put({ hash, blob: new Blob([bytes], { type: blob.type }) });
+                        replace.oncomplete = () => { db.close(); resolve(); };
+                        replace.onabort = () => { db.close(); reject(replace.error); };
+                    }).catch(reject);
+                };
+                tx.onabort = () => reject(tx.error);
+            };
+        })""", [PREFIX + "finly-financial-state", restored["state"]["receipts"][0]["sha256"],
+                 restored["state"]["receipts"][0]["size"]])
+        current.reload()
+        expect(current.get_by_role("heading", name="Migração do laboratório para IndexedDB")).to_be_visible()
+        expect(current.get_by_role("alert")).to_contain_text("integridade inválida")
+        assert head(current) == restored
+        repair = probe(context)
+        repair.evaluate("authorityTest.refusesCorruptLocalRestore()")
+        receipt = repair.evaluate("zip => authorityTest.restoreArchive(zip)", original["zip"])
+        current.reload()
+        expect(current.get_by_role("button", name="Importar backup JSON ou ZIP")).to_be_visible()
+        assert head(current)["state"] == restored["state"] and head(current)["token"] == receipt["token"]
+    print("Schema 1 → 2, conexão bloqueada, anexos ausentes protegidos e restauração em origem isolada OK", flush=True)
 
 def measure(browser):
-    attempts = []
+    results = {}
     for count in (100, 1000, 10000):
-        with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
-            page = probe(context)
-            page.evaluate("prefix => localStorage.setItem(prefix + 'finly-notifications-v1', '{\"onboarded\":true}')", PREFIX)
-            page.evaluate("count => authorityTest.initialize(count)", count)
-            stats = {}
-            start = perf_counter()
-            route(page)
-            expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
-            stats["inicialização"] = round((perf_counter() - start) * 1000, 1)
-            start = perf_counter()
-            route(page, "parcelas")
-            expect(page.get_by_role("heading", name="Parcelas e recorrências", exact=True)).to_be_visible()
-            stats["navegação"] = round((perf_counter() - start) * 1000, 1)
-            devtools = context.new_cdp_session(page)
-            stats["heapMiB"] = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)
-            devtools.detach()
-            page.goto(ORIGIN + "/probe/index.html")
-            page.wait_for_function("() => window.authorityTest !== undefined")
-            stats.update(page.evaluate("authorityTest.benchmark()"))
-            attempts.append([count, stats])
-    print("Medições Chromium (ms, memória em MiB) " + json.dumps(attempts, ensure_ascii=False), flush=True)
+        attempts = []
+        for _ in range(3):
+            with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+                page = probe(context)
+                page.evaluate("prefix => localStorage.setItem(prefix + 'finly-notifications-v1', '{\"onboarded\":true}')", PREFIX)
+                page.evaluate("count => authorityTest.initialize(count)", count)
+                stats = {}
+                start = perf_counter()
+                route(page)
+                expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+                stats["inicialização"] = round((perf_counter() - start) * 1000, 1)
+                start = perf_counter()
+                route(page, "parcelas")
+                expect(page.get_by_role("heading", name="Parcelas e recorrências", exact=True)).to_be_visible()
+                stats["navegação"] = round((perf_counter() - start) * 1000, 1)
+                devtools = context.new_cdp_session(page)
+                stats["heapMiB"] = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)
+                devtools.detach()
+                page.goto(ORIGIN + "/probe/index.html")
+                page.wait_for_function("() => window.authorityTest !== undefined")
+                stats.update(page.evaluate("authorityTest.benchmark()"))
+                peer = probe(context)
+                peer.evaluate("authorityTest.watchNext()")
+                start = perf_counter()
+                committed = page.evaluate("authorityTest.measurePropagation()")
+                peer.wait_for_function("token => window.nextObserved === token", arg=committed)
+                stats["sincronização"] = round((perf_counter() - start) * 1000, 1)
+                attempts.append(stats)
+        results[count] = {key: [median(values), min(values), max(values)] for key in attempts[0]
+                          if (values := [item[key] for item in attempts])}
+    print("Medições Chromium (mediana, mínimo e máximo; ms e MiB) "
+          + json.dumps(results, ensure_ascii=False), flush=True)
 
 
-def build_probe(directory):
+def build_probe(directory, origin=ORIGIN, enabled=True):
     code = """
         import { build } from "vite";
         await build({ configFile: false,
-          define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(process.argv[2]), __FINLY_INDEXEDDB__: "true" },
+          define: { __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(process.argv[2]), __FINLY_INDEXEDDB__: process.argv[3] },
           build: { outDir: process.argv[1], emptyOutDir: true, lib: { entry: "tests/fixtures/authority-browser.mjs",
             formats: ["es"], fileName: () => "index.js" } } });
     """
-    subprocess.run(["node", "--input-type=module", "-e", code, str(directory), ORIGIN],
+    subprocess.run(["node", "--input-type=module", "-e", code, str(directory), origin, str(enabled).lower()],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     (directory / "index.html").write_text('<meta charset="utf-8"><script type="module" src="./index.js"></script>')
 
@@ -393,14 +597,17 @@ def main():
             dist = Path(output) / "lab"
             copytree(os.environ["FINLY_AUTHORITY_DIST"], dist)
         build_probe(dist / "probe")
+        build_probe(dist / "probe-v1", enabled=False)
+        build_probe(dist / "probe-legacy", origin=OLD_ORIGIN, enabled=False)
         with ThreadingHTTPServer(("127.0.0.1", 4174), partial(PagesHandler, directory=dist)) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
                     chromium = Path("/usr/bin/chromium")
                     browser = playwright.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
-                    suites = {"app": (test_seed, test_unavailable_authority, test_adoption_and_writes),
-                              "transactions": (test_transactions,), "measure": (measure,)}
+                    suites = {"app": (test_seed, test_unavailable_authority, test_volatile_browser_state, test_adoption_and_writes),
+                              "transactions": (test_transactions,),
+                              "migration": (test_schema_upgrade_and_isolated_restore,), "measure": (measure,)}
                     selected = os.environ.get("FINLY_AUTHORITY_SUITE")
                     for suite in suites[selected] if selected else (check for group in suites.values() for check in group):
                         suite(browser)

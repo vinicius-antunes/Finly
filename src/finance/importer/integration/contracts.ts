@@ -63,7 +63,7 @@ export type ImportPreview = {
   rows: PreviewRow[];
   /** Financial eligibility of the selection, independent of the persistence gate. */
   canConfirm: boolean;
-  persistence?: { available: false; reason: string };
+  persistence?: { available: true } | { available: false; reason: string };
   issues: string[];
   operations: FinancialAppend;
   impact?: Impact;
