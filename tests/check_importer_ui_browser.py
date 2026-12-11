@@ -1247,6 +1247,85 @@ def test_exception_review(browser, origin):
     print("Revisão por exceção, cancelamento da ressalva, exclusão manual e prévia parcial conferidos.", flush=True)
 
 
+def test_manual_homologation_fixes(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        ledger = initial["state"]["entryLedger"] if LAB else json.loads(initial)["entryLedger"]
+        card = next(row for row in ledger["cards"] if row.get("closingDay") and row.get("dueDay") and not row.get("archived"))
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        lines = [
+            "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Forma de pagamento",
+            f"2024-02-15;Combustível de teste;-22,10;Despesa;{card['name']};BRL;Pago;Crédito",
+            f"2024-02-16;Compra de teste;-32,10;Despesa;{card['name']};BRL;Pendente;Crédito",
+            f"2024-02-17;Compra em EUR;-12,10;Despesa;{card['name']};EUR;Pago;Crédito",
+        ]
+        payload = {"name": "homologacao.csv", "mimeType": "text/csv", "buffer": "\n".join(lines).encode()}
+        read(dialog, payload, automatic=True)
+        counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
+        expect(counts).to_have_text("0 apto(s) · 0 com ressalva(s) · 3 bloqueado(s)")
+        expect(button(dialog, "Preparar impacto financeiro")).to_be_disabled()
+        expect(button(dialog, "Selecionar registros filtrados")).to_be_disabled()
+        dialog.get_by_text("Inconsistências e avisos", exact=False).click()
+        problems = dialog.get_by_label("Problema", exact=True)
+        problems.select_option(label="Impedimento · O arquivo indica moeda incompatível. Inclua somente valores comprovados em reais. (1)")
+        expect(dialog.get_by_text("Este impedimento não tem uma ação coletiva aplicável.", exact=False)).to_be_visible()
+        expect(button(dialog, "Editar candidatos deste problema")).to_have_count(0)
+        option = problems.locator("option").filter(has_text="Impedimento · Confirme a situação da compra no cartão.")
+        problems.select_option(option.get_attribute("value"))
+        button(dialog, "Editar candidatos deste problema").click()
+        bulk = dialog.get_by_role("region", name="Edição em massa")
+        expect(bulk.get_by_label("Conta a aplicar", exact=True)).to_have_count(0)
+        bulk.get_by_label("Situação da compra", exact=True).select_option("true")
+        expect(button(bulk, "Revisar edição coletiva")).to_be_disabled()
+        bulk.get_by_label("Confirmei a situação indicada", exact=False).check()
+        button(bulk, "Revisar edição coletiva").click()
+        expect(bulk.get_by_role("region", name="Prévia da edição coletiva")).to_contain_text("Situação da compra · 2 movimentação(ões)")
+        button(bulk, "Aplicar ao rascunho").click()
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)")
+        prepare(dialog)
+        expect(dialog.get_by_text("2 selecionado(s) · 2 apto(s) · 0 impedimento(s)")).to_be_visible()
+        expect(dialog.get_by_text("0 transferência(s) · 0 pagamento(s) de fatura · 0 liquidação(ões)")).to_be_visible()
+        if LAB:
+            authorize(dialog)
+            expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            final = head(page)
+            assert final["state"]["entryLedger"]["invoicePayments"] == ledger["invoicePayments"]
+            assert final["state"]["entryLedger"]["settlements"] == ledger["settlements"]
+            button(dialog, "Voltar aos Lançamentos").click()
+            repeated = open_importer(page)
+            read(repeated, payload, automatic=True)
+            expect(repeated.get_by_role("status").filter(has_text="com ressalva(s)")).to_have_text(
+                "0 apto(s) · 0 com ressalva(s) · 3 bloqueado(s)")
+            expect(repeated.get_by_role("row").get_by_text("Duplicidade comprovada", exact=True)).to_have_count(2)
+            expect(button(repeated, "Preparar impacto financeiro")).to_be_disabled()
+        else:
+            assert page.evaluate("localStorage.getItem('finly-v2')") == initial
+    print("Homologação de cartão: impedimento contextual, consentimento, impacto sem quitação e seleção vazia OK.", flush=True)
+
+
+def test_importer_needs_catalog(browser, origin):
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("""() => {
+            const state = JSON.parse(localStorage.getItem("finly-v2"));
+            delete state.entryLedger;
+            localStorage.setItem("finly-v2", JSON.stringify(state));
+        }""")
+        page.reload()
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        expect(button(dialog, "Preparar cadastros")).to_be_visible()
+        read(dialog, csv_payload("Conta sintética A", [("2026-11-21", "Motor desativado", "-9,00")]), automatic=True)
+        expect(button(dialog, "Preparar impacto financeiro")).to_be_disabled()
+        expect(dialog.get_by_role("checkbox", name="Selecionar candidato 1")).to_be_disabled()
+        button(dialog, "Preparar cadastros").click()
+        expect(page.get_by_role("dialog", name="Preparar cadastros")).to_be_visible()
+        assert not page.evaluate('JSON.parse(localStorage.getItem("finly-v2")).entryLedger')
+    print("Motor desativado: acesso à preparação existente de cadastros, sem ativar nem preparar lote.", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -1257,6 +1336,7 @@ def main():
                 browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
+                    test_manual_homologation_fixes(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
@@ -1270,6 +1350,8 @@ def main():
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
+                    test_manual_homologation_fixes(browser, origin)
+                    test_importer_needs_catalog(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)

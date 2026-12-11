@@ -31,7 +31,7 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
     preview.issues.push("Ative o motor financeiro e confira as contas antes de preparar o lote.");
     return { preview };
   }
-  if (!selection.length || selection.length > limits.batchCells || interpretation.candidates.length > limits.batchCells ||
+  if ((request.inspectOnly ? selection.length > 0 : !selection.length) || selection.length > limits.batchCells || interpretation.candidates.length > limits.batchCells ||
     interpretation.files.length > limits.files)
     throw Error("A seleção está vazia ou ultrapassa o limite de leitura do lote.");
   if (base.importHistory?.batches.some(batch => batch.id === session.id)) throw Error("Esta sessão de importação já foi usada.");

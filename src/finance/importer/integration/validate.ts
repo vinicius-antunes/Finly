@@ -88,8 +88,11 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   if (f.nature !== "card" && !activeCash(catalog, f.accountId)) issue("Escolha uma conta de caixa ativa.", "accountId");
   if (f.nature === "card") {
     const card = f.cardId ? catalog.cards.get(f.cardId) : undefined;
-    if (!card || card.archived || catalog.accounts.get(card.accountId)?.archived) issue("Escolha um cartão ativo.", "cardId");
-    if (card && f.accountId && f.accountId !== card.accountId) issue("A conta informada não corresponde ao cartão.", "cardId");
+    const linkedAccount = card && catalog.accounts.get(card.accountId);
+    if (!card || card.archived || linkedAccount?.type !== "credit_card" || linkedAccount.archived)
+      issue("Escolha um cartão ativo.", "cardId");
+    if (card && (f.accountId ? f.accountId !== card.accountId : rawText(candidate.original.account)))
+      issue("A conta informada não corresponde ao cartão.", "accountId");
     if (typeof f.cardConfirmed !== "boolean") issue("Confirme a situação da compra no cartão.", "cardConfirmed");
     if (f.status === "settled" || f.settlementDate) issue("Registre a quitação do cartão como pagamento da fatura.", "status");
   }

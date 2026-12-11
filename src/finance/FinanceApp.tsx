@@ -1856,6 +1856,12 @@ function FinanceWorkspace({
               <p role="status">Carregando o assistente…</p>
             </Modal>}>
               <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
+                onPrepareCatalog={() => {
+                  setIntelligentImport(undefined);
+                  setScreen("settings");
+                  setTab("financeiro");
+                  setPreparingCatalog(true);
+                }}
                 onCatalogCommit={commit}
                 onClose={() => setIntelligentImport(undefined)}
                 onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}

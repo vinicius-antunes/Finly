@@ -56,6 +56,9 @@ export function catalogIndexes(catalog: Catalog = {}) {
   return {
     accounts: index((catalog.accounts ?? []).filter(account => account.type !== "credit_card")),
     cards: index(catalog.cards ?? []),
+    allAccounts: index(catalog.accounts ?? []),
+    cardsById: new Map((catalog.cards ?? []).map(card => [card.id, card])),
+    creditAccounts: new Set((catalog.accounts ?? []).filter(account => account.type === "credit_card" && !account.archived).map(account => account.id)),
     categories,
     categoryNames: index([...categories.values()].map(category => ({ ...category, aliases: category.previousNames }))),
     categoryRules: categoryRuleIndex(catalog.categoryRules ?? [], categories),
@@ -125,7 +128,7 @@ export function category(source: Source | undefined, description: Source | undef
 
 export function classify(description: Source | undefined, kind: Source | undefined, section: Source | undefined,
   amount: Evidence<number>, side: "debit" | "credit" | undefined, from?: Source, to?: Source, card?: Source,
-  statement?: "bank" | "credit-card") {
+  statement?: "bank" | "credit-card", method?: Source, namedCard?: Source) {
   const label = key(rawText(kind)), text = key(rawText(description)), context = key(rawText(section));
   const all = label + " " + text;
   if (/\b(estorno|reversal|chargeback|reversao)\b/.test(all))
@@ -139,6 +142,11 @@ export function classify(description: Source | undefined, kind: Source | undefin
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)
     return evidence<Nature>("unknown", "Crédito no cartão pode ser pagamento, ajuste ou devolução.", [kind, description, ...amount.sources], "insufficient");
+  const payment = key(rawText(method));
+  const creditMethod = /^(credito|cartao de credito|credit card)$/.test(payment || label);
+  const purchaseKind = !label || /^(despesa|compra|expense|purchase|credito|cartao de credito|credit card)$/.test(label);
+  if (creditMethod && (rawText(card) || namedCard) && purchaseKind)
+    return evidence<Nature>("card", "Forma de pagamento e identificação indicam compra no cartão.", [method, kind, card ?? namedCard]);
   const cardPurchase = /^(?:compra (?:no |com )?cartao|card purchase)$/.test(label);
   if (statement === "credit-card" || !!rawText(card) || /\b(compra (?:no |com )?cartao|card purchase)\b/.test(all))
     return evidence<Nature>("card", "A origem associa a movimentação a um cartão.", [kind, description, card],

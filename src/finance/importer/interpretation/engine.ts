@@ -138,8 +138,9 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     : /^(pendente|previsto|prevista|pending|unpaid|aberto|aberta)$/.test(statusText) ||
       (paidColumn && (/^(nao|no|false)$/.test(statusText) || original.status?.raw === false)) ? "pending"
       : /^(cancelado|cancelada|cancelled|canceled|void)$/.test(statusText) ? "cancelled" : undefined;
+  const namedCard = !rawText(original.card) ? matchEntity(original.account, catalog.cards, "Cartão") : undefined;
   const nature = ctx.reversal ? evidence<Nature>("reversal", "O OFX identifica a operação anterior que foi revertida.", [ctx.reversal])
-    : classify(original.description, original.kind, ctx.section, amount, side, original.account, original.destination, original.card, statement);
+    : classify(original.description, original.kind, ctx.section, amount, side, original.account, original.destination, original.card, statement, original.paymentMethod, namedCard?.confidence === "secure" ? original.account : undefined);
   const settlementDate = day(original.settlementDate);
   const settlementColumn = plan?.region.mapping.settlementDate;
   const dateColumn = settlementColumn?.confidence === "secure" &&
@@ -148,28 +149,34 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     original.status?.formula === undefined && original.settlementDate?.formula === undefined &&
     dateColumn && settlementDate.confidence === "secure" && dateOK(settlementDate.value) &&
     (nature.value === "income" || nature.value === "expense" || nature.value === "invoice-payment");
-  const purchaseStatusColumn = /^(?:situacao da compra|status da compra|purchase status)$/.test(
-    key(rawText(plan?.region.mapping.status?.sources.at(-1))));
   const cardState = /^(confirmad[ao]|lancad[ao]|contabilizad[ao]|confirmed|posted)$/.test(statusText) ? true :
-    /^(previst[ao]|autorizad[ao]|authorized)$/.test(statusText) || (purchaseStatusColumn && explicitStatus === "pending") ?
-      false : undefined;
+    /^(previst[ao]|autorizad[ao]|authorized)$/.test(statusText) ? false : undefined;
   const cardConfirmed = nature.value === "card" ?
     cardState !== undefined && original.status?.formula === undefined ? evidence(cardState, "Situação da compra declarada na origem.", [original.status]) :
     !original.status && statement === "credit-card" && day(posting).confidence === "secure" ?
       evidence(true, "Compra lançada no extrato do cartão.", [posting]) : undefined : undefined;
+  const cardId = nature.value === "card" && namedCard?.confidence === "secure" ? namedCard : matchEntity(original.card, catalog.cards, "Cartão");
+  const matchedAccount = matchEntity(original.account, nature.value === "card" ? catalog.allAccounts : catalog.accounts, "Conta de origem");
+  const linkedAccount = cardId.confidence === "secure" && cardId.value ? catalog.cardsById.get(cardId.value)?.accountId : undefined;
+  const cardLabel = cardId.confidence === "secure" && cardId.sources[0] &&
+    key(rawText(original.account)) === key(rawText(cardId.sources[0]));
+  const accountId = nature.value === "card" && linkedAccount && catalog.creditAccounts.has(linkedAccount) &&
+    (!rawText(original.account) || (cardLabel && matchedAccount.confidence !== "secure")) ?
+    evidence(linkedAccount, "Conta vinculada ao cartão reconhecido.", [original.account, original.card]) : matchedAccount;
   const currency = currencyOf(amount.sources[0], original.currency);
   const fields: Candidate["fields"] = {
     description: described(original.description), amountCents: amount, currency, nature, operationDate,
     ...(posting ? { postingDate: day(posting) } : {}),
     ...(ctx.availability ? { availabilityDate: day(ctx.availability) } : {}),
     period, invoicePeriod, dueDate: day(original.dueDate), settlementDate,
-    status: settledByDate ? evidence("settled", "A origem informa a data efetiva da liquidação.", settlementDate.sources) :
+    status: nature.value === "card" && explicitStatus !== "cancelled" ?
+      evidence<"pending" | "settled" | "cancelled">(undefined, "A situação da compra é distinta do pagamento da fatura.", [original.status]) : settledByDate ? evidence("settled", "A origem informa a data efetiva da liquidação.", settlementDate.sources) :
       evidence(explicitStatus, explicitStatus ? "Situação indicada explicitamente na origem." : "Situação de pagamento ausente ou ambígua.", [original.status]),
     ...(cardConfirmed ? { cardConfirmed } : {}),
     categoryId: category(original.category, original.description, nature.value, catalog),
-    accountId: matchEntity(original.account, catalog.accounts, "Conta de origem"),
+    accountId,
     destinationId: matchEntity(original.destination, catalog.accounts, "Conta de destino"),
-    cardId: matchEntity(original.card, catalog.cards, "Cartão"),
+    cardId,
     installment: installment(original.part, original.parts, original.installment, original.description),
     institution: evidence(rawText(original.institution) || undefined, rawText(original.institution) ? "Instituição informada na origem." : "Instituição ausente.", [original.institution]),
   };

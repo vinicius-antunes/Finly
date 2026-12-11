@@ -144,7 +144,7 @@ console.log("PASS: modelos, sugestões, liquidação, compras, duplicidade e qui
 const { assessExceptions } = await import("../src/finance/importer/integration/exceptions.ts");
 const { bulkContexts, rulesFromBulk, reuseBulkRules } = await import("../src/finance/importer/preferences/bulk.ts");
 const catalog = validationCatalog(ledger);
-const validate = async request => (await simulate(request.interpretation, request.selection)).preview;
+const validate = async request => (await simulateImport(base, request, { at, id: "00000000-0000-4000-8000-000000000776" })).preview;
 const assess = (edits = new Map(), manual = new Map()) =>
   assessExceptions(interpretation, edits, manual, catalog, validate, at);
 const exceptions = await assess();
@@ -275,3 +275,60 @@ for (const row of revisedBatch.allowed.values()) {
 }
 assert.equal(JSON.stringify(base), snapshot);
 console.log("114 linhas: 67 alterações com 1 revisão preservada, 8 contagens por regra, 60 operações aptas e 54 fora da seleção, incluindo 8 compras de fatura com pagamentos.");
+
+// Synthetic equivalent of the manual partial import and reimport of 114 rows.
+const manualReview = await load([
+  ...Array.from({ length: 67 }, (_, i) => [day, "Caixa homologação " + i, "-12,34", "Despesa", a, "BRL", "Pendente"]),
+  ...Array.from({ length: 46 }, (_, i) => [day, "Compra homologação " + i, "-25,00", "Despesa", c, "BRL", i % 2 ? "Pago" : "Pendente", "", "", "Crédito"]),
+  [day, "Caixa sem data efetiva", "-8,00", "Despesa", a, "BRL", "Pago"],
+], "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Data de pagamento;Cartão;Forma de pagamento");
+assert.equal(manualReview.interpretation.candidates.length, 114);
+const sample = manualReview.interpretation.candidates.slice(67, 113);
+assert.ok(sample.every(row => row.fields.nature.value === "card" && row.fields.cardId.value === "second-card" &&
+  row.fields.accountId.value === "card-account" && row.fields.status.value === undefined && row.fields.cardConfirmed?.value === undefined));
+const emptyEdits = new Map();
+const reviewBefore = await assessExceptions(manualReview.interpretation, emptyEdits, emptyEdits, catalog, validate, at);
+assert.deepEqual(counts(reviewBefore), [67, 0, 47]);
+const book = await simulate(manualReview.interpretation, [...reviewBefore.allowed.values()]);
+assert.ok(book.next);
+const reimported = await assessExceptions(manualReview.interpretation, emptyEdits, emptyEdits, catalog,
+  async request => (await simulateImport(book.next, request, { at, id: "00000000-0000-4000-8000-000000000777" })).preview, at);
+assert.deepEqual(counts(reimported), [0, 0, 114]);
+assert.equal([...reimported.reports.values()].filter(row => row.duplicate.status === "proven").length, 67);
+// When no row is eligible, the read-only path still returns duplicate evidence without a prepared lot.
+const blocked = await simulateImport(book.next, { interpretation: manualReview.interpretation, selection: [], inspectOnly: true, at },
+  { at, id: "00000000-0000-4000-8000-000000000778" });
+assert.equal(blocked.preview.canConfirm, false);
+assert.equal(blocked.next, undefined);
+assert.equal(blocked.preview.rows.filter(row => row.duplicate.status === "proven").length, 67);
+await assert.rejects(simulate(manualReview.interpretation, []), /seleção está vazia/);
+
+const noConsent = prepareBulkDraft(sample, { cardConfirmed: true }, emptyEdits, emptyEdits, catalog, new Map(), at.slice(0, 10));
+assert.equal(noConsent.changes.size, 0);
+const confirmCards = prepareBulkDraft(sample, { cardConfirmed: true, authorizeCardStatus: true },
+  emptyEdits, emptyEdits, catalog, new Map(), at.slice(0, 10));
+assert.equal(confirmCards.fieldCounts.cardConfirmed, 46);
+const cardEdits = new Map([...confirmCards.changes].map(([id, change]) => [id, change.after]));
+const checkedCards = await assessExceptions(manualReview.interpretation, cardEdits, emptyEdits, catalog, validate, at);
+assert.deepEqual(counts(checkedCards), [113, 0, 1]);
+const purchaseLot = await simulate(manualReview.interpretation, sample.map(row => checkedCards.allowed.get(row.id)));
+assert.equal(purchaseLot.preview.canConfirm, true);
+assert.equal(purchaseLot.preview.operations.operations.reduce((sum, row) => sum + row.amountCents, 0), 46 * 2500);
+assert.ok(purchaseLot.preview.operations.operations.every(row => row.confirmed && row.period === "2026-11" && row.dueDate === "2026-11-05"));
+assert.equal(purchaseLot.preview.operations.invoicePayments.length, 0);
+assert.equal(purchaseLot.preview.operations.settlements.length, 0);
+
+const explicitDivergence = await load([[day, "Compra com conta divergente", "-25,00", "Compra no cartão", a, "BRL", "Confirmada", "", c]]);
+const divergentReview = await assessExceptions(explicitDivergence.interpretation, emptyEdits, emptyEdits, catalog, validate, at);
+assert.deepEqual(counts(divergentReview), [0, 0, 1]);
+assert.ok([...divergentReview.rows.values()][0].issues.some(issue => issue.includes("não corresponde ao cartão")));
+const unresolvedAccount = await load([[day, "Compra com conta não identificada", "-25,00", "Compra no cartão",
+  "Conta externa sem vínculo", "BRL", "Confirmada", "", c]]);
+const unresolvedId = unresolvedAccount.interpretation.candidates[0].id;
+const missingLink = await simulate(unresolvedAccount.interpretation, [{ candidateId: unresolvedId, reviewed: true,
+  fields: { accountId: undefined } }]);
+assert.equal(missingLink.preview.canConfirm, false);
+const reviewedLink = await simulate(unresolvedAccount.interpretation, [{ candidateId: unresolvedId, reviewed: true,
+  fields: { accountId: "card-account" } }]);
+assert.equal(reviewedLink.preview.canConfirm, true);
+console.log("Homologação: 67 graváveis, 67 duplicidades na reimportação, 46 situações autorizadas, zero quitações simuladas.");

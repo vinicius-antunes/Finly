@@ -33,9 +33,10 @@ export function InterpretationPanel({ result, tabs, pending }: { result: Interpr
 
 const issuePageSize = 25;
 
-export function IssuesPanel({ result, preview, liveIssues, exceptions, busy, onLocate, onBulk }: {
+export function IssuesPanel({ result, preview, liveIssues, exceptions, busy, onLocate, onBulk, canBulk }: {
   result: Interpretation; preview?: ImportPreview; liveIssues?: Map<string, string[]>;
   busy: boolean; onLocate: (id: string) => void;
+  canBulk?: (ids: string[], issue: string) => string | undefined;
   onBulk?: (ids: string[], issue: string) => void;
   exceptions?: ReadonlyMap<string, ExceptionRow>;
 }) {
@@ -83,8 +84,10 @@ export function IssuesPanel({ result, preview, liveIssues, exceptions, busy, onL
     </select></label>
     {related && <div className="importer-issue" data-severity={related.blocked ? "blocked" : "notice"}>
       <p><strong>{related.blocked ? "Impedimento" : "Aviso"}</strong> · {related.issue}</p>
-      {onBulk && ids.length > 0 && <Button size="sm" variant="outline" disabled={busy}
-        onClick={() => onBulk(ids, related.issue)}>Editar candidatos deste problema</Button>}
+      {onBulk && ids.length > 0 && (canBulk?.(ids, related.issue) ?
+        <Button size="sm" variant="outline" disabled={busy}
+          onClick={() => onBulk(ids, related.issue)}>Editar candidatos deste problema</Button> :
+        <p className="muted">Este impedimento não tem uma ação coletiva aplicável. Consulte as linhas de origem.</p>)}
       {ids.length ? <ul>{ids.slice(activePage * issuePageSize, (activePage + 1) * issuePageSize).map(id => {
         const candidate = candidates.get(id)!;
         return <li key={id}><Button size="sm" variant="outline" disabled={busy} onClick={() => onLocate(id)}>

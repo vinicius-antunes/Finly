@@ -25,7 +25,9 @@ export async function assessExceptions(interpretation: Interpretation, edits: Re
   }
 
   const checked = [...edits.values()].filter(row => row.reviewed).concat([...proposals.values()], [...cautions.values()]);
-  const preview = checked.length ? await prepare({ interpretation, selection: checked, at, signal }) : undefined;
+  const preview = interpretation.candidates.length ? await prepare({
+    interpretation, selection: checked, ...(!checked.length ? { inspectOnly: true as const } : {}), at, signal,
+  }) : undefined;
   const reports = new Map(preview?.rows.map(row => [row.candidateId, row]));
   const linkedDuplicates = new Set(preview?.rows.flatMap(row => row.relatedCandidateIds ?? []));
   const allowed = new Map<string, ImportSelection>();
@@ -36,6 +38,7 @@ export async function assessExceptions(interpretation: Interpretation, edits: Re
     const report = reports.get(candidate.id);
     if (linkedDuplicates.has(candidate.id))
       return ["Outra linha deste lote corresponde à mesma movimentação. Confira a duplicidade individualmente."];
+    if (report?.duplicate.reason && ["proven", "conflict"].includes(report.duplicate.status)) return [report.duplicate.reason];
     if (report?.issues.length) return report.issues;
     if (preview?.issues.length && report?.status === "ready") return preview.issues;
     const problems = rowProblems({ candidate, selected, fields: reviewedFields(candidate, selected) }, catalog, today);

@@ -94,7 +94,7 @@ export function ReviewRows({ interpretation, edits, selection, reports, exceptio
 
   const pageCount = Math.max(1, Math.ceil(matching.length / pageSize));
   const displayedPage = Math.min(page, pageCount - 1);
-  const ids = matching.filter(({ candidate }) => !isBlockedDuplicate(reports.get(candidate.id)?.duplicate.status))
+  const ids = matching.filter(({ candidate }) => !isBlockedDuplicate(reports.get(candidate.id)?.duplicate.status) && (!exceptions || exceptions.get(candidate.id)?.status === "ready"))
     .map(({ candidate }) => candidate.id);
   const matchingIds = matching.map(({ candidate }) => candidate.id);
   const allChosen = ids.every(id => selection.has(id)) && matchingIds.some(id => selection.has(id));
@@ -122,11 +122,11 @@ export function ReviewRows({ interpretation, edits, selection, reports, exceptio
       </div>
     </details>
     <div className="finance-actions importer-selection">
-      <Button variant="outline" disabled={(!ids.length && !allChosen) || busy}
+      <Button variant="outline" disabled={!ledger || (!ids.length && !allChosen) || busy}
         onClick={() => onSelect(allChosen ? matchingIds : ids, !allChosen)}>
         {allChosen ? "Desmarcar registros filtrados" : "Selecionar registros filtrados"}
       </Button>
-      <Button variant="outline" disabled={!ids.length || busy} onClick={() => onEligible(ids)}>Selecionar aptos do filtro</Button>
+      <Button variant="outline" disabled={!ledger || !ids.length || busy} onClick={() => onEligible(ids)}>Selecionar aptos do filtro</Button>
       {onBulk && <Button variant="outline" disabled={!matchingIds.length || busy || query !== deferredQuery}
         onClick={() => onBulk(matchingIds)}>Editar resultados do filtro</Button>}
       <Button variant="ghost" onClick={() => { setFilters(allFilters); setQuery(""); setPage(0); }}>Limpar filtros</Button>
@@ -142,7 +142,7 @@ export function ReviewRows({ interpretation, edits, selection, reports, exceptio
           const label = "Candidato " + (displayedPage * pageSize + row + 1);
           return <tr key={candidate.id} id={"import-candidate-" + candidate.id}>
             <td><input type="checkbox" aria-label={"Selecionar " + label.toLowerCase()} checked={selection.has(candidate.id)}
-              disabled={(isBlockedDuplicate(report?.duplicate.status) && !selection.has(candidate.id)) || busy}
+              disabled={!ledger || (isBlockedDuplicate(report?.duplicate.status) && !selection.has(candidate.id)) || busy}
               onChange={event => onSelect([candidate.id], event.currentTarget.checked)} /></td>
             <td className="importer-nowrap">{fields.operationDate?.split("-").reverse().join("/") ?? "—"}</td>
             <th scope="row">{hidden ? label : fields.description || "Descrição ausente"}</th>

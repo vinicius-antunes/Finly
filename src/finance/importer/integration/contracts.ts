@@ -48,7 +48,7 @@ export type PreviewRow = {
 };
 export type FinancialAppend = Partial<Pick<LedgerDraft, "operations" | "settlements" | "transfers" |
   "purchases" | "invoicePayments" | "claims" | "invoices">>;
-export type ImportRequest = { interpretation: Interpretation; selection: ImportSelection[]; at: string; signal?: AbortSignal };
+export type ImportRequest = { interpretation: Interpretation; selection: ImportSelection[]; inspectOnly?: true; at: string; signal?: AbortSignal };
 export type Impact = {
   periods: { period: string; income: number; expectedIncome: number; expenses: number; cash: number; projections: number; reimbursements: number;
     invoices: number; pendingReimbursements: number }[];

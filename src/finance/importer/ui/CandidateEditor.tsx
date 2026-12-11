@@ -227,11 +227,11 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         { id: "none", label: "Sem categoria" }, ...asChoices(ledger?.categories.filter(item => !item.archived) ?? [], "Categoria"),
       ]} onChange={value => set("categoryId", value === "none" ? null : value || undefined)} />
       {fields.nature !== "card" && <Picker label="Conta" invalid={invalid("accountId")} value={fields.accountId} choices={accountChoices} onChange={value => set("accountId", value || undefined)} />}
-      <Picker label="Situação" invalid={invalid("status")} value={fields.status} choices={[{ id: "pending", label: "Pendente" },
+      {fields.nature !== "card" && <Picker label="Situação" invalid={invalid("status")} value={fields.status} choices={[{ id: "pending", label: "Pendente" },
         { id: "settled", label: "Liquidada" }, { id: "cancelled", label: "Cancelada – revisar na origem" }]}
-        onChange={value => set("status", (value || undefined) as ConfirmedFields["status"])} />
+        onChange={value => set("status", (value || undefined) as ConfirmedFields["status"])} />}
       {date("Vencimento", "dueDate")}
-      {fields.nature !== "card" && date("Data efetiva da liquidação", "settlementDate")}
+      {(fields.nature !== "card" || fields.settlementDate) && date("Data efetiva da liquidação", "settlementDate")}
       {fields.nature === "transfer" && <>
         <Picker label="Conta de destino" invalid={invalid("destinationId")} value={fields.destinationId} choices={accountChoices} onChange={value => set("destinationId", value || undefined)} />
         <Picker label="Outro lado da transferência" value={peer} choices={peerChoices()} empty="Sem correspondência selecionada"
@@ -249,6 +249,13 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         {period("Mês da fatura", "invoicePeriod")}
       </>}
       {fields.nature === "card" && <>
+        <p className="muted">Indique se a compra foi lançada ou ainda é prevista. A quitação da fatura é outra movimentação.</p>
+        {invalid("accountId") && cards.some(card => card.id === fields.cardId &&
+          ledger?.accounts.some(account => account.id === card.accountId && account.type === "credit_card" && !account.archived)) &&
+          <div className="finance-actions"><Button type="button" variant="outline"
+            onClick={() => set("accountId", cards.find(card => card.id === fields.cardId)?.accountId)}>
+            Usar conta vinculada ao cartão
+          </Button></div>}
         <Picker label="Compra no cartão" invalid={invalid("cardConfirmed")} value={fields.cardConfirmed === undefined ? "" : String(fields.cardConfirmed)}
           choices={[{ id: "true", label: "Confirmada" }, { id: "false", label: "Prevista" }]}
           onChange={value => set("cardConfirmed", value ? value === "true" : undefined)} />

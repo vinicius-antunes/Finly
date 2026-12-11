@@ -13,6 +13,7 @@ const synonyms: Record<Field, string> = {
   debit: "debito|saida|valor debito|amount debit|debit|withdrawal|despesa|despesas",
   credit: "credito|entrada|valor credito|amount credit|credit|deposit|receita|receitas",
   currency: "moeda|currency|currency code",
+  paymentMethod: "forma de pagamento|meio de pagamento|metodo de pagamento|payment method",
   kind: "tipo|operacao|natureza|tipo de movimentacao|movimentacao|type|transaction type|direction",
   category: "categoria|grupo|classificacao|category|group",
   institution: "banco|instituicao|instituicao financeira|bank|institution",

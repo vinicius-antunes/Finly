@@ -16,7 +16,7 @@ export const duplicateLabels: Record<Duplicate["status"], string> = {
 export const columnLabels: Record<Field, string> = {
   description: "Descrição", operationDate: "Data da operação", period: "Mês de referência",
   invoicePeriod: "Mês da fatura", dueDate: "Vencimento", settlementDate: "Data de pagamento",
-  amount: "Valor", debit: "Débito", credit: "Crédito", currency: "Moeda", kind: "Tipo",
+  amount: "Valor", debit: "Débito", credit: "Crédito", currency: "Moeda", kind: "Tipo", paymentMethod: "Forma de pagamento",
   category: "Categoria", institution: "Instituição", account: "Conta", destination: "Conta de destino",
   card: "Cartão", installment: "Parcela", part: "Número da parcela", parts: "Total de parcelas",
   status: "Situação", externalId: "Referência da origem",

@@ -13,6 +13,8 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   status?: "pending" | "settled";
   settlement?: { mode: "operation" } | { mode: "fixed"; date: string };
   authorizeSettlement?: boolean;
+  cardConfirmed?: boolean;
+  authorizeCardStatus?: boolean;
   review?: boolean;
   remember?: boolean;
 };
@@ -23,7 +25,7 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed", number>>;
 export type BulkDraft = {
   changes: Map<string, BulkChange>;
   reviews: Map<string, ImportSelection>;
@@ -36,7 +38,14 @@ export type BulkDraft = {
 };
 
 export const associationSource = (candidate: Candidate, field: Association) =>
-  rawText(candidate.original[associations[field]]);
+  rawText(candidate.original[associations[field]]) ||
+    (field === "cardId" && candidate.fields.nature.value === "card" ? rawText(candidate.original.account) : "");
+
+export function canSetCardStatus(candidate: Candidate, fields: ConfirmedFields, edit?: ImportSelection) {
+  return fields.nature === "card" && fields.cardConfirmed === undefined && fields.status !== "cancelled" &&
+    !fields.settlementDate && !rawText(candidate.original.settlementDate) &&
+    !Object.hasOwn(edit?.fields ?? {}, "cardConfirmed") && candidate.original.status?.formula === undefined;
+}
 
 export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, report?: PreviewRow) {
   const { nature, status } = fields;
@@ -117,7 +126,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         if (!card || card.archived || account?.type !== "credit_card" || account.archived ||
             (f.accountId !== undefined && f.accountId !== card.accountId) ||
             (f.accountId === undefined && (locked?.has("accountId") || Object.hasOwn(previous.fields ?? {}, "accountId") ||
-              associationSource(candidate, "accountId")))) {
+              (associationSource(candidate, "accountId") &&
+                associationSource(candidate, "accountId") !== rule.source)))) {
           incompatible = true;
           continue;
         }
@@ -136,6 +146,9 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       if (source.currency.value && source.currency.value !== "BRL") incompatible = true;
       else if (source.currency.confidence !== "secure" && previous.fields?.currency !== "BRL") set("currency", "BRL");
     }
+
+    if (rules.authorizeCardStatus && typeof rules.cardConfirmed === "boolean" && !locked?.has("cardConfirmed") &&
+      canSetCardStatus(candidate, f, before)) set("cardConfirmed", rules.cardConfirmed);
 
     const protectsDate = locked?.has("settlementDate") || f.settlementDate !== undefined ||
       !!rawText(candidate.original.settlementDate);
@@ -162,7 +175,7 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) {
       draft.changes.set(id, { id, before, after: next, fields });
-      for (const field of ["currency", "status", "settlementDate"] as const)
+      for (const field of ["currency", "status", "settlementDate", "cardConfirmed"] as const)
         if (fields.includes(field)) fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;
     }
 
@@ -172,8 +185,11 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       for (const field of associationFields) {
         if (next.fields?.[field] !== undefined) resolved.add(source[field].reason);
       }
-      const cardEvidence = f.nature === "card" && source.cardConfirmed?.confidence === "secure" &&
-        f.cardConfirmed === source.cardConfirmed.value && source.cardConfirmed.value !== undefined &&
+      const authorizedCard = typeof next.fields?.cardConfirmed === "boolean" && source.cardConfirmed?.confidence !== "secure" &&
+        candidate.original.status?.formula === undefined;
+      if (authorizedCard) resolved.add(source.status.reason);
+      const cardEvidence = f.nature === "card" &&
+        (authorizedCard || (source.cardConfirmed?.confidence === "secure" && f.cardConfirmed === source.cardConfirmed.value)) &&
         (!rawText(candidate.original.invoicePeriod) || source.invoicePeriod.confidence === "secure");
       const facts = [source.description, source.amountCents, source.nature, source.operationDate, source.period];
       const reviewed = { ...next, reviewed: true as const, allowSimilar: undefined, acceptInvoicePeriod: undefined };

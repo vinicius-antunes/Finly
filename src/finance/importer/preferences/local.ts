@@ -17,7 +17,7 @@ export type Preferences = { version: 1; enabled: boolean; rules: Rule[]; templat
 const storageKey = "finly-importer-preferences";
 const empty: Preferences = { version: 1, enabled: false, rules: [], templates: [] };
 const fields = new Set(["description", "operationDate", "period", "invoicePeriod", "dueDate", "settlementDate", "amount", "debit", "credit",
-  "currency", "kind", "category", "institution", "account", "destination", "card", "installment", "part", "parts", "status", "externalId"]);
+  "currency", "paymentMethod", "kind", "category", "institution", "account", "destination", "card", "installment", "part", "parts", "status", "externalId"]);
 export const preferenceHash = (value: unknown) => digest(new TextEncoder().encode(JSON.stringify(value)));
 const validString = (value: unknown, limit: number) => typeof value === "string" && value.trim() && value.length <= limit;
 const hex = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);

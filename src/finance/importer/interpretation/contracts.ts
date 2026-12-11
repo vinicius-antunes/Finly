@@ -18,7 +18,7 @@ export type Evidence<T> = { value?: T; confidence: Confidence; reason: string; s
 export type Nature = "income" | "expense" | "card" | "transfer" | "invoice-payment" |
   "reimbursement" | "reversal" | "unknown";
 export type Field = "description" | "operationDate" | "period" | "invoicePeriod" | "dueDate" |
-  "settlementDate" | "amount" | "debit" | "credit" | "currency" | "kind" | "category" |
+  "settlementDate" | "amount" | "debit" | "credit" | "currency" | "paymentMethod" | "kind" | "category" |
   "institution" | "account" | "destination" | "card" | "installment" | "part" | "parts" | "status" | "externalId";
 export type Mapping = Partial<Record<Field, Evidence<number>>>;
 export type Region = {
@@ -45,7 +45,7 @@ export type MappingOverride = {
 };
 export type Catalog = {
   accounts?: readonly (Pick<Account, "id" | "name" | "archived" | "type"> & { aliases?: readonly string[] })[];
-  cards?: readonly (Pick<Card, "id" | "name" | "archived"> & { aliases?: readonly string[] })[];
+  cards?: readonly (Pick<Card, "id" | "name" | "archived"> & Partial<Pick<Card, "accountId">> & { aliases?: readonly string[] })[];
   categories?: readonly Pick<Category, "id" | "name" | "archived" | "types" | "previousNames">[];
   categoryRules?: readonly { contains: string; categoryId: string }[];
 };
