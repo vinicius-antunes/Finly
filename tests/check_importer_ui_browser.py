@@ -859,11 +859,8 @@ def test_bulk_review(browser, origin):
         button(dialog, "Salvar revisão").click()
 
         button(dialog, "Configurar por origem").click()
-        source = dialog.get_by_label("Arquivo, planilha ou região")
-        expect(source.locator("option")).to_have_count(4)
-        region_option = source.locator("option").filter(has_text="Linhas")
-        expect(region_option).to_have_count(1)
-        source.select_option(region_option.get_attribute("value"))
+        expect(dialog.get_by_label("Arquivo, planilha ou região")).to_have_count(0)
+        expect(dialog.get_by_role("region", name="Edição em massa").get_by_text("edicao-coletiva.csv", exact=True)).to_be_visible()
         dialog.get_by_label("Conta a aplicar").select_option(first["id"])
         button(dialog, "Revisar edição coletiva").click()
         preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
@@ -927,6 +924,127 @@ def test_bulk_review(browser, origin):
         else:
             expect(button(dialog, "Confirmar importação")).to_be_disabled()
     print("Edição coletiva em 114 candidatos, escopos, cancelamento, desfazer, evidências e concorrência OK", flush=True)
+
+
+
+BULK_LONG_SOURCE = "Extrato de caixa sintético de operações domésticas com identificação extensa para conferir a quebra de linha"
+
+
+def bulk_mapping_file():
+    lines = [
+        "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Vencimento;Categoria",
+        f"2026-11-20;Compra de alimentos;-12,34;Despesa;{BULK_LONG_SOURCE};BRL;Pendente;2026-11-20;Alimentação na origem",
+        "2026-11-21;Compra de material;-23,45;Despesa;Caixa de origem B;BRL;Pendente;2026-11-21;Material na origem",
+        "2026-11-22;Compra estrangeira;-34,56;Despesa;Caixa de origem B;EUR;Pendente;2026-11-22;Material na origem",
+    ]
+    return {"name": "associacoes.csv", "mimeType": "text/csv", "buffer": "\n".join(lines).encode()}
+
+
+def test_multiple_bulk_associations(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}, has_touch=True) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        ledger = initial["state"]["entryLedger"] if LAB else json.loads(initial)["entryLedger"]
+        accounts = [row for row in ledger["accounts"] if not row["archived"] and row["type"] != "credit_card"]
+        assert len(accounts) >= 2
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        read(dialog, bulk_mapping_file(), automatic=True)
+        counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
+        expect(counts).to_have_text("0 apto(s) · 0 com ressalva(s) · 3 bloqueado(s)")
+        button(dialog, "Configurar por origem").tap()
+        bulk = dialog.get_by_role("region", name="Edição em massa")
+        expect(bulk.get_by_label("Arquivo, planilha ou região")).to_have_count(0)
+        expect(bulk.get_by_text("associacoes.csv", exact=True)).to_be_visible()
+        for label in ("Cartão na origem", "Moeda padrão", "Situação financeira pendente de revisão", "Regra da data efetiva",
+                      "Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis"):
+            expect(bulk.get_by_label(label, exact=True)).to_have_count(0)
+
+        bulk.get_by_label("Conta na origem", exact=True).select_option(label=BULK_LONG_SOURCE)
+        bulk.get_by_label("Conta a aplicar", exact=True).select_option(accounts[0]["id"])
+        button(bulk, "Adicionar associação de conta").tap()
+        bulk.get_by_label("Conta na origem 2", exact=True).select_option(label=BULK_LONG_SOURCE)
+        bulk.get_by_label("Conta a aplicar 2", exact=True).select_option(accounts[1]["id"])
+        button(bulk, "Revisar edição coletiva").tap()
+        preview = bulk.get_by_role("region", name="Prévia da edição coletiva")
+        expect(preview.get_by_role("alert")).to_contain_text("tem mais de um destino")
+        expect(button(bulk, "Aplicar ao rascunho")).to_have_count(0)
+        expect(bulk.get_by_label("Conta na origem", exact=True)).to_have_attribute("aria-invalid", "true")
+        bulk.get_by_label("Conta na origem 2", exact=True).select_option(label="Caixa de origem B")
+        expect(preview).to_have_count(0)
+        bulk.get_by_label("Categoria na origem", exact=True).select_option(label="Alimentação na origem")
+        bulk.get_by_label("Categoria a aplicar", exact=True).select_option("none")
+        button(bulk, "Adicionar associação de categoria").tap()
+        bulk.get_by_label("Categoria a aplicar 2", exact=True).select_option("none")
+        button(bulk, "Revisar edição coletiva").tap()
+        expect(preview).to_contain_text("2 alterado(s) · 0 preservado(s) · 1 ignorado(s) por incompatibilidade")
+        rule_rows = preview.get_by_role("list", name="Movimentações afetadas por regra").get_by_role("listitem")
+        expect(rule_rows).to_have_count(4)
+        for name in (BULK_LONG_SOURCE, "Caixa de origem B", "Alimentação na origem", "Material na origem"):
+            expect(rule_rows.filter(has_text=name)).to_contain_text("1 movimentação(ões)")
+        button(bulk, "Aplicar ao rascunho").tap()
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)")
+        button(dialog, "Desfazer última edição coletiva").tap()
+        expect(counts).to_have_text("0 apto(s) · 0 com ressalva(s) · 3 bloqueado(s)")
+
+        # Reapply a subset. The other pending lines must stay outside the financial preview.
+        button(dialog, "Configurar por origem").tap()
+        bulk.get_by_label("Conta na origem", exact=True).select_option(label=BULK_LONG_SOURCE)
+        bulk.get_by_label("Conta a aplicar", exact=True).select_option(accounts[0]["id"])
+        bulk.get_by_label("Categoria na origem", exact=True).select_option(label="Alimentação na origem")
+        bulk.get_by_label("Categoria a aplicar", exact=True).select_option("none")
+        button(bulk, "Revisar edição coletiva").tap()
+        expect(preview).to_contain_text("1 alterado(s)")
+        button(bulk, "Aplicar ao rascunho").tap()
+        expect(counts).to_have_text("1 apto(s) · 0 com ressalva(s) · 2 bloqueado(s)")
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)", exact=True)).to_be_visible()
+        expect(button(dialog, "Confirmar importação")).to_be_disabled()
+        assert (head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")) == initial
+        if LAB:
+            authorize(dialog)
+            expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            final = head(page)
+            assert final["sequence"] == initial["sequence"] + 1
+            created = final["state"]["entryLedger"]["operations"][len(ledger["operations"]):]
+            assert [(row["description"], row["amountCents"], row["accountId"]) for row in created] == [
+                ("Compra de alimentos", 1234, accounts[0]["id"]),
+            ]
+    print("Associações simultâneas, conflitos, quatro contagens, desfazer e importação parcial conferidos.", flush=True)
+
+
+def test_bulk_select_layout(browser, origin):
+    for theme, label in (("graphite", "Graphite Green"), ("dark", "Escuro Padrão"), ("light", "Claro")):
+        for width, height in ((1440, 900), (390, 844)):
+            with synthetic_context(browser, viewport={"width": width, "height": height}, has_touch=width == 390) as context:
+                page = tab(context, origin, "configuracoes/aparencia")
+                button(page, label).click()
+                page.goto(origin + "/#/lancamentos?competencia=2026-11")
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+                dialog = open_importer(page)
+                second = csv_payload("Outra origem", [("2026-11-24", "Outra compra", "-9,00")], "outra-tabela.csv")
+                read(dialog, [bulk_mapping_file(), second], automatic=True)
+                expect(dialog.get_by_role("status").filter(has_text="com ressalva(s)")).to_be_visible()
+                button(dialog, "Configurar por origem").click()
+                bulk = dialog.get_by_role("region", name="Edição em massa")
+                source = bulk.get_by_label("Arquivo, planilha ou região", exact=True)
+                expect(source.locator("option")).to_have_count(3)
+                expect(source).to_have_value("")
+                source.select_option(label="associacoes.csv · 3 candidato(s)")
+                field = bulk.get_by_label("Conta na origem", exact=True)
+                field.focus()
+                page.keyboard.press("ArrowDown")
+                shown = bulk.locator(".importer-select-text").filter(has_text=BULK_LONG_SOURCE)
+                expect(shown).to_be_visible()
+                assert shown.evaluate("(element) => element.scrollWidth <= element.clientWidth && element.clientHeight > 40")
+                assert dialog.evaluate("(element) => element.scrollWidth <= element.clientWidth")
+                page.evaluate((ROOT / "node_modules/axe-core/axe.min.js").read_text(encoding="utf-8"))
+                issues = bulk.evaluate("""async el => (await axe.run(el, {runOnly: {type: 'tag',
+                    values: ['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(item => item.id)""")
+                assert not issues, (theme, width, issues)
+                screenshot(page, f"associacoes-{theme}-{width}")
+    print("Controles com texto extenso, teclado e axe nos três temas em 1440 e 390 px OK.", flush=True)
 
 
 def test_bulk_volumes(browser, origin):
@@ -1142,6 +1260,7 @@ def main():
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
+                    test_multiple_bulk_associations(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_commit(browser, origin)
                     test_reversal(browser, origin)
@@ -1154,12 +1273,14 @@ def main():
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
+                    test_multiple_bulk_associations(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_review(browser, origin)
                     test_formats_and_cancel(browser, origin)
                     test_financial_review(browser, origin)
                     test_preferences_and_history(browser, origin)
                     test_bulk_memory(browser, origin)
+                    test_bulk_select_layout(browser, origin)
                 browser.close()
         finally:
             server.shutdown()

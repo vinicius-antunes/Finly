@@ -1,137 +1,240 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { usePrivacy } from "../../privacy";
-import { associationSource, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
+import { associationFields, associationSource, isBulkEligible, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
+import type { ImportSelection, PreviewRow } from "../integration/contracts";
+import { reviewedFields } from "../integration/validate";
 import type { Candidate } from "../interpretation/contracts";
+import { rawText } from "../interpretation/normalize";
 import { fileName, location, sheetName } from "./presentation";
 
 export type BulkScope = { id: string; label: string; candidates: Candidate[] };
 export type BulkResult = ReturnType<typeof finishBulkDraft>;
+type Option = { id: string; label: string };
+type Mapping = { id: number; source?: string; target: string };
 const fields = {
   accountId: "Conta", cardId: "Cartão", categoryId: "Categoria", currency: "Moeda",
   status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
 };
+const emptySource = "Sem identificação na origem";
 
-export function BulkEditor({ scope, scopes, ledger, preview, rememberEnabled, busy, onPreview, onChange, onApply, onCancel }: {
-  scope?: BulkScope; scopes: BulkScope[]; ledger: LedgerDraft; preview?: BulkResult; busy: boolean;
+function FullSelect({ label, value, options, onChange, disabled, invalid }: {
+  label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; invalid?: boolean;
+}) {
+  return <label>{label}<span className="importer-select">
+    <select aria-label={label} value={value} disabled={disabled} aria-invalid={invalid || undefined}
+      onChange={event => onChange(event.currentTarget.value)}>
+      {options.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    </select>
+    <span aria-hidden="true" className="importer-select-text">{options.find(item => item.id === value)?.label}</span>
+  </span></label>;
+}
+
+export function BulkEditor({ scope, scopes, ledger, edits, reports, preview, rememberEnabled, automatic, busy, onPreview, onChange, onApply, onCancel }: {
+  scope?: BulkScope; scopes: BulkScope[]; ledger: LedgerDraft; preview?: BulkResult; busy: boolean; automatic: boolean;
+  edits: ReadonlyMap<string, ImportSelection>; reports: ReadonlyMap<string, PreviewRow>;
   onPreview: (candidates: Candidate[], rules: BulkRules) => void;
-  onChange: () => void; onApply: () => void; onCancel: () => void;
-  rememberEnabled?: boolean;
+  onChange: () => void; onApply: () => void; onCancel: () => void; rememberEnabled?: boolean;
 }) {
   const { hidden } = usePrivacy();
   const [origin, setOrigin] = useState("");
-  const [rules, setRules] = useState<BulkRules>({});
-  const [sourceLabels, setSourceLabels] = useState<Partial<Record<Association, string>>>({});
-  const effective = scope ?? scopes.find(item => item.id === origin);
-  const sourceValues = useMemo(() => {
-    const map = { accountId: new Set<string>(), cardId: new Set<string>(), categoryId: new Set<string>() };
+  const [settings, setSettings] = useState<BulkRules>({});
+  const [mappings, setMappings] = useState<Partial<Record<Association, Mapping[]>>>({});
+  const nextId = useRef(1);
+  const effective = scope ?? (scopes.length === 1 ? scopes[0] : scopes.find(item => item.id === origin));
+  const opportunities = useMemo(() => {
+    const sources = { accountId: new Set<string>(), cardId: new Set<string>(), categoryId: new Set<string>() };
+    const natures = new Set<string>();
+    let currency = false, status = false, settlement = false, settlementAfterStatus = false, eligible = 0;
     for (const candidate of effective?.candidates ?? []) {
-      for (const field of Object.keys(map) as Association[]) {
-        const name = associationSource(candidate, field);
-        if (name) map[field].add(name);
+      const edit = edits.get(candidate.id);
+      const fields = reviewedFields(candidate, edit ?? { candidateId: candidate.id });
+      if (edit?.reviewed || !isBulkEligible(candidate, fields, reports.get(candidate.id))) continue;
+      eligible++;
+      const cash = fields.nature !== "card";
+      for (const field of associationFields) {
+        if (fields[field] === undefined && !Object.hasOwn(edit?.fields ?? {}, field) &&
+          (field === "categoryId" || (field === "accountId" ? cash : !cash)))
+          sources[field].add(associationSource(candidate, field));
       }
+      if (fields.nature && fields.categoryId === undefined) natures.add(fields.nature);
+      currency ||= candidate.fields.currency.confidence !== "secure" && !Object.hasOwn(edit?.fields ?? {}, "currency");
+      const statusPending = fields.status === undefined && typeof candidate.original.status?.raw !== "boolean" && !rawText(candidate.original.status);
+      const datePending = fields.settlementDate === undefined && !rawText(candidate.original.settlementDate);
+      status ||= cash && statusPending;
+      settlement ||= cash && datePending && fields.status === "settled";
+      settlementAfterStatus ||= cash && datePending && statusPending;
     }
-    return map;
-  }, [effective]);
-
-  function update<K extends keyof BulkRules>(field: K, value: BulkRules[K]) {
+    return { sources, natures, currency, status, settlement, settlementAfterStatus, eligible };
+  }, [effective, edits, reports]);
+  const targets = {
+    accountId: ledger.accounts.filter(item => !item.archived && item.type !== "credit_card"),
+    cardId: ledger.cards.filter(item => !item.archived && ledger.accounts.some(
+      account => account.id === item.accountId && account.type === "credit_card" && !account.archived)),
+    categoryId: ledger.categories.filter(item => !item.archived && item.types.some(type => opportunities.natures.has(type))),
+  };
+  function changeSetting<K extends keyof BulkRules>(field: K, value: BulkRules[K]) {
     onChange();
-    setRules(previous => ({ ...previous, [field]: value }));
+    setSettings(previous => ({
+      ...previous,
+      ...(field === "status" || field === "settlement" ? { authorizeSettlement: undefined } : {}),
+      [field]: value,
+    }));
   }
-  function associate(field: Association, entries: readonly { id: string; name: string }[], optional = false) {
-    const label = fields[field], labels = [...sourceValues[field]];
-    return <>
-      <label>{label} na origem<select value={sourceLabels[field] ?? ""} onChange={event => {
-        const value = event.currentTarget.value;
-        const source = labels[Number(value || -1)] ?? "";
-        setSourceLabels(previous => ({ ...previous, [field]: value }));
-        if (rules[field]) update(field, { ...rules[field], source });
-      }}>
-        <option value="">Sem identificação na origem</option>
-        {labels.map((name, index) => <option key={index} value={index}>{hidden ? `${label} da origem ${index + 1}` : name}</option>)}
-      </select></label>
-      <label>{label} a aplicar<select value={rules[field]?.value === null ? "none" : rules[field]?.value ?? ""} onChange={event => {
-        const value = event.currentTarget.value;
-        const source = labels[Number(sourceLabels[field] || -1)] ?? "";
-        update(field, !value ? undefined : { source, value: value === "none" ? null : value });
-      }}>
-        <option value="">Manter como está</option>
-        {optional && <option value="none">Sem categoria</option>}
-        {entries.map((item, index) => <option key={item.id} value={item.id}>{hidden ? `${label} ${index + 1}` : item.name}</option>)}
-      </select></label>
-    </>;
+  function changeMappings(field: Association, rows: Mapping[]) {
+    onChange();
+    setMappings(previous => ({ ...previous, [field]: rows }));
   }
-  const requestReady = rules.accountId || rules.cardId || rules.categoryId || rules.currency || rules.status || rules.settlement || rules.review;
+  function sourceLabel(field: Association, source: string) {
+    return !source ? emptySource : hidden ? fields[field] + " da origem " + ([...opportunities.sources[field]].indexOf(source) + 1) : source;
+  }
+  function targetLabel(field: Association, id: string | null) {
+    if (id === null) return "Sem categoria";
+    const index = targets[field].findIndex(entry => entry.id === id);
+    return index < 0 ? "Cadastro indisponível" : hidden ? fields[field] + " " + (index + 1) : targets[field][index].name;
+  }
+  const available = associationFields.filter(field => opportunities.sources[field].size > 0 &&
+    (field === "categoryId" || targets[field].length > 0));
+  const canSetDate = opportunities.settlement || (opportunities.settlementAfterStatus && settings.status === "settled");
+  const rules: BulkRules = {
+    currency: opportunities.currency ? settings.currency : undefined,
+    status: opportunities.status ? settings.status : undefined,
+    settlement: canSetDate ? settings.settlement : undefined,
+    authorizeSettlement: settings.authorizeSettlement,
+    review: !automatic && opportunities.eligible > 0 && settings.review,
+    remember: settings.remember,
+  };
+  let incomplete = false, hasAssociation = false, canRemember = false;
+  for (const field of available) {
+    const rows = mappings[field]?.filter(row => row.target) ?? [];
+    incomplete ||= rows.some(row => row.source === undefined);
+    const associations = rows.flatMap(row => row.source === undefined ? [] :
+      [{ source: row.source, value: row.target === "none" ? null : row.target }]);
+    if (associations.length) {
+      rules[field] = associations;
+      hasAssociation = true;
+      canRemember ||= associations.some(({ source, value }) => !!source && value !== null);
+    }
+  }
+  const requestReady = hasAssociation || rules.currency || rules.status || rules.settlement || rules.review;
   const requiresAuthorization = rules.status === "settled" || !!rules.settlement;
-  const counts = new Map<string, number>();
-  for (const change of preview?.changes ?? [])
-    for (const field of change.fields)
-      if (field in fields) counts.set(field, (counts.get(field) ?? 0) + 1);
+  const generalRules = ([["currency", rules.currency], ["status", rules.status], ["settlementDate", rules.settlement]] as const)
+    .filter(([, configured]) => configured);
   const byId = useMemo(() => new Map(effective?.candidates.map(candidate => [candidate.id, candidate])), [effective]);
+
   return <section className="finance-stack importer-panel" aria-label="Edição em massa">
-    {scope ? <p><strong>{scope.label}</strong> · {scope.candidates.length} candidato(s)</p> :
-      <label>Arquivo, planilha ou região<select autoFocus value={origin} onChange={event => {
-        setOrigin(event.currentTarget.value);
-        setRules({});
-        setSourceLabels({});
+    {effective && (scope || scopes.length === 1) && <p><strong>{effective.label}</strong> · {effective.candidates.length} candidato(s)</p>}
+    {!scope && scopes.length > 1 && <FullSelect label="Arquivo, planilha ou região" value={origin} disabled={busy}
+      options={[{ id: "", label: "Escolher origem" }, ...scopes.map(item => ({
+        id: item.id, label: item.label + " · " + item.candidates.length + " candidato(s)",
+      }))]} onChange={value => {
+        setOrigin(value);
+        setSettings({});
+        setMappings({});
         onChange();
-      }}>
-        <option value="">Escolher origem</option>
-        {scopes.map(item => <option key={item.id} value={item.id}>{item.label} · {item.candidates.length}</option>)}
-      </select></label>}
-    <p className="muted">As regras preenchem campos pendentes e preservam escolhas manuais e evidências da origem.</p>
-    <fieldset className="importer-fieldset" disabled={!effective || busy}>
-      <div className="importer-grid">
-        {associate("accountId", ledger.accounts.filter(item => !item.archived && item.type !== "credit_card"))}
-        {associate("cardId", ledger.cards.filter(item => !item.archived))}
-        {associate("categoryId", ledger.categories.filter(item => !item.archived), true)}
-        <label>Moeda padrão<select value={rules.currency ?? ""} onChange={event => update("currency", event.currentTarget.value ? "BRL" : undefined)}>
-          <option value="">Manter como está</option><option value="BRL">BRL para valores sem moeda identificada</option>
-        </select></label>
-        <label>Situação financeira pendente de revisão<select value={rules.status ?? ""} onChange={event =>
-          update("status", (event.currentTarget.value || undefined) as BulkRules["status"])}>
-          <option value="">Manter como está</option><option value="pending">Pendente</option><option value="settled">Liquidada</option>
-        </select></label>
-        <label>Regra da data efetiva<select value={rules.settlement?.mode ?? ""} onChange={event => {
-          const mode = event.currentTarget.value;
-          update("settlement", mode === "operation" ? { mode } : mode === "fixed" ? { mode, date: "" } : undefined);
-        }}>
-          <option value="">Manter como está</option><option value="operation">Mesma data de cada operação</option><option value="fixed">Usar uma data comprovada</option>
-        </select></label>
+      }} />}
+    {effective && <p className="muted">Os vínculos preenchem campos pendentes e preservam escolhas manuais e dados comprovados.</p>}
+    {(!effective && !scopes.length || effective && !opportunities.eligible) &&
+      <p className="muted">Nenhuma movimentação deste escopo aceita edição coletiva. Confira as pendências na revisão individual.</p>}
+    <fieldset className="importer-fieldset finance-stack" disabled={!effective || busy}>
+      {available.map(field => {
+        const label = fields[field];
+        const sources = [...opportunities.sources[field]];
+        const rows = mappings[field] ?? [{ id: 0, source: sources.length === 1 ? sources[0] : sources.includes("") ? "" : undefined, target: "" }];
+        const sourceOptions = [{ id: "", label: "Escolher identificação" }, ...sources.map((source, index) => ({
+          id: String(index), label: sourceLabel(field, source),
+        }))];
+        const targetOptions = [{ id: "", label: "Manter como está" },
+          ...(field === "categoryId" ? [{ id: "none", label: "Sem categoria" }] : []),
+          ...targets[field].map(item => ({ id: item.id, label: targetLabel(field, item.id) }))];
+        return <fieldset key={field} className="importer-bulk-associations">
+          <legend>{label}</legend>
+          {rows.map((row, index) => {
+            const suffix = index ? " " + (index + 1) : "";
+            const conflicting = preview?.conflicts.some(conflict => conflict.field === field && conflict.source === row.source);
+            function update(patch: Partial<Mapping>) {
+              changeMappings(field, rows.map(item => item.id === row.id ? { ...item, ...patch } : item));
+            }
+            return <div className="finance-stack" key={row.id}>
+              <div className="importer-grid">
+                <FullSelect label={label + " na origem" + suffix} value={row.source === undefined ? "" : String(sources.indexOf(row.source))}
+                  options={sourceOptions} invalid={conflicting}
+                  onChange={value => update({ source: value ? sources[Number(value)] : undefined })} />
+                <FullSelect label={label + " a aplicar" + suffix} value={row.target} options={targetOptions} invalid={conflicting}
+                  onChange={target => update({ target })} />
+              </div>
+              {rows.length > 1 && <div className="finance-actions"><Button variant="ghost" size="sm"
+                aria-label={"Remover associação de " + label.toLowerCase() + " " + (index + 1)}
+                onClick={() => changeMappings(field, rows.filter(item => item.id !== row.id))}>Remover associação</Button></div>}
+            </div>;
+          })}
+          {rows.length < sources.length && <div className="finance-actions"><Button variant="outline" size="sm"
+            onClick={() => {
+              const source = sources.find(value => !rows.some(row => row.source === value));
+              changeMappings(field, [...rows, { id: nextId.current++, source, target: "" }]);
+            }}>Adicionar associação de {label.toLowerCase()}</Button></div>}
+        </fieldset>;
+      })}
+      {(opportunities.currency || opportunities.status || canSetDate) && <div className="importer-grid">
+        {opportunities.currency && <FullSelect label="Moeda padrão" value={rules.currency ?? ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "BRL", label: "BRL quando a origem não informa a moeda" }]}
+          onChange={value => changeSetting("currency", value ? "BRL" : undefined)} />}
+        {opportunities.status && <FullSelect label="Situação financeira pendente de revisão" value={rules.status ?? ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "pending", label: "Pendente" }, { id: "settled", label: "Liquidada" }]}
+          onChange={value => changeSetting("status", (value || undefined) as BulkRules["status"])} />}
+        {canSetDate && <FullSelect label="Regra da data efetiva" value={rules.settlement?.mode ?? ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "operation", label: "Mesma data de cada operação" },
+            { id: "fixed", label: "Usar uma data comprovada" }]}
+          onChange={mode => changeSetting("settlement", mode === "operation" ? { mode } : mode === "fixed" ? { mode, date: "" } : undefined)} />}
         {rules.settlement?.mode === "fixed" && <label>Data efetiva da liquidação<DatePicker aria-label="Data efetiva da liquidação"
           value={rules.settlement.date} max={new Date().toISOString().slice(0, 10)}
-          onChange={event => update("settlement", { mode: "fixed", date: event.currentTarget.value })} /></label>}
-      </div>
+          onChange={event => changeSetting("settlement", { mode: "fixed", date: event.currentTarget.value })} /></label>}
+      </div>}
       {requiresAuthorization && <label className="importer-check"><input type="checkbox" checked={rules.authorizeSettlement === true}
-        onChange={event => update("authorizeSettlement", event.currentTarget.checked)} />
+        onChange={event => changeSetting("authorizeSettlement", event.currentTarget.checked)} />
         Confirmo que as movimentações elegíveis foram liquidadas conforme as datas indicadas</label>}
-      <label className="importer-check"><input type="checkbox" checked={rules.review === true}
-        onChange={event => update("review", event.currentTarget.checked)} />
-        Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis</label>
-      {rememberEnabled && <label className="importer-check"><input type="checkbox" checked={rules.remember === true}
-        onChange={event => update("remember", event.currentTarget.checked)} />
+      {!automatic && opportunities.eligible > 0 && <label className="importer-check"><input type="checkbox" checked={rules.review === true}
+        onChange={event => changeSetting("review", event.currentTarget.checked)} />
+        Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis</label>}
+      {rememberEnabled && (canRemember || rules.currency) && <label className="importer-check"><input type="checkbox" checked={rules.remember === true}
+        onChange={event => changeSetting("remember", event.currentTarget.checked)} />
         Memorizar associações identificadas e moeda para origens compatíveis</label>}
     </fieldset>
     {preview && <section className="finance-stack importer-summary" aria-label="Prévia da edição coletiva">
-      <p role="status">{preview.changes.length} alterado(s) · {preview.preserved} preservado(s) · {preview.incompatible} ignorado(s) por incompatibilidade</p>
-      {rules.review && <p>{preview.reviewed} revisão(ões) confirmável(is) · {preview.individualReview} linha(s) exigem revisão individual</p>}
-      {!!counts.size && <p>{[...counts].map(([field, count]) => fields[field as keyof typeof fields] + " · " + count).join(" | ")}</p>}
-      {!!preview.changes.length && <details><summary>Exemplos das linhas que serão alteradas</summary>
-        <ul>{preview.changes.slice(0, 5).map(change => {
-          const candidate = byId.get(change.id)!;
-          return <li key={change.id}>{fileName(candidate.source.file, hidden)} · {sheetName(candidate.source, hidden)} · {location(candidate.source)}</li>;
-        })}</ul>
-      </details>}
-      <p className="muted">A aplicação altera somente o rascunho. A gravação exige uma nova prévia financeira e confirmação final.</p>
+      {preview.conflicts.length > 0 ? <div role="alert" className="importer-issue" data-severity="blocked">
+        <p>Escolha um destino por identificação em cada tipo de vínculo.</p>
+        <ul>{preview.conflicts.map(({ field, source }) => <li key={field + ":" + source}>
+          {fields[field]} da origem “{sourceLabel(field, source)}” tem mais de um destino.
+        </li>)}</ul>
+      </div> : <>
+        <p role="status">{preview.changes.length} alterado(s) · {preview.preserved} preservado(s) · {preview.incompatible} ignorado(s) por incompatibilidade</p>
+        {rules.review && <p>{preview.reviewed} revisão(ões) confirmável(is) · {preview.individualReview} linha(s) exigem revisão individual</p>}
+        {preview.associationCounts.length + generalRules.length > 0 &&
+          <ul aria-label="Movimentações afetadas por regra" className="importer-rule-counts">
+          {preview.associationCounts.map(({ field, source, value, affected }) => <li key={field + ":" + source}>
+            {fields[field]} · {sourceLabel(field, source)} → {targetLabel(field, value)} · {affected} movimentação(ões)
+          </li>)}
+          {generalRules.map(([field]) => <li key={field}>
+              {fields[field]} · {preview.fieldCounts[field] ?? 0} movimentação(ões)
+            </li>)}
+        </ul>}
+        {!!preview.changes.length && <details><summary>Exemplos das linhas que serão alteradas</summary>
+          <ul>{preview.changes.slice(0, 5).map(change => {
+            const candidate = byId.get(change.id)!;
+            return <li key={change.id}>{fileName(candidate.source.file, hidden)} · {sheetName(candidate.source, hidden)} · {location(candidate.source)}</li>;
+          })}</ul>
+        </details>}
+        <p className="muted">Aplicar atualiza o rascunho. Para gravar, prepare e confirme o impacto financeiro.</p>
+      </>}
     </section>}
     <div className="finance-actions">
       <Button variant={preview ? "outline" : "default"}
-        disabled={!effective?.candidates.length || !requestReady || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
+        disabled={!effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
           (rules.settlement?.mode === "fixed" && !rules.settlement.date)}
-        onClick={() => effective && onPreview(effective.candidates, rules)}>Revisar edição coletiva</Button>
-      {preview && <Button disabled={!preview.changes.length || busy} onClick={onApply}>Aplicar ao rascunho</Button>}
+        onClick={() => effective && onPreview(effective.candidates, { ...rules, remember: (canRemember || !!rules.currency) && rules.remember })}>Revisar edição coletiva</Button>
+      {preview && !preview.conflicts.length && <Button disabled={!preview.changes.length || busy} onClick={onApply}>Aplicar ao rascunho</Button>}
       <Button variant="outline" onClick={onCancel}>Cancelar edição coletiva</Button>
     </div>
   </section>;

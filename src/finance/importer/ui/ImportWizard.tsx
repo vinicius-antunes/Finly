@@ -11,7 +11,7 @@ import { readImportBatch, interpretImportBatch } from "..";
 import type { ImportResult } from "../contracts";
 import { limits } from "../limits";
 import { confirmImport, prepareImport } from "../integration";
-import { finishBulkDraft, prepareBulkDraft, type BulkChange, type BulkRules } from "../integration/bulk";
+import { finishBulkDraft, isBulkEligible, prepareBulkDraft, type BulkChange, type BulkRules } from "../integration/bulk";
 import { assessExceptions } from "../integration/exceptions";
 import type { ConfirmedFields, ImportPreview, ImportSelection, PreviewRow } from "../integration/contracts";
 import { reviewedFields, rowProblems, validationCatalog } from "../integration/validate";
@@ -84,6 +84,15 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     accounts: ledger?.accounts, cards: ledger?.cards, categories: ledger?.categories,
   }), [ledger]);
   const byId = useMemo(() => new Map(interpretation?.candidates.map(candidate => [candidate.id, candidate])), [interpretation]);
+  const assessmentCurrent = automatic && assessment?.state === state && assessment.interpretation === interpretation &&
+    assessment.edits === edits ? assessment : undefined;
+  const exceptions = assessmentCurrent?.result;
+  const effectiveEdits = assessmentCurrent?.effective ?? edits;
+  const scanning = automatic && !!ledger && !!interpretation && !assessmentCurrent && !uncertain;
+  const selection = useMemo(() => new Set([...chosen, ...[...exceptions?.allowed.keys() ?? []].filter(id => !excluded.has(id))]),
+    [chosen, excluded, exceptions]);
+  const reports = useMemo(() => analysis ? new Map<string, PreviewRow>(analysis.rows.map(row => [row.candidateId, row])) :
+    exceptions?.reports ?? new Map<string, PreviewRow>(), [analysis, exceptions]);
   const scopes = useMemo(() => {
     if (!bulk || bulk.scope || !interpretation) return [];
     const origins = new Map<string, BulkScope>();
@@ -103,17 +112,21 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
       if (region) add("region:" + region.id,
         sheet + " · Linhas " + region.start.row + "–" + region.end.row, candidate);
     }
-    return [...origins.values()];
-  }, [bulk, interpretation, hidden]);
-  const assessmentCurrent = automatic && assessment?.state === state && assessment.interpretation === interpretation &&
-    assessment.edits === edits ? assessment : undefined;
-  const exceptions = assessmentCurrent?.result;
-  const effectiveEdits = assessmentCurrent?.effective ?? edits;
-  const scanning = automatic && !!ledger && !!interpretation && !assessmentCurrent && !uncertain;
-  const selection = useMemo(() => new Set([...chosen, ...[...exceptions?.allowed.keys() ?? []].filter(id => !excluded.has(id))]),
-    [chosen, excluded, exceptions]);
-  const reports = useMemo(() => analysis ? new Map<string, PreviewRow>(analysis.rows.map(row => [row.candidateId, row])) :
-    exceptions?.reports ?? new Map<string, PreviewRow>(), [analysis, exceptions]);
+    const eligible = new Set(interpretation.candidates.filter(candidate => {
+      const edit = edits.get(candidate.id);
+      return !edit?.reviewed && isBulkEligible(candidate, reviewedFields(candidate, edit ?? { candidateId: candidate.id }),
+        reports.get(candidate.id));
+    }).map(candidate => candidate.id));
+    const distinct = new Map<string, BulkScope>();
+    for (const group of origins.values()) {
+      const ids = group.candidates.filter(candidate => eligible.has(candidate.id)).map(candidate => candidate.id);
+      if (!ids.length) continue;
+      // Parent and child scopes are equivalent when they target the same eligible rows.
+      const key = JSON.stringify(ids);
+      if (!distinct.has(key)) distinct.set(key, group);
+    }
+    return [...distinct.values()];
+  }, [bulk, interpretation, edits, reports, hidden]);
   const liveIssues = useMemo(() => {
     const issues = new Map<string, string[]>();
     if (!ledger || !interpretation) return issues;
@@ -384,7 +397,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     });
   }
   function applyBulk() {
-    if (!bulkPreview || busy || !bulkPreview.result.changes.length) return;
+    if (!bulkPreview || busy || bulkPreview.result.conflicts.length || !bulkPreview.result.changes.length) return;
     if (bulkPreview.state !== state || bulkPreview.edits !== edits) {
       setBulkPreview(undefined);
       setError("Os dados mudaram. Confira novamente a edição coletiva.");
@@ -569,8 +582,8 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
           onCancel={() => { setFocusId(editCandidate.id); setEditing(undefined); }} /> : activeRegion ?
           <fieldset className="importer-fieldset" disabled={!!busy}><MappingEditor key={activeRegion.id} region={activeRegion} current={mappings.get(activeRegion.id)}
             sheet={activeSheet} institutions={institutions} originLookup={activeOrigin} onApply={applyMapping} onCancel={() => setEditingRegion(undefined)} /></fieldset> : <>
-          {bulk && ledger && <BulkEditor scope={bulk.scope} scopes={scopes} ledger={ledger} busy={!!busy}
-            preview={bulkPreview?.result} rememberEnabled={canRemember} onPreview={reviewBulk} onChange={() => setBulkPreview(undefined)}
+          {bulk && ledger && <BulkEditor scope={bulk.scope} scopes={scopes} ledger={ledger} edits={edits} reports={reports}
+            automatic={automatic} busy={!!busy} preview={bulkPreview?.result} rememberEnabled={canRemember} onPreview={reviewBulk} onChange={() => setBulkPreview(undefined)}
             onApply={applyBulk} onCancel={closeBulk} />}
           <div hidden={!!bulk}><div className="finance-stack">
           <div className="finance-actions">

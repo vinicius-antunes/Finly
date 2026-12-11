@@ -61,3 +61,58 @@
 .importer-issue[data-severity="blocked"] {
   border-inline-start-color: var(--destructive);
 }
+
+.importer-bulk-associations + .importer-bulk-associations { border-top: 1px solid var(--border); padding-top: 8px }
+.importer-bulk-associations > .finance-actions,
+.importer-bulk-associations > .finance-stack + .finance-stack { margin-top: 8px }
+.importer-bulk-associations legend { font-weight: 600 }
+.importer-rule-counts, .importer-issue { overflow-wrap: anywhere }
+
+.importer-select {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  color: var(--foreground);
+}
+.importer-select select {
+  appearance: none;
+  grid-area: 1 / 1;
+  min-width: 0;
+  height: 100%;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: transparent;
+}
+.importer-select option { color: var(--foreground); background: var(--card) }
+.importer-select-text {
+  grid-area: 1 / 1;
+  min-width: 0;
+  z-index: 0;
+  align-content: center;
+  padding: 8px 32px 8px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.importer-select::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 14px;
+  inset-block-start: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .importer-select select { forced-color-adjust: none; background: Canvas; border-color: ButtonBorder; outline-color: Highlight }
+  .importer-select option { background: Canvas; color: CanvasText }
+}
+@media (max-width: 600px) {
+  .importer-select select { min-height: 44px }
+}

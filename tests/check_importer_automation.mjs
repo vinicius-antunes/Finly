@@ -219,3 +219,59 @@ assert.equal((await compatibleTemplates([remembered], region, sheet, [], "a".rep
 const { applyTemplate } = await import("../src/finance/importer/preferences/local.ts");
 await assert.rejects(applyTemplate(remembered, region, sheet, [], "a".repeat(64)), /origem difere/);
 assert.equal((await applyTemplate(remembered, region, sheet, [], remembered.lastOrigin)).headerRow, 1);
+
+// Keep the 114 amounts, dates and natures from 3A; vary only identifiers requiring association.
+const bulkInputs = await load(rows.map((row, i) => {
+  const copy = [...row];
+  if (i < 32) {
+    copy[4] = i % 2 ? "Extrato caixa B" : "Extrato caixa A";
+    copy[11] = i % 2 ? "Consumo origem B" : "Consumo origem A";
+  } else if (i < 52) copy[11] = "Recebimento origem";
+  else if (i < 68) copy[8] = i % 2 ? "Crédito origem B" : "Crédito origem A";
+  return copy;
+}));
+const batchRules = {
+  accountId: [{ source: "Extrato caixa A", value: "cash-a" }, { source: "Extrato caixa B", value: "cash-b" }],
+  cardId: [{ source: "Crédito origem A", value: "card-a" }, { source: "Crédito origem B", value: "second-card" }],
+  categoryId: [{ source: "Consumo origem A", value: "home" }, { source: "Consumo origem B", value: "home" },
+    { source: "Recebimento origem", value: "income" }, { source: "Identificação ausente do lote", value: "home" }],
+};
+const firstId = bulkInputs.interpretation.candidates[0].id;
+const editedBefore = new Map([[firstId, { candidateId: firstId, reviewed: true, fields: { accountId: "cash-b", categoryId: "home" } }]]);
+const bulkCheck = (rules, corrections = editedBefore) => prepareBulkDraft(bulkInputs.interpretation.candidates, rules, corrections,
+  new Map(), catalog, new Map(), at.slice(0, 10));
+const batched = bulkCheck(batchRules);
+assert.equal(bulkInputs.interpretation.candidates.length, 114);
+assert.equal(batched.changes.size, 67);
+assert.equal(batched.changes.has(firstId), false);
+assert.deepEqual(batched.associationCounts.map(rule => rule.affected), [15, 16, 8, 8, 15, 16, 20, 0]);
+const conflictsInBatch = bulkCheck({ ...batchRules, accountId: [...batchRules.accountId, { source: "Extrato caixa A", value: "cash-b" }] });
+assert.deepEqual(conflictsInBatch.conflicts, [{ field: "accountId", source: "Extrato caixa A" }]);
+assert.equal(conflictsInBatch.changes.size, 0);
+assert.ok(conflictsInBatch.associationCounts.every(rule => rule.affected === 0));
+
+const batchEdits = new Map([...editedBefore, ...[...batched.changes].map(([id, change]) => [id, change.after])]);
+const revisedBatch = await assessExceptions(bulkInputs.interpretation, batchEdits, new Map(), catalog, validate, at);
+assert.deepEqual(counts(revisedBatch), [60, 0, 54]);
+const paidInvoiceRows = bulkInputs.interpretation.candidates.slice(52, 68).filter((_, i) => i % 2 === 0);
+assert.ok(paidInvoiceRows.every(row => revisedBatch.rows.get(row.id).issues.some(issue => issue.includes("fatura tem pagamentos"))));
+const partial = await simulate(bulkInputs.interpretation, [...revisedBatch.allowed.values()]);
+assert.equal(partial.preview.canConfirm, true);
+assert.equal(partial.preview.operations.operations.length, 60);
+assert.equal(partial.preview.operations.operations.find(row => row.description === "Despesa 0").accountId, "cash-b");
+assert.equal(partial.preview.operations.settlements.reduce((sum, row) => sum + row.amountCents, 0), 32 * 1234 + 20 * 3560);
+assert.equal(partial.preview.operations.invoicePayments.length, 0);
+
+const rememberedBatch = await rulesFromBulk([...batched.changes.values()], new Map(bulkInputs.interpretation.candidates.map(row => [row.id, row])),
+  await bulkContexts(bulkInputs.interpretation, [bulkInputs.file]));
+const recoveredBatch = await reuse(rememberedBatch, bulkInputs, editedBefore);
+assert.equal(recoveredBatch.edits.size, 68);
+assert.equal(recoveredBatch.conflicts.size, 0);
+assert.deepEqual(counts(await assessExceptions(bulkInputs.interpretation, recoveredBatch.edits, new Map(), catalog, validate, at)), [60, 0, 54]);
+assert.deepEqual(recoveredBatch.edits.get(firstId), editedBefore.get(firstId));
+for (const row of revisedBatch.allowed.values()) {
+  const fields = recoveredBatch.edits.get(row.candidateId).fields;
+  assert.deepEqual(fields, row.fields);
+}
+assert.equal(JSON.stringify(base), snapshot);
+console.log("114 linhas: 67 alterações com 1 revisão preservada, 8 contagens por regra, 60 operações aptas e 54 fora da seleção, incluindo 8 compras de fatura com pagamentos.");

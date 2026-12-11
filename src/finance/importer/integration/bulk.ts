@@ -6,8 +6,9 @@ import { activeCash, reviewedFields, rowProblems, type ValidationCatalog } from 
 
 const associations = { accountId: "account", cardId: "card", categoryId: "category" } as const;
 export type Association = keyof typeof associations;
-type AssociationRule = { source: string; value: string | null };
-export type BulkRules = Partial<Record<Association, AssociationRule>> & {
+export type AssociationRule = { source: string; value: string | null };
+export const associationFields = Object.keys(associations) as Association[];
+export type BulkRules = Partial<Record<Association, AssociationRule | readonly AssociationRule[]>> & {
   currency?: "BRL";
   status?: "pending" | "settled";
   settlement?: { mode: "operation" } | { mode: "fixed"; date: string };
@@ -21,33 +22,72 @@ export type BulkChange = {
   after: ImportSelection;
   fields: (keyof ConfirmedFields)[];
 };
+export type AssociationCount = AssociationRule & { field: Association; affected: number };
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate", number>>;
 export type BulkDraft = {
   changes: Map<string, BulkChange>;
   reviews: Map<string, ImportSelection>;
   preserved: number;
   incompatible: number;
   reviewRequested: number;
+  associationCounts: AssociationCount[];
+  fieldCounts: FieldCounts;
+  conflicts: { field: Association; source: string }[];
 };
 
 export const associationSource = (candidate: Candidate, field: Association) =>
   rawText(candidate.original[associations[field]]);
 
+export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, report?: PreviewRow) {
+  const { nature, status } = fields;
+  const { currency, installment } = candidate.fields;
+  return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card") &&
+    !installment.sources.length && status !== "cancelled" && (!currency.value || currency.value === "BRL") &&
+    (!report || report.duplicate.status === "new") &&
+    !candidate.ofxFields?.some(field => ["CORRECTFITID", "REVERSALFITID"].includes(field.path?.at(-1) ?? ""));
+}
+
+function indexAssociations(rules: BulkRules) {
+  const byField = new Map<Association, Map<string, AssociationCount | null>>();
+  const associationCounts: AssociationCount[] = [];
+  const conflicts: BulkDraft["conflicts"] = [];
+  for (const field of associationFields) {
+    const configured = rules[field];
+    if (!configured) continue;
+    const list = "source" in configured ? [configured] : configured;
+    const entries = new Map<string, AssociationCount | null>();
+    byField.set(field, entries);
+    for (const rule of list) {
+      const previous = entries.get(rule.source);
+      if (previous === null || previous?.value === rule.value) continue;
+      const count = { ...rule, field, affected: 0 };
+      associationCounts.push(count);
+      if (previous) {
+        entries.set(rule.source, null);
+        conflicts.push({ field, source: rule.source });
+      } else entries.set(rule.source, count);
+    }
+  }
+  return { byField, associationCounts, conflicts };
+}
+
 export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRules,
   edits: ReadonlyMap<string, ImportSelection>, manual: ReadonlyMap<string, ReadonlySet<keyof ConfirmedFields>>,
   catalog: ValidationCatalog, reports: ReadonlyMap<string, PreviewRow>, today: string): BulkDraft {
-  const draft: BulkDraft = { changes: new Map(), reviews: new Map(), preserved: 0, incompatible: 0, reviewRequested: 0 };
+  const { byField, associationCounts, conflicts } = indexAssociations(rules);
+  const fieldCounts: FieldCounts = {};
+  const draft: BulkDraft = { changes: new Map(), reviews: new Map(), preserved: 0, incompatible: 0, reviewRequested: 0,
+    associationCounts, fieldCounts, conflicts };
+  // A source can have only one destination within each field in a given preview.
+  if (conflicts.length) return draft;
   const authorizes = rules.authorizeSettlement === true;
   for (const candidate of candidates) {
     const id = candidate.id, source = candidate.fields;
     const before = edits.get(id), previous = before ?? { candidateId: id };
     const f = reviewedFields(candidate, previous);
     const cash = f.nature === "expense" || f.nature === "income";
-    const duplicate = reports.get(id)?.duplicate.status;
     if (rules.review && !before?.reviewed) draft.reviewRequested++;
-    if (candidate.hidden || !(cash || f.nature === "card") || source.installment.sources.length ||
-        f.status === "cancelled" || (source.currency.value && source.currency.value !== "BRL") ||
-        (duplicate && duplicate !== "new") ||
-        candidate.ofxFields?.some(field => ["CORRECTFITID", "REVERSALFITID"].includes(field.path?.at(-1) ?? ""))) {
+    if (!isBulkEligible(candidate, f, reports.get(id))) {
       draft.incompatible++;
       continue;
     }
@@ -65,9 +105,10 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       fields.push(name);
     }
 
-    for (const name of Object.keys(associations) as Association[]) {
-      const rule = rules[name];
-      if (!rule || locked?.has(name) || f[name] !== undefined || associationSource(candidate, name) !== rule.source) continue;
+    for (const [name, entries] of byField) {
+      if (locked?.has(name) || f[name] !== undefined || Object.hasOwn(previous.fields ?? {}, name)) continue;
+      const rule = entries.get(associationSource(candidate, name));
+      if (!rule) continue;
       if (name === "accountId" && cash && rule.value && activeCash(catalog, rule.value)) {
         set("accountId", rule.value);
       } else if (name === "cardId" && f.nature === "card" && rule.value) {
@@ -75,7 +116,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         const account = card && catalog.accounts.get(card.accountId);
         if (!card || card.archived || account?.type !== "credit_card" || account.archived ||
             (f.accountId !== undefined && f.accountId !== card.accountId) ||
-            (f.accountId === undefined && (locked?.has("accountId") || associationSource(candidate, "accountId")))) {
+            (f.accountId === undefined && (locked?.has("accountId") || Object.hasOwn(previous.fields ?? {}, "accountId") ||
+              associationSource(candidate, "accountId")))) {
           incompatible = true;
           continue;
         }
@@ -85,8 +127,9 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         const category = rule.value && catalog.categories.get(rule.value);
         if (rule.value === null || (category && !category.archived && category.types.some(type => type === f.nature)))
           set("categoryId", rule.value);
-        else incompatible = true;
-      } else incompatible = true;
+        else { incompatible = true; continue; }
+      } else { incompatible = true; continue; }
+      rule.affected++;
     }
 
     if (rules.currency && !locked?.has("currency")) {
@@ -117,12 +160,16 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     }
 
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
-    if (fields.length) draft.changes.set(id, { id, before, after: next, fields });
+    if (fields.length) {
+      draft.changes.set(id, { id, before, after: next, fields });
+      for (const field of ["currency", "status", "settlementDate"] as const)
+        if (fields.includes(field)) fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;
+    }
 
     if (rules.review && !manual.has(id)) {
       const resolved = new Set<string>();
       if (next.fields?.currency === "BRL" && source.currency.value === "BRL") resolved.add(source.currency.reason);
-      for (const field of Object.keys(associations) as Association[]) {
+      for (const field of associationFields) {
         if (next.fields?.[field] !== undefined) resolved.add(source[field].reason);
       }
       const cardEvidence = f.nature === "card" && source.cardConfirmed?.confidence === "secure" &&
@@ -160,5 +207,6 @@ export function finishBulkDraft(draft: BulkDraft, preview: ImportPreview | undef
     } else if (!change) incompatible++;
   }
   return { changes: [...changes.values()], preserved: draft.preserved, incompatible,
-    individualReview: draft.reviewRequested - reviewed, reviewed };
+    individualReview: draft.reviewRequested - reviewed, reviewed,
+    associationCounts: draft.associationCounts, fieldCounts: draft.fieldCounts, conflicts: draft.conflicts };
 }
