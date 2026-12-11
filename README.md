@@ -98,7 +98,7 @@ No painel do Cloudflare, crie ou selecione um projeto Pages conectado ao reposit
 
 Salve as configurações e execute o deploy. No laboratório hospedado, abra o [endereço canônico](https://finly-evolution.pages.dev); URLs de preview por commit podem ter hostname incompatível com a proteção de origem. Confira a branch e o commit publicados em `/build-info.json`.
 
-**Importante:** a publicação experimental atual permite ler, mapear e revisar arquivos, mas não gravar importações. O opt-in IndexedDB é exclusivo do laboratório local autorizado nesta versão. A ativação hospedada exigirá uma nova origem HTTPS exclusiva, autorização e validação do corte; não tente contornar a restrição. A versão estável não contém o Seed Data do laboratório.
+**Importante:** a publicação experimental atual permite ler, mapear e revisar arquivos, mas não gravar importações. O opt-in IndexedDB é exclusivo do laboratório local autorizado nesta versão. A ativação hospedada exigirá uma nova origem HTTPS exclusiva, autorização e validação do corte; não tente contornar a restrição. A versão estável não contém o Seed Data do laboratório. [Plano de homologação HTTPS e recuperação](docs/evolution/INDEXEDDB_ATIVACAO_HOSPEDADA.md)
 
 Não há backend, login, integração bancária, telemetria ou sincronização automática nesta versão. Dados financeiros são locais ao perfil e à origem do navegador; trocar porta, hostname, domínio, navegador ou dispositivo não transfere os registros. Exporte e verifique um backup antes de mudar de origem.
 
