@@ -67,34 +67,38 @@ def exercise(page):
     expect(grid.locator("[data-jiggle=true]")).to_have_count(9)
     assert preference(page) is None
     balance = grid.locator('[data-widget="balance"]')
-    grip = button(grid, "Mover ou redimensionar Saldo projetado")
+    card = grid.get_by_role("group", name="Mover ou redimensionar Saldo projetado")
+    expect(grid.locator(".widget-grip")).to_have_count(0)
+    expect(balance.locator(".widget-tools button")).to_have_count(1)
     old = balance.bounding_box()
-    grip.press("Shift+ArrowRight")
-    expect(grip).to_be_focused()
+    card.press("Shift+ArrowRight")
+    expect(card).to_be_focused()
     page.wait_for_function("w => document.querySelector('[data-widget=balance]').getBoundingClientRect().width > w + 2", arg=old["width"])
     button(page, "Desfazer").click()
     page.wait_for_function("w => Math.abs(document.querySelector('[data-widget=balance]').getBoundingClientRect().width - w) < 2", arg=old["width"])
     button(page, "Refazer").click()
     page.wait_for_function("w => document.querySelector('[data-widget=balance]').getBoundingClientRect().width > w + 2", arg=old["width"])
-    grip.press("ArrowDown")
-    expect(grip).to_be_focused()
+    card.press("ArrowDown")
+    expect(card).to_be_focused()
     page.wait_for_function("y => document.querySelector('[data-widget=balance]').getBoundingClientRect().y > y + 2", arg=old["y"])
     button(page, "Desfazer").click()
     # Real pointer drag across other widgets invokes RGL's collision handling.
-    grip.hover()
-    box = grip.bounding_box()
+    balance.hover(position={"x": 24, "y": 22})
+    box = card.bounding_box()
     target = grid.locator('[data-widget="spending"]').bounding_box()
-    assert page.evaluate("([x,y]) => !!document.elementFromPoint(x, y)?.closest('.widget-grip')",
-                         [box["x"] + 12, box["y"] + 12])
-    page.mouse.move(box["x"] + 12, box["y"] + 12)
+    assert page.evaluate("([x,y]) => getComputedStyle(document.elementFromPoint(x,y)).cursor",
+                         [box["x"] + 24, box["y"] + 22]) == "grab"
+    page.mouse.move(box["x"] + 24, box["y"] + 22)
     page.mouse.down()
     page.mouse.move(target["x"] + 24, target["y"] + 28, steps=12)
     placeholder = grid.locator(".react-grid-placeholder")
     expect(placeholder).to_be_visible()
+    expect(balance).to_have_css("cursor", "grabbing")
     expect(balance.locator("[data-jiggle]")).to_have_attribute("data-jiggle", "false")
     evidence(page, "encaixe")
     page.mouse.up()
     expect(placeholder).to_have_count(0)
+    expect(button(page, "Refazer")).to_be_disabled()
     assert preference(page) is None
 
     # Resize through the RGL handle, in addition to the keyboard shortcut.
@@ -144,6 +148,14 @@ def exercise(page):
     expect(grid.locator("[data-widget]")).to_have_count(18)
     expect(grid.locator('[data-widget="history"] .recharts-surface')).to_be_visible()
     assert preference(page) == saved
+    box = balance.bounding_box()
+    expect(balance).not_to_have_css("cursor", "grab")
+    page.mouse.move(box["x"] + 24, box["y"] + 22)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 24, box["y"] + 110, steps=8)
+    expect(grid.locator(".react-grid-placeholder")).to_have_count(0)
+    page.mouse.up()
+    assert balance.bounding_box() == box and preference(page) == saved
     assert_no_overflow(page)
     page.evaluate("window.scrollTo(0, 0)")
     evidence(page, "personalizado-1440")
@@ -171,6 +183,19 @@ def exercise(page):
     assert len(preference(page)["visible"]) == 9
     assert page.evaluate("localStorage.getItem('finly-v2')") == RAW
 
+    page.emulate_media(reduced_motion="reduce")
+    trigger.click()
+    control = button(grid, "Conferir entradas")
+    control.hover()
+    box = control.bounding_box()
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] + 60, steps=8)
+    expect(grid.locator(".react-grid-placeholder")).to_have_count(0)
+    page.mouse.up()
+    expect(button(page, "Desfazer")).to_be_disabled()
+    control.click()
+    expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+
 
 def matrix(browser, url):
     for width, height in [(1440, 900), (1366, 768), (768, 1024), (390, 844)]:
@@ -197,7 +222,7 @@ def matrix(browser, url):
                 spending = grid.locator("[data-widget=spending]")
                 expect(spending.locator(".widget-month-total")).to_be_visible()
                 expect(spending.locator(".monthly-bars")).to_be_hidden()
-                button(spending, "Mover ou redimensionar Gastos mensais").press("Shift+ArrowDown")
+                spending.get_by_role("group", name="Mover ou redimensionar Gastos mensais").press("Shift+ArrowDown")
                 expect(spending.locator(".monthly-bars")).to_be_visible()
                 button(page, "Adicionar widgets").tap()
                 button(page, "Adicionar: Próximos vencimentos").tap()
@@ -206,22 +231,25 @@ def matrix(browser, url):
                 button(page, "Salvar alterações").tap()
                 saved = preference(page)
                 button(page, "Personalizar dashboard").tap()
-                grip = button(page, "Mover ou redimensionar Saldo projetado")
-                grip.scroll_into_view_if_needed()
-                box = grip.bounding_box()
+                card = grid.get_by_role("group", name="Mover ou redimensionar Saldo projetado")
+                card.evaluate("element => element.scrollIntoView({block: 'start'})")
+                box = card.bounding_box()
                 cdp = context.new_cdp_session(page)
                 x, y = box["x"] + 18, box["y"] + 18
                 cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
-                for delta in (12, 38, 80, 145, 200):
+                for delta in range(15, round(box["height"]) + 131, 25):
                     cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + delta}]})
                 expect(grid.locator(".react-grid-placeholder")).to_be_visible()
                 cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
                 expect(grid.locator(".react-grid-placeholder")).to_have_count(0)
-                grip.press("Shift+ArrowDown")
                 button(page, "Salvar alterações").tap()
                 assert preference(page)["layouts"]["desktop"] == saved["layouts"]["desktop"]
                 assert preference(page)["layouts"]["tablet"] == saved["layouts"]["tablet"]
-                assert preference(page)["layouts"]["mobile"] != saved["layouts"]["mobile"]
+                moved = preference(page)
+                assert moved["layouts"]["mobile"] != saved["layouts"]["mobile"]
+                page.reload()
+                expect(grid.locator("[data-widget=balance]")).to_be_visible()
+                assert preference(page) == moved
             assert page.evaluate("localStorage.getItem('finly-v2')") == RAW
             context.close()
 

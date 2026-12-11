@@ -1,6 +1,6 @@
 import { profileStorage as localStorage } from "../../experimental/profile.ts";
 import { lazy, memo, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, Grip, Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { Check, Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { LazyMotion, domAnimation, m } from "motion/react";
 import GridLayout, { moveElement, useContainerWidth, verticalCompactor, type Layout, type LayoutItem } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
@@ -19,6 +19,8 @@ const ExtraWidget = lazy(() => import("./ExtraWidget"));
 const gridConfig = { cols: columns, rowHeight: 38, margin: [12, 12] as [number, number],
   containerPadding: [0, 0] as [number, number], maxRows };
 const spring = { type: "spring", stiffness: 360, damping: 29 } as const;
+const dragCancel = "button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable=false]), " +
+  "[role=button], [role=link], [tabindex]:not(.widget-card-content)";
 
 type Props = {
   dashboard: Dashboard;
@@ -103,7 +105,7 @@ function Grid({ dashboard, editing = false, breakpoint, reduceMotion, core, data
       {!layout.length && <p className="muted">Nenhum widget visível. {editing ? "Escolha um na galeria." : "Abra a personalização para adicionar widgets."}</p>}
       {mounted && width > 0 && layout.length > 0 && (
         <GridLayout key={breakpoint} width={width} layout={constrained} gridConfig={gridConfig}
-          compactor={verticalCompactor} dragConfig={{ enabled: editing, handle: ".widget-grip", threshold: 4, enableUserSelectHack: false }}
+          compactor={verticalCompactor} dragConfig={{ enabled: editing, cancel: dragCancel, threshold: 4, enableUserSelectHack: false }}
           resizeConfig={{ enabled: editing, handles: ["se"] }}
           onDragStart={start} onResizeStart={start} onDragStop={finish} onResizeStop={finish}>
           {ordered.map((item, index) => {
@@ -112,20 +114,6 @@ function Grid({ dashboard, editing = false, breakpoint, reduceMotion, core, data
               <article key={item.i} data-widget={item.i} aria-label={widgets[item.i].title}>
                 {editing && (
                   <div className="widget-tools">
-                    <Button variant="outline" size="icon" className="widget-grip"
-                      title="Arrastar ou usar as setas. Shift + setas redimensiona."
-                      aria-label={`Mover ou redimensionar ${widgets[item.i].title}`}
-                      aria-describedby="dashboard-keyboard"
-                      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight"
-                      onKeyDown={event => {
-                        if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
-                        event.preventDefault();
-                        keyboard(item, event.key, event.shiftKey);
-                        const control = event.currentTarget;
-                        requestAnimationFrame(() => control.focus({ preventScroll: true }));
-                      }}>
-                      <Grip aria-hidden="true" />
-                    </Button>
                     <Button variant="outline" size="icon" className="widget-remove"
                       aria-label={`Ocultar ${widgets[item.i].title}`}
                       title={`Ocultar ${widgets[item.i].title}`}
@@ -136,7 +124,17 @@ function Grid({ dashboard, editing = false, breakpoint, reduceMotion, core, data
                   animate={reduceMotion || !editing ? undefined : { scale: held ? 1.018 : 1 }}>
                   <div className="widget-container" data-jiggle={editing && !reduceMotion && !held}
                     style={{ "--widget-delay": `${-(index % 7) * 47}ms`, "--widget-duration": `${290 + (index % 5) * 31}ms` } as React.CSSProperties}>
-                    <div className="widget-card-content" tabIndex={0}>
+                    <div className="widget-card-content" tabIndex={0} role={editing ? "group" : undefined}
+                      aria-label={editing ? `Mover ou redimensionar ${widgets[item.i].title}` : undefined}
+                      aria-describedby={editing ? "dashboard-keyboard" : undefined}
+                      aria-keyshortcuts={editing ? "ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight" : undefined}
+                      onKeyDown={editing ? event => {
+                        if (event.target !== event.currentTarget || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                        event.preventDefault();
+                        keyboard(item, event.key, event.shiftKey);
+                        const card = event.currentTarget;
+                        requestAnimationFrame(() => card.focus({ preventScroll: true }));
+                      } : undefined}>
                       <Surface id={item.i} content={core[item.i]} data={data} />
                     </div>
                   </div>
@@ -193,7 +191,7 @@ function Editor({ dashboard, breakpoint, reduceMotion, core, data, onSave, onClo
       <section className="dashboard-editor" aria-label="Editor do dashboard">
         <div>
           <h2>Organizar widgets</h2>
-          <p id="dashboard-keyboard" className="muted">Use a alça para mover ou pressione as setas. Shift + setas ajusta o tamanho.</p>
+          <p id="dashboard-keyboard" className="muted">Arraste o card ou use as setas com o card em foco. Shift + setas ajusta o tamanho.</p>
         </div>
         <div className="dashboard-editor-actions">
           <Button ref={addButton} variant="outline" size="icon" aria-label="Adicionar widgets" title="Adicionar widgets"

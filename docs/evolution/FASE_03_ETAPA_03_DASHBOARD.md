@@ -1,6 +1,6 @@
 # Finly Evolution · Fase 3 · Etapa 3.3
 
-O botão de ajustes da Visão Geral abre o editor. O usuário pode mover, redimensionar, ocultar e adicionar widgets, desfazer e refazer ações e restaurar os nove iniciais mediante confirmação. A edição é uma prévia até **Salvar alterações**. Cancelar ou sair da página descarta o rascunho. O arraste começa na alça. Com ela em foco, as setas movem o widget e Shift + setas alteram a largura ou a altura.
+O botão de ajustes da Visão Geral abre o editor. O usuário pode mover, redimensionar, ocultar e adicionar widgets, desfazer e refazer ações e restaurar os nove iniciais mediante confirmação. A edição é uma prévia até **Salvar alterações**. Cancelar ou sair da página descarta o rascunho. Arraste pelo próprio card a partir de uma área sem controles. Com o card em foco, as setas movem o widget e Shift + setas alteram a largura ou a altura. [Ajustes AJ-002 e AJ-003](AJUSTES_MOVIMENTACAO_WIDGETS.md)
 
 ## Arquitetura e persistência
 
@@ -44,7 +44,7 @@ Os nove primeiros são visíveis por padrão. Cada widget aceita uma faixa de al
 
 A skill local foi lida manualmente. A identidade continua sendo a de um painel de controle financeiro pessoal, com superfícies grafite discretas e verde concentrado em valores, gráficos e ações. As capturas da configuração padrão mantiveram a altura de 549,09 px e o início da grade em 196,59 px em 1366 × 768 com os mesmos registros sintéticos.
 
-- O editor usa alças agrupadas no topo e contraste de foco nos corpos roláveis. A alça de canto tem uma área de toque maior. Os controles móveis se acomodam em linhas sem deslocamento horizontal.
+- O editor mantém o botão de ocultar no topo e o indicador de foco no corpo rolável. O controle de redimensionamento no canto tem uma área de toque maior. Os controles móveis se acomodam em linhas sem deslocamento horizontal.
 - O movimento usa oscilação de ±0,24° com fases diferentes. Durante a interação, o cartão ativo para de oscilar, eleva ligeiramente e deixa a área de encaixe visível. A preferência do sistema ou do Finly desativa a oscilação e a mola.
 - A primeira revisão encontrou a ação de fechar fora da área visível durante a rolagem da galeria. A lista passou a rolar internamente, com título e botão fixos. A revisão com axe encontrou um corpo de widget rolável sem acesso direto por teclado. Os corpos receberam foco com contorno visível.
 

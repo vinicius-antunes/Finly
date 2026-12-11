@@ -52,10 +52,10 @@ Planejamento aprovado para depois da Fase 5; nenhuma integração bancária est�
 | ID | Melhoria | Estado |
 | --- | --- | --- |
 | AJ-001 | Formatação monetária automática semelhante à de aplicativos bancários | Entregue na 2.1 |
-| AJ-002 | Remover a alça visual de nove pontos para movimentar widgets no modo Personalizar da Visão Geral. | Pendente |
-| AJ-003 | Arrastar o widget clicando e segurando no próprio card, exceto controles interativos. Entregar junto com AJ-002. | Pendente |
+| AJ-002 | Remover a alça visual de nove pontos para movimentar widgets no modo Personalizar da Visão Geral. | Concluído e validado. [Relatório](AJUSTES_MOVIMENTACAO_WIDGETS.md) |
+| AJ-003 | Arrastar o widget pelo próprio card, exceto controles interativos. | Concluído e validado com AJ-002. [Relatório](AJUSTES_MOVIMENTACAO_WIDGETS.md) |
 
-AJ-002/003: somente no modo de personalização; usar cursores grab/grabbing; manter remoção, redimensionamento, acessibilidade por teclado, dispositivos touch e persistência do layout. Impedir acionamentos acidentais de botões, links e campos. Preservar aparência e três temas. Não interromper o roadmap atual para implementar. Backup automático e restauração seletiva permanecem ideias adiadas para avaliação, sem implementação aprovada nesta atualização.
+Backup automático e restauração seletiva continuam em avaliação.
 
 ## Fluxo de branches e publicação
 
