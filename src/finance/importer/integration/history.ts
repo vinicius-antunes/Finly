@@ -13,29 +13,40 @@ export type ImportStamp = {
   dates?: { operationDate: string; period: string; dueDate?: string };
   targets?: ImportTarget[];
 };
-export type ImportBatch = { id: string; at: string; files: string[]; rows: ImportStamp[] };
-export type ImportHistory = { version: 1; batches: ImportBatch[] };
+export type ImportBatch = { id: string; at: string; files: string[]; rows: ImportStamp[];
+  proof?: { hash: string; periods: string[]; files: number; ignored: number };
+  reversedAt?: string;
+};
+export type ImportHistory = { version: 1 | 2; batches: ImportBatch[] };
 
 const digest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const id = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200;
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const allowed = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every(key => keys.includes(key));
 const targets = ["operation", "settlement", "transfer", "purchase", "invoice", "invoicePayment", "claim"];
+export const importTimestamp = (value: unknown): value is string => typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value && dateOK(value.slice(0, 10));
 
 export function validateImportHistory(value: unknown): asserts value is ImportHistory {
   const reject = () => { throw Error("Metadados de importação inválidos."); };
-  if (!object(value) || value.version !== 1 || !allowed(value, ["version", "batches"]) || !Array.isArray(value.batches)) {
+  if (!object(value) || (value.version !== 1 && value.version !== 2) || !allowed(value, ["version", "batches"]) || !Array.isArray(value.batches)) {
     throw Error("Versão de metadados de importação inválida.");
   }
   const sessions = new Set<string>();
   for (const batch of value.batches) {
-    if (!object(batch) || !allowed(batch, ["id", "at", "files", "rows"]) ||
-      !id(batch.id) || typeof batch.at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(batch.at) ||
-      !Number.isFinite(Date.parse(batch.at)) || new Date(batch.at).toISOString() !== batch.at ||
+    if (!object(batch) || !allowed(batch, value.version === 2 ? ["id", "at", "files", "rows", "proof", "reversedAt"] : ["id", "at", "files", "rows"]) ||
+      !id(batch.id) || !importTimestamp(batch.at) ||
       sessions.has(String(batch.id)) || !Array.isArray(batch.files) || !batch.files.length || batch.files.length > 12 ||
       !batch.files.every(digest) || new Set(batch.files).size !== batch.files.length ||
       !Array.isArray(batch.rows) || !batch.rows.length) throw Error("Sessão de importação inválida.");
     sessions.add(String(batch.id));
+    if (batch.proof !== undefined && (!object(batch.proof) || !allowed(batch.proof, ["hash", "periods", "files", "ignored"]) ||
+      !digest(batch.proof.hash) || !Array.isArray(batch.proof.periods) || !batch.proof.periods.every(periodOK) ||
+      new Set(batch.proof.periods).size !== batch.proof.periods.length || !Number.isSafeInteger(batch.proof.files) ||
+      Number(batch.proof.files) < batch.files.length || Number(batch.proof.files) > 12 || !Number.isSafeInteger(batch.proof.ignored) ||
+      Number(batch.proof.ignored) < 0)) reject();
+    if (batch.reversedAt !== undefined && (!batch.proof || !importTimestamp(batch.reversedAt) || batch.reversedAt < String(batch.at))) reject();
     for (const row of batch.rows) {
       if (!object(row) || !allowed(row, ["file", "row", "bank", "targets", "dates"]) || !Number.isInteger(row.file) ||
         Number(row.file) < 0 || Number(row.file) >= batch.files.length || !digest(row.row)) reject();

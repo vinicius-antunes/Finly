@@ -88,6 +88,7 @@ const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
+const ImportManagement = lazy(() => import("./importer/ui/ImportManagement"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
@@ -619,6 +620,7 @@ function FinanceWorkspace({
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
     [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
+    [importManagement, setImportManagement] = useState<"history" | "preferences">(),
     [notifications, setNotifications] = useState(false);
   const {
     screen,
@@ -744,6 +746,13 @@ function FinanceWorkspace({
     }
     raw.current = token;
     setS(next);
+  }
+  async function acceptImportReceipt(receipt: Awaited<ReturnType<typeof saveConfirmed>>["receipt"]) {
+    const latest = await confirmedSnapshot();
+    if (!latest || latest.sequence < receipt.sequence ||
+      (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
+    acceptConfirmed(latest.state, latest.token);
+    return true;
   }
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -1526,6 +1535,8 @@ function FinanceWorkspace({
                             setNotice("As orientações aparecerão na próxima importação.");
                           } catch { setError("Não foi possível salvar a preferência de importação."); }
                         }}>Reativar orientações</Button>
+                        <Button variant="outline" onClick={() => setImportManagement("history")}>Histórico de importações</Button>
+                        <Button variant="outline" onClick={() => setImportManagement("preferences")}>Modelos e aprendizado</Button>
                       </div>
                     </section>
                   </>
@@ -1847,15 +1858,15 @@ function FinanceWorkspace({
               <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
                 onClose={() => setIntelligentImport(undefined)}
                 onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
-                onImported={async receipt => {
-                  const latest = await confirmedSnapshot();
-                  if (!latest || latest.sequence < receipt.sequence ||
-                    (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
-                  acceptConfirmed(latest.state, latest.token);
-                  return true;
-                }} />
+                onImported={acceptImportReceipt} />
             </Suspense>
           )}
+          {importManagement && <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setImportManagement(undefined)}>
+            <p role="status">Carregando…</p>
+          </Modal>}>
+            <ImportManagement Modal={Modal} state={s} view={importManagement} onClose={() => setImportManagement(undefined)}
+              onReceipt={acceptImportReceipt} />
+          </Suspense>}
           {!notificationCenter.local.onboarded && (
             <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
               onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>

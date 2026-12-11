@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -9,6 +9,7 @@ import { PrivateInput, usePrivacy } from "../../privacy";
 import { suggestTransferPairs } from "../integration";
 import type { ConfirmedFields, ImportSelection, PreviewRow } from "../integration/contracts";
 import type { Candidate, Nature } from "../interpretation/contracts";
+import { defaultFields, learnedDefaults, readPreferences, rememberReview, validSuggestions, type Defaults } from "../preferences/local";
 import { Evidence } from "./Evidence";
 import { confidenceLabels, currentFields, isBlockedDuplicate, location, natureLabels } from "./presentation";
 
@@ -22,9 +23,10 @@ function Picker({ label, value, choices, onChange, empty = "Selecione" }: {
   </select></label>;
 }
 
-export function CandidateEditor({ candidate, selection, report, candidates, edits, state, onSave, onCancel }: {
+export function CandidateEditor({ candidate, selection, report, candidates, edits, state, modelDefaults, onSave, onCancel }: {
   candidate: Candidate; selection?: ImportSelection; report?: PreviewRow;
   candidates: Candidate[]; edits: Map<string, ImportSelection>; state: State;
+  modelDefaults?: Defaults;
   onSave: (selection: ImportSelection) => void; onCancel: () => void;
 }) {
   const { hidden } = usePrivacy();
@@ -40,18 +42,32 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
   const [acceptPeriod, setAcceptPeriod] = useState(selection?.acceptInvoicePeriod === true);
   const [error, setError] = useState("");
   const [changedSincePreview, setChangedSincePreview] = useState(false);
+  const [learned, setLearned] = useState<Defaults>({});
+  const [learning] = useState(() => { try { return readPreferences().enabled; } catch { return false; } });
+  const [learn, setLearn] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [manual, setManual] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let current = true;
+    void learnedDefaults(candidate).then(value => { if (current) setLearned(value); }, () => {});
+    return () => { current = false; };
+  }, [candidate]);
   function revise() {
     setChangedSincePreview(true);
     setReviewed(false);
     setAllowSimilar(false);
     setAcceptPeriod(false);
+    setLearn(false);
   }
   function set<K extends keyof ConfirmedFields>(name: K, value: ConfirmedFields[K]) {
     revise();
+    if (defaultFields.some(field => field === name)) setManual(previous => new Set(previous).add(name));
     setFields(previous => ({ ...previous, [name]: value }));
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true); setError("");
     try {
       const changed: ConfirmedFields = { ...fields, amountCents: amount ? parseMoney(amount) * (negative ? -1 : 1) : undefined };
       changed.purchase = fields.nature === "card" && (purchaseKey.trim() || purchaseValue) ?
@@ -67,12 +83,15 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         changed.invoicePeriod = undefined;
         changed.invoiceId = undefined;
       }
+      if (learn && reviewed) await rememberReview(candidate, validSuggestions(Object.fromEntries(defaultFields.flatMap(field =>
+        manual.has(field) && changed[field] && changed[field] !== candidate.fields[field].value ? [[field, changed[field]]] : [])), ledger, changed.nature));
       onSave({
         candidateId: candidate.id, fields: changed, reviewed: reviewed ? true : undefined,
         allowSimilar: allowSimilar ? true : undefined, acceptInvoicePeriod: acceptPeriod ? true : undefined,
         pairedCandidateId: changed.nature === "transfer" ? peer || undefined : undefined,
       });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Confira a edição."); }
+    finally { setSaving(false); }
   }
   const accountChoices = ledger?.accounts.filter(item => !item.archived && item.type !== "credit_card")
     .map((item, i) => ({ id: item.id, label: hidden ? "Conta " + (i + 1) : item.name })) ?? [];
@@ -123,9 +142,20 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
     <label>{label}<DatePicker aria-label={label} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
   const period = (label: string, field: "period" | "invoicePeriod") =>
     <label>{label}<MonthPicker aria-label={label} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
+  const suggestions = selection?.fields ? {} : Object.fromEntries(Object.entries({ ...validSuggestions(learned, ledger, fields.nature),
+    ...validSuggestions(modelDefaults ?? {}, ledger, fields.nature) }).filter(([field, value]) =>
+      !manual.has(field) && fields[field as keyof Defaults] !== value));
   return <form className="finance-stack importer-panel" onSubmit={submit}>
     <div><h3>Revisar candidato</h3><p className="muted">{confidenceLabels[candidate.confidence]} · {location(candidate.source)}</p></div>
     <Evidence candidate={candidate} />
+    {!!Object.keys(suggestions).length && <div className="finance-actions"><Button type="button" variant="outline" onClick={() => {
+      revise();
+      const suggested = suggestions as Defaults;
+      const card = cards.find(row => row.id === suggested.cardId);
+      setFields(previous => ({ ...previous, ...suggested, ...(card ? {
+        invoiceId: undefined, ...(previous.nature === "card" ? { accountId: card.accountId } : {}),
+      } : {}) }));
+    }}>Preencher sugestões locais</Button></div>}
     {related.length > 0 && <p><strong>Registros relacionados</strong> · {hidden ? related.length + " vínculo(s)" : related.map(row => row.description).join(" · ")}</p>}
     {[...candidate.issues, ...report?.issues ?? []].length > 0 &&
       <ul>{[...new Set([...candidate.issues, ...report?.issues ?? []])].map(issue => <li key={issue}>{issue}</li>)}</ul>}
@@ -159,6 +189,7 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
       {(fields.nature === "card" || fields.nature === "invoice-payment" || fields.nature === "reversal") && <>
         <Picker label="Cartão" value={fields.cardId} choices={asChoices(cards, "Cartão")} onChange={value => {
           revise();
+          setManual(previous => new Set(previous).add("cardId"));
           const card = cards.find(item => item.id === value);
           setFields(previous => ({ ...previous, cardId: card?.id, invoiceId: undefined,
             accountId: previous.nature === "card" ? card?.accountId : previous.accountId }));
@@ -195,8 +226,10 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
       <input type="checkbox" checked={allowSimilar} onChange={event => setAllowSimilar(event.currentTarget.checked)} /> Confirmei que é uma movimentação diferente da existente
     </label>}
     <label className="importer-check"><input type="checkbox" checked={reviewed} onChange={event => setReviewed(event.currentTarget.checked)} /> Conferi as informações desta linha</label>
+    {learning && reviewed && manual.size > 0 && <label className="importer-check"><input type="checkbox" checked={learn}
+      onChange={event => setLearn(event.currentTarget.checked)} /> Aprender com minhas correções de conta, cartão ou categoria</label>}
     {error && <p role="alert" className="field-error">{error}</p>}
-    <div className="finance-actions"><Button type="submit" disabled={isBlockedDuplicate(report?.duplicate.status)}>Salvar revisão</Button>
+    <div className="finance-actions"><Button type="submit" disabled={saving || isBlockedDuplicate(report?.duplicate.status)}>Salvar revisão</Button>
       <Button type="button" variant="outline" onClick={onCancel}>Voltar à lista</Button></div>
   </form>;
 }

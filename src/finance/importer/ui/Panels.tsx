@@ -74,7 +74,7 @@ export function IssuesPanel({ result, preview, busy, onLocate }: {
   </details>;
 }
 
-export function ImpactPanel({ preview, ledger }: { preview: ImportPreview; ledger: State["entryLedger"] }) {
+export function ImpactPanel({ preview, ledger }: { preview: Pick<ImportPreview, "impact" | "operations" | "capacity">; ledger: State["entryLedger"] }) {
   const money = useDisplayMoney(), { hidden } = usePrivacy();
   const impact = preview.impact;
   if (!impact) return null;

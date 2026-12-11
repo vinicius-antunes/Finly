@@ -8,6 +8,7 @@ import type { ImportPreview, ImportRequest, PreparedCandidate, SimulatedImport }
 import { duplicateFor, duplicateIndex, identify, reserveInPreview, type Identity } from "./duplicates.ts";
 import type { ImportBatch } from "./history.ts";
 import { compareImpact } from "./impact.ts";
+import { reversalFingerprint } from "./reversal.ts";
 import { buildAdditions } from "./ledger.ts";
 import { comparisonFields, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
 
@@ -104,14 +105,18 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
     }
     const next = {
       ...base, revision: base.revision + 1, entryLedger: postFinancialBatch(base.entryLedger, additions),
-      importHistory: { version: 1 as const, batches: [...base.importHistory?.batches ?? [], batch] },
+      importHistory: { version: 2 as const, batches: [...base.importHistory?.batches ?? [], batch] },
     };
+    const impact = compareImpact(base, next, additions);
+    batch.proof = { hash: await reversalFingerprint(next.entryLedger, batch),
+      periods: [...new Set([...impact.periods.map(row => row.period), ...ready.flatMap(row => row.fields.period ? [row.fields.period] : [])])].sort(),
+      files: interpretation.files.length, ignored: interpretation.counts.ignored + interpretation.candidates.length - ready.length };
     validate(next);
     const raw = JSON.stringify(next);
     preview.capacity = capacityOf(raw);
     preview.capacity = await verifyBackupCapacity(next, raw);
     signal?.throwIfAborted();
-    preview.impact = compareImpact(base, next, additions);
+    preview.impact = impact;
     preview.canConfirm = rows.every(input => input.row.status === "ready");
     return { preview, ...(preview.canConfirm ? { next } : {}) };
   } catch (error) {

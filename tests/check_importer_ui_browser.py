@@ -320,6 +320,82 @@ def test_financial_review(browser, origin):
     print("Pareamento de transferências, fatura existente, parcela incompleta e capacidade financeira revisados pela interface OK", flush=True)
 
 
+def settings_dialog(page, origin, name):
+    page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
+    button(page, name).click()
+    dialog = page.get_by_role("dialog", name=name)
+    expect(dialog).to_be_visible()
+    return dialog
+
+
+def test_preferences_and_history(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        page.evaluate("""() => {
+          const base = JSON.parse(localStorage.getItem('finly-v2'));
+          base.importHistory = {version:1,batches:[{id:'sessao-anterior',at:'2026-11-03T12:00:00.000Z',files:['a'.repeat(64)],
+            rows:[{file:0,row:'b'.repeat(64),targets:[{kind:'operation',id:'e',existing:true}]}]}]};
+          localStorage.setItem('finly-v2', JSON.stringify(base));
+        }""")
+        page.reload()
+        history = settings_dialog(page, origin, "Histórico de importações")
+        history.get_by_label("Buscar sessão ou data").fill("sem resultados")
+        expect(history.get_by_text("Nenhuma importação corresponde aos filtros.")).to_be_visible()
+        history.get_by_label("Buscar sessão ou data").fill("sessao-anterior")
+        button(history, "Detalhes da sessão sessao-anterior").click()
+        expect(history.get_by_text("Períodos não registrados")).to_be_visible()
+        expect(button(history, "Preparar reversão")).to_have_count(0)
+        page.keyboard.press("Escape")
+        prefs = settings_dialog(page, origin, "Modelos e aprendizado")
+        prefs.get_by_label("Ativar aprendizado local").check()
+        page.keyboard.press("Escape")
+        payload = csv_payload("Conta sintética A", [("2026-11-20", "Mercado fictício recorrente", "-8,52")])
+        page.goto(origin + "/#/lancamentos?competencia=2026-11")
+        dialog = open_importer(page)
+        read(dialog, payload)
+        dialog.get_by_text("Mapeamento de tabelas", exact=True).click()
+        button(dialog, "Revisar mapeamento").first.click()
+        dialog.get_by_text("Modelos de importação", exact=True).click()
+        dialog.get_by_label("Nome do novo modelo").fill("Extrato sintético")
+        button(dialog, "Salvar como modelo").click()
+        expect(dialog.get_by_text("Modelo salvo.")).to_be_visible()
+        button(dialog, "Aplicar modelo").click()
+        expect(dialog.get_by_text("Mapeamento atualizado.")).to_be_visible()
+        edit(dialog, "Mercado fictício recorrente")
+        dialog.get_by_label("Conta", exact=True).select_option("cash-b")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        dialog.get_by_label("Aprender com minhas correções", exact=False).check()
+        button(dialog, "Salvar revisão").click()
+        expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible()
+        page.keyboard.press("Escape")
+        page.reload()
+        dialog = open_importer(page)
+        read(dialog, payload)
+        edit(dialog, "Mercado fictício recorrente")
+        button(dialog, "Preencher sugestões locais").click()
+        expect(dialog.get_by_label("Conta", exact=True)).to_have_value("cash-b")
+        expect(dialog.get_by_label("Conferi as informações desta linha")).not_to_be_checked()
+        page.keyboard.press("Escape")
+        prefs = settings_dialog(page, origin, "Modelos e aprendizado")
+        button(prefs, "Editar Extrato sintético").click()
+        prefs.get_by_label("Nome", exact=True).fill("Modelo revisado")
+        prefs.get_by_label("Conta sugerida").select_option("cash-a")
+        button(prefs, "Salvar preferências").click()
+        button(prefs, "Editar Regra 1").click()
+        prefs.get_by_label("Regra ativa").uncheck()
+        button(prefs, "Salvar preferências").click()
+        expect(prefs.get_by_text("Regra 1 · Desativada")).to_be_visible()
+        assert not page.evaluate("localStorage.getItem('finly-importer-preferences')").count("Mercado fictício recorrente")
+        button(prefs, "Excluir Regra 1").click()
+        button(prefs, "Confirmar exclusão").click()
+        button(prefs, "Excluir Modelo revisado").click()
+        button(prefs, "Confirmar exclusão").click()
+        expect(prefs.get_by_text("Nenhum modelo salvo.")).to_be_visible()
+        expect(prefs.get_by_text("Nenhuma regra aprendida.")).to_be_visible()
+    print("Histórico legado e filtros, modelo criado/aplicado/editado/excluído, aprendizado explícito e persistente OK", flush=True)
+
+
 def lab_payload(account, label):
     return csv_payload(account, [("2026-11-20", label, "-12,34")])
 
@@ -338,6 +414,25 @@ def prepare_lab(page, account, label):
 def authorize(dialog):
     dialog.get_by_label("Autorizo a gravação deste lote na minha base financeira").check()
     button(dialog, "Confirmar importação").click()
+
+
+def hide_committed_receipt(page):
+    page.evaluate("""() => {
+        const transaction = IDBDatabase.prototype.transaction;
+        let hidden = false;
+        IDBDatabase.prototype.transaction = function (...args) {
+            if (!this.name.endsWith(':finly-financial-state')) return transaction.apply(this, args);
+            if (hidden) throw new DOMException('Recibo sintético indisponível', 'InvalidStateError');
+            const tx = transaction.apply(this, args);
+            if (args[1] === 'readwrite') tx.addEventListener('complete', event => {
+                hidden = true;
+                event.stopImmediatePropagation();
+                tx.onabort?.call(tx);
+            }, { capture: true, once: true });
+            return tx;
+        };
+        window.undoDisconnect = () => { IDBDatabase.prototype.transaction = transaction; };
+    }""")
 
 
 def test_commit(browser, origin):
@@ -415,22 +510,7 @@ def test_commit(browser, origin):
         page.keyboard.press("Escape")
 
         uncertain = prepare_lab(page, account, "Confirmação persistida sem resposta")
-        page.evaluate("""() => {
-            const transaction = IDBDatabase.prototype.transaction;
-            let hidden = false;
-            IDBDatabase.prototype.transaction = function (...args) {
-                if (!this.name.endsWith(':finly-financial-state')) return transaction.apply(this, args);
-                if (hidden) throw new DOMException('Recibo sintético indisponível', 'InvalidStateError');
-                const tx = transaction.apply(this, args);
-                if (args[1] === 'readwrite') tx.addEventListener('complete', event => {
-                    hidden = true;
-                    event.stopImmediatePropagation();
-                    tx.onabort?.call(tx);
-                }, { capture: true, once: true });
-                return tx;
-            };
-            window.undoDisconnect = () => { IDBDatabase.prototype.transaction = transaction; };
-        }""")
+        hide_committed_receipt(page)
         authorize(uncertain)
         expect(uncertain.get_by_role("alert")).to_contain_text("ainda precisa ser conferida")
         expect(button(uncertain, "Preparar impacto financeiro")).to_be_disabled()
@@ -461,6 +541,83 @@ def test_commit(browser, origin):
         assert [(row["description"], row["amountCents"]) for row in selected_rows] == [
             ("Seleção parcial A", 14007), ("Seleção parcial B", 15008)]
     print("Recibo, IDs e centavos persistidos; atualização da tela, duplicidade, conflito, quota, resultado incerto e isolamento OK", flush=True)
+
+
+def test_reversal(browser, origin):
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        initial = head(page)
+        account = next(item["name"] for item in initial["state"]["entryLedger"]["accounts"]
+                       if item["type"] != "credit_card" and not item["archived"])
+        imported = prepare_lab(page, account, "Despesa sintética reversível")
+        authorize(imported)
+        expect(imported.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+        button(imported, "Voltar aos Lançamentos").click()
+        committed = head(page)
+        batch = committed["state"]["importHistory"]["batches"][0]
+
+        def preview(tab):
+            history = settings_dialog(tab, origin, "Histórico de importações")
+            button(history, "Detalhes da sessão " + batch["id"]).click()
+            button(history, "Preparar reversão").click()
+            expect(history.get_by_role("heading", name="Impacto de desfazer a importação")).to_be_visible()
+            expect(button(history, "Confirmar reversão")).to_be_disabled()
+            expect(history.get_by_role("region", name="Impacto anual").get_by_text("−R$ 12,34", exact=True)).to_be_visible()
+            history.get_by_label("Autorizo desfazer esta importação").check()
+            return history
+
+        first = preview(page)
+        page.evaluate("""() => {
+            const add = IDBObjectStore.prototype.add;
+            IDBObjectStore.prototype.add = function (...args) {
+                if (this.name === 'operations' && this.transaction.db.name.endsWith(':finly-financial-state'))
+                    throw new DOMException('Quota sintética', 'QuotaExceededError');
+                return add.apply(this, args);
+            };
+            window.undoQuota = () => { IDBObjectStore.prototype.add = add; };
+        }""")
+        button(first, "Confirmar reversão").click()
+        expect(first.get_by_role("alert")).to_contain_text("Espaço insuficiente")
+        page.evaluate("window.undoQuota()")
+        assert head(page) == committed
+        close_dialog(page, first)
+        stale = preview(page)
+        other = tab(context, origin)
+        winner = preview(other)
+        button(winner, "Confirmar reversão").click()
+        expect(winner.get_by_role("status")).to_contain_text("Importação desfeita")
+        button(stale, "Confirmar reversão").click()
+        expect(stale.get_by_role("alert")).to_contain_text("mudou desde a prévia")
+        reversed = head(page)
+        assert reversed["sequence"] == committed["sequence"] + 1
+        assert reversed["state"]["entryLedger"] == initial["state"]["entryLedger"]
+        assert reversed["state"]["importHistory"]["batches"][0]["reversedAt"]
+        winner.get_by_label("Situação").select_option("reversed")
+        expect(winner.get_by_role("cell", name="Desfeita")).to_be_visible()
+        close_dialog(other, winner)
+        other.goto(origin + "/#/lancamentos?competencia=2026-11")
+        reread = prepare_lab(other, account, "Despesa sintética reversível")
+        authorize(reread)
+        expect(reread.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+        final = head(other)
+        rows = [row for row in final["state"]["entryLedger"]["operations"] if row["description"] == "Despesa sintética reversível"]
+        assert len(rows) == 1 and rows[0]["amountCents"] == 1234 and rows[0]["period"] == "2026-11"
+        button(reread, "Voltar aos Lançamentos").click()
+        batch = final["state"]["importHistory"]["batches"][-1]
+        uncertain = preview(other)
+        hide_committed_receipt(other)
+        button(uncertain, "Confirmar reversão").click()
+        expect(uncertain.get_by_role("alert")).to_contain_text("ainda precisa ser conferida")
+        expect(button(uncertain, "Preparar reversão")).to_be_disabled()
+        other.evaluate("window.undoDisconnect()")
+        pending = head(other)
+        assert pending["sequence"] == final["sequence"] + 1
+        assert pending["state"]["entryLedger"] == initial["state"]["entryLedger"]
+        button(uncertain, "Reabrir para conferir a gravação").click()
+        expect(other.get_by_text("A última operação foi confirmada", exact=False)).to_be_visible()
+        assert head(other) == pending
+    print("Reversão por recibo, quota, conflito, recuperação sem repetição, preservação e reimportação com 1.234 centavos OK", flush=True)
 
 
 def test_performance(browser, origin):
@@ -534,12 +691,14 @@ def main():
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
                     test_commit(browser, origin)
+                    test_reversal(browser, origin)
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
                     test_review(browser, origin)
                     test_formats_and_cancel(browser, origin)
                     test_financial_review(browser, origin)
+                    test_preferences_and_history(browser, origin)
                 browser.close()
         finally:
             server.shutdown()

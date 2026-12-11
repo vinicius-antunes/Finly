@@ -12,6 +12,7 @@ import { limits } from "../limits";
 import { confirmImport, prepareImport } from "../integration";
 import type { ImportPreview, ImportSelection, PreviewRow } from "../integration/contracts";
 import type { Interpretation, MappingOverride } from "../interpretation/contracts";
+import type { Defaults } from "../preferences/local";
 import { CandidateEditor } from "./CandidateEditor";
 import { MappingEditor } from "./MappingEditor";
 import { ImpactPanel, InterpretationPanel, IssuesPanel } from "./Panels";
@@ -39,6 +40,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   const [source, setSource] = useState<ImportResult[]>([]);
   const [interpretation, setInterpretation] = useState<Interpretation>();
   const [mappings, setMappings] = useState<Map<string, MappingOverride>>(new Map());
+  const [modelDefaults, setModelDefaults] = useState<Map<string, Defaults>>(new Map());
   const [editingRegion, setEditingRegion] = useState<string>();
   const [editing, setEditing] = useState<string>();
   const [focusId, setFocusId] = useState<string>();
@@ -63,6 +65,11 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   const byId = useMemo(() => new Map(interpretation?.candidates.map(candidate => [candidate.id, candidate])), [interpretation]);
   const reports = useMemo(() => new Map<string, PreviewRow>(analysis?.rows.map(row => [row.candidateId, row])), [analysis]);
   const activeRegion = interpretation?.regions.find(region => region.id === editingRegion);
+  const activeFile = activeRegion && source.find(file => file.file.index === activeRegion.file.index);
+  const activeSheet = activeFile?.status === "read" && activeFile.content.format !== "ofx"
+    ? activeFile.content.sheets.find(sheet => sheet.index === activeRegion?.sheet.index) : undefined;
+  const institutions = useMemo(() => activeRegion && interpretation ? [...new Set(interpretation.candidates.flatMap(row =>
+    row.regionId === activeRegion.id && row.fields.institution.value ? [row.fields.institution.value] : []))] : [], [activeRegion, interpretation]);
   const editCandidate = editing ? byId.get(editing) : undefined;
   const tabs = useMemo(() => source.reduce((sum, file) => sum +
     (file.status === "read" && file.content.format !== "ofx" ? file.content.sheets.length : 0), 0), [source]);
@@ -156,7 +163,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
       setPhase("review");
     });
   }
-  function applyMapping(mapping: MappingOverride) {
+  function applyMapping(mapping: MappingOverride, defaults?: Defaults) {
     if (!activeRegion || !interpretation) return;
     const regionId = activeRegion.id;
     const affected = new Set(interpretation.candidates.filter(row => row.regionId === regionId).map(row => row.id));
@@ -175,6 +182,10 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
       ])));
       setSelection(new Set([...selection].filter(id => ids.has(id))));
       setMappings(nextMappings);
+      const nextDefaults = new Map(modelDefaults);
+      if (defaults) nextDefaults.set(regionId, defaults);
+      else nextDefaults.delete(regionId);
+      setModelDefaults(nextDefaults);
       setInterpretation(next);
       setEditingRegion(undefined);
       setAnalysis(undefined);
@@ -258,6 +269,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     setEdits(new Map());
     setSelection(new Set());
     setMappings(new Map());
+    setModelDefaults(new Map());
     setAnalysis(undefined);
     setFocusId(undefined);
     resetPreview();
@@ -310,9 +322,10 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
         {uncertain && <Button variant="outline" onClick={() => window.location.reload()}>Reabrir para conferir o recibo</Button>}
         {editCandidate ? <CandidateEditor key={editCandidate.id} candidate={editCandidate} selection={edits.get(editCandidate.id)}
           report={reports.get(editCandidate.id)} state={state} candidates={interpretation.candidates} edits={edits} onSave={saveEdit}
+          modelDefaults={editCandidate.regionId ? modelDefaults.get(editCandidate.regionId) : undefined}
           onCancel={() => { setFocusId(editCandidate.id); setEditing(undefined); }} /> : activeRegion ?
           <fieldset className="importer-fieldset" disabled={!!busy}><MappingEditor key={activeRegion.id} region={activeRegion} current={mappings.get(activeRegion.id)}
-            onApply={applyMapping} onCancel={() => setEditingRegion(undefined)} /></fieldset> : <>
+            sheet={activeSheet} institutions={institutions} onApply={applyMapping} onCancel={() => setEditingRegion(undefined)} /></fieldset> : <>
           <div className="finance-actions">
             <Button disabled={!selection.size || !!busy || uncertain} onClick={() => prepare([...selection])}>Preparar impacto financeiro</Button>
             <Button variant="outline" disabled={!!busy} onClick={replaceFiles}>Trocar arquivos</Button>
