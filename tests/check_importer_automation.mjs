@@ -140,3 +140,82 @@ assert.deepEqual((await compatibleTemplates([template, contextual], region, shee
 assert.deepEqual((await compatibleTemplates([template, contextual], region, sheet, ["Banco Norte"])).map(row => row.id), [template.id, "contextual"]);
 assert.equal((await compatibleTemplates([template], extra.interpretation.regions[0], extra.file.content.sheets[0])).length, 0);
 console.log("PASS: modelos, sugestões, liquidação, compras, duplicidade e quitação sem despesa adicional.");
+
+const { assessExceptions } = await import("../src/finance/importer/integration/exceptions.ts");
+const { bulkContexts, rulesFromBulk, reuseBulkRules } = await import("../src/finance/importer/preferences/bulk.ts");
+const catalog = validationCatalog(ledger);
+const validate = async request => (await simulate(request.interpretation, request.selection)).preview;
+const assess = (edits = new Map(), manual = new Map()) =>
+  assessExceptions(interpretation, edits, manual, catalog, validate, at);
+const exceptions = await assess();
+const counts = result => [result.allowed.size, result.secondary.size, result.rows.size - result.allowed.size - result.secondary.size];
+assert.deepEqual(counts(exceptions), [68, 0, 46]);
+assert.ok(candidates.filter(row => /^Registro semelhante/.test(row.fields.description.value)).every(row =>
+  exceptions.rows.get(row.id).status === "blocked"));
+const approximate = candidates.filter(row => /^Associação aproximada/.test(row.fields.description.value));
+const supportedAccount = new Map(approximate.map(row => [row.id, { candidateId: row.id, fields: { accountId: "planalto" } }]));
+const cautions = await assess(supportedAccount);
+assert.deepEqual(counts(cautions), [68, 7, 39]);
+const authorized = new Map([...supportedAccount].map(([id, edit]) => [id,
+  { ...edit, fields: { ...edit.fields, categoryId: null } }]));
+const resolved = await assess(authorized);
+assert.deepEqual(counts(resolved), [75, 0, 39]);
+assert.equal((await simulate(interpretation, [...exceptions.allowed.values()])).preview.canConfirm, true);
+assert.equal(JSON.stringify(base), snapshot);
+
+const contexts = await bulkContexts(interpretation, [file]);
+const scope = new Map(candidates.map(row => [row.id, row]));
+const bulk = prepareBulkDraft(approximate, {
+  accountId: { source: "Banco Planalto Digital", value: "planalto" },
+  categoryId: { source: "Consumo residencial", value: "home" },
+}, new Map(), new Map(), catalog, new Map(), at.slice(0, 10));
+const saved = await rulesFromBulk([...bulk.changes.values()], scope, contexts);
+assert.equal(saved.length, 1);
+assert.deepEqual(saved[0].defaults, { accountId: "planalto", categoryId: "home" });
+assert.ok(!JSON.stringify(saved).includes("Banco Planalto Digital"));
+assert.ok(!JSON.stringify(saved).includes(effective));
+const reuse = (rules, data = { interpretation, file }, manualEdits = new Map()) => bulkContexts(data.interpretation, [data.file])
+  .then(contexts => reuseBulkRules(rules, data.interpretation, contexts, manualEdits, new Map(), catalog, at.slice(0, 10)));
+const reused = await reuse(saved);
+assert.equal(reused.edits.size, 7);
+assert.equal(reused.conflicts.size, 0);
+assert.deepEqual(counts(await assess(reused.edits)), [75, 0, 39]);
+const switched = { ...saved[0], id: "outra-regra", defaults: { ...saved[0].defaults, accountId: "account-b" } };
+const conflicts = await reuse([...saved, switched]);
+assert.equal(conflicts.conflicts.size, 7);
+assert.ok(!Object.hasOwn(conflicts.edits.get(near.id).fields, "accountId"));
+const unchanged = { candidateId: near.id, fields: { accountId: "account-b", categoryId: null } };
+assert.deepEqual((await reuse(saved, undefined, new Map([[near.id, unchanged]]))).edits.get(near.id), unchanged);
+assert.equal((await reuse([{ ...saved[0], enabled: false }])).edits.size, 0);
+const otherHeader = await load(rows, "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Data de pagamento;Cartão;Mês da fatura;Vencimento;Categoria;Observação adicional");
+assert.equal((await reuse(saved, otherHeader)).edits.size, 0);
+const otherOrigin = await load(rows.map(row => row.map(value => value === b ? "Conta de outro banco" : value)));
+assert.equal((await reuse(saved, otherOrigin)).edits.size, 0);
+assert.equal((await compatibleTemplates([{ ...template, disabled: true }], region, sheet)).length, 0);
+console.log(JSON.stringify({ fixture: 114, aptosRessalvasBloqueios: counts(exceptions),
+  contaAutorizada: counts(cautions), categoriaDispensada: counts(resolved), memoriaCompativel: counts(await assess(reused.edits)) }));
+
+const cardOrigin = "Identificação sintética do cartão";
+const cardData = await load([
+  [day, "Compra com dados memorizáveis", "-25,00", "Compra no cartão", "", "", "Confirmada", "", cardOrigin, "2026-11"],
+  [day, "Compra estrangeira", "-26,00", "Compra no cartão", "", "EUR", "Confirmada", "", cardOrigin, "2026-11"],
+  [day, "Compra com conta explícita", "-27,00", "Compra no cartão", "", "BRL", "Confirmada", "", cardOrigin, "2026-11"],
+]);
+const cardCandidates = cardData.interpretation.candidates;
+const cardBulk = prepareBulkDraft(cardCandidates, { cardId: { source: cardOrigin, value: "second-card" }, currency: "BRL" },
+  new Map(), new Map(), catalog, new Map(), at.slice(0, 10));
+const cardMemory = await rulesFromBulk([...cardBulk.changes.values()], new Map(cardCandidates.map(row => [row.id, row])),
+  await bulkContexts(cardData.interpretation, [cardData.file]));
+assert.ok(cardMemory.some(rule => rule.currency === "BRL" && rule.defaults.cardId === "second-card"));
+const cardReused = await reuse(cardMemory, cardData, new Map([[cardCandidates[2].id,
+  { candidateId: cardCandidates[2].id, fields: { accountId: "cash-a" } }]]));
+assert.deepEqual(cardReused.edits.get(cardCandidates[0].id).fields,
+  { cardId: "second-card", accountId: "card-account", currency: "BRL" });
+assert.equal(cardReused.edits.has(cardCandidates[1].id), false);
+assert.deepEqual(cardReused.edits.get(cardCandidates[2].id).fields, { accountId: "cash-a" });
+const remembered = { ...template, lastUsed: 1, lastOrigin: contexts.get(region.id).origin };
+assert.equal((await compatibleTemplates([remembered], region, sheet, [], remembered.lastOrigin)).length, 1);
+assert.equal((await compatibleTemplates([remembered], region, sheet, [], "a".repeat(64))).length, 0);
+const { applyTemplate } = await import("../src/finance/importer/preferences/local.ts");
+await assert.rejects(applyTemplate(remembered, region, sheet, [], "a".repeat(64)), /origem difere/);
+assert.equal((await applyTemplate(remembered, region, sheet, [], remembered.lastOrigin)).headerRow, 1);

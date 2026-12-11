@@ -7,9 +7,10 @@ import type { Sheet } from "../contracts";
 import { applyTemplate, compatibleTemplates, createTemplate, readPreferences, updatePreferences, type Defaults } from "../preferences/local";
 import { columnLabels } from "./presentation";
 
-export function MappingEditor({ region, current, onApply, onCancel, sheet, institutions }: {
+export function MappingEditor({ region, current, onApply, onCancel, sheet, institutions, originLookup }: {
   region: Region; current?: MappingOverride; sheet?: Sheet; institutions: readonly string[];
-  onApply: (mapping: MappingOverride, defaults?: Defaults) => void; onCancel: () => void;
+  originLookup?: Promise<string | undefined>;
+  onApply: (mapping: MappingOverride, defaults?: Defaults, rememberModel?: { id: string; origin: string }) => void; onCancel: () => void;
 }) {
   const { hidden } = usePrivacy();
   const [columns, setColumns] = useState<MappingOverride["columns"]>(() => current?.columns ?? Object.fromEntries(
@@ -17,20 +18,31 @@ export function MappingEditor({ region, current, onApply, onCancel, sheet, insti
   ));
   const [templates, setTemplates] = useState(() => { try { return readPreferences().templates; } catch { return []; } });
   const [selected, setSelected] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [learning] = useState(() => { try { return readPreferences().enabled; } catch { return false; } });
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [origin, setOrigin] = useState<string>();
+  const [recommended, setRecommended] = useState<string>();
   const [compatible, setCompatible] = useState<string[]>([]);
   useEffect(() => {
     let active = true;
-    void compatibleTemplates(templates, region, sheet, institutions).then(matches => {
+    void (async () => {
+      const origin = await originLookup;
+      const matches = await compatibleTemplates(templates, region, sheet, institutions, origin);
       if (!active) return;
+      setOrigin(origin);
       setCompatible(matches.map(template => template.id));
-      if (matches.length === 1) setSelected(current => current || matches[0].id);
-    }, () => { if (active) setCompatible([]); });
+      const recent = learning ? matches.filter(template => template.lastOrigin && template.lastUsed !== undefined)
+        .sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0))[0] : undefined;
+      setRecommended(recent?.id);
+      const recommendation = recent ?? (matches.length === 1 ? matches[0] : undefined);
+      if (recommendation) setSelected(current => current || recommendation.id);
+    })().catch(() => { if (active) setCompatible([]); });
     return () => { active = false; };
-  }, [templates, region, sheet, institutions]);
+  }, [templates, region, sheet, institutions, learning, originLookup]);
   async function operate(work: () => Promise<void>) {
     setWorking(true); setError(""); setMessage("");
     try { await work(); }
@@ -88,11 +100,15 @@ export function MappingEditor({ region, current, onApply, onCancel, sheet, insti
       {!!templates.length && <>
         {compatible.length > 0 && <p className="muted" role="status">{compatible.length} modelo(s) compatível(is) com esta tabela.</p>}
         <label>Modelo<select value={selected} onChange={event => setSelected(event.currentTarget.value)}>
-          <option value="">Selecione</option>{templates.map((row, index) => <option key={row.id} value={row.id}>{hidden ? "Modelo " + (index + 1) : row.name}</option>)}
+          <option value="">Selecione</option>{templates.map((row, index) => <option key={row.id} value={row.id} disabled={row.disabled}>{hidden ? "Modelo " + (index + 1) : row.name}</option>)}
         </select></label>
+        {recommended && selected === recommended && <p className="muted">Modelo sugerido pelo uso anterior nesta origem.</p>}
+        {learning && origin && <label className="importer-check"><input type="checkbox" checked={remember}
+          onChange={event => setRemember(event.currentTarget.checked)} /> Lembrar este modelo para tabelas compatíveis</label>}
         <Button type="button" variant="outline" disabled={!selected || working} onClick={() => void operate(async () => {
           const template = templates.find(row => row.id === selected)!;
-          onApply(await applyTemplate(template, region, sheet, institutions), template.defaults);
+          const mapping = await applyTemplate(template, region, sheet, institutions, origin);
+          onApply(mapping, template.defaults, remember && learning && origin ? { id: selected, origin } : undefined);
         })}>Aplicar modelo</Button>
       </>}
       <label>Nome do novo modelo<Input value={name} onChange={event => setName(event.currentTarget.value)} maxLength={80} /></label>

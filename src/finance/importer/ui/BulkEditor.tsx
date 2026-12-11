@@ -14,10 +14,11 @@ const fields = {
   status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
 };
 
-export function BulkEditor({ scope, scopes, ledger, preview, busy, onPreview, onChange, onApply, onCancel }: {
+export function BulkEditor({ scope, scopes, ledger, preview, rememberEnabled, busy, onPreview, onChange, onApply, onCancel }: {
   scope?: BulkScope; scopes: BulkScope[]; ledger: LedgerDraft; preview?: BulkResult; busy: boolean;
   onPreview: (candidates: Candidate[], rules: BulkRules) => void;
   onChange: () => void; onApply: () => void; onCancel: () => void;
+  rememberEnabled?: boolean;
 }) {
   const { hidden } = usePrivacy();
   const [origin, setOrigin] = useState("");
@@ -109,6 +110,9 @@ export function BulkEditor({ scope, scopes, ledger, preview, busy, onPreview, on
       <label className="importer-check"><input type="checkbox" checked={rules.review === true}
         onChange={event => update("review", event.currentTarget.checked)} />
         Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis</label>
+      {rememberEnabled && <label className="importer-check"><input type="checkbox" checked={rules.remember === true}
+        onChange={event => update("remember", event.currentTarget.checked)} />
+        Memorizar associações identificadas e moeda para origens compatíveis</label>}
     </fieldset>
     {preview && <section className="finance-stack importer-summary" aria-label="Prévia da edição coletiva">
       <p role="status">{preview.changes.length} alterado(s) · {preview.preserved} preservado(s) · {preview.incompatible} ignorado(s) por incompatibilidade</p>

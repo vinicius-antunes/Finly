@@ -13,6 +13,7 @@ export type BulkRules = Partial<Record<Association, AssociationRule>> & {
   settlement?: { mode: "operation" } | { mode: "fixed"; date: string };
   authorizeSettlement?: boolean;
   review?: boolean;
+  remember?: boolean;
 };
 export type BulkChange = {
   id: string;

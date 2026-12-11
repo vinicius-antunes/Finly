@@ -75,10 +75,14 @@ def csv_payload(account, descriptions, filename="movimentos.csv"):
     return {"name": filename, "mimeType": "text/csv", "buffer": ("\n".join([header, *rows]) + "\n").encode()}
 
 
-def read(dialog, payloads):
+def read(dialog, payloads, *, automatic=False):
     dialog.locator("input[type=file]").set_input_files(payloads)
     button(dialog, "Ler arquivos").click()
     expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible(timeout=20000)
+    # Existing scenarios exercise explicit selection and review. The default has its own regression.
+    toggle = dialog.get_by_label("Selecionar aptos automaticamente")
+    if not automatic and toggle.count():
+        toggle.uncheck()
 
 
 def prepare(dialog):
@@ -362,6 +366,7 @@ def test_preferences_and_history(browser, origin):
         dialog.get_by_label("Nome do novo modelo").fill("Extrato sintético")
         button(dialog, "Salvar como modelo").click()
         expect(dialog.get_by_text("Modelo salvo.")).to_be_visible()
+        dialog.get_by_label("Lembrar este modelo para tabelas compatíveis").check()
         button(dialog, "Aplicar modelo").click()
         expect(dialog.get_by_text("Mapeamento atualizado.")).to_be_visible()
         edit(dialog, "Mercado fictício recorrente")
@@ -374,6 +379,13 @@ def test_preferences_and_history(browser, origin):
         page.reload()
         dialog = open_importer(page)
         read(dialog, payload)
+        dialog.get_by_text("Mapeamento de tabelas", exact=True).click()
+        button(dialog, "Revisar mapeamento").first.click()
+        dialog.get_by_text("Modelos de importação", exact=True).click()
+        expect(dialog.get_by_text("Modelo sugerido pelo uso anterior nesta origem.")).to_be_visible()
+        model = dialog.get_by_role("combobox", name="Modelo", exact=True)
+        assert model.evaluate("select => select.selectedOptions[0].label") == "Extrato sintético"
+        button(dialog, "Voltar à revisão").click()
         edit(dialog, "Mercado fictício recorrente")
         button(dialog, "Preencher sugestões locais").click()
         expect(dialog.get_by_label("Conta", exact=True)).to_have_value("cash-b")
@@ -1011,6 +1023,112 @@ def test_automation(browser, origin):
     print("Reconhecimento de liquidação e compra, modelo compatível e revisão coletiva com exceção OK", flush=True)
 
 
+
+def test_bulk_memory(browser, origin):
+    with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        prefs = settings_dialog(page, origin, "Modelos e aprendizado")
+        prefs.get_by_label("Ativar aprendizado local").check()
+        page.keyboard.press("Escape")
+        page.goto(origin + "/#/lancamentos?competencia=2026-11")
+        initial = page.evaluate("localStorage.getItem('finly-v2')")
+        payload = csv_payload("Origem de caixa fictícia", [("2026-11-21", "Compra de material", "-17,51")])
+        key = "finly-importer-preferences"
+        dialog = open_importer(page)
+        read(dialog, payload, automatic=True)
+        expect(dialog.get_by_text("0 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)", exact=True)).to_be_visible()
+
+        for cancelled in [True, False]:
+            button(dialog, "Editar resultados do filtro").click()
+            dialog.get_by_label("Conta na origem").select_option(label="Origem de caixa fictícia")
+            dialog.get_by_label("Conta a aplicar").select_option("cash-a")
+            dialog.get_by_label("Memorizar associações identificadas e moeda para origens compatíveis").check()
+            button(dialog, "Revisar edição coletiva").click()
+            expect(dialog.get_by_role("region", name="Prévia da edição coletiva")).to_contain_text("1 alterado(s)")
+            assert page.evaluate("key => JSON.parse(localStorage.getItem(key)).rules", key) == []
+            if cancelled:
+                button(dialog, "Cancelar edição coletiva").click()
+            else:
+                button(dialog, "Aplicar ao rascunho").click()
+        expect(dialog.get_by_text("Configurações autorizadas salvas para origens compatíveis.", exact=False)).to_be_visible()
+        rules = page.evaluate("key => JSON.parse(localStorage.getItem(key)).rules", key)
+        assert len(rules) == 1 and rules[0]["defaults"] == {"accountId": "cash-a"}
+        assert "Origem de caixa fictícia" not in json.dumps(rules)
+        page.keyboard.press("Escape")
+        page.reload()
+        dialog = open_importer(page)
+        read(dialog, payload, automatic=True)
+        expect(dialog.get_by_text("1 apto(s) · 0 com ressalva(s) · 0 bloqueado(s)", exact=True)).to_be_visible()
+        expect(dialog.get_by_role("row").filter(has_text="Compra de material").get_by_role("checkbox")).to_be_checked()
+        page.keyboard.press("Escape")
+
+        prefs = settings_dialog(page, origin, "Modelos e aprendizado")
+        button(prefs, "Editar Configuração coletiva 1").click()
+        prefs.get_by_label("Regra ativa").uncheck()
+        button(prefs, "Salvar preferências").click()
+        expect(prefs.get_by_text("Configuração coletiva 1 · Desativada · Conta")).to_be_visible()
+        page.keyboard.press("Escape")
+        page.goto(origin + "/#/lancamentos?competencia=2026-11")
+        dialog = open_importer(page)
+        read(dialog, payload, automatic=True)
+        expect(dialog.get_by_text("0 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)", exact=True)).to_be_visible()
+        assert page.evaluate("localStorage.getItem('finly-v2')") == initial
+    print("Memória coletiva mediante autorização, reabertura, desativação e isolamento financeiro conferidos.", flush=True)
+
+
+def test_exception_review(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}, has_touch=True) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        ledger = initial["state"]["entryLedger"] if LAB else json.loads(initial)["entryLedger"]
+        account = next(row["name"] for row in ledger["accounts"] if not row["archived"] and row["type"] != "credit_card")
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        text = "\n".join([
+            "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Vencimento;Categoria",
+            f"2026-11-20;Despesa apta;-12,34;Despesa;{account};BRL;Pendente;2026-11-20;",
+            f"2026-11-21;Despesa com ressalva;-23,45;Despesa;{account};BRL;Pendente;2026-11-21;Categoria sem cadastro",
+            f"2026-11-22;Despesa em outra moeda;-34,56;Despesa;{account};EUR;Pendente;2026-11-22;",
+        ])
+        read(dialog, {"name": "excecoes.csv", "mimeType": "text/csv", "buffer": text.encode()}, automatic=True)
+        counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
+        expect(counts).to_have_text("1 apto(s) · 1 com ressalva(s) · 1 bloqueado(s)")
+        rows = dialog.get_by_role("row")
+        selected = rows.filter(has_text="Despesa apta").get_by_role("checkbox")
+        caution = rows.filter(has_text="Despesa com ressalva").get_by_role("checkbox")
+        foreign = rows.filter(has_text="Despesa em outra moeda").get_by_role("checkbox")
+        expect(selected).to_be_checked()
+        expect(caution).not_to_be_checked()
+        expect(foreign).not_to_be_checked()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot(page, "revisao-por-excecao-mobile")
+        selected.focus()
+        page.keyboard.press("Space")
+        expect(selected).not_to_be_checked()
+        page.once("dialog", lambda confirmation: confirmation.dismiss())
+        button(dialog, "Autorizar ressalvas sem categoria").tap()
+        expect(counts).to_have_text("1 apto(s) · 1 com ressalva(s) · 1 bloqueado(s)")
+        page.once("dialog", lambda confirmation: confirmation.accept())
+        button(dialog, "Autorizar ressalvas sem categoria").tap()
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)")
+        expect(selected).not_to_be_checked()
+        expect(caution).to_be_checked()
+        expect(foreign).not_to_be_checked()
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)", exact=True)).to_be_visible()
+        expect(button(dialog, "Confirmar importação")).to_be_disabled()
+        assert (head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")) == initial
+        if LAB:
+            authorize(dialog)
+            expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            current = head(page)
+            assert current["sequence"] == initial["sequence"] + 1
+            added = current["state"]["entryLedger"]["operations"][len(ledger["operations"]):]
+            assert [(row["description"], row["amountCents"]) for row in added] == [("Despesa com ressalva", 2345)]
+    print("Revisão por exceção, cancelamento da ressalva, exclusão manual e prévia parcial conferidos.", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -1021,6 +1139,7 @@ def main():
                 browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
+                    test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
@@ -1032,6 +1151,7 @@ def main():
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
+                    test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
@@ -1039,6 +1159,7 @@ def main():
                     test_formats_and_cancel(browser, origin)
                     test_financial_review(browser, origin)
                     test_preferences_and_history(browser, origin)
+                    test_bulk_memory(browser, origin)
                 browser.close()
         finally:
             server.shutdown()

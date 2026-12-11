@@ -4,6 +4,7 @@ import type { State } from "../../model";
 import { MASKED_MONEY, useDisplayMoney, usePrivacy } from "../../privacy";
 import type { ImportFailure } from "../contracts";
 import type { ImportPreview } from "../integration/contracts";
+import type { ExceptionRow } from "../integration/exceptions";
 import type { Interpretation } from "../interpretation/contracts";
 import { exactMoney, fileFailures, fileName, formatBytes, location, sheetName } from "./presentation";
 
@@ -32,10 +33,11 @@ export function InterpretationPanel({ result, tabs, pending }: { result: Interpr
 
 const issuePageSize = 25;
 
-export function IssuesPanel({ result, preview, liveIssues, busy, onLocate, onBulk }: {
+export function IssuesPanel({ result, preview, liveIssues, exceptions, busy, onLocate, onBulk }: {
   result: Interpretation; preview?: ImportPreview; liveIssues?: Map<string, string[]>;
   busy: boolean; onLocate: (id: string) => void;
   onBulk?: (ids: string[], issue: string) => void;
+  exceptions?: ReadonlyMap<string, ExceptionRow>;
 }) {
   const { hidden } = usePrivacy();
   const [selected, setSelected] = useState("");
@@ -51,14 +53,19 @@ export function IssuesPanel({ result, preview, liveIssues, busy, onLocate, onBul
       issues.set(key, entry);
     }
     for (const record of result.ignored) add(record.reason, false, record.count ?? 1);
-    for (const item of candidates.values()) for (const issue of item.issues) add(issue, false, 1, item.id);
+    for (const item of candidates.values()) {
+      const status = exceptions?.get(item.id)?.status;
+      if (!status || status === "blocked") for (const issue of item.issues) add(issue, false, 1, item.id);
+    }
     for (const [id, problems] of liveIssues ?? []) for (const issue of problems) add(issue, true, 1, id);
+    for (const [id, row] of exceptions ?? [])
+      if (row.status === "caution") for (const issue of row.issues) add(issue, false, 1, id);
     for (const row of preview?.rows ?? [])
       for (const issue of row.issues) add(issue, row.status === "blocked", 1, row.candidateId);
     for (const issue of preview?.issues ?? []) add(issue, true, 1);
     return new Map([...issues].sort(([, a], [, b]) => Number(b.blocked) - Number(a.blocked) ||
       (b.count + b.ids.size) - (a.count + a.ids.size)));
-  }, [candidates, result.ignored, preview, liveIssues]);
+  }, [candidates, result.ignored, preview, liveIssues, exceptions]);
   if (!groups.size) return null;
   const related = groups.get(selected);
   const ids = [...related?.ids ?? []];

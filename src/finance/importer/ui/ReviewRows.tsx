@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import { useDisplayMoney, usePrivacy } from "../../privacy";
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
+import type { ExceptionRow } from "../integration/exceptions";
 import type { Interpretation } from "../interpretation/contracts";
 import { confidenceLabels, currentFields, duplicateLabels, fileName, isBlockedDuplicate,
   natureLabels, searchKey, sheetKey, sheetName } from "./presentation";
@@ -12,15 +13,16 @@ const pageSize = 25;
 const allFilters = {
   period: "", year: "", file: "", sheet: "", type: "", account: "", card: "", category: "", confidence: "", duplicate: "", status: "", situation: "",
 };
-const statuses = { ready: "Apto", blocked: "Bloqueado", review: "Requer revisão", unchecked: "A conferir" };
+const statuses = { ready: "Apto", caution: "Com ressalva", blocked: "Bloqueado", review: "Requer revisão", unchecked: "A conferir" };
 const situations = { settled: "Liquidada", pending: "Pendente", cancelled: "Cancelada" };
 type Filters = typeof allFilters;
 type Option = [string, string];
 
-export function ReviewRows({ interpretation, edits, selection, reports, ledger, onSelect, onEligible, onEdit, onBulk, busy, focusId }: {
+export function ReviewRows({ interpretation, edits, selection, reports, exceptions, ledger, onSelect, onEligible, onEdit, onBulk, busy, focusId }: {
   interpretation: Interpretation; edits: Map<string, ImportSelection>; selection: Set<string>; reports: Map<string, PreviewRow>;
   ledger: State["entryLedger"]; onSelect: (ids: string[], checked: boolean) => void; onEligible: (ids: string[]) => void;
   onEdit: (id: string) => void; onBulk?: (ids: string[]) => void; busy: boolean; focusId?: string;
+  exceptions?: ReadonlyMap<string, ExceptionRow>;
 }) {
   const money = useDisplayMoney(), { hidden } = usePrivacy();
   const [filters, setFilters] = useState<Filters>(allFilters);
@@ -56,6 +58,8 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       years: [...new Set(periods.map(period => period.slice(0, 4)))].map(year => [year, year] as Option), sheets: [...sheets] };
   }, [index, hidden]);
   function statusOf(id: string, needsReview: boolean) {
+    const exception = exceptions?.get(id);
+    if (exception) return exception.status;
     const status = reports.get(id)?.status;
     if (status === "ready" || status === "blocked") return status;
     return needsReview && !edits.get(id)?.reviewed ? "review" : "unchecked";
@@ -77,7 +81,7 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       (!filters.duplicate || report?.duplicate.status === filters.duplicate ||
         (filters.duplicate === "unchecked" && !report)) &&
       (!filters.status || filters.status === statusOf(candidate.id, candidate.needsReview));
-  }), [index, reports, edits, filters, term]);
+  }), [index, reports, edits, exceptions, filters, term]);
   useEffect(() => {
     if (!focusId || focusId === lastFocus.current) return;
     const position = index.findIndex(({ candidate }) => candidate.id === focusId);
