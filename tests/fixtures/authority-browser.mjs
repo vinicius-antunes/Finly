@@ -5,6 +5,7 @@ import { confirmedSnapshot, financialAuthority, recoverPendingWrite, saveConfirm
 import { readContent } from "../../src/finance/importer/read.ts";
 import { interpret } from "../../src/finance/importer/interpretation/engine.ts";
 import { confirmExperimentalImport, confirmImport, prepareImport } from "../../src/finance/importer/integration/index.ts";
+import { confirmReversal, prepareReversal } from "../../src/finance/importer/integration/reversal.ts";
 import { postOperation, recordInstallmentPayments, recordTransfer, reverseInvoicePayment } from "../../src/finance/entry-system/commands.ts";
 import { move } from "../../src/finance/planning/rules.ts";
 import { savePorquinho } from "../../src/finance/porquinho/commands.ts";
@@ -65,6 +66,39 @@ async function importReview(base, label, count = 1) {
 
 const actions = new Map();
 window.authorityTest = {
+  async importVolume(count) {
+    const stages = {};
+    async function measure(label, work) {
+      const start = performance.now();
+      const result = await work();
+      stages[label] = Math.round(performance.now() - start);
+      return result;
+    }
+    const before = await confirmedSnapshot();
+    const interpreted = await measure("lerInterpretar", () => readImport(before, "Volume sintético", count));
+    equal(interpreted.candidates.length, count);
+    const review = await measure("preparar", () => reviewImport(interpreted));
+    if (!review.canConfirm) {
+      equal((await confirmedSnapshot()).token, before.token);
+      return { ...stages, capacidade: review.capacity?.jsonBytes, impedimentos: review.issues };
+    }
+    equal(review.impact.years[0].expenses, String(count * 1234));
+    const confirmed = await measure("confirmar", () => confirmImport(review, true));
+    const after = (await confirmedSnapshot()).state;
+    const added = after.entryLedger.operations.slice(before.state.entryLedger.operations.length);
+    equal(added.length, count);
+    equal(new Set(added.map(row => row.id)).size, count);
+    equal(added.reduce((sum, row) => sum + row.amountCents, 0), count * 1234);
+    equal(confirmed.sequence, before.sequence + 1);
+    const undo = await measure("prepararReversao", () => prepareReversal(review.sessionId));
+    equal(undo.impact.years[0].expenses, String(-count * 1234));
+    const reversed = await measure("reverter", () => confirmReversal(undo, true));
+    const final = await confirmedSnapshot();
+    equal(reversed.sequence, confirmed.sequence + 1);
+    equal(final.state.entryLedger, before.state.entryLedger);
+    equal(!!final.state.importHistory.batches[0].reversedAt, true);
+    return { ...stages, capacidade: review.capacity.jsonBytes, gravados: count };
+  },
   async initialize(count) {
     const state = count ? syntheticPerformanceState(count) : syntheticCreditState();
     if (count) {

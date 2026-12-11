@@ -108,6 +108,7 @@ assert.equal(card.statements[0].balances[0].value, "-234.56");
 
 await fails("vazio.csv", new Uint8Array(), "empty-file");
 await fails("formato.json", strToU8("{}"), "unsupported-format");
+await fails("planilha.xlsm", workbook(), "unsupported-format");
 await fails("errado.xlsx", cardOfx, "signature-mismatch");
 await fails("errado.xls", workbook("xlsx"), "signature-mismatch");
 await fails("errado.csv", bankOfx, "signature-mismatch");

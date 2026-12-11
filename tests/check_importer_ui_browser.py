@@ -376,6 +376,12 @@ def test_preferences_and_history(browser, origin):
         button(dialog, "Preencher sugestões locais").click()
         expect(dialog.get_by_label("Conta", exact=True)).to_have_value("cash-b")
         expect(dialog.get_by_label("Conferi as informações desta linha")).not_to_be_checked()
+        dialog.get_by_label("Conta", exact=True).select_option("cash-a")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        edit(dialog, "Mercado fictício recorrente")
+        expect(dialog.get_by_label("Conta", exact=True)).to_have_value("cash-a")
+        expect(button(dialog, "Preencher sugestões locais")).to_have_count(0)
         page.keyboard.press("Escape")
         prefs = settings_dialog(page, origin, "Modelos e aprendizado")
         button(prefs, "Editar Extrato sintético").click()
@@ -620,6 +626,49 @@ def test_reversal(browser, origin):
     print("Reversão por recibo, quota, conflito, recuperação sem repetição, preservação e reimportação com 1.234 centavos OK", flush=True)
 
 
+def test_mixed_commit(browser, origin):
+    with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        initial = head(page)
+        account = next(item for item in initial["state"]["entryLedger"]["accounts"]
+                       if item["type"] != "credit_card" and not item["archived"])
+        files = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
+            "import {financialImportFiles} from './tests/fixtures/importer.mjs';"
+            "console.log(JSON.stringify(financialImportFiles(process.argv[1]).map(([name, data]) => [name, Array.from(data)])));",
+            account["name"]], cwd=ROOT, text=True))
+        dialog = open_importer(page)
+        read(dialog, [{"name": name, "mimeType": "application/octet-stream", "buffer": bytes(data)} for name, data in files])
+        expect(dialog.get_by_text("5 candidatos reconhecidos")).to_be_visible()
+        dialog.get_by_text("Mais filtros", exact=True).click()
+        dialog.get_by_label("Arquivo", exact=True).select_option("4")
+        dialog.get_by_role("button", name="Revisar candidato", exact=False).click()
+        dialog.get_by_label("Conta", exact=True).select_option(account["id"])
+        dialog.get_by_label("Situação", exact=True).select_option("settled")
+        select_date(dialog.get_by_label("Data efetiva da liquidação", exact=True), "2024-01-04")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        for label in ("Revisão XLSX janeiro", "Revisão XLSX fevereiro", "Revisão XLS março", "Revisão CSV novembro"):
+            edit(dialog, label)
+            dialog.get_by_label("Conferi as informações desta linha").check()
+            button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("5 selecionado(s) · 5 apto(s) · 0 impedimento(s)")).to_be_visible()
+        screenshot(page, "impacto-lote-misto")
+        authorize(dialog)
+        expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+        expect(dialog.get_by_text("5 linha(s) importada(s)")).to_be_visible()
+        after = head(page)
+        assert after["sequence"] == initial["sequence"] + 1
+        old_ids = {row["id"] for row in initial["state"]["entryLedger"]["operations"]}
+        rows = [row for row in after["state"]["entryLedger"]["operations"] if row["id"] not in old_ids]
+        assert sorted((row["period"], row["amountCents"]) for row in rows) == [
+            ("2024-01", 1050), ("2025-01", 1234), ("2025-02", 2345), ("2026-03", 3456), ("2026-11", 4567)]
+        assert len({row["id"] for row in rows}) == 5
+        assert after["state"]["importHistory"]["batches"][-1]["proof"]["files"] == 4
+    print("Lote misto XLSX, XLS, CSV e OFX confirmou 5 operações em 5 meses e 12.652 centavos", flush=True)
+
+
 def test_performance(browser, origin):
     data = []
     for count in (100, 1000, 10000, 40000):
@@ -652,6 +701,9 @@ def test_performance(browser, origin):
             expect(dialog.get_by_role("heading", name="Revisão dos candidatos")).to_be_visible(timeout=35000)
             expect(dialog.get_by_role("row")).to_have_count(26)
             interpreted = perf_counter()
+            devtools = context.new_cdp_session(page)
+            heap = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)
+            devtools.detach()
             expect(dialog.get_by_text(f"{count} candidatos reconhecidos", exact=True)).to_be_visible()
             search = dialog.get_by_label("Buscar por descrição")
             search.fill(f"{count - 1:05d}")
@@ -672,7 +724,7 @@ def test_performance(browser, origin):
             prepared = perf_counter()
             assert dialog.get_by_role("row").count() <= 26
             worker = {step: round(ms) for step, ms in page.evaluate("window.importTiming")}
-            data.append({"candidatos": count, "abrir": round((opened-start)*1000), **worker,
+            data.append({"candidatos": count, "heapRevisaoMiB": heap, "abrir": round((opened-start)*1000), **worker,
                          "ler_interpretar_renderizar": round((interpreted-start_processing)*1000),
                          "buscar": round((searched-interpreted)*1000), "filtrar": round((filtered-searched)*1000),
                          "selecionar": round((selected-filtered)*1000), "editar": round((edited-selected)*1000),
@@ -692,6 +744,7 @@ def main():
                 if LAB:
                     test_commit(browser, origin)
                     test_reversal(browser, origin)
+                    test_mixed_commit(browser, origin)
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:

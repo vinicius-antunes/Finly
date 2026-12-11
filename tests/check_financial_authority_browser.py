@@ -570,6 +570,20 @@ def measure(browser):
           + json.dumps(results, ensure_ascii=False), flush=True)
 
 
+def measure_import(browser):
+    for count in (100, 1000, 10000):
+        with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+            page = probe(context)
+            page.evaluate("authorityTest.initialize()")
+            devtools = context.new_cdp_session(page)
+            before = devtools.send("Runtime.getHeapUsage")["usedSize"]
+            stats = page.evaluate("count => authorityTest.importVolume(count)", count)
+            after = devtools.send("Runtime.getHeapUsage")["usedSize"]
+            devtools.detach()
+            print(json.dumps({"linhas": count, **stats, "heapAntesMiB": round(before / 1048576, 1),
+                              "heapDepoisMiB": round(after / 1048576, 1)}, ensure_ascii=False), flush=True)
+
+
 def build_probe(directory, origin=ORIGIN, enabled=True):
     code = """
         import { build } from "vite";
@@ -609,7 +623,9 @@ def main():
                               "transactions": (test_transactions,),
                               "migration": (test_schema_upgrade_and_isolated_restore,), "measure": (measure,)}
                     selected = os.environ.get("FINLY_AUTHORITY_SUITE")
-                    for suite in suites[selected] if selected else (check for group in suites.values() for check in group):
+                    checks = (measure_import,) if selected == "import-volume" else (
+                        suites[selected] if selected else (check for group in suites.values() for check in group))
+                    for suite in checks:
                         suite(browser)
                     browser.close()
             finally:

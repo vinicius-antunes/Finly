@@ -14,7 +14,7 @@ import { entryViews } from "../src/finance/entry-system/ui/views.ts";
 import { prepareBackup } from "../src/finance/backup.ts";
 import { exportZip, importZip } from "../src/finance/receipts/zip.ts";
 import { encryptBackup, decryptBackup } from "../src/finance/backup-advanced/encryption.ts";
-import { bankOfx } from "./fixtures/importer.mjs";
+import { bankOfx, financialImportFiles } from "./fixtures/importer.mjs";
 
 const at = "2026-12-25T12:00:00.000Z";
 const state = empty();
@@ -124,6 +124,19 @@ assert.deepEqual(bankPosted.entryLedger.operations.map(row => row.accountId), ["
 assert.deepEqual(bankPosted.entryLedger.operations.map(row => row.amountCents), [1050, 1050]);
 const conflict = interpret([differentAmount], { catalog });
 assert.equal((await simulate(bankPosted, conflict)).preview.rows[0].duplicate.status, "conflict");
+
+const mixedFiles = [];
+for (const [name, bytes] of financialImportFiles(catalog.accounts[0].name)) mixedFiles.push(await load(name, bytes));
+const combined = interpret(mixedFiles, { catalog });
+assert.equal(combined.candidates.length, 5);
+const mixed = await simulate(state, combined, select(combined, row => row.source.file.name.endsWith(".ofx")
+  ? { fields: { status: "settled", settlementDate: "2024-01-04" } } : {}));
+const mixedState = next(mixed);
+assert.deepEqual(mixedState.entryLedger.operations.map(row => [row.period, row.amountCents]).sort(),
+  [["2024-01", 1050], ["2025-01", 1234], ["2025-02", 2345], ["2026-03", 3456], ["2026-11", 4567]]);
+assert.deepEqual(mixed.preview.impact.years.map(row => [row.year, row.expenses, row.cash]),
+  [["2024", "1050", "-1050"], ["2025", "3579", "0"], ["2026", "8023", "0"]]);
+assert.equal(mixedState.importHistory.batches[0].proof.files, 4);
 
 const cashTransfer = await csv([
   ["2025-03-01", "Transferência sintética", "-50,00", "Transferência", catalog.accounts[0].name, "BRL", "Pago", "2025-03-02"],
@@ -261,6 +274,31 @@ const refundBack = await reverse(linked, 1);
 assert.deepEqual(refundBack.next.entryLedger.operations, refunds.entryLedger.operations);
 assert.equal(metrics(refundBack.next, "2026-09").received, 3000);
 await assert.rejects(reverse(linked), /mudaram|dependem/);
+const partlyLinkedFile = await csv([
+  ["2026-09-10", "Recebimento parcial", "20,00", "Reembolso", catalog.accounts[0].name, "BRL", "Recebido", "2026-09-10"],
+  ["2026-09-11", "Despesa autônoma do mesmo arquivo", "-11,11", "Despesa", catalog.accounts[0].name, "BRL", "Pendente"],
+]);
+const partlyLinkedSelection = select(partlyLinkedFile, (_, i) => i === 0
+  ? { fields: { reimbursementOperationId: refunds.entryLedger.operations[0].id } } : {});
+const partlyLinked = next(await simulate(refunds, partlyLinkedFile, partlyLinkedSelection));
+assert.equal(metrics(partlyLinked, "2026-09").received, 5000);
+assert.equal(metrics(partlyLinked, "2026-09").cash, 1111);
+const afterPartlyLinked = (await reverse(partlyLinked, 1)).next;
+assert.deepEqual(afterPartlyLinked.entryLedger, refunds.entryLedger);
+const retainedRecord = await simulate(afterPartlyLinked, refund);
+assert.ok(retainedRecord.preview.rows.every(row => row.duplicate.status === "proven"));
+assert.equal(retainedRecord.next, undefined);
+const reimported = next(await simulate(afterPartlyLinked, partlyLinkedFile, partlyLinkedSelection));
+assert.equal(metrics(reimported, "2026-09").received, 5000);
+assert.equal(metrics(reimported, "2026-09").pending, 3000);
+assert.equal(reimported.entryLedger.operations.length, refunds.entryLedger.operations.length + 1);
+// A surviving manual payment must still be found by the live financial index.
+const laterManual = structuredClone(afterPartlyLinked);
+laterManual.entryLedger.settlements.push({ ...partlyLinked.entryLedger.settlements.at(-1), id: "recebimento-manual-posterior" });
+const manualRepeat = await simulate(laterManual, partlyLinkedFile, partlyLinkedSelection);
+assert.deepEqual(manualRepeat.preview.rows[0].duplicate.ids, ["recebimento-manual-posterior"]);
+assert.equal(manualRepeat.preview.rows[0].duplicate.status, "possible");
+assert.equal(manualRepeat.next, undefined);
 const transferBack = await reverse(merged);
 assert.deepEqual(transferBack.next.entryLedger.transfers, []);
 assert.equal(accountVariation(transferBack.next.entryLedger, "a"), 0);
