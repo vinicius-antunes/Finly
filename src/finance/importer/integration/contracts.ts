@@ -42,6 +42,7 @@ export type PreviewRow = {
   candidateId: string;
   status: "ready" | "blocked" | "ignored";
   duplicate: Duplicate;
+  relatedCandidateIds?: string[];
   issues: string[];
   targets?: ImportTarget[];
 };

@@ -32,9 +32,10 @@ export function InterpretationPanel({ result, tabs }: { result: Interpretation; 
 
 const issuePageSize = 25;
 
-export function IssuesPanel({ result, preview, liveIssues, busy, onLocate }: {
+export function IssuesPanel({ result, preview, liveIssues, busy, onLocate, onBulk }: {
   result: Interpretation; preview?: ImportPreview; liveIssues?: Map<string, string[]>;
   busy: boolean; onLocate: (id: string) => void;
+  onBulk?: (ids: string[], issue: string) => void;
 }) {
   const { hidden } = usePrivacy();
   const [selected, setSelected] = useState("");
@@ -75,6 +76,8 @@ export function IssuesPanel({ result, preview, liveIssues, busy, onLocate }: {
     </select></label>
     {related && <div className="importer-issue" data-severity={related.blocked ? "blocked" : "notice"}>
       <p><strong>{related.blocked ? "Impedimento" : "Aviso"}</strong> · {related.issue}</p>
+      {onBulk && ids.length > 0 && <Button size="sm" variant="outline" disabled={busy}
+        onClick={() => onBulk(ids, related.issue)}>Editar candidatos deste problema</Button>}
       {ids.length ? <ul>{ids.slice(activePage * issuePageSize, (activePage + 1) * issuePageSize).map(id => {
         const candidate = candidates.get(id)!;
         return <li key={id}><Button size="sm" variant="outline" disabled={busy} onClick={() => onLocate(id)}>

@@ -11,15 +11,17 @@ import { readImportBatch, interpretImportBatch } from "..";
 import type { ImportResult } from "../contracts";
 import { limits } from "../limits";
 import { confirmImport, prepareImport } from "../integration";
-import type { ImportPreview, ImportSelection, PreviewRow } from "../integration/contracts";
+import { finishBulkDraft, prepareBulkDraft, type BulkChange, type BulkRules } from "../integration/bulk";
+import type { ConfirmedFields, ImportPreview, ImportSelection, PreviewRow } from "../integration/contracts";
 import { reviewedFields, rowProblems, validationCatalog } from "../integration/validate";
-import type { Interpretation, MappingOverride } from "../interpretation/contracts";
+import type { Candidate, Interpretation, MappingOverride } from "../interpretation/contracts";
 import type { Defaults } from "../preferences/local";
 import { CandidateEditor } from "./CandidateEditor";
+import { BulkEditor, type BulkResult, type BulkScope } from "./BulkEditor";
 import { MappingEditor } from "./MappingEditor";
 import { ImpactPanel, InterpretationPanel, IssuesPanel } from "./Panels";
 import { ReviewRows } from "./ReviewRows";
-import { currentFields, formatBytes, fileName, isBlockedDuplicate } from "./presentation";
+import { currentFields, formatBytes, fileName, isBlockedDuplicate, sheetKey, sheetName } from "./presentation";
 import "./import-wizard.css";
 
 const formats = [".xlsx", ".xls", ".csv", ".ofx"];
@@ -48,6 +50,11 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   const [editing, setEditing] = useState<string>();
   const [focusId, setFocusId] = useState<string>();
   const [edits, setEdits] = useState<Map<string, ImportSelection>>(new Map());
+  const [manual, setManual] = useState<Map<string, Set<keyof ConfirmedFields>>>(new Map());
+  const [bulk, setBulk] = useState<{ scope?: BulkScope }>();
+  const [bulkPreview, setBulkPreview] = useState<{ result: BulkResult; state: State; edits: typeof edits }>();
+  const [bulkUndo, setBulkUndo] = useState<BulkChange[]>();
+  const bulkTrigger = useRef<HTMLElement | null>(null);
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [analysis, setAnalysis] = useState<ImportPreview>();
   const [preview, setPreview] = useState<ImportPreview>();
@@ -66,6 +73,27 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     accounts: ledger?.accounts, cards: ledger?.cards, categories: ledger?.categories,
   }), [ledger]);
   const byId = useMemo(() => new Map(interpretation?.candidates.map(candidate => [candidate.id, candidate])), [interpretation]);
+  const scopes = useMemo(() => {
+    if (!bulk || bulk.scope || !interpretation) return [];
+    const origins = new Map<string, BulkScope>();
+    const regions = new Map(interpretation.regions.map(region => [region.id, region]));
+    function add(id: string, label: string, candidate: Candidate) {
+      const group = origins.get(id) ?? { id, label, candidates: [] };
+      group.candidates.push(candidate);
+      origins.set(id, group);
+    }
+    for (const candidate of interpretation.candidates) {
+      const source = candidate.source;
+      const file = fileName(source.file, hidden);
+      add("file:" + source.file.index, file, candidate);
+      const sheet = file + " · " + sheetName(source, hidden);
+      if (source.sheet) add("sheet:" + sheetKey(source), sheet, candidate);
+      const region = candidate.regionId && regions.get(candidate.regionId);
+      if (region) add("region:" + region.id,
+        sheet + " · Linhas " + region.start.row + "–" + region.end.row, candidate);
+    }
+    return [...origins.values()];
+  }, [bulk, interpretation, hidden]);
   const reports = useMemo(() => new Map<string, PreviewRow>(analysis?.rows.map(row => [row.candidateId, row])), [analysis]);
   const liveIssues = useMemo(() => {
     const issues = new Map<string, string[]>();
@@ -93,10 +121,11 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.closest("dialog")?.scrollTo({ top: 0 });
-  }, [phase, editing, editingRegion]);
+  }, [phase, editing, editingRegion, bulk]);
 
   function close() {
     if (writing.current) return;
+    if (bulk) { closeBulk(); return; }
     task.current?.abort();
     onClose();
   }
@@ -211,6 +240,8 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
           { ...edit, reviewed: undefined, allowSimilar: undefined, acceptInvoicePeriod: undefined,
             pairedCandidateId: edit.pairedCandidateId && ids.has(edit.pairedCandidateId) ? edit.pairedCandidateId : undefined } : edit,
       ])));
+      setManual(current => new Map([...current].filter(([id]) => ids.has(id))));
+      setBulkUndo(undefined);
       setSelection(new Set([...selection].filter(id => ids.has(id))));
       setMappings(nextMappings);
       const nextDefaults = new Map(modelDefaults);
@@ -236,12 +267,81 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   }
   function saveEdit(edit: ImportSelection) {
     if (isBlockedDuplicate(reports.get(edit.candidateId)?.duplicate.status)) return;
+    const candidate = byId.get(edit.candidateId);
+    if (!candidate) return;
+    const previous = currentFields(candidate, edits.get(candidate.id));
+    const corrected = currentFields(candidate, edit);
+    const keys = Object.keys(corrected) as (keyof ConfirmedFields)[];
+    setManual(current => new Map(current).set(candidate.id, new Set([
+      ...current.get(candidate.id) ?? [], ...keys.filter(key => !Object.is(previous[key], corrected[key])),
+    ])));
     setEdits(new Map(edits).set(edit.candidateId, edit));
     setAnalysis(current => current && { ...current, rows: current.rows.filter(row => row.candidateId !== edit.candidateId) });
     setSelection(new Set(selection).add(edit.candidateId));
     setFocusId(edit.candidateId);
     setEditing(undefined);
     resetPreview();
+  }
+  function openBulk(ids?: readonly string[], label = "") {
+    if (!ledger || busy || uncertain) return;
+    bulkTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setBulk(ids ? { scope: { id: "target", label, candidates: ids.flatMap(id => byId.get(id) ?? []) } } : {});
+    setBulkPreview(undefined);
+  }
+  function closeBulk() {
+    task.current?.abort();
+    setBulk(undefined);
+    setBulkPreview(undefined);
+    requestAnimationFrame(() => bulkTrigger.current?.focus());
+  }
+  function reviewBulk(candidates: Candidate[], rules: BulkRules) {
+    if (!ledger || !interpretation) return;
+    setBulkPreview(undefined);
+    void run("Conferindo a edição coletiva…", async controller => {
+      const at = new Date().toISOString();
+      const draft = prepareBulkDraft(candidates, rules, edits, manual, validationCatalog(ledger), reports, at.slice(0, 10));
+      const alreadyReviewed = [...selection].flatMap(id => {
+        const edit = edits.get(id);
+        return edit?.reviewed ? [edit] : [];
+      });
+      const checked = draft.reviews.size ? await prepareImport({
+        interpretation, selection: [...alreadyReviewed, ...draft.reviews.values()], at, signal: controller.signal,
+      }) : undefined;
+      controller.signal.throwIfAborted();
+      setBulkPreview({ result: finishBulkDraft(draft, checked, edits), state, edits });
+    });
+  }
+  function applyBulk() {
+    if (!bulkPreview || busy || !bulkPreview.result.changes.length) return;
+    if (bulkPreview.state !== state || bulkPreview.edits !== edits) {
+      setBulkPreview(undefined);
+      setError("Os dados mudaram. Confira novamente a edição coletiva.");
+      return;
+    }
+    const next = new Map(edits);
+    for (const change of bulkPreview.result.changes) next.set(change.id, change.after);
+    setEdits(next);
+    setBulkUndo(bulkPreview.result.changes);
+    setAnalysis(undefined);
+    resetPreview();
+    setNotice("Edição coletiva aplicada ao rascunho. Prepare novamente o impacto financeiro.");
+    closeBulk();
+  }
+  function undoBulk() {
+    if (!bulkUndo) return;
+    const next = new Map(edits);
+    let restored = 0;
+    for (const change of bulkUndo) {
+      if (next.get(change.id) !== change.after) continue;
+      if (change.before) next.set(change.id, change.before);
+      else next.delete(change.id);
+      restored++;
+    }
+    setEdits(next);
+    setBulkUndo(undefined);
+    setAnalysis(undefined);
+    resetPreview();
+    setNotice(restored + " linha(s) restaurada(s). Revisões individuais posteriores foram preservadas.");
   }
   function prepare(ids: string[], eligible = false) {
     if (!interpretation || !ids.length) return;
@@ -298,6 +398,8 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     setSource([]);
     setInterpretation(undefined);
     setEdits(new Map());
+    setManual(new Map());
+    setBulkUndo(undefined);
     setSelection(new Set());
     setMappings(new Map());
     setModelDefaults(new Map());
@@ -348,7 +450,8 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
           <Button variant="outline" onClick={close}>Cancelar</Button></div>
       </>}
       {phase === "review" && interpretation && <>
-        <h3 ref={heading} tabIndex={-1}>{editCandidate ? "Edição da linha" : activeRegion ? "Revisão da tabela" : "Revisão dos candidatos"}</h3>
+        <h3 ref={heading} tabIndex={-1}>{bulk ? "Edição coletiva do rascunho" :
+          editCandidate ? "Edição da linha" : activeRegion ? "Revisão da tabela" : "Revisão dos candidatos"}</h3>
         {notes}{failure}
         {uncertain && <Button variant="outline" onClick={() => window.location.reload()}>Reabrir para conferir o recibo</Button>}
         {editCandidate ? <CandidateEditor key={editCandidate.id} candidate={editCandidate} selection={edits.get(editCandidate.id)}
@@ -358,8 +461,18 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
           onCancel={() => { setFocusId(editCandidate.id); setEditing(undefined); }} /> : activeRegion ?
           <fieldset className="importer-fieldset" disabled={!!busy}><MappingEditor key={activeRegion.id} region={activeRegion} current={mappings.get(activeRegion.id)}
             sheet={activeSheet} institutions={institutions} onApply={applyMapping} onCancel={() => setEditingRegion(undefined)} /></fieldset> : <>
+          {bulk && ledger && <BulkEditor scope={bulk.scope} scopes={scopes} ledger={ledger} busy={!!busy}
+            preview={bulkPreview?.result} onPreview={reviewBulk} onChange={() => setBulkPreview(undefined)}
+            onApply={applyBulk} onCancel={closeBulk} />}
+          <div hidden={!!bulk}><div className="finance-stack">
           <div className="finance-actions">
             <Button disabled={!selection.size || !!busy || uncertain} onClick={() => prepare([...selection])}>Preparar impacto financeiro</Button>
+            {ledger && <>
+              <Button variant="outline" disabled={!selection.size || !!busy || uncertain}
+                onClick={() => openBulk([...selection], "Candidatos selecionados")}>Editar selecionados</Button>
+              <Button variant="outline" disabled={!!busy || uncertain} onClick={() => openBulk()}>Configurar por origem</Button>
+              {bulkUndo && <Button variant="outline" disabled={!!busy || uncertain} onClick={undoBulk}>Desfazer última edição coletiva</Button>}
+            </>}
             <Button variant="outline" disabled={!!busy} onClick={replaceFiles}>Trocar arquivos</Button>
             <Button variant="ghost" onClick={close}>Fechar</Button>
           </div>
@@ -370,10 +483,13 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
               <span>{fileName(region.file, hidden)} · {hidden ? "Aba " + region.sheet.index : region.sheet.name} · Linhas {region.start.row}–{region.end.row} · Colunas {region.start.column}–{region.end.column}</span>
               <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setEditingRegion(region.id)}>Revisar mapeamento</Button></li>)}</ul>
           </details>}
-          <IssuesPanel result={interpretation} preview={analysis} liveIssues={liveIssues} busy={!!busy} onLocate={setEditing} />
+          <IssuesPanel result={interpretation} preview={analysis} liveIssues={liveIssues} busy={!!busy} onLocate={setEditing}
+            onBulk={ledger && !uncertain ? (ids, issue) => openBulk(ids, issue) : undefined} />
           <ReviewRows interpretation={interpretation} ledger={ledger} edits={edits} selection={selection} reports={reports} busy={!!busy}
+            onBulk={ledger && !uncertain ? ids => openBulk(ids, "Resultados do filtro") : undefined}
             focusId={focusId} onSelect={select} onEligible={ids => prepare(ids, true)} onEdit={setEditing} />
           {!ledger && <p className="muted">Prepare o novo cadastro de lançamentos para validar contas e impacto financeiro.</p>}
+          </div></div>
         </>}
       </>}
       {phase === "confirm" && preview && interpretation && <>

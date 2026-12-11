@@ -37,7 +37,7 @@ Escopo aprovado em 11/12/2026, antes da homologação final e da ativação em p
 | Subetapa | Escopo aprovado | Estado |
 | --- | --- | --- |
 | **4.1G.1 · Interface e experiência** | Destacar campos obrigatórios pendentes; atualizar avisos ao corrigir campos; cadastrar contas e categorias diretamente no Importador usando fluxos existentes; copiar data de operação para liquidação mediante confirmação quando aplicável; agrupar inconsistências por problema; diferenciar avisos de impedimentos. | Implementada. [Relatório](FASE_04_ETAPA_01G1_INTERFACE_IMPORTADOR.md) |
-| **4.1G.2 · Edição e configuração em massa** | Conta e moeda padrão por arquivo ou região compatível; associação coletiva de categorias; regras de liquidação em lote; edição de múltiplas linhas; resolução coletiva de inconsistências; confirmação coletiva somente de linhas com evidências suficientes. | Pendente |
+| **4.1G.2 · Edição e configuração em massa** | Conta e moeda padrão por arquivo ou região compatível; associação coletiva de categorias; regras de liquidação em lote; edição de múltiplas linhas; resolução coletiva de inconsistências; confirmação coletiva somente de linhas com evidências suficientes. | Implementada. [Relatório](FASE_04_ETAPA_01G2_EDICAO_EM_MASSA.md) |
 | **4.1G.3 · Inteligência e automação** | Reconhecer modelos compatíveis; memorizar configurações autorizadas; aprimorar classificação local; sugerir associação de contas identificadas com cadastros existentes; integrar aprendizado à edição em massa; priorizar revisão individual das exceções. | Pendente |
 | **4.1G.4 · Validação final e regressões** | Testar grandes volumes, integridade financeira após edição coletiva, preservação das correções manuais, proteções IndexedDB, regressões e Unslop. | Pendente |
 

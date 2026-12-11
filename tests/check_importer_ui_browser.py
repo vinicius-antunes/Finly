@@ -827,6 +827,129 @@ def test_guided_corrections(browser, origin):
     print("Revisão de 114 linhas, campos revalidados e liquidação explícita conferidas.", flush=True)
 
 
+def test_bulk_review(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        ledger = initial["state"]["entryLedger"] if LAB else json.loads(initial)["entryLedger"]
+        accounts = [item for item in ledger["accounts"] if item["type"] != "credit_card" and not item["archived"]]
+        first, second = accounts[:2]
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        rows = [("2026-11-20", f"Despesa coletiva {n:03}", "-12,34") for n in range(1, 115)]
+        read(dialog, csv_payload("", rows, "edicao-coletiva.csv"))
+        expect(dialog.get_by_text("114 candidatos reconhecidos", exact=True)).to_be_visible()
+
+        edit(dialog, "Despesa coletiva 001")
+        dialog.get_by_label("Conta", exact=True).select_option(second["id"])
+        dialog.get_by_label("Descrição", exact=True).fill("Correção manual preservada")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+
+        button(dialog, "Configurar por origem").click()
+        source = dialog.get_by_label("Arquivo, planilha ou região")
+        expect(source.locator("option")).to_have_count(4)
+        region_option = source.locator("option").filter(has_text="Linhas")
+        expect(region_option).to_have_count(1)
+        source.select_option(region_option.get_attribute("value"))
+        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        button(dialog, "Revisar edição coletiva").click()
+        preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
+        expect(preview).to_contain_text("113 alterado(s) · 1 preservado(s) · 0 ignorado(s)")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot(page, "edicao-coletiva-mobile")
+        button(dialog, "Cancelar edição coletiva").click()
+        expect(button(dialog, "Configurar por origem")).to_be_focused()
+
+        dialog.get_by_text("Inconsistências e avisos", exact=False).click()
+        problems = dialog.get_by_label("Problema", exact=True)
+        problems.select_option(label="Impedimento · Escolha uma conta de caixa ativa. (113)")
+        button(dialog, "Editar candidatos deste problema").click()
+        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        button(dialog, "Revisar edição coletiva").click()
+        expect(preview).to_contain_text("113 alterado(s) · 0 preservado(s) · 0 ignorado(s)")
+        button(dialog, "Aplicar ao rascunho").click()
+        expect(problems.locator("option").filter(has_text="Escolha uma conta de caixa ativa.")).to_have_count(0)
+        button(dialog, "Desfazer última edição coletiva").click()
+        expect(problems.locator("option").filter(has_text="Escolha uma conta de caixa ativa. (113)")).to_have_count(1)
+
+        dialog.get_by_label("Buscar por descrição").fill("026")
+        expect(dialog.get_by_text("1 no filtro", exact=False)).to_be_visible()
+        button(dialog, "Editar resultados do filtro").click()
+        expect(dialog.get_by_text("Resultados do filtro", exact=True)).to_be_visible()
+        expect(dialog.get_by_text("Resultados do filtro", exact=True).locator("..")).to_contain_text("1 candidato(s)")
+        button(dialog, "Cancelar edição coletiva").click()
+        expect(dialog.get_by_label("Buscar por descrição")).to_have_value("026")
+        button(dialog, "Editar resultados do filtro").click()
+        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        button(dialog, "Revisar edição coletiva").click()
+        expect(preview).to_contain_text("1 alterado(s) · 0 preservado(s) · 0 ignorado(s)")
+        button(dialog, "Aplicar ao rascunho").click()
+        expect(dialog.get_by_label("Buscar por descrição")).to_have_value("026")
+        button(dialog, "Desfazer última edição coletiva").click()
+        expect(dialog.get_by_label("Buscar por descrição")).to_have_value("026")
+        button(dialog, "Limpar filtros").click()
+
+        pages = dialog.get_by_role("navigation", name="Páginas dos candidatos")
+        button(pages, "Próxima").click()
+        dialog.get_by_role("checkbox", name="Selecionar candidato 26", exact=True).check()
+        button(dialog, "Editar selecionados").click()
+        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        dialog.get_by_label("Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis").check()
+        button(dialog, "Revisar edição coletiva").click()
+        expect(preview).to_contain_text("1 alterado(s) · 1 preservado(s) · 0 ignorado(s)")
+        expect(preview).to_contain_text("1 revisão(ões) confirmável(is) · 0 linha(s) exigem revisão individual")
+        button(dialog, "Aplicar ao rascunho").click()
+        prepare(dialog)
+        expect(dialog.get_by_text("2 selecionado(s) · 2 apto(s) · 0 impedimento(s)")).to_be_visible()
+        assert (head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")) == initial
+        if LAB:
+            other = tab(context, origin)
+            winner = prepare_lab(other, first["name"], "Escrita concorrente à edição coletiva")
+            authorize(winner)
+            expect(winner.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            authorize(dialog)
+            expect(dialog.get_by_role("alert")).to_contain_text("mudou desde a prévia")
+            assert head(page)["sequence"] == initial["sequence"] + 1
+            expect(dialog.get_by_role("status").filter(has_text="2 selecionado(s)")).to_be_visible()
+        else:
+            expect(button(dialog, "Confirmar importação")).to_be_disabled()
+    print("Edição coletiva em 114 candidatos, escopos, cancelamento, desfazer, evidências e concorrência OK", flush=True)
+
+
+def test_bulk_volumes(browser, origin):
+    for count in (1000, 10000):
+        with synthetic_context(browser) as context:
+            page = tab(context, origin)
+            initial = page.evaluate("localStorage.getItem('finly-v2')")
+            account = json.loads(initial)["entryLedger"]["accounts"][0]["id"]
+            page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+            dialog = open_importer(page)
+            rows = [("2026-11-20", f"{'Lote A' if i % 2 == 0 else 'Lote B'} {i:05}", "-12,34")
+                    for i in range(count)]
+            read(dialog, csv_payload("", rows, f"lote-{count}.csv"))
+            expect(dialog.get_by_text(f"{count} candidatos reconhecidos", exact=True)).to_be_visible()
+            dialog.get_by_label("Buscar por descrição").fill("lote a")
+            expect(dialog.get_by_text(f"{count // 2} no filtro", exact=False)).to_be_visible()
+            pages = dialog.get_by_role("navigation", name="Páginas dos candidatos")
+            button(pages, "Próxima").click()
+            expect(pages.get_by_text(f"Página 2 de {count // 50}", exact=True)).to_be_visible()
+            button(dialog, "Editar resultados do filtro").click()
+            dialog.get_by_label("Conta a aplicar").select_option(account)
+            start = perf_counter()
+            button(dialog, "Revisar edição coletiva").click()
+            preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
+            expect(preview).to_contain_text(f"{count // 2} alterado(s) · 0 preservado(s) · 0 ignorado(s)")
+            finished = perf_counter()
+            button(dialog, "Aplicar ao rascunho").click()
+            expect(dialog.get_by_label("Buscar por descrição")).to_have_value("lote a")
+            expect(pages.get_by_text(f"Página 2 de {count // 50}", exact=True)).to_be_visible()
+            button(dialog, "Desfazer última edição coletiva").click()
+            expect(dialog.get_by_text(f"{count // 2} linha(s) restaurada(s).", exact=False)).to_be_visible()
+            assert page.evaluate("localStorage.getItem('finly-v2')") == initial
+            print(f"{count} candidatos no Chromium; prévia de {count // 2} alterações em {round((finished - start) * 1000)} ms.", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -837,13 +960,17 @@ def main():
                 browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
+                    test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_commit(browser, origin)
                     test_reversal(browser, origin)
                     test_mixed_commit(browser, origin)
+                elif os.environ.get("FINLY_IMPORTER_BULK_VOLUMES"):
+                    test_bulk_volumes(browser, origin)
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
+                    test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_review(browser, origin)
                     test_formats_and_cancel(browser, origin)

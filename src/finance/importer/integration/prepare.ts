@@ -4,7 +4,7 @@ import { dateOK } from "../../entry-system/schema.ts";
 import { validate, type State } from "../../model.ts";
 import { limits } from "../limits.ts";
 import { capacityOf, verifyBackupCapacity } from "./capacity.ts";
-import type { ImportPreview, ImportRequest, PreparedCandidate, SimulatedImport } from "./contracts.ts";
+import type { ImportPreview, ImportRequest, PreparedCandidate, PreviewRow, SimulatedImport } from "./contracts.ts";
 import { duplicateFor, duplicateIndex, identify, reserveInPreview, type Identity } from "./duplicates.ts";
 import type { ImportBatch } from "./history.ts";
 import { compareImpact } from "./impact.ts";
@@ -57,13 +57,18 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
   }
 
   const rows: (PreparedCandidate & { id: string })[] = [];
+  const reservedCandidates = new Map<string, string>();
   const ordered = [...selection.map(item => candidates.get(item.candidateId)!), ...interpretation.candidates.filter(item => !chosen.has(item.id))];
   for (const [offset, candidate] of ordered.entries()) {
     const identity = identities.get(candidate.id), selected = chosen.get(candidate.id);
     const fields = reviewedFields(candidate, selected ?? { candidateId: candidate.id });
     const matching = comparisonFields(fields, candidate, catalog);
     const duplicate = identity ? duplicateFor(index, identity, matching, candidate.fields.installment.value?.number) : { status: "new" as const };
-    const row = { candidateId: candidate.id, status: selected ? "ready" as const : "ignored" as const, duplicate, issues: [] as string[] };
+    const row: PreviewRow = { candidateId: candidate.id, status: selected ? "ready" : "ignored", duplicate, issues: [] };
+    if (selected && duplicate.ids) {
+      const related = duplicate.ids.flatMap(id => reservedCandidates.get(id) ?? []);
+      if (related.length) row.relatedCandidateIds = related;
+    }
     preview.rows.push(row);
     if (!selected) continue;
     const entry: PreparedCandidate & { id: string } = { candidate, selected, fields, row, id: "imp:" + session.id + ":" + (offset + 1) };
@@ -73,8 +78,10 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
     validateCandidate(entry, catalog, session.at.slice(0, 10));
     if (row.issues.length) entry.row.status = "blocked";
     rows.push(entry);
-    if (identity && entry.row.status === "ready")
+    if (identity && entry.row.status === "ready") {
       reserveInPreview(index, identity, matching, entry.id, candidate.fields.installment.value?.number);
+      reservedCandidates.set(entry.id, candidate.id);
+    }
   }
   signal?.throwIfAborted();
   const additions = buildAdditions(base.entryLedger, rows, catalog);

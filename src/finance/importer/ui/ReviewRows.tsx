@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
@@ -17,16 +17,17 @@ const situations = { settled: "Liquidada", pending: "Pendente", cancelled: "Canc
 type Filters = typeof allFilters;
 type Option = [string, string];
 
-export function ReviewRows({ interpretation, edits, selection, reports, ledger, onSelect, onEligible, onEdit, busy, focusId }: {
+export function ReviewRows({ interpretation, edits, selection, reports, ledger, onSelect, onEligible, onEdit, onBulk, busy, focusId }: {
   interpretation: Interpretation; edits: Map<string, ImportSelection>; selection: Set<string>; reports: Map<string, PreviewRow>;
   ledger: State["entryLedger"]; onSelect: (ids: string[], checked: boolean) => void; onEligible: (ids: string[]) => void;
-  onEdit: (id: string) => void; busy: boolean; focusId?: string;
+  onEdit: (id: string) => void; onBulk?: (ids: string[]) => void; busy: boolean; focusId?: string;
 }) {
   const money = useDisplayMoney(), { hidden } = usePrivacy();
   const [filters, setFilters] = useState<Filters>(allFilters);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [page, setPage] = useState(0);
+  const lastFocus = useRef<string | undefined>(undefined);
 
   function setFilter(key: keyof Filters, value: string) {
     setFilters(current => ({ ...current, [key]: value }));
@@ -78,9 +79,10 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       (!filters.status || filters.status === statusOf(candidate.id, candidate.needsReview));
   }), [index, reports, edits, filters, term]);
   useEffect(() => {
-    if (!focusId) return;
+    if (!focusId || focusId === lastFocus.current) return;
     const position = index.findIndex(({ candidate }) => candidate.id === focusId);
     if (position < 0) return;
+    lastFocus.current = focusId;
     setFilters(allFilters);
     setQuery("");
     setPage(Math.floor(position / pageSize));
@@ -121,6 +123,8 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
         {allChosen ? "Desmarcar registros filtrados" : "Selecionar registros filtrados"}
       </Button>
       <Button variant="outline" disabled={!ids.length || busy} onClick={() => onEligible(ids)}>Selecionar aptos do filtro</Button>
+      {onBulk && <Button variant="outline" disabled={!matchingIds.length || busy || query !== deferredQuery}
+        onClick={() => onBulk(matchingIds)}>Editar resultados do filtro</Button>}
       <Button variant="ghost" onClick={() => { setFilters(allFilters); setQuery(""); setPage(0); }}>Limpar filtros</Button>
     </div>
     <p className="muted" role="status">{selection.size} selecionado(s) · {matching.length} no filtro</p>

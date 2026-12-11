@@ -119,7 +119,7 @@ export function classify(description: Source | undefined, kind: Source | undefin
     return evidence<Nature>("reversal", "A origem indica estorno.", [kind, description]);
   if (/\b(reembolso|refund|reimbursement|ressarcimento)\b/.test(all))
     return evidence<Nature>("reimbursement", "A origem indica reembolso.", [kind, description]);
-  if (/\b(pagamento (?:d[ao] )?(?:fatura|cartao)|(?:fatura|cartao) pag[oa]|(?:card|invoice) payment|payment thank you)\b/.test(all) ||
+  if (/\b(pagamento (?:d[aeo] )?(?:fatura|cartao)|(?:fatura|cartao) pag[oa]|(?:card|invoice) payment|payment thank you)\b/.test(all) ||
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
