@@ -26,9 +26,43 @@ A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrit
 | **4.1C.2C · Integração** | Integração implementada com opt-in no laboratório local. A confirmação pública do Importador permanece bloqueada. [Relatório](FASE_04_ETAPA_01C2C_INTEGRACAO_INDEXEDDB.md) |
 | **4.1C.2D · Validação e liberação** | Confirmação transacional habilitada no laboratório local. O corte remoto depende de uma origem HTTPS exclusiva autorizada e verificada. [Relatório](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md) |
 
-A [homologação HTTPS do IndexedDB](INDEXEDDB_ATIVACAO_HOSPEDADA.md#homologação-https-do-laboratório) tem autorização exclusiva para `finly-lab-indexeddb.pages.dev`, com IndexedDB obrigatório e Seed desativado. Os ensaios no deployment real continuam pendentes.
+A [homologação HTTPS do IndexedDB](INDEXEDDB_ATIVACAO_HOSPEDADA.md#homologação-https-do-laboratório) tem autorização exclusiva para `finly-lab-indexeddb.pages.dev`, com IndexedDB obrigatório e Seed desativado. A abertura HTTPS e a inicialização vazia foram conferidas visualmente pelo usuário. A homologação completa do deployment real permanece pendente e será concluída após a 4.1G.
 
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.
+
+## 4.1G — Automação e simplificação do Importador Inteligente
+
+Escopo aprovado em 11/12/2026, antes da homologação final e da ativação em produção. A validação manual no laboratório HTTPS reconheceu 114 movimentações em duas abas, mas a prévia inicial bloqueou as 114 por informações e confirmações pendentes. O objetivo é reduzir a revisão repetitiva, não eliminar as garantias financeiras. As etapas abaixo estão pendentes.
+
+| Subetapa | Escopo aprovado | Estado |
+| --- | --- | --- |
+| **4.1G.1 · Interface e experiência** | Destacar campos obrigatórios pendentes; atualizar avisos ao corrigir campos; cadastrar contas e categorias diretamente no Importador usando fluxos existentes; copiar data de operação para liquidação mediante confirmação quando aplicável; agrupar inconsistências por problema; diferenciar avisos de impedimentos. | Pendente |
+| **4.1G.2 · Edição e configuração em massa** | Conta e moeda padrão por arquivo ou região compatível; associação coletiva de categorias; regras de liquidação em lote; edição de múltiplas linhas; resolução coletiva de inconsistências; confirmação coletiva somente de linhas com evidências suficientes. | Pendente |
+| **4.1G.3 · Inteligência e automação** | Reconhecer modelos compatíveis; memorizar configurações autorizadas; aprimorar classificação local; sugerir associação de contas identificadas com cadastros existentes; integrar aprendizado à edição em massa; priorizar revisão individual das exceções. | Pendente |
+| **4.1G.4 · Validação final e regressões** | Testar grandes volumes, integridade financeira após edição coletiva, preservação das correções manuais, proteções IndexedDB, regressões e Unslop. | Pendente |
+
+**Regras comuns:** preservar layout, identidade, três temas, acessibilidade e AJ-002/003; reutilizar componentes e comandos existentes. Não inventar valores, categorias, contas, moeda ou datas. A data de operação não é necessariamente a data de pagamento; aplicar a equivalência apenas quando o usuário confirmar que os movimentos elegíveis foram efetivamente liquidados nessa data, sem sobrescrever evidências explícitas ou correções manuais. Manter revisão de exceções, duplicidades, parcelas, transferências, faturas, reembolsos e estornos. Mostrar prévia das alterações coletivas, permitir cancelar/desfazer a edição do rascunho e revalidar pelo motor real. Modelos e regras aprendidas são locais, opt-in, contextualizados e editáveis; não substituir campos confirmados nem elevar confiança sem evidência. Manter confirmação final explícita, token vigente e gravação transacional. Cadastros novos exigem consentimento explícito e devem usar a autoridade existente, com atualização/revalidação da prévia e tratamento de falhas; não criar silenciosamente cadastros financeiros. Sem IA externa, backend, dependência paga, dados reais em testes ou redesenho.
+
+### Homologação final após a 4.1G
+
+O usuário confirmou visualmente a abertura de `https://finly-lab-indexeddb.pages.dev`, a criação do banco IndexedDB com authority, financial-files e operations, a Visão Geral zerada e a preservação visual. Essas evidências são iniciais e não comprovam a versão exata nem a integridade das gravações. Os ensaios automatizados locais anteriores permanecem registrados; repetir os pertinentes no deployment atualizado após 4.1G.
+
+| Verificação | Estado |
+| --- | --- |
+| Acesso HTTPS ao laboratório | Conferido visualmente; revalidar no deploy final |
+| Inicialização do IndexedDB | Conferida visualmente; revalidar |
+| Ausência de Seed Data | Conferida visualmente; revalidar |
+| Preservação visual | Conferida visualmente; revalidar três temas |
+| `build-info.json`: SHA exato, branch e modo experimental | Pendente |
+| Persistência de lançamentos após recarga | Pendente |
+| Sincronização e concorrência entre abas | Pendente |
+| Importação, revisão e confirmação de arquivos | Pendente; leitura inicial reconheceu candidatos |
+| Reversão de importações | Pendente |
+| Reimportação sem duplicidades | Pendente |
+| Backups e recuperação, incluindo ZIP com comprovantes e .finly | Pendente |
+| Procedência upstream do SheetJS e assinaturas | Pendente; HTTP 403 no ambiente anterior |
+
+Executar o roteiro `tests/experimental_hosted_authority_browser.py` com o SHA e o alias reais do deployment, complementando com os testes novos da 4.1G, cabeçalhos, isolamento, falhas, recibos, Firefox/WebKit e dispositivo móvel conforme o procedimento de homologação. Registrar limitações e não declarar aprovação sem evidências. A ativação definitiva em produção exige aprovação separada, resolução da procedência da dependência (ou decisão explícita sobre eventual exceção), ensaio de recuperação e preservação dos dados pessoais. Ordem: 4.1G.1 → 4.1G.2 → 4.1G.3 → 4.1G.4 → homologação HTTPS → ativação segura em produção → 4.2 Investimentos. Não realizar merge automático.
 
 ## Fase 6 — Integração bancária inteligente
 
