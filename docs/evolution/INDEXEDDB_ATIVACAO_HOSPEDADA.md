@@ -14,33 +14,58 @@ Planejamento sobre o commit `882f1b3`. A 4.1F validou o Importador no laboratór
 
 ## Preparação técnica implementada
 
-`src/experimental/build-policy.ts` resolve separadamente a origem do perfil, a autoridade e o Seed. A lista versionada `approvedHostedAuthorityOrigins` começa vazia. Uma variável de ambiente só pode selecionar uma origem exata já prevista na política. O endereço atual do Evolution, o domínio genérico e os aliases de preview de Pages ficam fora da lista de origens elegíveis para a autoridade HTTPS. Uma futura origem reservada deve servir exclusivamente o build com autoridade. A verificação de `location.origin` roda antes da inicialização do aplicativo.
+`src/experimental/build-policy.ts` resolve separadamente a origem do perfil, a autoridade e o Seed. A lista exata de autoridades HTTPS fica em `src/experimental/authority-origins.ts`. Uma variável de ambiente só pode selecionar uma origem já prevista nessa lista. O endereço atual do Evolution, o domínio genérico e os aliases de preview de Pages ficam fora da lista de origens elegíveis para a autoridade HTTPS. A verificação de `location.origin` roda antes da inicialização do aplicativo.
 
 | Ambiente | Origem e autoridade | Seed padrão |
 | --- | --- | --- |
 | Estável, `npm run build` | Perfil estável, sem opt-in | Desativado. O build rejeita `FINLY_EXPERIMENT_SEED=1`. |
 | Laboratórios existentes | As regras existentes continuam válidas. A autoridade exige `FINLY_EXPERIMENT_INDEXEDDB=1` em um dos dois loopbacks na porta 4174. | Ativado quando a variável estiver ausente. Use `FINLY_EXPERIMENT_SEED=0` para iniciar uma base nova vazia. |
-| Homologação HTTPS futura | Adicionar a origem exata no código após aprovação. Configurar `FINLY_EXPERIMENT_ORIGIN` para esse endereço e `FINLY_EXPERIMENT_INDEXEDDB=1` no build canônico. | Desativado quando a variável estiver ausente. Definir `FINLY_EXPERIMENT_SEED=0` torna a intenção explícita. |
+| Homologação HTTPS futura | Adicionar a origem exata no código após aprovação e verificação do histórico. Configurar `FINLY_EXPERIMENT_ORIGIN` para esse endereço e `FINLY_EXPERIMENT_INDEXEDDB=1` no build canônico. | Obrigatoriamente desativado. O build recusa `FINLY_EXPERIMENT_SEED=1`. |
 
 O controle do Seed só aceita `0`, `1` ou ausência. Com autoridade e Seed desativado, a primeira abertura sem base inicia um snapshot vazio do perfil experimental pela mesma transação. Com v2 presente, o aplicativo continua abrindo a prévia de adoção. A configuração do Seed não limpa dados já existentes. As notificações fictícias também respeitam a configuração. O ramo de importação do módulo fictício é removido da distribuição quando o Seed está desativado. Nomes, perfis de backup, schema e adaptadores financeiros seguem as regras existentes.
 
-## Homologação HTTPS proposta
+## Homologação HTTPS do laboratório
 
 Provisionar, após autorização, um projeto Cloudflare Pages separado com um hostname HTTPS canônico reservado para a autoridade. Verificar o histórico do projeto, de DNS e dos deploys com o responsável antes do primeiro build. Se a procedência da origem for incerta, escolher outro hostname. Separar o ambiente atual `finly-evolution.pages.dev`, os aliases de preview e o projeto estável. Uma URL de preview ou um alias fora da lista deve falhar na verificação de origem mesmo quando entrega o mesmo bundle. Restringir o acesso à homologação e conferir a cobertura da política em cada endereço ainda roteável.
+
+O responsável confirmou que `finly-lab-indexeddb` é um projeto novo e que o primeiro build foi bloqueado pela política anterior. A lista de autoridades HTTPS contém somente `https://finly-lab-indexeddb.pages.dev`. A confirmação e a reversão do Importador permanecem restritas à autoridade transacional experimental, com os controles de perfil, origem e consentimento existentes.
 
 | Componente | Mudança futura proposta |
 | --- | --- |
 | Vite e proteção em execução | Autorizar somente o hostname HTTPS aprovado, mantendo os dois loopbacks exatos. Rejeitar variáveis vazias, origem com caminho, protocolo ou porta divergente e tentativas de ativação em previews. A proteção em execução deve rodar antes de ler ou escrever as chaves financeiras. |
-| Cloudflare Pages | Usar `codex/finly-evolution`, Node 24, `npm run build -- --mode experimental` e saída `dist`. No ambiente canônico aprovado, definir `FINLY_EXPERIMENT_ORIGIN` com a origem HTTPS exata e `FINLY_EXPERIMENT_INDEXEDDB=1`. O perfil de prévias e o projeto hospedado atual ficam sem o opt-in. |
+| Cloudflare Pages | Usar projeto `finly-lab-indexeddb`, branch de produção do projeto `codex/finly-evolution`, Node 24, `npm run build -- --mode experimental` e saída `dist`. Definir as três variáveis abaixo somente no ambiente canônico. Desabilitar builds de preview do projeto e conferir também o endereço exclusivo do deployment; esse endereço deve recusar a abertura do Finly. |
 | Entrega HTTP | Preservar CSP e demais cabeçalhos do Finly. Exigir HTTPS válido, conferir `build-info.json` com o commit e a branch esperados e revalidar HTML e metadados em cada deploy. Verificar cache e eventual service worker no navegador. O controle do cache ajuda a distribuir versões novas. Uma aba já carregada pode continuar com o código antigo. |
 | Dados de teste | Usar perfis descartáveis e dados sintéticos. Gerar o backup na origem experimental compatível e restaurá-lo localmente pelo navegador. Manter backups e comprovantes fora do GitHub, do Pages e de logs. |
+
+Configuração do projeto dedicado
+
+```dotenv
+NODE_VERSION=24
+FINLY_EXPERIMENT_ORIGIN=https://finly-lab-indexeddb.pages.dev
+FINLY_EXPERIMENT_INDEXEDDB=1
+FINLY_EXPERIMENT_SEED=0
+```
+
+A política usa `CF_PAGES_URL` para identificar o projeto reservado e recusar builds sem as opções exigidas, mesmo se o operador omitir `FINLY_EXPERIMENT_ORIGIN`. Essa variável de plataforma identifica o destino do build. O endereço de execução continua vindo da entrada exata na lista. A guarda do React também recusa um build comum dessa revisão na origem reservada. Use apenas o pipeline validado do projeto dedicado e evite uploads diretos ou rollback para artefatos de LocalStorage. [Variáveis do Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/#environment-variables)
+
+Informe a origem do build sem porta, caminho ou barra final. Em execução, o navegador serializa a porta padrão HTTPS 443 como parte da mesma origem canônica. Portas diferentes, HTTP, subdomínios e aliases identificam origens distintas e o aplicativo recusa a inicialização nesses endereços.
 
 ### Procedimento de ensaio
 
 1. Na origem que contém os dados, interromper novas movimentações e fechar outras abas. Exportar ZIP com comprovantes ou `.finly` se precisar de proteção por senha. JSON serve quando a base dispensa binários. Guardar a cópia fora do navegador e validar abertura, senha quando aplicável, manifesto e integridade. Registrar apenas contagens e totais sintéticos.
-2. Na origem canônica de homologação, conferir commit, perfil, APIs disponíveis e ausência de estado anterior inesperado. Usar **Configurações → Backup** para abrir a prévia, comparar o estado de destino e confirmar a restauração. Se o destino contiver o Seed, registrar que ele é descartável e substituí-lo pelo backup sintético compatível. Uma base de outro perfil deve ser recusada.
+2. Na origem canônica de homologação, conferir commit, perfil, APIs disponíveis e inicialização vazia em um perfil descartável. Se houver Seed ou qualquer registro prévio inesperado, suspender o ensaio e verificar o artefato antes de gravar. Usar **Configurações → Backup** para abrir a prévia, comparar o estado de destino e confirmar a restauração sintética. Uma base de outro perfil deve ser recusada.
 3. Comparar IDs, contagens, centavos por mês, saldos, parcelas, pagamentos, reembolsos, planejamentos, Porquinho, histórico de importação e comprovantes por conteúdo. Em duas abas, conferir o token da operação vencedora e o estado observado pela perdedora. Exercitar confirmação, reversão, reimportação, falha de quota, aborto, conexão antiga bloqueando atualização, recarga depois de resposta incerta e fontes com divergência.
 4. Verificar que aberturas repetidas conservam a base restaurada. Confirmar que o build atual hospedado, o estável, aliases e perfis diferentes permanecem isolados. Registrar resultados em Chromium, Firefox e WebKit nos navegadores suportados, além de um dispositivo móvel. Validar navegação e provedores de armazenamento indisponíveis sem escrita financeira de fallback.
+
+Após o primeiro deploy, passe o SHA completo e o alias desse mesmo deployment ao roteiro automatizado. Ambos precisam servir o commit esperado. O roteiro confere CSP, ausência dos ativos legados, recusa de alias antes de acessar o armazenamento, inicialização vazia em duas abas, reabertura, IndexedDB indisponível sem fallback, restauração e exportação JSON e confirmação, reversão, reimportação, quota e recuperação por recibo do Importador. O teste usa exclusivamente perfis descartáveis e fixtures do repositório.
+
+```sh
+python3 tests/experimental_hosted_authority_browser.py \
+  --commit SHA_COMPLETO_DO_DEPLOY \
+  --alias https://ID_DO_DEPLOY.finly-lab-indexeddb.pages.dev
+```
+
+Para exercitar o mesmo roteiro localmente, sirva a autoridade sem Seed em `http://127.0.0.1:4174`, usando os cabeçalhos de `public/_headers`. Passe `--origin http://127.0.0.1:4174 --alias http://localhost:4174` e o SHA correspondente. Os ensaios complementares de ZIP com comprovantes e `.finly`, verificação em dispositivo móvel e navegadores adicionais continuam no roteiro de aprovação do deployment HTTPS.
 
 ## Evolução estável proposta
 
@@ -88,3 +113,20 @@ Os links relativos da documentação, `git diff --check`, `python3 tests/check_p
 | Compatibilidade experimental | Seed legado e transacional, comprovante e backup sintéticos | Manter inicialização, adoção, gravação e recuperação existentes | Passaram as regressões de Seed, isolamento, adoção por ZIP, gravação concorrente e armazenamento indisponível. | Aprovado |
 
 `npm run test:quick` aprovou 39/39 scripts. TypeScript, build de produção, testes estáticos e verificações de agentes e publicação passaram. A revisão Unslop conferiu a Visão Geral vazia e o aviso existente de origem recusada. A verificação em navegador usou Chromium local. A homologação HTTPS depende da aprovação da origem exata e dos ensaios no deployment autorizado.
+
+## Validação local para a homologação
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+| --- | --- | --- | --- | --- |
+| Política do projeto Pages | Origem canônica, aliases de teste, portas, protocolos e variáveis de CI simuladas | Exigir build experimental com IndexedDB e Seed desativado. Recusar destinos não autorizados. | A política unitária e o build Vite do laboratório passaram. O Vite recusou builds sem autoridade, com Seed habilitado ou em destinos não autorizados. | Aprovado |
+| Instalação e isolamento | Build do laboratório, perfil limpo, duas abas e chaves fictícias | Inicializar um snapshot vazio e recusar alias e fallback | O Chromium, com respostas interceptadas localmente, conservou o token após recarga, preservou as chaves e recusou alias, HTTP, porta alternativa e outra origem sem gravar. IndexedDB indisponível produziu o aviso e nenhuma gravação alternativa. | Aprovado |
+| Build comum e origem reservada | Chromium com respostas HTTPS interceptadas e artefato local, em 1440 e 390 px | Recusar a origem reservada e continuar inicializando no domínio estável de teste | O alerta de IndexedDB obrigatório ficou visível e nenhuma chave ou banco foi criado na origem reservada. Lançamentos abriu normalmente no domínio estável de teste. | Aprovado |
+| Backup e Importador | Fixture compartilhada, JSON experimental e CSV de R$ 12,34 | Restaurar e exportar o mesmo estado, gravar uma vez e recuperar confirmação, reversão e reimportação sem duplicar | O roteiro passou com o artefato do laboratório em Chromium, com sequência de snapshots, centavos, quota, concorrência e recuperação por recibo conferidos. | Aprovado |
+| Autoridade e arquivos | Comprovante, ZIP, snapshots e operações concorrentes sintéticos | Preservar binários e vínculos, bloquear perda de integridade e só registrar uma operação vencedora por snapshot | Os ensaios locais de aplicação, transações e migração passaram, incluindo bloqueio de schema, recuperação por ZIP e recusa de arquivo alterado. | Aprovado |
+| Deployment HTTPS | Projeto dedicado e perfil descartável | Verificar SHA, cabeçalhos, armazenamento vazio e fluxos no Pages | O hostname do laboratório não consta na política de saída do ambiente de execução. A consulta de `build-info.json` recebeu HTTP 403 do proxy. | Pendente |
+
+Na preparação, as regressões do Seed preservaram os ambientes existentes e passaram nove combinações visuais. O lote sintético em XLSX, XLS, CSV e OFX confirmou cinco operações em cinco meses, totalizando 12.652 centavos.
+
+A autorização passou na suíte rápida com 39/39 scripts e na suíte crítica com 61/61. TypeScript, build estável, builds experimentais do Evolution e do laboratório, testes estáticos e verificações de segurança, publicação e agentes passaram. A regressão do Seed dos ambientes existentes foi repetida e passou nos três temas. `npm audit` informou zero vulnerabilidades conhecidas.
+
+A revisão Unslop limitou-se aos estados de abertura vazia e de acesso recusado. O bloqueio reutiliza o alerta da inicialização e dispensa alterações nos componentes, na personalização de widgets e nos estilos.

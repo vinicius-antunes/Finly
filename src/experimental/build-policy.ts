@@ -1,5 +1,4 @@
-// Add an exact, dedicated HTTPS origin here only after its approval and history review.
-const approvedHostedAuthorityOrigins: readonly string[] = [];
+import { approvedHostedAuthorityOrigins } from "./authority-origins.ts";
 
 const currentHostedOrigin = "https://finly-evolution.pages.dev";
 const loopback = ["http://localhost:4174", "http://127.0.0.1:4174"];
@@ -15,20 +14,33 @@ function isDedicatedHttpsOrigin(origin: string) {
 export function experimentBuildPolicy(mode: string, command: string, env: Record<string, string | undefined>,
   approvedOrigins: readonly string[] = approvedHostedAuthorityOrigins) {
   const experiment = mode === "experimental";
-  const origin = experiment ? env.FINLY_EXPERIMENT_ORIGIN ?? "" : "";
+  const requestedOrigin = env.FINLY_EXPERIMENT_ORIGIN ?? "";
+  const origin = experiment ? requestedOrigin : "";
   const local = loopback.includes(origin);
   const hostedAuthority = approvedOrigins.includes(origin) && isDedicatedHttpsOrigin(origin);
   const authority = env.FINLY_EXPERIMENT_INDEXEDDB === "1";
   const seedOption = env.FINLY_EXPERIMENT_SEED;
+  const pagesUrl = env.CF_PAGES_URL ?? "";
+  const pagesHostname = URL.canParse(pagesUrl) ? new URL(pagesUrl).hostname : "";
+  const reservedOrigins = approvedOrigins.filter(isDedicatedHttpsOrigin);
+  const pagesTarget = reservedOrigins.find((reserved) => {
+    const hostname = new URL(reserved).hostname;
+    return hostname.endsWith(".pages.dev") &&
+      (pagesHostname === hostname || pagesHostname.endsWith(`.${hostname}`));
+  });
+  const reservedTarget = pagesTarget ?? reservedOrigins.find((reserved) => reserved === requestedOrigin);
+  // Cloudflare identifies the project through its deployment URL, often a preview alias.
+  if (reservedTarget && (origin !== reservedTarget || !authority || command !== "build"))
+    throw Error("A origem HTTPS reservada exige a autoridade IndexedDB no build experimental canônico.");
   if (experiment && (command !== "build" || origin.trim() !== origin ||
     !(local || hostedAuthority || origin === currentHostedOrigin || existingPagesLab.test(origin))))
     throw Error("Configure FINLY_EXPERIMENT_ORIGIN com a origem de laboratório autorizada.");
   if (authority && !(local || hostedAuthority))
     throw Error("A integração IndexedDB desta etapa exige uma origem de laboratório autorizada.");
-  if (hostedAuthority && !authority)
-    throw Error("A origem HTTPS reservada exige a autoridade IndexedDB.");
   if (seedOption !== undefined && seedOption !== "0" && seedOption !== "1")
     throw Error("Configure FINLY_EXPERIMENT_SEED como 0 ou 1.");
+  if (hostedAuthority && seedOption === "1")
+    throw Error("O Seed Data deve permanecer desativado na origem HTTPS reservada.");
   if (!experiment && seedOption === "1")
     throw Error("O Seed Data exige um build experimental.");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");

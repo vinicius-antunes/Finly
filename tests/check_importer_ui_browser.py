@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXED = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
 LAB = os.environ.get("FINLY_IMPORTER_LAB_DIST")
 EVIDENCE = os.environ.get("FINLY_IMPORTER_EVIDENCE")
-PREFIX = "finly-lab-v1:" if LAB else ""
+LAB_PREFIX = "finly-lab-v1:"
+PREFIX = LAB_PREFIX if LAB else ""
 GUIDE = PREFIX + "finly-importer-skip-guide"
 
 
@@ -44,10 +45,11 @@ def tab(context, origin, area="lancamentos"):
     return page
 
 
-def synthetic_context(browser, **kwargs):
+def synthetic_context(browser, *, laboratory=bool(LAB), **kwargs):
     context = browser.new_context(locale="pt-BR", timezone_id="UTC", reduced_motion="reduce", **kwargs)
-    context.add_init_script(f"localStorage.setItem('{PREFIX}finly-notifications-v1', '{{\"onboarded\":true}}');")
-    if not LAB:
+    prefix = LAB_PREFIX if laboratory else ""
+    context.add_init_script(f"localStorage.setItem('{prefix}finly-notifications-v1', '{{\"onboarded\":true}}');")
+    if not laboratory:
         raw = json.dumps(fixture())
         context.add_init_script(f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {raw});")
     return context
@@ -549,10 +551,12 @@ def test_commit(browser, origin):
     print("Recibo, IDs e centavos persistidos; atualização da tela, duplicidade, conflito, quota, resultado incerto e isolamento OK", flush=True)
 
 
-def test_reversal(browser, origin):
-    with synthetic_context(browser) as context:
+def test_reversal(browser, origin, initialize=None):
+    with synthetic_context(browser, laboratory=True) as context:
         page = tab(context, origin)
-        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        if initialize:
+            initialize(page)
+        page.evaluate("key => localStorage.setItem(key,'true')", LAB_PREFIX + "finly-importer-skip-guide")
         initial = head(page)
         account = next(item["name"] for item in initial["state"]["entryLedger"]["accounts"]
                        if item["type"] != "credit_card" and not item["archived"])

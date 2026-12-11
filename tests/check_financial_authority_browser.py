@@ -25,8 +25,8 @@ KEY = PREFIX + "finly-v2"
 DATE = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
 
 
-def route(page, screen="lancamentos"):
-    page.goto(f"{ORIGIN}/#/{screen}?competencia=2026-11")
+def route(page, screen="lancamentos", origin=ORIGIN):
+    page.goto(f"{origin}/#/{screen}?competencia=2026-11")
 
 
 def tab(context):
@@ -75,9 +75,9 @@ def payment(page):
     return dialog
 
 
-def open_base(context):
+def open_base(context, origin=ORIGIN):
     page = tab(context)
-    page.goto(ORIGIN + "/build-info.json")
+    page.goto(origin + "/build-info.json")
     page.evaluate("""prefix => localStorage.setItem(prefix + 'finly-notifications-v1', '{"onboarded":true}')""", PREFIX)
     return page
 
@@ -115,29 +115,29 @@ def test_seed(browser):
     print("Seed transacional único, reabertura e isolamento OK", flush=True)
 
 
-def test_unavailable_authority(browser):
+def test_unavailable_authority(browser, origin=ORIGIN):
     with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
-        page = open_base(context)
+        page = open_base(context, origin)
         page.add_init_script("""IDBFactory.prototype.open = () => {
             throw new DOMException('Banco indisponível no teste', 'SecurityError');
         };""")
-        route(page)
+        route(page, origin=origin)
         expect(page.get_by_role("alert")).to_contain_text("O IndexedDB está indisponível")
         assert page.evaluate("key => localStorage.getItem(key)", KEY) is None
         assert page.evaluate("key => localStorage.getItem(key)", PREFIX + "seed-initialized-v1") is None
     print("IndexedDB indisponível: nenhuma inicialização ou gravação de fallback", flush=True)
 
 
-def test_empty_without_seed(browser):
+def test_empty_without_seed(browser, origin=ORIGIN, alias=OLD_ORIGIN):
     with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
-        page = open_base(context)
+        page = open_base(context, origin)
         page.evaluate("""() => {
             localStorage.setItem('finly-v2', 'pessoal-sintetico');
             localStorage.setItem('saldoclaro-v1', 'legado-sintetico');
         }""")
         peer = tab(context)
-        route(page)
-        route(peer)
+        route(page, origin=origin)
+        route(peer, origin=origin)
         for current in (page, peer):
             expect(current.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
         initial = head(page)
@@ -155,11 +155,12 @@ def test_empty_without_seed(browser):
         assert page.evaluate("localStorage.getItem('finly-v2')") == "pessoal-sintetico"
         assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == "legado-sintetico"
 
-        peer.goto(OLD_ORIGIN)
-        expect(peer.get_by_role("alert")).to_contain_text("origem de testes configurada")
-        assert peer.evaluate("localStorage.length") == 0
-        assert peer.evaluate("indexedDB.databases()") == []
-    print("Autoridade sem Seed: inicialização vazia única, reabertura, isolamento e recusa de alias OK", flush=True)
+        if alias:
+            peer.goto(alias)
+            expect(peer.get_by_role("alert")).to_contain_text("origem de testes configurada")
+            assert peer.evaluate("localStorage.length") == 0
+            assert peer.evaluate("indexedDB.databases()") == []
+    print("Autoridade sem Seed: inicialização vazia única, reabertura e isolamento OK", flush=True)
 
 
 def test_volatile_browser_state(browser):

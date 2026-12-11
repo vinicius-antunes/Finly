@@ -1,3 +1,5 @@
+import { approvedHostedAuthorityOrigins } from "./authority-origins.ts";
+
 declare const __FINLY_EXPERIMENT_ORIGIN__: string;
 declare const __FINLY_INDEXEDDB__: boolean;
 export const experimentOrigin = typeof __FINLY_EXPERIMENT_ORIGIN__ === "string" ? __FINLY_EXPERIMENT_ORIGIN__ : "";
@@ -7,8 +9,11 @@ export const authorityEnabled = experimental && typeof __FINLY_INDEXEDDB__ === "
 export const seedEnabled = experimental && typeof __FINLY_SEED__ === "boolean" && __FINLY_SEED__;
 
 export function ensureExperimentOrigin() {
-  if (experimental && globalThis.location?.origin !== experimentOrigin)
+  const actualOrigin = globalThis.location?.origin;
+  if (experimental && actualOrigin !== experimentOrigin)
     throw Error("Este build experimental só pode ser aberto na origem de testes configurada.");
+  if (actualOrigin && approvedHostedAuthorityOrigins.includes(actualOrigin) && (!authorityEnabled || seedEnabled))
+    throw Error("Este ambiente de testes exige IndexedDB e inicia sem dados fictícios.");
 }
 
 export const scopedName = (key: string) => experimental ? `${experimentProfile}:${key}` : key;

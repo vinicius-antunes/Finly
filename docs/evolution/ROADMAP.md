@@ -26,6 +26,8 @@ A [4.1C.1](FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md) confirmou uma sobrescrit
 | **4.1C.2C · Integração** | Integração implementada com opt-in no laboratório local. A confirmação pública do Importador permanece bloqueada. [Relatório](FASE_04_ETAPA_01C2C_INTEGRACAO_INDEXEDDB.md) |
 | **4.1C.2D · Validação e liberação** | Confirmação transacional habilitada no laboratório local. O corte remoto depende de uma origem HTTPS exclusiva autorizada e verificada. [Relatório](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md) |
 
+A [homologação HTTPS do IndexedDB](INDEXEDDB_ATIVACAO_HOSPEDADA.md#homologação-https-do-laboratório) tem autorização exclusiva para `finly-lab-indexeddb.pages.dev`, com IndexedDB obrigatório e Seed desativado. Os ensaios no deployment real continuam pendentes.
+
 Durante as fases 3 a 5, use o [Seed Data temporário](SEED_DATA_TEMPORARIO.md) somente no build de laboratório. Antes da entrega definitiva, remova a inicialização automática e descarte exclusivamente o armazenamento experimental. Preserve os registros pessoais e as fixtures sintéticas permanentes.
 
 ## Fase 6 — Integração bancária inteligente
@@ -64,5 +66,5 @@ Backup automático e restauração seletiva continuam em avaliação.
 - Manter verificações e fixtures essenciais no código-fonte para CI/auditoria, sem distribuir cenários de teste ou valores fictícios no aplicativo de produção. Testes de desenvolvimento prioritariamente na Evolution.
 - Antes do merge, validar o head exato do PR, build público, ausência de Seed Data ativo, preservação dos dados, backups, regressões financeiras, privacidade e revisão Unslop proporcional. Não publicar com verificações pendentes ou falhas. Conferir deploy e `build-info.json` depois do merge.
 - A entrega intermediária 4.1A–E libera leitura, revisão, prévia, histórico, modelos e aprendizado local. Confirmação e reversão exigem o laboratório isolado. A 4.1F registra a conclusão funcional no laboratório e as limitações de procedência da dependência. A ativação definitiva da autoridade IndexedDB exige autorização e validação na origem de destino.
-- [Preparação da ativação hospedada](INDEXEDDB_ATIVACAO_HOSPEDADA.md) documenta origem exclusiva, homologação sintética, corte estável e recuperação. Os controles de build já estão separados. A lista HTTPS da autoridade permanece vazia até a aprovação do hostname.
+- [Ativação hospedada](INDEXEDDB_ATIVACAO_HOSPEDADA.md) documenta origem exclusiva, homologação sintética, corte estável e recuperação.
 - A retirada futura do Seed Data deve remover apenas a inicialização fictícia e, quando autorizado, o armazenamento experimental descartável. Nunca apagar dados pessoais ou regressões sintéticas permanentes nem desativar a autoridade IndexedDB de produção por causa dessa limpeza.
