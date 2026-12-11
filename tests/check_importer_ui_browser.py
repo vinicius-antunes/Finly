@@ -736,6 +736,97 @@ def test_performance(browser, origin):
     print("Medições Chromium (ms)", json.dumps(data, ensure_ascii=False), flush=True)
 
 
+def test_guided_corrections(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        header = "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Categoria"
+        rows = [f"2026-11-20;Despesa sintética {n:03};-12,34;Despesa;Conta ainda não cadastrada;BRL;Liquidada;Categoria não cadastrada"
+                for n in range(1, 115)]
+        read(dialog, {"name": "revisao.csv", "mimeType": "text/csv", "buffer": ("\n".join([header, *rows])).encode()})
+        expect(dialog.get_by_text("114 candidatos reconhecidos", exact=True)).to_be_visible()
+        dialog.get_by_text("Inconsistências e avisos", exact=False).click()
+        problems = dialog.get_by_label("Problema", exact=True)
+        problems.select_option(label="Impedimento · Escolha uma conta de caixa ativa. (114)")
+        issue = dialog.locator('.importer-issue[data-severity="blocked"]')
+        button(issue, "Próxima").click()
+        expect(issue.get_by_text("Página 2 de 5")).to_be_visible()
+        issue.get_by_role("listitem").first.get_by_role("button").click()
+        expect(dialog.get_by_label("Descrição", exact=True)).to_have_value("Despesa sintética 026")
+        account = dialog.get_by_label("Conta", exact=True)
+        settlement = button(dialog, "Data efetiva da liquidação")
+        expect(account).to_have_attribute("aria-invalid", "true")
+        expect(settlement).to_have_attribute("aria-invalid", "true")
+        theme = page.locator("html").get_attribute("data-theme")
+        for name in ("graphite", "dark", "light"):
+            page.locator("html").evaluate("(root, name) => root.dataset.theme = name", name)
+            assert account.evaluate("""field => {
+              const sample = document.createElement('span');
+              sample.style.color = 'var(--destructive)';
+              field.parentElement.append(sample);
+              const matches = getComputedStyle(sample).color === getComputedStyle(field).borderTopColor;
+              sample.remove();
+              return matches && document.documentElement.scrollWidth <= innerWidth;
+            }""")
+        page.locator("html").evaluate("(root, name) => root.dataset.theme = name", theme)
+        screenshot(page, "revisao-pendencias-mobile")
+        dialog.get_by_label("Descrição", exact=True).fill("Despesa corrigida")
+        copy = button(dialog, "Copiar data da operação para a liquidação")
+        page.once("dialog", lambda prompt: prompt.dismiss())
+        copy.click()
+        expect(settlement).to_have_attribute("aria-invalid", "true")
+        page.once("dialog", lambda prompt: prompt.accept())
+        copy.click()
+        expect(settlement).to_contain_text("20/11/2026")
+        expect(settlement).not_to_have_attribute("aria-invalid", "true")
+        expect(copy).to_have_count(0)
+        category = dialog.get_by_label("Categoria", exact=True)
+        if LAB:
+            button(dialog, "Cadastrar conta").click()
+            expect(dialog.get_by_label("Nome da conta")).to_be_focused()
+            dialog.get_by_label("Nome da conta").fill("Conta sintética criada")
+            button(dialog, "Adicionar conta").click()
+            expect(dialog.get_by_role("heading", name="Nova conta", exact=True)).to_have_count(0)
+            expect(account.locator("option:checked")).to_have_text("Conta sintética criada")
+            expect(account).not_to_have_attribute("aria-invalid", "true")
+            button(dialog, "Cadastrar categoria").click()
+            dialog.get_by_label("Nova categoria", exact=True).fill("Categoria sintética criada")
+            button(dialog, "Adicionar categoria").click()
+            expect(category.locator("option:checked")).to_have_text("Categoria sintética criada")
+            catalog = head(page)
+            assert catalog["sequence"] == initial["sequence"] + 2
+            assert catalog["state"]["entryLedger"]["operations"] == initial["state"]["entryLedger"]["operations"]
+        else:
+            expect(button(dialog, "Cadastrar conta")).to_have_count(0)
+            expect(button(dialog, "Cadastrar categoria")).to_have_count(0)
+            account.select_option(label="Conta sintética A")
+            category.select_option("none")
+        expect(dialog.get_by_label("Descrição", exact=True)).to_have_value("Despesa corrigida")
+        expect(settlement).to_contain_text("20/11/2026")
+        expect(dialog.get_by_text("Informe a data efetiva da liquidação.", exact=True)).to_have_count(0)
+        screenshot(page, "revisao-assistida-mobile")
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        expect(dialog.get_by_text("Despesa corrigida", exact=True)).to_be_visible()
+        prepare(dialog)
+        expect(dialog.get_by_text("1 selecionado(s) · 1 apto(s) · 0 impedimento(s)")).to_be_visible()
+        if LAB:
+            authorize(dialog)
+            expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            final = head(page)
+            assert final["sequence"] == catalog["sequence"] + 1
+            ledger = final["state"]["entryLedger"]
+            posted = [item for item in ledger["operations"] if item["description"] == "Despesa corrigida"]
+            assert len(posted) == 1 and posted[0]["amountCents"] == 1234
+            assert [item["date"] for item in ledger["settlements"] if item["operationId"] == posted[0]["id"]] == ["2026-11-20"]
+        else:
+            expect(button(dialog, "Confirmar importação")).to_be_disabled()
+            assert page.evaluate("localStorage.getItem('finly-v2')") == initial
+    print("Revisão de 114 linhas, campos revalidados e liquidação explícita conferidas.", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -746,12 +837,14 @@ def main():
                 browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
+                    test_guided_corrections(browser, origin)
                     test_commit(browser, origin)
                     test_reversal(browser, origin)
                     test_mixed_commit(browser, origin)
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
+                    test_guided_corrections(browser, origin)
                     test_review(browser, origin)
                     test_formats_and_cancel(browser, origin)
                     test_financial_review(browser, origin)

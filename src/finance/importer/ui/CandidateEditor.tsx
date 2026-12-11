@@ -1,9 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { MoneyInput, decimal, parseMoney } from "../../entry-system/ui/fields";
+import { CatalogSettings } from "../../entry-system/ui/CatalogSettings";
+import { dateOK } from "../../entry-system/schema";
+import type { FinancialCommit } from "../../persistence/runtime";
+import { rowProblems, validationCatalog } from "../integration/validate";
 import type { State } from "../../model";
 import { PrivateInput, usePrivacy } from "../../privacy";
 import { suggestTransferPairs } from "../integration";
@@ -14,19 +18,19 @@ import { Evidence } from "./Evidence";
 import { confidenceLabels, currentFields, isBlockedDuplicate, location, natureLabels } from "./presentation";
 
 type Choice = { id: string; label: string };
-function Picker({ label, value, choices, onChange, empty = "Selecione" }: {
-  label: string; value?: string; choices: Choice[]; empty?: string; onChange: (value: string) => void;
+function Picker({ label, value, choices, onChange, invalid, empty = "Selecione" }: {
+  label: string; value?: string; choices: Choice[]; empty?: string; invalid?: boolean; onChange: (value: string) => void;
 }) {
-  return <label>{label}<select aria-label={label} value={value ?? ""} onChange={event => onChange(event.currentTarget.value)}>
+  return <label>{label}<select aria-label={label} aria-invalid={invalid || undefined} value={value ?? ""} onChange={event => onChange(event.currentTarget.value)}>
     <option value="">{empty}</option>
     {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
   </select></label>;
 }
 
-export function CandidateEditor({ candidate, selection, report, candidates, edits, state, modelDefaults, onSave, onCancel }: {
+export function CandidateEditor({ candidate, selection, report, candidates, edits, state, modelDefaults, onSave, onCancel, onCatalogCommit }: {
   candidate: Candidate; selection?: ImportSelection; report?: PreviewRow;
   candidates: Candidate[]; edits: Map<string, ImportSelection>; state: State;
-  modelDefaults?: Defaults;
+  modelDefaults?: Defaults; onCatalogCommit?: FinancialCommit;
   onSave: (selection: ImportSelection) => void; onCancel: () => void;
 }) {
   const { hidden } = usePrivacy();
@@ -46,6 +50,13 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
   const [learning] = useState(() => { try { return readPreferences().enabled; } catch { return false; } });
   const [learn, setLearn] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [creation, setCreation] = useState<"finance" | "categories">();
+  const catalogSection = useRef<HTMLDivElement>(null);
+  const catalogTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (creation) catalogSection.current?.querySelector("input")?.focus();
+  }, [creation]);
+  const catalog = useMemo(() => ledger && validationCatalog(ledger), [ledger]);
   const [manual, setManual] = useState<Set<string>>(new Set());
   useEffect(() => {
     let current = true;
@@ -69,19 +80,11 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
     if (saving) return;
     setSaving(true); setError("");
     try {
-      const changed: ConfirmedFields = { ...fields, amountCents: amount ? parseMoney(amount) * (negative ? -1 : 1) : undefined };
-      changed.purchase = fields.nature === "card" && (purchaseKey.trim() || purchaseValue) ?
-        { key: purchaseKey.trim(), originalCents: parseMoney(purchaseValue) } : undefined;
-      if (changed.purchase && !changed.purchase.key) throw Error("Informe a referência comum às parcelas.");
-      if (changed.nature !== "transfer") changed.destinationId = undefined;
-      if (changed.nature !== "card") changed.cardConfirmed = undefined;
-      if (changed.nature !== "invoice-payment") changed.advance = undefined;
-      if (changed.nature !== "reversal") changed.reversesId = undefined;
-      if (changed.nature !== "reimbursement") changed.reimbursementOperationId = undefined;
-      if (changed.nature !== "card" && changed.nature !== "invoice-payment" && changed.nature !== "reversal") {
-        changed.cardId = undefined;
-        changed.invoicePeriod = undefined;
-        changed.invoiceId = undefined;
+      const changed = draftFields();
+      if (amount && changed.amountCents === undefined) parseMoney(amount);
+      if (fields.nature === "card" && (purchaseKey.trim() || purchaseValue)) {
+        if (!purchaseKey.trim()) throw Error("Informe a referência comum às parcelas.");
+        changed.purchase = { key: purchaseKey.trim(), originalCents: parseMoney(purchaseValue) };
       }
       if (learn && reviewed) await rememberReview(candidate, validSuggestions(Object.fromEntries(defaultFields.flatMap(field =>
         manual.has(field) && changed[field] && changed[field] !== candidate.fields[field].value ? [[field, changed[field]]] : [])), ledger, changed.nature));
@@ -135,17 +138,55 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         (hidden ? "" : " · " + (currentFields(row, edits.get(row.id)).description ?? "Linha")),
     }));
   }
+  function draftFields(): ConfirmedFields {
+    const changed: ConfirmedFields = { ...fields, amountCents: amount ? safeAmount() : undefined, purchase: undefined };
+    if (changed.nature !== "transfer") changed.destinationId = undefined;
+    if (changed.nature !== "card") changed.cardConfirmed = undefined;
+    if (changed.nature !== "invoice-payment") changed.advance = undefined;
+    if (changed.nature !== "reversal") changed.reversesId = undefined;
+    if (changed.nature !== "reimbursement") changed.reimbursementOperationId = undefined;
+    if (changed.nature !== "card" && changed.nature !== "invoice-payment" && changed.nature !== "reversal") {
+      changed.cardId = undefined;
+      changed.invoicePeriod = undefined;
+      changed.invoiceId = undefined;
+    }
+    return changed;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const draft = draftFields();
+  const problems = catalog ? rowProblems({ candidate, fields: draft, selected: {
+    candidateId: candidate.id, fields: changedSincePreview ? draft : selection?.fields, reviewed: reviewed ? true : undefined,
+  } }, catalog, today) : [];
+  const originalProblems = catalog && report && !changedSincePreview ? rowProblems({
+    candidate, fields: currentFields(candidate, selection), selected: selection ?? { candidateId: candidate.id },
+  }, catalog, today) : [];
+  const preparedIssues = changedSincePreview ? [] : report?.issues.filter(issue =>
+    !originalProblems.some(problem => problem.message === issue) &&
+    !(allowSimilar && report.duplicate.status === "possible" && issue === report.duplicate.reason)) ?? [];
+  const blocked = [...new Set([...problems.map(problem => problem.message), ...preparedIssues])];
+  const invalid = (field: keyof ConfirmedFields) => problems.some(problem => problem.field === field) || undefined;
+  const copyDate = fields.status === "settled" && fields.nature && fields.nature !== "unknown" &&
+    fields.nature !== "card" && !fields.settlementDate && !candidate.fields.settlementDate.value &&
+    !selection?.fields?.settlementDate && dateOK(fields.operationDate) && fields.operationDate <= today;
+  function openCatalog(kind: "finance" | "categories", button: HTMLButtonElement) {
+    catalogTrigger.current = button;
+    setCreation(kind);
+  }
+  function closeCatalog() {
+    setCreation(undefined);
+    requestAnimationFrame(() => catalogTrigger.current?.focus());
+  }
   function safeAmount() {
     try { return parseMoney(amount) * (negative ? -1 : 1); } catch { return undefined; }
   }
   const date = (label: string, field: "operationDate" | "dueDate" | "settlementDate") =>
-    <label>{label}<DatePicker aria-label={label} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
+    <label>{label}<DatePicker aria-label={label} aria-invalid={invalid(field)} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
   const period = (label: string, field: "period" | "invoicePeriod") =>
-    <label>{label}<MonthPicker aria-label={label} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
+    <label>{label}<MonthPicker aria-label={label} aria-invalid={invalid(field)} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
   const suggestions = selection?.fields ? {} : Object.fromEntries(Object.entries({ ...validSuggestions(learned, ledger, fields.nature),
     ...validSuggestions(modelDefaults ?? {}, ledger, fields.nature) }).filter(([field, value]) =>
       !manual.has(field) && fields[field as keyof Defaults] !== value));
-  return <form className="finance-stack importer-panel" onSubmit={submit}>
+  return <><form className="importer-panel" onSubmit={submit}><fieldset className="finance-stack importer-fieldset" disabled={saving}>
     <div><h3>Revisar candidato</h3><p className="muted">{confidenceLabels[candidate.confidence]} · {location(candidate.source)}</p></div>
     <Evidence candidate={candidate} />
     {!!Object.keys(suggestions).length && <div className="finance-actions"><Button type="button" variant="outline" onClick={() => {
@@ -157,37 +198,43 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
       } : {}) }));
     }}>Preencher sugestões locais</Button></div>}
     {related.length > 0 && <p><strong>Registros relacionados</strong> · {hidden ? related.length + " vínculo(s)" : related.map(row => row.description).join(" · ")}</p>}
-    {[...candidate.issues, ...report?.issues ?? []].length > 0 &&
-      <ul>{[...new Set([...candidate.issues, ...report?.issues ?? []])].map(issue => <li key={issue}>{issue}</li>)}</ul>}
+    {candidate.issues.length > 0 && <div className="importer-issue" data-severity="notice">
+      <strong>Avisos da origem</strong><ul>{[...new Set(candidate.issues)].map(issue => <li key={issue}>{issue}</li>)}</ul>
+    </div>}
+    <div aria-live="polite">
+      {blocked.length > 0 && <div className="importer-issue" data-severity="blocked">
+        <strong>Impedimentos da linha</strong><ul>{blocked.map(issue => <li key={issue}>{issue}</li>)}</ul>
+      </div>}
+    </div>
     <div className="importer-grid">
-      <label>Descrição<PrivateInput as={Input} aria-label="Descrição" maxLength={100} value={fields.description ?? ""}
+      <label>Descrição<PrivateInput as={Input} aria-label="Descrição" aria-invalid={invalid("description")} maxLength={100} value={fields.description ?? ""}
         onChange={event => set("description", event.currentTarget.value)} /></label>
       {date("Data da operação", "operationDate")}
       {period("Mês de referência", "period")}
-      <label>Valor<MoneyInput aria-label="Valor" value={amount} onChange={value => { revise(); setAmount(value); }} /></label>
+      <label>Valor<MoneyInput aria-label="Valor" aria-invalid={invalid("amountCents")} value={amount} onChange={value => { revise(); setAmount(value); }} /></label>
       <Picker label="Sinal do valor" value={negative ? "−" : "+"} choices={[{ id: "+", label: "Positivo" }, { id: "−", label: "Negativo" }]}
         onChange={value => { revise(); setNegative(value === "−"); }} />
-      <Picker label="Tipo" value={fields.nature} choices={Object.entries(natureLabels).map(([id, label]) => ({ id, label }))}
+      <Picker label="Tipo" invalid={invalid("nature")} value={fields.nature} choices={Object.entries(natureLabels).map(([id, label]) => ({ id, label }))}
         onChange={value => set("nature", value as Nature || undefined)} />
-      <Picker label="Moeda" value={fields.currency} choices={[...new Set(["BRL", fields.currency].filter((v): v is string => !!v))]
+      <Picker label="Moeda" invalid={invalid("currency")} value={fields.currency} choices={[...new Set(["BRL", fields.currency].filter((v): v is string => !!v))]
         .map(id => ({ id, label: id }))} onChange={value => set("currency", value || undefined)} />
-      <Picker label="Categoria" value={fields.categoryId === null ? "none" : fields.categoryId} choices={[
+      <Picker label="Categoria" invalid={invalid("categoryId")} value={fields.categoryId === null ? "none" : fields.categoryId} choices={[
         { id: "none", label: "Sem categoria" }, ...asChoices(ledger?.categories.filter(item => !item.archived) ?? [], "Categoria"),
       ]} onChange={value => set("categoryId", value === "none" ? null : value || undefined)} />
-      {fields.nature !== "card" && <Picker label="Conta" value={fields.accountId} choices={accountChoices} onChange={value => set("accountId", value || undefined)} />}
-      <Picker label="Situação" value={fields.status} choices={[{ id: "pending", label: "Pendente" },
+      {fields.nature !== "card" && <Picker label="Conta" invalid={invalid("accountId")} value={fields.accountId} choices={accountChoices} onChange={value => set("accountId", value || undefined)} />}
+      <Picker label="Situação" invalid={invalid("status")} value={fields.status} choices={[{ id: "pending", label: "Pendente" },
         { id: "settled", label: "Liquidada" }, { id: "cancelled", label: "Cancelada – revisar na origem" }]}
         onChange={value => set("status", (value || undefined) as ConfirmedFields["status"])} />
       {date("Vencimento", "dueDate")}
       {fields.nature !== "card" && date("Data efetiva da liquidação", "settlementDate")}
       {fields.nature === "transfer" && <>
-        <Picker label="Conta de destino" value={fields.destinationId} choices={accountChoices} onChange={value => set("destinationId", value || undefined)} />
+        <Picker label="Conta de destino" invalid={invalid("destinationId")} value={fields.destinationId} choices={accountChoices} onChange={value => set("destinationId", value || undefined)} />
         <Picker label="Outro lado da transferência" value={peer} choices={peerChoices()} empty="Sem correspondência selecionada"
           onChange={value => { revise(); setPeer(value); }} />
         <p className="muted">Para vincular dois lados, revise e selecione também a outra linha.</p>
       </>}
       {(fields.nature === "card" || fields.nature === "invoice-payment" || fields.nature === "reversal") && <>
-        <Picker label="Cartão" value={fields.cardId} choices={asChoices(cards, "Cartão")} onChange={value => {
+        <Picker label="Cartão" invalid={invalid("cardId")} value={fields.cardId} choices={asChoices(cards, "Cartão")} onChange={value => {
           revise();
           setManual(previous => new Set(previous).add("cardId"));
           const card = cards.find(item => item.id === value);
@@ -197,7 +244,7 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         {period("Mês da fatura", "invoicePeriod")}
       </>}
       {fields.nature === "card" && <>
-        <Picker label="Compra no cartão" value={fields.cardConfirmed === undefined ? "" : String(fields.cardConfirmed)}
+        <Picker label="Compra no cartão" invalid={invalid("cardConfirmed")} value={fields.cardConfirmed === undefined ? "" : String(fields.cardConfirmed)}
           choices={[{ id: "true", label: "Confirmada" }, { id: "false", label: "Prevista" }]}
           onChange={value => set("cardConfirmed", value ? value === "true" : undefined)} />
         {candidate.fields.installment.value && <p>Parcela {candidate.fields.installment.value.number ?? "?"} de {candidate.fields.installment.value.count ?? "?"}</p>}
@@ -207,16 +254,28 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
           onChange={value => { revise(); setPurchaseValue(value); }} /></label>
       </>}
       {fields.nature === "invoice-payment" && <>
-        <Picker label="Fatura existente" value={fields.invoiceId} choices={invoices.map((invoice, i) => ({
+        <Picker label="Fatura existente" invalid={invalid("invoiceId")} value={fields.invoiceId} choices={invoices.map((invoice, i) => ({
           id: invoice.id, label: hidden ? "Fatura " + (i + 1) : invoice.period + " · " + (cards.find(card => card.id === invoice.cardId)?.name ?? "Cartão"),
         }))} onChange={value => set("invoiceId", value || undefined)} />
         <label className="importer-check"><input type="checkbox" checked={fields.advance === true} onChange={event => set("advance", event.currentTarget.checked)} /> Pagamento antecipado</label>
       </>}
-      {fields.nature === "reversal" && <Picker label="Movimentação original do estorno" value={fields.reversesId} choices={reversals} onChange={value => set("reversesId", value || undefined)} />}
-      {fields.nature === "reimbursement" && <Picker label="Reembolso existente" value={fields.reimbursementOperationId} choices={asChoices(
+      {fields.nature === "reversal" && <Picker label="Movimentação original do estorno" invalid={invalid("reversesId")} value={fields.reversesId} choices={reversals} onChange={value => set("reversesId", value || undefined)} />}
+      {fields.nature === "reimbursement" && <Picker label="Reembolso existente" invalid={invalid("reimbursementOperationId")} value={fields.reimbursementOperationId} choices={asChoices(
         ops.filter(item => item.type === "reimbursement" && !item.cancelled).map(item => ({ id: item.id, name: item.description })), "Reembolso",
       )} onChange={value => set("reimbursementOperationId", value || undefined)} />}
     </div>
+    {(copyDate || onCatalogCommit) && <div className="finance-actions">
+      {copyDate && <Button type="button" variant="outline" disabled={saving} onClick={() => {
+        if (window.confirm("Você confirma que a liquidação ocorreu na mesma data da operação?"))
+          set("settlementDate", fields.operationDate);
+      }}>Copiar data da operação para a liquidação</Button>}
+      {onCatalogCommit && <>
+        {fields.nature !== "card" && <Button type="button" variant="outline" disabled={saving}
+          onClick={event => openCatalog("finance", event.currentTarget)}>Cadastrar conta</Button>}
+        <Button type="button" variant="outline" disabled={saving}
+          onClick={event => openCatalog("categories", event.currentTarget)}>Cadastrar categoria</Button>
+      </>}
+    </div>}
     {(fields.nature === "card" || fields.nature === "invoice-payment") && <label className="importer-check">
       <input type="checkbox" checked={acceptPeriod} onChange={event => setAcceptPeriod(event.currentTarget.checked)} /> Confirmo o mês e o vencimento indicados pela origem
     </label>}
@@ -230,6 +289,23 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
       onChange={event => setLearn(event.currentTarget.checked)} /> Aprender com minhas correções de conta, cartão ou categoria</label>}
     {error && <p role="alert" className="field-error">{error}</p>}
     <div className="finance-actions"><Button type="submit" disabled={saving || isBlockedDuplicate(report?.duplicate.status)}>Salvar revisão</Button>
-      <Button type="button" variant="outline" onClick={onCancel}>Voltar à lista</Button></div>
-  </form>;
+      <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Voltar à lista</Button></div>
+  </fieldset></form>{creation && onCatalogCommit && <div ref={catalogSection} className="finance-stack importer-panel">
+    <fieldset className="importer-fieldset" disabled={saving}>
+      <CatalogSettings key={creation} section={creation} creationOnly state={state} onCommit={async next => {
+        setSaving(true);
+        try {
+          if (!await onCatalogCommit(next)) return false;
+          const account = next.entryLedger?.accounts.find(item => !ledger?.accounts.some(row => row.id === item.id));
+          const category = next.entryLedger?.categories.find(item => !ledger?.categories.some(row => row.id === item.id));
+          if (account && !fields.accountId) set("accountId", account.id);
+          if (category && fields.nature && category.types.some(type => type === fields.nature) && fields.categoryId === undefined)
+            set("categoryId", category.id);
+          closeCatalog();
+          return true;
+        } finally { setSaving(false); }
+      }} />
+    </fieldset>
+    <Button type="button" variant="outline" disabled={saving} onClick={closeCatalog}>Voltar à edição da linha</Button>
+  </div>}</>;
 }

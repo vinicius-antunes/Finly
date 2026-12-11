@@ -42,55 +42,64 @@ export function activeCash(catalog: ValidationCatalog, id?: string) {
 }
 
 export function validateCandidate(input: PreparedCandidate, catalog: ValidationCatalog, today: string) {
-  const { candidate, fields: f, selected, row } = input;
-  const issue = (text: string) => row.issues.push(text);
+  rowProblems(input, catalog, today).forEach(problem => input.row.issues.push(problem.message));
+}
+
+export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCandidate, "row">,
+  catalog: ValidationCatalog, today: string) {
+  const problems: { message: string; field?: keyof ConfirmedFields }[] = [];
+  const issue = (message: string, field?: keyof ConfirmedFields) => problems.push({ message, field });
   if ((candidate.needsReview || candidate.hidden || Object.keys(selected.fields ?? {}).length) && !selected.reviewed)
     issue("Confirme as evidências ou corrija os campos da linha.");
   if (f.currency !== "BRL" || (candidate.fields.currency.value && candidate.fields.currency.value !== "BRL"))
-    issue("O arquivo indica moeda incompatível. Inclua somente valores comprovados em reais.");
+    issue("O arquivo indica moeda incompatível. Inclua somente valores comprovados em reais.", "currency");
   if (typeof f.description !== "string" || !f.description.trim() || f.description.trim().length > 100)
-    issue("Informe uma descrição de até 100 caracteres.");
+    issue("Informe uma descrição de até 100 caracteres.", "description");
   const originalDescription = key(rawText(candidate.original.description));
   if (/^(?:total|subtotal|saldo|valor(?: total)?) (?:da|desta) fatura$/.test(originalDescription) ||
     (/^(?:total a pagar|saldo anterior)$/.test(originalDescription) && (f.cardId || f.invoicePeriod || f.nature === "card")))
     issue("O total da fatura é um resumo. Selecione apenas as compras ou os pagamentos comprovados.");
   if (typeof f.amountCents !== "number" || !Number.isSafeInteger(f.amountCents) || f.amountCents === 0)
-    issue("Informe um valor diferente de zero em centavos inteiros seguros.");
-  if (!f.nature || f.nature === "unknown") issue("Confirme a natureza da movimentação.");
-  if (!periodOK(f.period)) issue("Informe uma competência válida entre 2000 e 2099.");
-  if (!dateOK(f.operationDate)) issue("Informe a data completa da operação comprovada na origem.");
-  if (f.invoicePeriod !== undefined && !periodOK(f.invoicePeriod)) issue("A competência da fatura é inválida.");
-  if (f.dueDate !== undefined && !dateOK(f.dueDate)) issue("O vencimento informado é inválido.");
+    issue("Informe um valor diferente de zero em centavos inteiros seguros.", "amountCents");
+  if (!f.nature || f.nature === "unknown") issue("Confirme a natureza da movimentação.", "nature");
+  if (!periodOK(f.period)) issue("Informe uma competência válida entre 2000 e 2099.", "period");
+  if (!dateOK(f.operationDate)) issue("Informe a data completa da operação comprovada na origem.", "operationDate");
+  if (f.invoicePeriod !== undefined && !periodOK(f.invoicePeriod)) issue("A competência da fatura é inválida.", "invoicePeriod");
+  if (f.dueDate !== undefined && !dateOK(f.dueDate)) issue("O vencimento informado é inválido.", "dueDate");
   if (f.settlementDate !== undefined && (!dateOK(f.settlementDate) || f.settlementDate > today ||
     (dateOK(f.operationDate) && f.settlementDate < f.operationDate)))
-    issue("Confira a data efetiva. Ela deve estar entre a operação e a data da revisão.");
+    issue("Confira a data efetiva. Ela deve estar entre a operação e a data da revisão.", "settlementDate");
   if (f.status !== "settled" && f.status !== "pending" && f.nature !== "card")
-    issue("Confirme se a movimentação está pendente ou liquidada.");
-  if (f.status === "cancelled") issue("Revise o cancelamento no registro de origem.");
+    issue("Confirme se a movimentação está pendente ou liquidada.", "status");
+  if (f.status === "cancelled") issue("Revise o cancelamento no registro de origem.", "status");
   if (f.status === "settled" && f.nature !== "card" && !f.settlementDate)
-    issue("Informe a data efetiva da liquidação.");
+    issue("Informe a data efetiva da liquidação.", "settlementDate");
+  if (f.nature === "invoice-payment" && !f.invoiceId && !(f.cardId && f.invoicePeriod))
+    issue("Identifique a fatura correta por cartão e competência ou confirme o vínculo.", "invoiceId");
+  if (f.nature === "reversal" && !f.reversesId)
+    issue("Selecione a liquidação ou o pagamento original para estornar.", "reversesId");
   if (f.nature === "income" && (f.amountCents ?? 0) < 0)
-    issue("Uma receita com sinal negativo exige revisão de natureza.");
-  if (f.nature !== "card" && !activeCash(catalog, f.accountId)) issue("Escolha uma conta de caixa ativa.");
+    issue("Uma receita com sinal negativo exige revisão de natureza.", "nature");
+  if (f.nature !== "card" && !activeCash(catalog, f.accountId)) issue("Escolha uma conta de caixa ativa.", "accountId");
   if (f.nature === "card") {
     const card = f.cardId ? catalog.cards.get(f.cardId) : undefined;
-    if (!card || card.archived || catalog.accounts.get(card.accountId)?.archived) issue("Escolha um cartão ativo.");
-    if (card && f.accountId && f.accountId !== card.accountId) issue("A conta informada não corresponde ao cartão.");
-    if (typeof f.cardConfirmed !== "boolean") issue("Confirme a situação da compra no cartão.");
-    if (f.status === "settled" || f.settlementDate) issue("Registre a quitação do cartão como pagamento da fatura.");
+    if (!card || card.archived || catalog.accounts.get(card.accountId)?.archived) issue("Escolha um cartão ativo.", "cardId");
+    if (card && f.accountId && f.accountId !== card.accountId) issue("A conta informada não corresponde ao cartão.", "cardId");
+    if (typeof f.cardConfirmed !== "boolean") issue("Confirme a situação da compra no cartão.", "cardConfirmed");
+    if (f.status === "settled" || f.settlementDate) issue("Registre a quitação do cartão como pagamento da fatura.", "status");
   }
   if (f.categoryId) {
     const category = catalog.categories.get(f.categoryId);
     if (!category || category.archived || !f.nature || f.nature === "unknown" || f.nature === "invoice-payment" ||
       f.nature === "reversal" || !category.types.includes(f.nature))
-      issue("Escolha uma categoria ativa e compatível com a movimentação.");
+      issue("Escolha uma categoria ativa e compatível com a movimentação.", "categoryId");
   } else if (f.categoryId !== null && candidate.original.category)
-    issue("Confira a categoria da origem ou indique que a linha ficará sem categoria.");
+    issue("Confira a categoria da origem ou indique que a linha ficará sem categoria.", "categoryId");
   if (f.nature !== "card" && f.nature !== "invoice-payment" && f.nature !== "reversal" &&
     (f.cardId || f.invoiceId || f.invoicePeriod)) issue("Revise os vínculos de cartão e fatura desta movimentação.");
   if (f.nature !== "transfer" && f.destinationId) issue("Conta de destino é usada apenas em transferências.");
   if (f.reimbursementOperationId && (f.nature !== "reimbursement" || f.status !== "settled"))
-    issue("Vincule um reembolso existente somente para registrar um recebimento confirmado.");
+    issue("Vincule um reembolso existente somente para registrar um recebimento confirmado.", "reimbursementOperationId");
   if (candidate.ofxFields?.some(field => field.path?.at(-1) === "CORRECTFITID") ||
     /^(?:correcao|retificacao|cancellation|cancelamento|correction)$/.test(key(rawText(candidate.original.kind))))
     issue("A linha referencia uma correção bancária. Revise a operação original antes de incluí-la.");
@@ -98,4 +107,5 @@ export function validateCandidate(input: PreparedCandidate, catalog: ValidationC
     issue("A origem referencia um estorno. Confira o vínculo com a movimentação original.");
   if (f.nature !== "card" && candidate.fields.installment.sources.length)
     issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");
+  return problems;
 }

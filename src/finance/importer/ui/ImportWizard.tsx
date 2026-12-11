@@ -5,12 +5,14 @@ import { authorityEnabled } from "../../../experimental/profile";
 import { setSkipImportGuide, shouldSkipImportGuide } from "./preferences";
 import type { State } from "../../model";
 import type { CommitReceipt } from "../../persistence/contracts";
+import { authorityReadyToWrite, authorityToken, confirmedSnapshot, type FinancialCommit } from "../../persistence/runtime";
 import { usePrivacy } from "../../privacy";
 import { readImportBatch, interpretImportBatch } from "..";
 import type { ImportResult } from "../contracts";
 import { limits } from "../limits";
 import { confirmImport, prepareImport } from "../integration";
 import type { ImportPreview, ImportSelection, PreviewRow } from "../integration/contracts";
+import { reviewedFields, rowProblems, validationCatalog } from "../integration/validate";
 import type { Interpretation, MappingOverride } from "../interpretation/contracts";
 import type { Defaults } from "../preferences/local";
 import { CandidateEditor } from "./CandidateEditor";
@@ -24,9 +26,10 @@ const formats = [".xlsx", ".xls", ".csv", ".ofx"];
 type Phase = "guide" | "files" | "review" | "confirm" | "result";
 type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string }>;
 
-export default function ImportWizard({ state, guide, Modal, onClose, onImported, onEntries }: {
+export default function ImportWizard({ state, guide, Modal, onClose, onImported, onEntries, onCatalogCommit }: {
   state: State; guide: boolean; Modal: ModalShell; onClose: () => void;
   onImported: (receipt: CommitReceipt) => Promise<boolean>; onEntries: () => void;
+  onCatalogCommit: FinancialCommit;
 }) {
   const { hidden } = usePrivacy();
   const [phase, setPhase] = useState<Phase>(() => {
@@ -64,6 +67,18 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
   }), [ledger]);
   const byId = useMemo(() => new Map(interpretation?.candidates.map(candidate => [candidate.id, candidate])), [interpretation]);
   const reports = useMemo(() => new Map<string, PreviewRow>(analysis?.rows.map(row => [row.candidateId, row])), [analysis]);
+  const liveIssues = useMemo(() => {
+    const issues = new Map<string, string[]>();
+    if (!ledger || !interpretation) return issues;
+    const catalog = validationCatalog(ledger);
+    const today = new Date().toISOString().slice(0, 10);
+    for (const candidate of interpretation.candidates) {
+      const selected = edits.get(candidate.id) ?? { candidateId: candidate.id };
+      const problems = rowProblems({ candidate, selected, fields: reviewedFields(candidate, selected) }, catalog, today);
+      if (problems.length) issues.set(candidate.id, problems.map(problem => problem.message));
+    }
+    return issues;
+  }, [ledger, interpretation, edits]);
   const activeRegion = interpretation?.regions.find(region => region.id === editingRegion);
   const activeFile = activeRegion && source.find(file => file.file.index === activeRegion.file.index);
   const activeSheet = activeFile?.status === "read" && activeFile.content.format !== "ofx"
@@ -112,6 +127,22 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
     setPreview(undefined);
     setApproved(false);
     setError("");
+  }
+  async function saveCatalog(next: State) {
+    if (!authorityEnabled || !authorityReadyToWrite() || uncertain || task.current || writing.current) return false;
+    writing.current = true;
+    try {
+      const snapshot = await confirmedSnapshot();
+      if (!snapshot || snapshot.adoption || snapshot.token !== authorityToken(state))
+        throw Error("O cadastro exige a base atual do laboratório em uma origem isolada.");
+      if (!await onCatalogCommit(next, { expected: snapshot.token })) return false;
+      setAnalysis(undefined);
+      resetPreview();
+      setNotice("Cadastro salvo. A revisão foi mantida. Prepare novamente o impacto antes de confirmar.");
+      return true;
+    } finally {
+      writing.current = false;
+    }
   }
   async function run(label: string, work: (controller: AbortController) => Promise<void>) {
     if (task.current || writing.current) return;
@@ -322,6 +353,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
         {uncertain && <Button variant="outline" onClick={() => window.location.reload()}>Reabrir para conferir o recibo</Button>}
         {editCandidate ? <CandidateEditor key={editCandidate.id} candidate={editCandidate} selection={edits.get(editCandidate.id)}
           report={reports.get(editCandidate.id)} state={state} candidates={interpretation.candidates} edits={edits} onSave={saveEdit}
+          onCatalogCommit={authorityEnabled && ledger && !uncertain ? saveCatalog : undefined}
           modelDefaults={editCandidate.regionId ? modelDefaults.get(editCandidate.regionId) : undefined}
           onCancel={() => { setFocusId(editCandidate.id); setEditing(undefined); }} /> : activeRegion ?
           <fieldset className="importer-fieldset" disabled={!!busy}><MappingEditor key={activeRegion.id} region={activeRegion} current={mappings.get(activeRegion.id)}
@@ -338,7 +370,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
               <span>{fileName(region.file, hidden)} · {hidden ? "Aba " + region.sheet.index : region.sheet.name} · Linhas {region.start.row}–{region.end.row} · Colunas {region.start.column}–{region.end.column}</span>
               <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setEditingRegion(region.id)}>Revisar mapeamento</Button></li>)}</ul>
           </details>}
-          <IssuesPanel result={interpretation} preview={analysis} busy={!!busy} onLocate={setEditing} />
+          <IssuesPanel result={interpretation} preview={analysis} liveIssues={liveIssues} busy={!!busy} onLocate={setEditing} />
           <ReviewRows interpretation={interpretation} ledger={ledger} edits={edits} selection={selection} reports={reports} busy={!!busy}
             focusId={focusId} onSelect={select} onEligible={ids => prepare(ids, true)} onEdit={setEditing} />
           {!ledger && <p className="muted">Prepare o novo cadastro de lançamentos para validar contas e impacto financeiro.</p>}

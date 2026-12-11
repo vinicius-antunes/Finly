@@ -30,47 +30,63 @@ export function InterpretationPanel({ result, tabs }: { result: Interpretation; 
   </section>;
 }
 
-export function IssuesPanel({ result, preview, busy, onLocate }: {
-  result: Interpretation; preview?: ImportPreview; busy: boolean; onLocate: (id: string) => void;
+const issuePageSize = 25;
+
+export function IssuesPanel({ result, preview, liveIssues, busy, onLocate }: {
+  result: Interpretation; preview?: ImportPreview; liveIssues?: Map<string, string[]>;
+  busy: boolean; onLocate: (id: string) => void;
 }) {
   const { hidden } = usePrivacy();
   const [selected, setSelected] = useState("");
+  const [page, setPage] = useState(0);
   const candidates = useMemo(() => new Map(result.candidates.map(item => [item.id, item])), [result]);
-  const group = useMemo(() => {
-    const groups = new Map<string, { count: number; ids: string[]; blocked: boolean }>();
+  const groups = useMemo(() => {
+    const issues = new Map<string, { issue: string; count: number; ids: Set<string>; blocked: boolean }>();
     function add(issue: string, blocked: boolean, count: number, id?: string) {
-      const entry = groups.get(issue) ?? { count: 0, ids: [], blocked };
-      entry.count += count;
-      entry.blocked ||= blocked;
-      if (id && candidates.has(id) && entry.ids.length < 25 && !entry.ids.includes(id)) entry.ids.push(id);
-      groups.set(issue, entry);
+      const key = (blocked ? "blocked:" : "notice:") + issue;
+      const entry = issues.get(key) ?? { issue, count: 0, ids: new Set<string>(), blocked };
+      if (!id) entry.count += count;
+      else if (candidates.has(id)) entry.ids.add(id);
+      issues.set(key, entry);
     }
     for (const record of result.ignored) add(record.reason, false, record.count ?? 1);
     for (const item of candidates.values()) for (const issue of item.issues) add(issue, false, 1, item.id);
-    for (const row of preview?.rows ?? []) {
+    for (const [id, problems] of liveIssues ?? []) for (const issue of problems) add(issue, true, 1, id);
+    for (const row of preview?.rows ?? [])
       for (const issue of row.issues) add(issue, row.status === "blocked", 1, row.candidateId);
-    }
     for (const issue of preview?.issues ?? []) add(issue, true, 1);
-    return groups;
-  }, [candidates, result.ignored, preview]);
-  if (!group.size) return null;
-  const related = group.get(selected);
+    return new Map([...issues].sort(([, a], [, b]) => Number(b.blocked) - Number(a.blocked) ||
+      (b.count + b.ids.size) - (a.count + a.ids.size)));
+  }, [candidates, result.ignored, preview, liveIssues]);
+  if (!groups.size) return null;
+  const related = groups.get(selected);
+  const ids = [...related?.ids ?? []];
+  const pages = Math.max(1, Math.ceil(ids.length / issuePageSize));
+  const activePage = Math.min(page, pages - 1);
   return <details className="importer-panel">
-    <summary>Inconsistências e avisos · {group.size} tipo(s)</summary>
-    <label>Problema<select aria-label="Problema" value={selected} onChange={event => setSelected(event.currentTarget.value)}>
+    <summary>Inconsistências e avisos · {groups.size} tipo(s)</summary>
+    <label>Problema<select aria-label="Problema" value={related ? selected : ""} onChange={event => {
+      setSelected(event.currentTarget.value);
+      setPage(0);
+    }}>
       <option value="">Escolha um problema</option>
-      {[...group].sort(([, a], [, b]) => Number(b.blocked) - Number(a.blocked)).map(([issue, entry]) =>
-        <option key={issue} value={issue}>{entry.blocked ? "Impedimento" : "Aviso"} · {issue} ({entry.count})</option>)}
+      {[...groups].map(([key, entry]) =>
+        <option key={key} value={key}>{entry.blocked ? "Impedimento" : "Aviso"} · {entry.issue} ({entry.count + entry.ids.size})</option>)}
     </select></label>
-    {related && <>
-      <p>{selected}</p>
-      {related.ids.length ? <ul>{related.ids.map(id => {
+    {related && <div className="importer-issue" data-severity={related.blocked ? "blocked" : "notice"}>
+      <p><strong>{related.blocked ? "Impedimento" : "Aviso"}</strong> · {related.issue}</p>
+      {ids.length ? <ul>{ids.slice(activePage * issuePageSize, (activePage + 1) * issuePageSize).map(id => {
         const candidate = candidates.get(id)!;
         return <li key={id}><Button size="sm" variant="outline" disabled={busy} onClick={() => onLocate(id)}>
           {fileName(candidate.source.file, hidden)} · {sheetName(candidate.source, hidden)} · {location(candidate.source)}
         </Button></li>;
-      })}</ul> : <p className="muted">Aviso do arquivo ou da preparação do lote.</p>}
-    </>}
+      })}</ul> : <p className="muted">Mensagem do arquivo ou da preparação do lote.</p>}
+      {pages > 1 && <nav className="finance-actions" aria-label="Registros deste problema">
+        <Button variant="outline" size="sm" disabled={!activePage} onClick={() => setPage(activePage - 1)}>Anterior</Button>
+        <span aria-live="polite">Página {activePage + 1} de {pages}</span>
+        <Button variant="outline" size="sm" disabled={activePage + 1 === pages} onClick={() => setPage(activePage + 1)}>Próxima</Button>
+      </nav>}
+    </div>}
   </details>;
 }
 
