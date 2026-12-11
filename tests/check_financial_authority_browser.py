@@ -128,6 +128,40 @@ def test_unavailable_authority(browser):
     print("IndexedDB indisponível: nenhuma inicialização ou gravação de fallback", flush=True)
 
 
+def test_empty_without_seed(browser):
+    with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+        page = open_base(context)
+        page.evaluate("""() => {
+            localStorage.setItem('finly-v2', 'pessoal-sintetico');
+            localStorage.setItem('saldoclaro-v1', 'legado-sintetico');
+        }""")
+        peer = tab(context)
+        route(page)
+        route(peer)
+        for current in (page, peer):
+            expect(current.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        initial = head(page)
+        assert initial["sequence"] == 1 and initial["origin"] == "new-installation"
+        assert initial["state"]["experimentalProfile"] == "finly-lab-v1"
+        assert initial["state"]["transactions"] == []
+        assert not initial["state"].get("entryLedger", {}).get("operations")
+        assert not initial["state"].get("porquinhos") and not initial["state"].get("planning")
+        assert head(peer)["token"] == initial["token"]
+        page.reload()
+        expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        assert head(page) == initial
+        assert page.evaluate("key => localStorage.getItem(key)", PREFIX + "seed-initialized-v1") is None
+        assert page.evaluate("key => localStorage.getItem(key)", KEY) is None
+        assert page.evaluate("localStorage.getItem('finly-v2')") == "pessoal-sintetico"
+        assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == "legado-sintetico"
+
+        peer.goto(OLD_ORIGIN)
+        expect(peer.get_by_role("alert")).to_contain_text("origem de testes configurada")
+        assert peer.evaluate("localStorage.length") == 0
+        assert peer.evaluate("indexedDB.databases()") == []
+    print("Autoridade sem Seed: inicialização vazia única, reabertura, isolamento e recusa de alias OK", flush=True)
+
+
 def test_volatile_browser_state(browser):
     with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
         page = open_base(context)
@@ -597,19 +631,23 @@ def build_probe(directory, origin=ORIGIN, enabled=True):
     (directory / "index.html").write_text('<meta charset="utf-8"><script type="module" src="./index.js"></script>')
 
 def main():
+    selected = os.environ.get("FINLY_AUTHORITY_SUITE")
     with tempfile.TemporaryDirectory(prefix="finly-authority-") as output:
         dist = Path(os.environ.get("FINLY_AUTHORITY_DIST", output))
         if "FINLY_AUTHORITY_DIST" not in os.environ:
             subprocess.run(
                 [str(ROOT / "node_modules/.bin/vite"), "build", "--mode", "experimental", "--outDir", str(dist)],
                 cwd=ROOT, check=True,
-                env={**os.environ, "FINLY_EXPERIMENT_ORIGIN": ORIGIN, "FINLY_EXPERIMENT_INDEXEDDB": "1"},
+                env={**os.environ, "FINLY_EXPERIMENT_ORIGIN": ORIGIN, "FINLY_EXPERIMENT_INDEXEDDB": "1",
+                     **({"FINLY_EXPERIMENT_SEED": "0"} if selected == "empty" else {})},
                 stdout=subprocess.DEVNULL,
             )
         if "FINLY_AUTHORITY_DIST" in os.environ:
             from shutil import copytree
             dist = Path(output) / "lab"
             copytree(os.environ["FINLY_AUTHORITY_DIST"], dist)
+        if selected == "empty":
+            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed distribuiu o módulo fictício."
         build_probe(dist / "probe")
         build_probe(dist / "probe-v1", enabled=False)
         build_probe(dist / "probe-legacy", origin=OLD_ORIGIN, enabled=False)
@@ -622,8 +660,8 @@ def main():
                     suites = {"app": (test_seed, test_unavailable_authority, test_volatile_browser_state, test_adoption_and_writes),
                               "transactions": (test_transactions,),
                               "migration": (test_schema_upgrade_and_isolated_restore,), "measure": (measure,)}
-                    selected = os.environ.get("FINLY_AUTHORITY_SUITE")
-                    checks = (measure_import,) if selected == "import-volume" else (
+                    directed = {"import-volume": (measure_import,), "empty": (test_empty_without_seed,)}
+                    checks = directed[selected] if selected in directed else (
                         suites[selected] if selected else (check for group in suites.values() for check in group))
                     for suite in checks:
                         suite(browser)

@@ -2,7 +2,7 @@
 
 Planejamento sobre o commit `882f1b3`. A 4.1F validou o Importador no laboratório local com dados sintéticos. A homologação HTTPS e o corte estável dependem de aprovações separadas. [Validação da autoridade](FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md) · [Validação do Importador](FASE_04_ETAPA_01F_VALIDACAO_FINAL_IMPORTADOR.md)
 
-## Estado auditado
+## Estado auditado na preparação documental
 
 | Área | Comportamento atual |
 | --- | --- |
@@ -11,6 +11,18 @@ Planejamento sobre o commit `882f1b3`. A 4.1F validou o Importador no laboratór
 | Migração e recuperação | `persistence/migration/` verifica estado, perfil, origem, backup equivalente, comprovantes e consentimento explícito. A adoção mantém o v2 de origem e registra sua impressão. Uma divergência posterior bloqueia o acesso pela autoridade. O schema 2 conserva a autoridade e os recibos e acrescenta o armazenamento dos comprovantes. A falta de um binário referenciado impede abrir a base como íntegra. |
 | Gravação | `runtime.ts` e `persistence/index.ts` verificam token e origem. Dados, recibo e arquivos afetados participam da transação. Uma intenção sem desfecho fica registrada na sessão para consulta e impede novas gravações nessa sessão. A janela atual mantém 128 recibos. O perfil com autoridade recusa alterações diretas na chave financeira do LocalStorage. |
 | Importador | `integration/index.ts` e `integration/reversal.ts` exigem autoridade habilitada, token vigente e autorização explícita. Uma base adotada na própria origem anterior continua inelegível para confirmação e reversão. Históricos antigos sem evidência de reversão continuam disponíveis para consulta. |
+
+## Preparação técnica implementada
+
+`src/experimental/build-policy.ts` resolve separadamente a origem do perfil, a autoridade e o Seed. A lista versionada `approvedHostedAuthorityOrigins` começa vazia. Uma variável de ambiente só pode selecionar uma origem exata já prevista na política. O endereço atual do Evolution, o domínio genérico e os aliases de preview de Pages ficam fora da lista de origens elegíveis para a autoridade HTTPS. Uma futura origem reservada deve servir exclusivamente o build com autoridade. A verificação de `location.origin` roda antes da inicialização do aplicativo.
+
+| Ambiente | Origem e autoridade | Seed padrão |
+| --- | --- | --- |
+| Estável, `npm run build` | Perfil estável, sem opt-in | Desativado. O build rejeita `FINLY_EXPERIMENT_SEED=1`. |
+| Laboratórios existentes | As regras existentes continuam válidas. A autoridade exige `FINLY_EXPERIMENT_INDEXEDDB=1` em um dos dois loopbacks na porta 4174. | Ativado quando a variável estiver ausente. Use `FINLY_EXPERIMENT_SEED=0` para iniciar uma base nova vazia. |
+| Homologação HTTPS futura | Adicionar a origem exata no código após aprovação. Configurar `FINLY_EXPERIMENT_ORIGIN` para esse endereço e `FINLY_EXPERIMENT_INDEXEDDB=1` no build canônico. | Desativado quando a variável estiver ausente. Definir `FINLY_EXPERIMENT_SEED=0` torna a intenção explícita. |
+
+O controle do Seed só aceita `0`, `1` ou ausência. Com autoridade e Seed desativado, a primeira abertura sem base inicia um snapshot vazio do perfil experimental pela mesma transação. Com v2 presente, o aplicativo continua abrindo a prévia de adoção. A configuração do Seed não limpa dados já existentes. As notificações fictícias também respeitam a configuração. O ramo de importação do módulo fictício é removido da distribuição quando o Seed está desativado. Nomes, perfis de backup, schema e adaptadores financeiros seguem as regras existentes.
 
 ## Homologação HTTPS proposta
 
@@ -65,3 +77,14 @@ Os acessos diretos ao CDN, à documentação e ao Git upstream retornaram HTTP 4
 ## Verificações desta preparação
 
 Os links relativos da documentação, `git diff --check`, `python3 tests/check_public_release.py` e `python3 tests/check_agent_setup.py` passaram. As verificações de restauração, isolamento e retorno em HTTPS permanecem como critérios da homologação futura.
+
+## Validação da preparação técnica
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+| --- | --- | --- | --- | --- |
+| Política de build e execução | Origem `.example` apenas na lista injetada pelo teste, aliases e perfis fictícios | Exigir entrada exata e preservar chaves e backups isolados | Política e isolamento passaram em Node. Os builds recusaram o endereço hospedado atual, um hostname Pages sem aprovação e seu alias de preview. | Aprovado |
+| Autoridade sem Seed | Duas abas em loopback, perfil descartável e chaves legadas sintéticas | Um snapshot vazio, continuidade após recarga e alias sem escrita | O token coincidiu nas abas. A abertura pelo alias foi recusada com LocalStorage e IndexedDB vazios nessa origem. | Aprovado |
+| Build estável | Perfil descartável e estado anterior sintético | Iniciar vazio e preservar registros existentes | Chromium conferiu indicadores zerados, uma inicialização, reabertura e restauração explícita. O artefato estável e o laboratório sem Seed ficaram sem o módulo fictício. | Aprovado |
+| Compatibilidade experimental | Seed legado e transacional, comprovante e backup sintéticos | Manter inicialização, adoção, gravação e recuperação existentes | Passaram as regressões de Seed, isolamento, adoção por ZIP, gravação concorrente e armazenamento indisponível. | Aprovado |
+
+`npm run test:quick` aprovou 39/39 scripts. TypeScript, build de produção, testes estáticos e verificações de agentes e publicação passaram. A revisão Unslop conferiu a Visão Geral vazia e o aviso existente de origem recusada. A verificação em navegador usou Chromium local. A homologação HTTPS depende da aprovação da origem exata e dos ensaios no deployment autorizado.

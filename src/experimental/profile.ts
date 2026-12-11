@@ -4,6 +4,7 @@ export const experimentOrigin = typeof __FINLY_EXPERIMENT_ORIGIN__ === "string" 
 export const experimentProfile = "finly-lab-v1";
 export const experimental = !!experimentOrigin;
 export const authorityEnabled = experimental && typeof __FINLY_INDEXEDDB__ === "boolean" && __FINLY_INDEXEDDB__;
+export const seedEnabled = experimental && typeof __FINLY_SEED__ === "boolean" && __FINLY_SEED__;
 
 export function ensureExperimentOrigin() {
   if (experimental && globalThis.location?.origin !== experimentOrigin)

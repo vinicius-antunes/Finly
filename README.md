@@ -71,12 +71,15 @@ npm run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir dist-lab
 
 Abra exatamente http://127.0.0.1:4174 (não troque por localhost nem por outro endereço). O modo experimental exige build e preview; não use `npm run dev -- --mode experimental`. Em **Lançamentos → Importar** ou **Configurações → Financeiro → Importador Inteligente**, teste com arquivos sintéticos.
 
+Para testar a autoridade com uma instalação vazia em um perfil descartável, adicione `FINLY_EXPERIMENT_SEED=0` ao comando de build. A configuração atua na inicialização e conserva qualquer base já existente.
+
 Se houver uma base legada nessa origem, siga a migração explícita e o backup verificado; a confirmação do Importador permanece bloqueada para bases adotadas na origem antiga. Não apague o armazenamento para contornar o bloqueio. Consulte [Seed Data e laboratório](docs/evolution/SEED_DATA_TEMPORARIO.md) e [validação IndexedDB](docs/evolution/FASE_04_ETAPA_01C2D_VALIDACAO_INDEXEDDB.md).
 
 Após encerrar o laboratório, remova as variáveis no PowerShell antes de gerar builds comuns:
 
 ```powershell
 Remove-Item Env:FINLY_EXPERIMENT_ORIGIN, Env:FINLY_EXPERIMENT_INDEXEDDB -ErrorAction SilentlyContinue
+Remove-Item Env:FINLY_EXPERIMENT_SEED -ErrorAction SilentlyContinue
 ```
 
 Não versionar `dist-lab/`, arquivos financeiros, extratos ou backups.
