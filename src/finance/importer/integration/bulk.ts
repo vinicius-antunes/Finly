@@ -118,16 +118,18 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) draft.changes.set(id, { id, before, after: next, fields });
 
-    if (rules.review && !manual.has(id) && cash) {
+    if (rules.review && !manual.has(id)) {
       const resolved = new Set<string>();
       if (next.fields?.currency === "BRL" && source.currency.value === "BRL") resolved.add(source.currency.reason);
-      if (next.fields?.accountId && !source.accountId.value) resolved.add(source.accountId.reason);
-      if (next.fields?.categoryId !== undefined && !source.categoryId.value) resolved.add(source.categoryId.reason);
-      const associationCertain = (!source.accountId.value || source.accountId.confidence === "secure") &&
-        (!source.categoryId.value || source.categoryId.confidence === "secure");
+      for (const field of Object.keys(associations) as Association[]) {
+        if (next.fields?.[field] !== undefined) resolved.add(source[field].reason);
+      }
+      const cardEvidence = f.nature === "card" && source.cardConfirmed?.confidence === "secure" &&
+        f.cardConfirmed === source.cardConfirmed.value && source.cardConfirmed.value !== undefined &&
+        (!rawText(candidate.original.invoicePeriod) || source.invoicePeriod.confidence === "secure");
       const facts = [source.description, source.amountCents, source.nature, source.operationDate, source.period];
       const reviewed = { ...next, reviewed: true as const, allowSimilar: undefined, acceptInvoicePeriod: undefined };
-      if (associationCertain && facts.every(item => item.confidence === "secure") &&
+      if ((cash || cardEvidence) && facts.every(item => item.confidence === "secure") &&
           (source.currency.confidence === "secure" || resolved.has(source.currency.reason)) &&
           candidate.issues.every(issue => resolved.has(issue)) &&
           !rowProblems({ candidate, selected: reviewed, fields: f }, catalog, today).length)

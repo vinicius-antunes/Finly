@@ -67,6 +67,7 @@ export type Candidate = {
     dueDate: Evidence<string>;
     settlementDate: Evidence<string>;
     status: Evidence<"settled" | "pending" | "cancelled">;
+    cardConfirmed?: Evidence<boolean>;
     categoryId: Evidence<string>;
     accountId: Evidence<string>;
     destinationId: Evidence<string>;

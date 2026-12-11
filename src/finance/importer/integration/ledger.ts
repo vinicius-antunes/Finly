@@ -191,12 +191,19 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
     try {
       if (!selected.reviewed || f.status !== "settled") throw Error("Confirme a liquidação e seus vínculos.");
       if (f.nature === "invoice-payment") {
-        const invoiceId = f.invoiceId ?? (f.cardId && f.invoicePeriod ? byCard.get(invoiceKey(f.cardId, f.invoicePeriod)) : undefined);
+        const sourceCard = f.cardId ? catalog.cards.get(f.cardId) : undefined;
+        const duePeriod = f.dueDate?.slice(0, 7);
+        const fromDueDate = sourceCard?.dueDay && duePeriod && dateInMonth(duePeriod, sourceCard.dueDay) === f.dueDate ?
+          duePeriod : undefined;
+        const period = f.invoicePeriod ?? fromDueDate;
+        const invoiceId = f.invoiceId ?? (f.cardId && period ? byCard.get(invoiceKey(f.cardId, period)) : undefined);
         const invoice = invoiceId && (patchedInvoices.get(invoiceId) ?? existingInvoices.get(invoiceId));
         if (!invoice || (f.cardId && invoice.cardId !== f.cardId) || (f.invoicePeriod && f.invoicePeriod !== invoice.period))
           throw Error("Identifique a fatura correta por cartão e competência ou confirme o vínculo.");
         const card = catalog.cards.get(invoice.cardId)!;
         const due = card.dueDay ? dateInMonth(invoice.period, card.dueDay) : undefined;
+        if (f.dueDate && due && f.dueDate !== due)
+          throw Error("O vencimento informado diverge da fatura vinculada.");
         if (f.advance && (!due || f.settlementDate! >= due)) throw Error("A antecipação exige data efetiva anterior ao vencimento.");
         additions.invoicePayments.push({ id, invoiceId: invoice.id, accountId: f.accountId!, amountCents: Math.abs(f.amountCents!),
           date: f.settlementDate!, method, note: "", ...(f.advance ? { advance: true } : {}) });

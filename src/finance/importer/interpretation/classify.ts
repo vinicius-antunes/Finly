@@ -24,11 +24,13 @@ function index(items: readonly Match[]) {
 }
 type Index = ReturnType<typeof index>;
 const builtinRules: [RegExp, string[]][] = [
-  [/\b(supermercado|mercado|hortifruti)\b/, ["mercado", "supermercado"]],
+  [/\b(supermercado|mercado|hortifruti|atacarejo)\b/, ["mercado", "supermercado"]],
   [/\b(ifood|restaurante|lanchonete)\b/, ["alimentacao"]],
   [/\b(uber|taxi|combustivel)\b/, ["transporte"]],
   [/\b(netflix|spotify)\b/, ["assinaturas", "assinatura"]],
-  [/\b(farmacia|drogaria)\b/, ["saude"]],
+  [/\b(farmacia|drogaria|laboratorio clinico)\b/, ["saude"]],
+  [/\b(pedagio|estacionamento|recarga de transporte)\b/, ["transporte"]],
+  [/\b(conta de luz|energia eletrica)\b/, ["energia", "contas de consumo"]],
   [/\b(salario|folha de pagamento)\b/, ["receitas", "salario"]],
 ];
 type RuleNode = { children: Map<string, RuleNode>; ids: Set<string> };
@@ -61,20 +63,27 @@ export function catalogIndexes(catalog: Catalog = {}) {
 }
 export type CatalogIndexes = ReturnType<typeof catalogIndexes>;
 
+function similarNames(name: string, entities: Index) {
+  const tokens = name.split(" ").filter(word => word.length >= 3 &&
+    !/^(conta|cartao|banco|categoria|credito|debito|account|card|bank)$/.test(word));
+  if (!tokens.length) return [];
+  if (tokens.some(word => /^\d+$/.test(word) && !entities.words.has(word))) return [];
+  const groups = tokens.flatMap(word => {
+    const ids = entities.words.get(word);
+    return ids ? [ids] : [];
+  }).sort((a, b) => a.size - b.size);
+  return [...groups[0] ?? []].filter(id => groups.every(group => group.has(id)));
+}
+
 export function matchEntity(source: Source | undefined, entities: Index, label: string) {
   const name = key(rawText(source));
   if (!name) return evidence<string>(undefined, label + " ausente na origem.", [source]);
   const exact = entities.exact.get(name);
   if (exact?.size === 1) return evidence([...exact][0], label + " corresponde ao nome ou apelido cadastrado.", [source]);
   if (exact && exact.size > 1) return evidence<string>(undefined, "Há mais de um cadastro compatível com " + label.toLowerCase() + ".", [source]);
-  const possible = new Set<string>();
-  for (const token of name.split(" ").filter(word => word.length >= 3 && !/^(conta|cartao|banco|account|card|bank)$/.test(word))) {
-    for (const id of entities.words.get(token) ?? []) {
-      possible.add(id);
-      if (possible.size > 1) return evidence<string>(undefined, "Há mais de um cadastro semelhante para " + label.toLowerCase() + ".", [source]);
-    }
-  }
-  if (possible.size === 1) return evidence([...possible][0], "Nome semelhante. Confira " + label.toLowerCase() + ".", [source], "probable");
+  const possible = similarNames(name, entities);
+  if (possible.length > 1) return evidence<string>(undefined, "Há mais de um cadastro semelhante para " + label.toLowerCase() + ".", [source]);
+  if (possible.length === 1) return evidence(possible[0], "Nome semelhante. Confira " + label.toLowerCase() + ".", [source], "probable");
   return evidence<string>(undefined, label + " sem correspondência no cadastro.", [source]);
 }
 
@@ -88,7 +97,11 @@ export function category(source: Source | undefined, description: Source | undef
   const matching = [...named ?? []].filter(compatible);
   if (matching.length === 1) return evidence(matching[0], "Categoria da origem encontrada no catálogo.", [source]);
   if (matching.length > 1) return evidence<string>(undefined, "A categoria da origem corresponde a vários cadastros.", [source]);
-  if (rawText(source)) return evidence<string>(undefined, "A categoria informada não corresponde a um cadastro compatível.", [source]);
+  if (rawText(source)) {
+    const possible = similarNames(key(rawText(source)), context.categoryNames).filter(compatible);
+    return possible.length === 1 ? evidence(possible[0], "Categoria semelhante no cadastro. Confira a associação.", [source], "probable") :
+      evidence<string>(undefined, "A categoria informada não corresponde a um cadastro compatível.", [source]);
+  }
   const text = key(rawText(description));
   const learned = new Set<string>();
   if (context.categoryRules.children.size) {
@@ -119,15 +132,17 @@ export function classify(description: Source | undefined, kind: Source | undefin
     return evidence<Nature>("reversal", "A origem indica estorno.", [kind, description]);
   if (/\b(reembolso|refund|reimbursement|ressarcimento)\b/.test(all))
     return evidence<Nature>("reimbursement", "A origem indica reembolso.", [kind, description]);
-  if (/\b(pagamento (?:d[aeo] )?(?:fatura|cartao)|(?:fatura|cartao) pag[oa]|(?:card|invoice) payment|payment thank you)\b/.test(all) ||
+  if (/\b((?:pagamento|quitacao) (?:d[aeo] )?(?:fatura|cartao)|fatura (?:paga|quitada)|cartao pago|(?:card|invoice) payment|payment thank you)\b/.test(all) ||
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)
     return evidence<Nature>("unknown", "Crédito no cartão pode ser pagamento, ajuste ou devolução.", [kind, description, ...amount.sources], "insufficient");
+  const cardPurchase = /^(?:compra (?:no |com )?cartao|card purchase)$/.test(label);
   if (statement === "credit-card" || !!rawText(card) || /\b(compra (?:no |com )?cartao|card purchase)\b/.test(all))
-    return evidence<Nature>("card", "A origem associa a movimentação a um cartão.", [kind, description, card], statement ? "secure" : "probable");
+    return evidence<Nature>("card", "A origem associa a movimentação a um cartão.", [kind, description, card],
+      statement || cardPurchase ? "secure" : "probable");
   const byLabel = /^(receita|income|recebimento|salary|salario|deposit|dep|deposito)$/.test(label) ? "income"
     : /^(despesa|expense|compra|purchase|fee|atm|check|debit)$/.test(label) ? "expense" : label === "credit" && statement === "bank" ? "income" : undefined;
   const byColumn = side === "debit" ? "expense" : side === "credit" ? "income" : undefined;

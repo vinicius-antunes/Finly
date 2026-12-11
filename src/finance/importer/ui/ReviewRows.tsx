@@ -147,7 +147,8 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
             <td>{names.category.get(fields.categoryId ?? "") ?? "—"}</td>
             <td>{names.card.get(fields.cardId ?? "") ?? names.account.get(fields.accountId ?? "") ?? "—"}</td>
             <td>{fields.period ?? "—"}</td>
-            <td>{fields.status ? situations[fields.status] : "Situação a definir"}
+            <td>{fields.nature === "card" && typeof fields.cardConfirmed === "boolean" ?
+              fields.cardConfirmed ? "Compra confirmada" : "Compra prevista" : fields.status ? situations[fields.status] : "Situação a definir"}
               <small>{statuses[statusOf(candidate.id, candidate.needsReview)]} · {confidenceLabels[candidate.confidence]}</small>
               {report && report.duplicate.status !== "new" && <small>{duplicateLabels[report.duplicate.status]}</small>}
             </td>

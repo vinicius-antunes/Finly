@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { utils, write } from "@e965/xlsx";
+import { syntheticCreditState } from "./fixtures/credit-ledger.mjs";
+import { configureCard } from "../src/finance/entry-system/credit/dates.ts";
+import { invoiceBalance } from "../src/finance/entry-system/finance.ts";
+import { finishBulkDraft, prepareBulkDraft } from "../src/finance/importer/integration/bulk.ts";
+import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
+import { reviewedFields, validationCatalog } from "../src/finance/importer/integration/validate.ts";
+import { interpret } from "../src/finance/importer/interpretation/engine.ts";
+import { readContent } from "../src/finance/importer/read.ts";
+
+const base = syntheticCreditState();
+base.entryLedger = configureCard(base.entryLedger, {
+  ...base.entryLedger.cards.find(card => card.id === "card-a"), closingDay: 25, dueDay: 5, onClosingDay: "next",
+});
+const ledger = base.entryLedger;
+ledger.accounts.push({ id: "planalto", name: "Conta Planalto", type: "bank", archived: false });
+ledger.categories.push({ id: "home", name: "Casa e consumo", types: ["expense", "card"], archived: false },
+  { id: "income", name: "Receitas", types: ["income"], archived: false });
+const snapshot = JSON.stringify(base);
+const at = "2026-12-01T12:00:00.000Z";
+const a = "Conta sintética A", b = "Conta sintética B", c = "Segundo cartão sintético";
+const day = "2026-10-13", effective = "2026-10-20";
+
+const rows = [
+  ...Array.from({ length: 32 }, (_, i) => [day, `Despesa ${i}`, "-12,34", "Despesa", a, "BRL", "", effective, "", "", "", "Casa e consumo"]),
+  ...Array.from({ length: 20 }, (_, i) => [day, `Receita ${i}`, "35,60", "Receita", b, "BRL", "", effective, "", "", "", "Receitas"]),
+  ...Array.from({ length: 16 }, (_, i) => [day, `Compra ${i}`, "-25,00", "Compra no cartão", "", "BRL", "Confirmada", "", c, "2026-11", "2026-11-05", "Casa e consumo"]),
+  ...["5,00", "7,00", "11,00", "17,00"].map((value, i) => [
+    "2026-11-06", `Quitação da fatura ${i}`, value, "Quitação da fatura", a, "BRL", "Quitada", "2026-11-06", "Cartão sintético", "", "2026-11-05",
+  ]),
+  ...Array.from({ length: 7 }, (_, i) => [day, `Moeda estrangeira ${i}`, "-12,34", "Despesa", a, "EUR", "Pendente"]),
+  ...Array.from({ length: 7 }, (_, i) => [day, `Conflito de situação ${i}`, "-12,34", "Despesa", a, "BRL", "Pendente", effective]),
+  ...Array.from({ length: 7 }, (_, i) => ["03/04/2026", `Data ambígua ${i}`, "-12,34", "Despesa", a, "BRL", "Pendente"]),
+  ...Array.from({ length: 7 }, (_, i) => [day, `Associação aproximada ${i}`, "-12,34", "Despesa", "Banco Planalto Digital", "BRL", "Pendente", "", "", "", "", "Consumo residencial"]),
+  ...Array.from({ length: 6 }, (_, i) => [day, `Registro semelhante ${Math.floor(i / 2)}`, "-11,00", "Despesa", a, "BRL", "Pendente"]),
+  ...Array.from({ length: 4 }, (_, i) => [day, `Compra sem situação ${i}`, "-25,00", "Compra no cartão", "", "BRL", "Pendente", "", c, "2026-11"]),
+  ...Array.from({ length: 4 }, (_, i) => [day, `Compra com marcador ${i} parcela 1/3`, "-25,00", "Compra no cartão", "", "BRL", "Confirmada", "", c, "2026-11"]),
+];
+
+let session = 0;
+async function load(records, header = "Data;Descrição;Valor;Tipo;Conta;Moeda;Status;Data de pagamento;Cartão;Mês da fatura;Vencimento;Categoria") {
+  const bytes = new TextEncoder().encode([header, ...records.map(row => row.join(";"))].join("\n"));
+  const { result } = await readContent({ name: "Automação sintética.csv", index: 1, size: bytes.length }, bytes);
+  assert.equal(result.status, "read");
+  return { file: result, interpretation: interpret([result], { catalog: ledger }) };
+}
+function simulate(interpretation, selection) {
+  return simulateImport(base, { interpretation, selection, at },
+    { at, id: "00000000-0000-4000-8000-" + String(++session).padStart(12, "0") });
+}
+
+const { interpretation, file } = await load(rows);
+const candidates = interpretation.candidates;
+assert.equal(candidates.length, 114);
+const selected = candidates.map(row => ({ candidateId: row.id }));
+const initial = await simulate(interpretation, selected);
+const draft = prepareBulkDraft(candidates, { review: true }, new Map(), new Map(), validationCatalog(ledger), new Map(), at.slice(0, 10));
+const provisional = draft.reviews.size ? (await simulate(interpretation, [...draft.reviews.values()])).preview : undefined;
+const reviewed = finishBulkDraft(draft, provisional, new Map());
+const changes = new Map(reviewed.changes.map(change => [change.id, change.after]));
+const final = await simulate(interpretation, selected.map(item => changes.get(item.candidateId) ?? item));
+const ready = (result) => result.preview.rows.filter(row => row.status === "ready").length;
+console.log(JSON.stringify({ candidatos: candidates.length, aptasNaLeitura: ready(initial),
+  impedidasNaLeitura: 114 - ready(initial), revisoesColetivasElegiveis: reviewed.reviewed,
+  revisoesIndividuais: reviewed.individualReview, aptasAposRevisaoColetiva: ready(final),
+  impedidasAposRevisaoColetiva: 114 - ready(final) }));
+assert.equal(JSON.stringify(base), snapshot);
+
+if (process.env.FINLY_IMPORTER_AUTOMATION_BASELINE === "1") process.exit(0);
+
+assert.equal(reviewed.reviewed, 68);
+assert.equal(reviewed.individualReview, 46);
+const batch = await simulate(interpretation, [...changes.values()]);
+assert.equal(batch.preview.canConfirm, true);
+assert.equal(batch.preview.operations.operations.length, 68);
+assert.equal(batch.preview.operations.settlements.length, 52);
+assert.equal(batch.preview.operations.invoicePayments.length, 0);
+assert.equal(batch.preview.operations.operations.filter(row => row.type === "card").length, 16);
+assert.equal(batch.preview.operations.settlements.reduce((sum, row) => sum + row.amountCents, 0), 32 * 1234 + 20 * 3560);
+assert.ok(batch.preview.operations.settlements.every(row => row.date === effective));
+assert.ok(batch.preview.operations.operations.filter(row => row.type === "card").every(row => row.confirmed && row.period === "2026-11"));
+assert.ok(candidates.filter(row => /^Registro semelhante/.test(row.fields.description.value)).every(row => !changes.has(row.id)));
+
+const near = candidates.find(row => row.fields.description.value === "Associação aproximada 0");
+assert.equal(near.fields.accountId.value, "planalto");
+assert.equal(near.fields.accountId.confidence, "probable");
+assert.equal(near.fields.categoryId.value, "home");
+assert.equal(near.fields.categoryId.confidence, "probable");
+assert.equal(reviewedFields(near, { candidateId: near.id }).accountId, undefined);
+assert.equal(reviewedFields(near, { candidateId: near.id }).categoryId, undefined);
+
+const payments = candidates.filter(row => row.fields.nature.value === "invoice-payment");
+assert.equal(payments.length, 4);
+const payment = await simulate(interpretation, payments.map(row => ({ candidateId: row.id, reviewed: true })));
+assert.equal(payment.preview.canConfirm, true);
+assert.equal(payment.preview.operations.invoicePayments.length, 4);
+assert.equal(payment.preview.operations.operations.length, 0);
+assert.equal(payment.preview.operations.settlements.length, 0);
+assert.ok(payment.preview.operations.invoicePayments.every(row => row.invoiceId === "invoice-a"));
+assert.equal(payment.preview.operations.invoicePayments.reduce((total, row) => total + row.amountCents, 0), 4000);
+assert.equal(invoiceBalance(payment.next.entryLedger, "invoice-a").remaining, 0);
+const conflict = await simulate(interpretation, [{ candidateId: payments[0].id, reviewed: true, fields: { dueDate: "2026-11-15" } }]);
+assert.equal(conflict.preview.canConfirm, false);
+
+const extra = await load([[day, "Débito comprovado", "-25,00", "Despesa", a, "BRL", "", effective]],
+  "Data da transação;Histórico do lançamento;Valor;Tipo;Conta;Moeda;Situação financeira;Data efetiva da liquidação");
+assert.equal(extra.interpretation.candidates[0].fields.status.value, "settled");
+assert.equal(extra.interpretation.candidates[0].fields.settlementDate.value, effective);
+const unspecifiedDate = await load([[day, "Pagamento sem indicação de data efetiva", "-25,00", "Despesa", a, "BRL", "", effective]],
+  "Data;Descrição;Valor;Tipo;Conta;Moeda;Situação;Pagamento");
+assert.equal(unspecifiedDate.interpretation.candidates[0].fields.settlementDate.value, effective);
+assert.equal(unspecifiedDate.interpretation.candidates[0].fields.status.value, undefined);
+
+const workbook = utils.book_new();
+const sheetWithFormula = utils.aoa_to_sheet([
+  ["Data", "Descrição", "Valor", "Tipo", "Conta", "Moeda", "Status", "Data de pagamento"],
+  [day, "Data em fórmula", "-25,00", "Despesa", a, "BRL", null, effective],
+  [day, "Data em fórmula com status", "-25,00", "Despesa", a, "BRL", "Pago", effective],
+]);
+sheetWithFormula.H2.f = '"2026-10-20"';
+sheetWithFormula.H3.f = '"2026-10-20"';
+utils.book_append_sheet(workbook, sheetWithFormula, "Amostra");
+const formulaBytes = new Uint8Array(write(workbook, { bookType: "xlsx", type: "array" }));
+const formulaFile = (await readContent({ name: "Fórmula sintética.xlsx", index: 2, size: formulaBytes.length }, formulaBytes)).result;
+const formulaInterpretation = interpret([formulaFile], { catalog: ledger });
+const formulaCases = formulaInterpretation.candidates;
+assert.equal(formulaCases.length, 2);
+assert.equal(formulaCases[0].fields.status.value, undefined);
+assert.equal(formulaCases[1].fields.status.value, "settled");
+assert.equal(prepareBulkDraft(formulaCases, { review: true }, new Map(), new Map(),
+  validationCatalog(ledger), new Map(), at.slice(0, 10)).reviews.size, 0);
+assert.equal(ready(await simulate(formulaInterpretation, formulaCases.map(row => ({ candidateId: row.id })))), 0);
+
+const { createTemplate, compatibleTemplates } = await import("../src/finance/importer/preferences/local.ts");
+const region = interpretation.regions[0], sheet = file.content.sheets[0];
+const template = await createTemplate("Modelo sintético", region, { fileIndex: 1, sheetIndex: 1, headerRow: 1 }, sheet);
+const contextual = { ...template, id: "contextual", institution: "Banco Norte" };
+assert.deepEqual((await compatibleTemplates([template, contextual], region, sheet)).map(row => row.id), [template.id]);
+assert.deepEqual((await compatibleTemplates([template, contextual], region, sheet, ["Banco Norte"])).map(row => row.id), [template.id, "contextual"]);
+assert.equal((await compatibleTemplates([template], extra.interpretation.regions[0], extra.file.content.sheets[0])).length, 0);
+console.log("PASS: modelos, sugestões, liquidação, compras, duplicidade e quitação sem despesa adicional.");

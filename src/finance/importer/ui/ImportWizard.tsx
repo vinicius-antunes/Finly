@@ -476,7 +476,7 @@ export default function ImportWizard({ state, guide, Modal, onClose, onImported,
             <Button variant="outline" disabled={!!busy} onClick={replaceFiles}>Trocar arquivos</Button>
             <Button variant="ghost" onClick={close}>Fechar</Button>
           </div>
-          <InterpretationPanel result={interpretation} tabs={tabs} />
+          <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size : undefined} />
           {!authorityEnabled && <p className="muted">A gravação está indisponível neste ambiente. A leitura e a revisão estão disponíveis.</p>}
           {!!interpretation.regions.length && <details className="importer-panel"><summary>Mapeamento de tabelas</summary>
             <ul className="importer-files">{interpretation.regions.map(region => <li key={region.id}>

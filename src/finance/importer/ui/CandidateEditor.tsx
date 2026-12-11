@@ -183,12 +183,17 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
     <label>{label}<DatePicker aria-label={label} aria-invalid={invalid(field)} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
   const period = (label: string, field: "period" | "invoicePeriod") =>
     <label>{label}<MonthPicker aria-label={label} aria-invalid={invalid(field)} value={fields[field] ?? ""} onChange={event => set(field, event.currentTarget.value || undefined)} /></label>;
-  const suggestions = selection?.fields ? {} : Object.fromEntries(Object.entries({ ...validSuggestions(learned, ledger, fields.nature),
-    ...validSuggestions(modelDefaults ?? {}, ledger, fields.nature) }).filter(([field, value]) =>
-      !manual.has(field) && fields[field as keyof Defaults] !== value));
+  const inferred = Object.fromEntries(defaultFields.flatMap(field => {
+    const evidence = candidate.fields[field];
+    return evidence.confidence === "probable" && evidence.value ? [[field, evidence.value]] : [];
+  }));
+  const suggestions = Object.fromEntries(Object.entries({ ...validSuggestions(inferred, ledger, fields.nature),
+    ...validSuggestions(learned, ledger, fields.nature), ...validSuggestions(modelDefaults ?? {}, ledger, fields.nature) })
+    .filter(([field, value]) => !manual.has(field) && !Object.hasOwn(selection?.fields ?? {}, field) &&
+      fields[field as keyof Defaults] !== value));
   return <><form className="importer-panel" onSubmit={submit}><fieldset className="finance-stack importer-fieldset" disabled={saving}>
     <div><h3>Revisar candidato</h3><p className="muted">{confidenceLabels[candidate.confidence]} · {location(candidate.source)}</p></div>
-    <Evidence candidate={candidate} />
+    <Evidence candidate={candidate} selection={selection} />
     {!!Object.keys(suggestions).length && <div className="finance-actions"><Button type="button" variant="outline" onClick={() => {
       revise();
       const suggested = suggestions as Defaults;

@@ -950,6 +950,67 @@ def test_bulk_volumes(browser, origin):
             print(f"{count} candidatos no Chromium; prévia de {count // 2} alterações em {round((finished - start) * 1000)} ms.", flush=True)
 
 
+def test_automation(browser, origin):
+    with synthetic_context(browser, viewport={"width": 390, "height": 844}) as context:
+        page = tab(context, origin)
+        initial = head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")
+        ledger = initial["state"]["entryLedger"] if LAB else json.loads(initial)["entryLedger"]
+        account = next(row["name"] for row in ledger["accounts"] if not row["archived"] and row["type"] != "credit_card")
+        card = next(row for row in ledger["cards"] if row.get("closingDay") and row.get("dueDay") and not row.get("archived"))
+        period = "2024-03" if card["dueDay"] <= card["closingDay"] else "2024-02"
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        text = "\n".join([
+            "Data da transação;Histórico do lançamento;Valor;Tipo;Conta;Moeda;Situação financeira;Data efetiva da liquidação;Cartão;Mês da fatura",
+            f"2024-02-01;Despesa com liquidação comprovada;-12,34;Despesa;{account};BRL;;2024-02-04;;",
+            f"2024-02-01;Compra comprovada;-25,01;Compra no cartão;;BRL;Confirmada;;{card['name']};{period}",
+            f"2024-02-01;Compra ainda ambígua;-13,78;Compra no cartão;;BRL;Pendente;;{card['name']};{period}",
+        ])
+        read(dialog, {"name": "automacao.csv", "mimeType": "text/csv", "buffer": text.encode()})
+        rows = dialog.get_by_role("row")
+        expect(rows.filter(has_text="Despesa com liquidação comprovada")).to_contain_text("Liquidada")
+        expect(rows.filter(has_text="Compra comprovada")).to_contain_text("Compra confirmada")
+        expect(rows.filter(has_text="Compra ainda ambígua")).not_to_contain_text("Compra prevista")
+
+        dialog.get_by_text("Mapeamento de tabelas", exact=True).click()
+        button(dialog, "Revisar mapeamento").first.click()
+        dialog.get_by_text("Modelos de importação", exact=True).click()
+        dialog.get_by_label("Nome do novo modelo").fill("Modelo de teste da automação")
+        button(dialog, "Salvar como modelo").click()
+        expect(dialog.get_by_text("1 modelo(s) compatível(is) com esta tabela.", exact=True)).to_be_visible()
+        button(dialog, "Voltar à revisão").click()
+
+        button(dialog, "Editar resultados do filtro").click()
+        dialog.get_by_label("Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis").check()
+        button(dialog, "Revisar edição coletiva").click()
+        preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
+        expect(preview).to_contain_text("2 revisão(ões) confirmável(is) · 1 linha(s) exigem revisão individual")
+        button(dialog, "Aplicar ao rascunho").click()
+        button(dialog, "Selecionar aptos do filtro").click()
+        expect(dialog.get_by_text("2 selecionado(s) · 3 no filtro", exact=True)).to_be_visible()
+        prepare(dialog)
+        expect(dialog.get_by_text("2 selecionado(s) · 2 apto(s) · 0 impedimento(s)", exact=True)).to_be_visible()
+        assert (head(page) if LAB else page.evaluate("localStorage.getItem('finly-v2')")) == initial
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot(page, "automacao-previa-mobile")
+        if LAB:
+            authorize(dialog)
+            expect(dialog.get_by_role("heading", name="Importação confirmada")).to_be_visible()
+            final = head(page)
+            assert final["sequence"] == initial["sequence"] + 1
+            ops = final["state"]["entryLedger"]["operations"]
+            purchase = next(row for row in ops if row["description"] == "Compra comprovada")
+            assert purchase["type"] == "card" and purchase["confirmed"] and purchase["amountCents"] == 2501
+            settlements = final["state"]["entryLedger"]["settlements"]
+            expense = next(row for row in ops if row["description"] == "Despesa com liquidação comprovada")
+            assert [(row["amountCents"], row["date"]) for row in settlements
+                    if row["operationId"] == expense["id"]] == [(1234, "2024-02-04")]
+            assert not any(row["operationId"] == purchase["id"] for row in settlements)
+        else:
+            expect(button(dialog, "Confirmar importação")).to_be_disabled()
+    print("Reconhecimento de liquidação e compra, modelo compatível e revisão coletiva com exceção OK", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -960,6 +1021,7 @@ def main():
                 browser = automation.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
+                    test_automation(browser, origin)
                     test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_commit(browser, origin)
@@ -970,6 +1032,7 @@ def main():
                 elif os.environ.get("FINLY_IMPORTER_PERFORMANCE"):
                     test_performance(browser, origin)
                 else:
+                    test_automation(browser, origin)
                     test_bulk_review(browser, origin)
                     test_guided_corrections(browser, origin)
                     test_review(browser, origin)

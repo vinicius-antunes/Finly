@@ -7,11 +7,11 @@ import type { ImportPreview } from "../integration/contracts";
 import type { Interpretation } from "../interpretation/contracts";
 import { exactMoney, fileFailures, fileName, formatBytes, location, sheetName } from "./presentation";
 
-export function InterpretationPanel({ result, tabs }: { result: Interpretation; tabs: number }) {
+export function InterpretationPanel({ result, tabs, pending }: { result: Interpretation; tabs: number; pending?: number }) {
   const { hidden } = usePrivacy();
   const failed = result.files.filter(item => item.status !== "read").length;
   return <section className="finance-stack importer-summary" aria-label="Resumo do reconhecimento">
-    <p><strong>{result.counts.candidates} candidatos reconhecidos</strong> · {result.counts.needsReview} para revisar · {result.counts.ignored} ignorados</p>
+    <p><strong>{result.counts.candidates} candidatos reconhecidos</strong> · {pending ?? result.counts.needsReview} com pendências de revisão · {result.counts.ignored} ignorados</p>
     <details open={failed > 0 || undefined}>
       <summary>{result.files.length} arquivo(s) · {tabs} aba(s){failed > 0 && " · " + failed + " com falha"}</summary>
       <ul>{result.files.map(item => <li key={item.file.index}>

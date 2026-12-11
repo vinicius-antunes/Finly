@@ -60,6 +60,15 @@ async function structureOf(region: Region, sheet?: Sheet) {
   return hash([region.end.column - region.start.column + 1, header]);
 }
 
+export async function compatibleTemplates(templates: readonly Template[], region: Region, sheet?: Sheet,
+  institutions: readonly string[] = []) {
+  if (!templates.length || !sheet || !region.headerRows.length) return [];
+  const structure = await structureOf(region, sheet);
+  const known = institutions.map(key).filter(Boolean);
+  return templates.filter(template => template.structure === structure &&
+    (!template.institution || (known.length > 0 && known.every(name => name === key(template.institution!)))));
+}
+
 export async function createTemplate(name: string, region: Region, mapping: MappingOverride, sheet?: Sheet): Promise<Template> {
   return { id: crypto.randomUUID(), name: name.trim(), structure: await structureOf(region, sheet), width: region.end.column - region.start.column + 1,
     columns: Object.fromEntries(Object.entries(mapping.columns ?? {}).map(([field, column]) => [field, column - region.start.column])),

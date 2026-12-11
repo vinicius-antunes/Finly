@@ -11,8 +11,11 @@ export function reviewedFields(candidate: Candidate, selection: ImportSelection)
     description: f.description.value, amountCents: f.amountCents.value, currency: f.currency.value,
     nature: f.nature.value, period: f.period.value, operationDate: f.operationDate.value,
     invoicePeriod: f.invoicePeriod.value, dueDate: f.dueDate.value, settlementDate: f.settlementDate.value,
-    accountId: f.accountId.value, destinationId: f.destinationId.value, cardId: f.cardId.value,
-    categoryId: f.categoryId.value, status: f.status.value, ...selection.fields,
+    accountId: f.accountId.confidence === "secure" ? f.accountId.value : undefined,
+    destinationId: f.destinationId.confidence === "secure" ? f.destinationId.value : undefined,
+    cardId: f.cardId.confidence === "secure" ? f.cardId.value : undefined,
+    categoryId: f.categoryId.confidence === "secure" ? f.categoryId.value : undefined,
+    cardConfirmed: f.cardConfirmed?.value, status: f.status.value, ...selection.fields,
   };
 }
 
@@ -74,8 +77,10 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   if (f.status === "cancelled") issue("Revise o cancelamento no registro de origem.", "status");
   if (f.status === "settled" && f.nature !== "card" && !f.settlementDate)
     issue("Informe a data efetiva da liquidação.", "settlementDate");
-  if (f.nature === "invoice-payment" && !f.invoiceId && !(f.cardId && f.invoicePeriod))
-    issue("Identifique a fatura correta por cartão e competência ou confirme o vínculo.", "invoiceId");
+  if (f.status === "pending" && f.nature !== "card" && f.settlementDate)
+    issue("A data efetiva da liquidação diverge da situação pendente.", "status");
+  if (f.nature === "invoice-payment" && !f.invoiceId && !(f.cardId && (f.invoicePeriod || dateOK(f.dueDate))))
+    issue("Identifique a fatura correta por cartão, competência ou vencimento.", "invoiceId");
   if (f.nature === "reversal" && !f.reversesId)
     issue("Selecione a liquidação ou o pagamento original para estornar.", "reversesId");
   if (f.nature === "income" && (f.amountCents ?? 0) < 0)

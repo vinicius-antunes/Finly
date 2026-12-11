@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePrivacy } from "../../privacy";
 import type { Field, MappingOverride, Region } from "../interpretation/contracts";
 import type { Sheet } from "../contracts";
-import { applyTemplate, createTemplate, readPreferences, updatePreferences, type Defaults } from "../preferences/local";
+import { applyTemplate, compatibleTemplates, createTemplate, readPreferences, updatePreferences, type Defaults } from "../preferences/local";
 import { columnLabels } from "./presentation";
 
 export function MappingEditor({ region, current, onApply, onCancel, sheet, institutions }: {
@@ -21,6 +21,16 @@ export function MappingEditor({ region, current, onApply, onCancel, sheet, insti
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [compatible, setCompatible] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    void compatibleTemplates(templates, region, sheet, institutions).then(matches => {
+      if (!active) return;
+      setCompatible(matches.map(template => template.id));
+      if (matches.length === 1) setSelected(current => current || matches[0].id);
+    }, () => { if (active) setCompatible([]); });
+    return () => { active = false; };
+  }, [templates, region, sheet, institutions]);
   async function operate(work: () => Promise<void>) {
     setWorking(true); setError(""); setMessage("");
     try { await work(); }
@@ -76,6 +86,7 @@ export function MappingEditor({ region, current, onApply, onCancel, sheet, insti
     <details className="importer-panel">
       <summary>Modelos de importação</summary>
       {!!templates.length && <>
+        {compatible.length > 0 && <p className="muted" role="status">{compatible.length} modelo(s) compatível(is) com esta tabela.</p>}
         <label>Modelo<select value={selected} onChange={event => setSelected(event.currentTarget.value)}>
           <option value="">Selecione</option>{templates.map((row, index) => <option key={row.id} value={row.id}>{hidden ? "Modelo " + (index + 1) : row.name}</option>)}
         </select></label>

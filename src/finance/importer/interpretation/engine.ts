@@ -63,7 +63,7 @@ function issueFields(candidate: Candidate, extra: string[]) {
   if (f.amountCents.value === 0) extra.push("Valor zerado precisa de revisão.");
   for (const [field, item] of [
     ["invoicePeriod", f.invoicePeriod], ["dueDate", f.dueDate], ["settlementDate", f.settlementDate],
-    ["status", f.status], ["category", f.categoryId], ["account", f.accountId], ["destination", f.destinationId], ["card", f.cardId],
+    ["status", f.cardConfirmed ?? f.status], ["category", f.categoryId], ["account", f.accountId], ["destination", f.destinationId], ["card", f.cardId],
   ] as const) if (rawText(candidate.original[field]) && item.confidence !== "secure") extra.push(item.reason);
   if (f.installment.sources.length && f.installment.confidence !== "secure") extra.push(f.installment.reason);
   if (candidate.hidden) extra.push("A origem contém aba, linha ou coluna oculta. Confira antes de incluir.");
@@ -133,20 +133,39 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
   const { amount, side } = parseAmount(original, plan);
   const statusText = key(rawText(original.status));
   const paidColumn = /^(pago|paid)$/.test(key(rawText(plan?.region.mapping.status?.sources.at(-1))));
-  const status = /^(pago|paga|recebido|recebida|liquidado|liquidada|paid|settled|received)$/.test(statusText) ||
+  const explicitStatus = /^(pago|paga|recebido|recebida|liquidado|liquidada|quitado|quitada|paid|settled|received)$/.test(statusText) ||
     (paidColumn && (/^(sim|yes|true)$/.test(statusText) || original.status?.raw === true)) ? "settled"
     : /^(pendente|previsto|prevista|pending|unpaid|aberto|aberta)$/.test(statusText) ||
       (paidColumn && (/^(nao|no|false)$/.test(statusText) || original.status?.raw === false)) ? "pending"
       : /^(cancelado|cancelada|cancelled|canceled|void)$/.test(statusText) ? "cancelled" : undefined;
   const nature = ctx.reversal ? evidence<Nature>("reversal", "O OFX identifica a operação anterior que foi revertida.", [ctx.reversal])
     : classify(original.description, original.kind, ctx.section, amount, side, original.account, original.destination, original.card, statement);
+  const settlementDate = day(original.settlementDate);
+  const settlementColumn = plan?.region.mapping.settlementDate;
+  const dateColumn = settlementColumn?.confidence === "secure" &&
+    (!settlementColumn.sources.length || /\b(?:data|dates?)\b/.test(key(settlementColumn.sources.map(rawText).join(" "))));
+  const settledByDate = explicitStatus === undefined && !statusText && typeof original.status?.raw !== "boolean" &&
+    original.status?.formula === undefined && original.settlementDate?.formula === undefined &&
+    dateColumn && settlementDate.confidence === "secure" && dateOK(settlementDate.value) &&
+    (nature.value === "income" || nature.value === "expense" || nature.value === "invoice-payment");
+  const purchaseStatusColumn = /^(?:situacao da compra|status da compra|purchase status)$/.test(
+    key(rawText(plan?.region.mapping.status?.sources.at(-1))));
+  const cardState = /^(confirmad[ao]|lancad[ao]|contabilizad[ao]|confirmed|posted)$/.test(statusText) ? true :
+    /^(previst[ao]|autorizad[ao]|authorized)$/.test(statusText) || (purchaseStatusColumn && explicitStatus === "pending") ?
+      false : undefined;
+  const cardConfirmed = nature.value === "card" ?
+    cardState !== undefined && original.status?.formula === undefined ? evidence(cardState, "Situação da compra declarada na origem.", [original.status]) :
+    !original.status && statement === "credit-card" && day(posting).confidence === "secure" ?
+      evidence(true, "Compra lançada no extrato do cartão.", [posting]) : undefined : undefined;
   const currency = currencyOf(amount.sources[0], original.currency);
   const fields: Candidate["fields"] = {
     description: described(original.description), amountCents: amount, currency, nature, operationDate,
     ...(posting ? { postingDate: day(posting) } : {}),
     ...(ctx.availability ? { availabilityDate: day(ctx.availability) } : {}),
-    period, invoicePeriod, dueDate: day(original.dueDate), settlementDate: day(original.settlementDate),
-    status: evidence(status, status ? "Situação indicada explicitamente na origem." : "Situação de pagamento ausente ou ambígua.", [original.status]),
+    period, invoicePeriod, dueDate: day(original.dueDate), settlementDate,
+    status: settledByDate ? evidence("settled", "A origem informa a data efetiva da liquidação.", settlementDate.sources) :
+      evidence(explicitStatus, explicitStatus ? "Situação indicada explicitamente na origem." : "Situação de pagamento ausente ou ambígua.", [original.status]),
+    ...(cardConfirmed ? { cardConfirmed } : {}),
     categoryId: category(original.category, original.description, nature.value, catalog),
     accountId: matchEntity(original.account, catalog.accounts, "Conta de origem"),
     destinationId: matchEntity(original.destination, catalog.accounts, "Conta de destino"),
@@ -158,8 +177,10 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     issues.push("Origem e destino correspondem à mesma conta.");
   if (nature.value === "income" && (amount.value ?? 0) < 0)
     issues.push("A origem indica receita, mas o valor tem sinal negativo.");
-  if (status === "pending" && fields.settlementDate.value)
+  if (explicitStatus === "pending" && fields.settlementDate.value)
     issues.push("A origem informa data de pagamento ou recebimento e situação pendente.");
+  if (Object.values(original).some(source => source?.formula !== undefined))
+    issues.push("Confira os campos cujo valor vem de uma fórmula da planilha.");
   if (plan && (Object.values(plan.region.mapping).some(field => field?.confidence === "insufficient") ||
     (["description", "operationDate", "amount"] as const).some(field => plan.region.mapping[field]?.confidence === "probable")))
     issues.push("Confira o mapeamento sugerido para esta tabela.");
