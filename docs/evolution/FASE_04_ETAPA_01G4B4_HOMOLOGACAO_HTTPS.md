@@ -99,9 +99,11 @@ Executado pelo usuário em 13/12/2026 no laboratório HTTPS, versão `f4b1267` (
 | C2.6 · Confirmação | Lote de 184 linhas | 184 importadas, nenhum pagamento de fatura | 184 importadas, 2 ignoradas, 0 pagamentos de fatura, 110 liquidações | Aprovado |
 | C2.7 · Valores | Totais calculados de forma independente | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; cartão R$ 10.876,96 (Nubank R$ 6.464,66 + Inter R$ 4.412,30) | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; faturas R$ 10.055,72 em 2026 e R$ 821,24 em 2027, soma R$ 10.876,96 | Aprovado |
 | D · Conferência de valores e faturas de dezembro | Mesma base | Valores conforme o roteiro | "Tudo certo", segundo o usuário | Aprovado |
-| E (17 a 19) · F5 e duas abas | Mesma base | Dados mantidos após recarregar; segunda aba sem duplicar nem sobrescrever | "Tudo certo", segundo o usuário | Aprovado |
+| E (17) · F5 | Mesma base | Dados mantidos após recarregar | "Tudo certo", segundo o usuário | Aprovado |
+| E (18 e 19) · Duas abas | Despesa manual de R$ 1,00 | Segunda aba sem duplicar nem sobrescrever | A despesa manual não foi cadastrada | Não executado |
 | E (20) · Reimportação | Mesma planilha de 185 linhas | Duplicidade comprovada; nada gravado de novo | 184 linhas bloqueadas com "A linha ou o identificador bancário já foi importado"; a linha de valor zero, nunca importada, segue bloqueada pelo valor. Com a seleção automática desligada, as linhas marcadas manualmente continuam selecionadas, mas ficam impedidas na preparação | Aprovado |
-| F · Reversão | Lote importado | Valores voltam ao estado anterior | Aguardando o usuário | Não executado |
+| F (21) · Reversão | Lote de 184 linhas | Valores voltam ao estado anterior | Visão geral de dezembro/2026 zerada: saldo, fatura e despesas fora do cartão em R$ 0,00. A preservação de um lançamento manual não foi testada, porque o passo 18 não foi feito | Aprovado |
+| F (22) · Importar de novo após desfazer | Mesma planilha | Aceitar de novo | Aguardando o usuário | Não executado |
 | G · Backups | JSON, ZIP e `.finly` | Restauração com os mesmos totais | Aguardando o usuário | Não executado |
 | H · Celular | Passos 2, 7 e 17 | Abre, lê e mantém os dados | Aguardando o usuário | Não executado |
 
