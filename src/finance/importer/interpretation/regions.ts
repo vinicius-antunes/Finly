@@ -22,11 +22,22 @@ const synonyms: Record<Field, string> = {
   card: "cartao|cartao de credito|card|credit card",
   installment: "parcela|parcelamento|installment|instalment|installments",
   part: "numero da parcela|parcela atual|installment number",
-  parts: "total de parcelas|numero de parcelas|installment count",
+  parts: "total de parcelas|numero de parcelas|quantidade de parcelas|qtd parcelas|qtde parcelas|installment count",
   status: "status|situacao|situacao financeira|situacao do pagamento|situacao da compra|status da compra|pago|paid|pendente|payment status|transaction status|purchase status",
   externalId: "fitid|id externo|id da transacao|referencia|reference|transaction id|external id",
 };
 const aliases = new Map(Object.entries(synonyms).flatMap(([field, words]) => words.split("|").map(word => [word, field as Field] as const)));
+// Spreadsheets exported by other tools often drop connectives: "total_parcelas", "forma_pagamento", "data_compra".
+const connectives = /\b(?:de|da|do|das|dos)\b/g;
+const compact = (label: string) => label.replace(connectives, " ").replace(/\s+/g, " ").trim();
+const compactAliases = new Map<string, Field | null>();
+for (const [word, field] of aliases) {
+  const short = compact(word);
+  if (short === word || aliases.has(short)) continue;
+  const known = compactAliases.get(short);
+  compactAliases.set(short, known === undefined || known === field ? field : null); // null: ambiguous, never guessed
+}
+const alias = (label: string) => aliases.get(label) ?? compactAliases.get(compact(label)) ?? undefined;
 const moneyFields = ["amount", "debit", "credit"] as const;
 type Row = Sheet["rows"][number];
 
@@ -60,8 +71,8 @@ function mapCells(file: ImportedFile, sheet: Sheet, row: Row, cells: Cell[], par
     if (!label) continue;
     const ancestor = group?.get(cell.column);
     const parentLabel = ancestor && lookup(ancestor);
-    const combined = parentLabel ? aliases.get(parentLabel + " " + label) : undefined;
-    const field = combined ?? aliases.get(label);
+    const combined = parentLabel ? alias(parentLabel + " " + label) : undefined;
+    const field = combined ?? alias(label);
     if (!field) continue;
     const source = sourceOf(file, sheet, row, cell);
     if (mapping[field]) mapping[field] = evidence<number>(undefined, "Há mais de uma coluna compatível com este campo.", [...mapping[field]!.sources, source]);

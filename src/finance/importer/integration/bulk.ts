@@ -1,6 +1,8 @@
 import { dateOK } from "../../entry-system/schema.ts";
+import { dateInMonth, firstInvoice, monthOffset } from "../../entry-system/credit/dates.ts";
+import { checkedSum } from "../../entry-system/finance.ts";
 import type { Candidate } from "../interpretation/contracts.ts";
-import { rawText } from "../interpretation/normalize.ts";
+import { key, rawText } from "../interpretation/normalize.ts";
 import type { ConfirmedFields, ImportPreview, ImportSelection, PreviewRow } from "./contracts.ts";
 import { activeCash, reviewedFields, rowProblems, type ValidationCatalog } from "./validate.ts";
 
@@ -15,6 +17,12 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   authorizeSettlement?: boolean;
   cardConfirmed?: boolean;
   authorizeCardStatus?: boolean;
+  /** Replace the competence of card rows with the invoice calculated from the registered card. */
+  invoiceFromCard?: boolean;
+  authorizeInvoiceFromCard?: boolean;
+  /** Group complete installment sets of one purchase, using the sum of the parts as the purchase value. */
+  groupInstallments?: boolean;
+  authorizeInstallments?: boolean;
   review?: boolean;
   remember?: boolean;
 };
@@ -25,7 +33,7 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase", number>>;
 export type BulkDraft = {
   changes: Map<string, BulkChange>;
   reviews: Map<string, ImportSelection>;
@@ -47,11 +55,36 @@ export function canSetCardStatus(candidate: Candidate, fields: ConfirmedFields, 
     !Object.hasOwn(edit?.fields ?? {}, "cardConfirmed") && candidate.original.status?.formula === undefined;
 }
 
+const periodAfterPurchase = "A competência financeira informada difere do mês da operação ou do registro bancário.";
+
+/** Invoice competence from the registered card, offset by the installment number when the source has one. */
+export function calculatedInvoice(candidate: Candidate, fields: ConfirmedFields, catalog: ValidationCatalog) {
+  const card = fields.cardId ? catalog.cards.get(fields.cardId) : undefined;
+  const part = candidate.fields.installment.value;
+  if (fields.nature !== "card" || !card || card.archived || !card.closingDay || !card.dueDay || !card.onClosingDay ||
+    !dateOK(fields.operationDate) || (part && !part.number)) return;
+  const period = monthOffset(firstInvoice(card, fields.operationDate).period, (part?.number ?? 1) - 1);
+  return { period, dueDate: dateInMonth(period, card.dueDay) };
+}
+
+export function invoiceDiverges(candidate: Candidate, fields: ConfirmedFields, catalog: ValidationCatalog) {
+  const calculated = calculatedInvoice(candidate, fields, catalog);
+  return !!calculated && ((fields.period !== undefined && fields.period !== calculated.period) ||
+    (fields.invoicePeriod !== undefined && fields.invoicePeriod !== calculated.period) ||
+    (fields.dueDate !== undefined && fields.dueDate !== calculated.dueDate));
+}
+
+export const installmentPart = (candidate: Candidate, fields: ConfirmedFields) => {
+  const part = candidate.fields.installment.value;
+  return fields.nature === "card" && !fields.purchase && part?.number && part.count && part.count > 1 ? part as { number: number; count: number } : undefined;
+};
+
 export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, report?: PreviewRow) {
   const { nature, status } = fields;
   const { currency, installment } = candidate.fields;
+  // Card installments stay eligible: the ledger still requires every part of the purchase before recording.
   return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card") &&
-    !installment.sources.length && status !== "cancelled" && (!currency.value || currency.value === "BRL") &&
+    (!installment.sources.length || nature === "card") && status !== "cancelled" && (!currency.value || currency.value === "BRL") &&
     (!report || report.duplicate.status === "new") &&
     !candidate.ofxFields?.some(field => ["CORRECTFITID", "REVERSALFITID"].includes(field.path?.at(-1) ?? ""));
 }
@@ -90,6 +123,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
   // A source can have only one destination within each field in a given preview.
   if (conflicts.length) return draft;
   const authorizes = rules.authorizeSettlement === true;
+  const installmentGroups = new Map<string, { id: string; number: number; count: number; cents: number }[]>();
+  const counted = new Map<string, "preserved" | "incompatible">();
   for (const candidate of candidates) {
     const id = candidate.id, source = candidate.fields;
     const before = edits.get(id), previous = before ?? { candidateId: id };
@@ -150,6 +185,26 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     if (rules.authorizeCardStatus && typeof rules.cardConfirmed === "boolean" && !locked?.has("cardConfirmed") &&
       canSetCardStatus(candidate, f, before)) set("cardConfirmed", rules.cardConfirmed);
 
+    if (rules.invoiceFromCard && rules.authorizeInvoiceFromCard && f.nature === "card") {
+      const calculated = calculatedInvoice(candidate, f, catalog);
+      if (!calculated || locked?.has("period") || locked?.has("invoicePeriod") || locked?.has("dueDate")) incompatible = true;
+      else if (invoiceDiverges(candidate, f, catalog)) {
+        if (f.period !== undefined && f.period !== calculated.period) set("period", calculated.period);
+        if (f.invoicePeriod !== undefined && f.invoicePeriod !== calculated.period) set("invoicePeriod", calculated.period);
+        if (f.dueDate !== undefined && f.dueDate !== calculated.dueDate) set("dueDate", calculated.dueDate);
+      }
+    }
+
+    const part = installmentPart(candidate, f);
+    if (rules.groupInstallments && rules.authorizeInstallments && part && !locked?.has("purchase")) {
+      if (!f.cardId || !dateOK(f.operationDate) || f.amountCents === undefined) incompatible = true;
+      else {
+        const group = JSON.stringify([f.cardId, f.operationDate, key(f.description ?? ""), part.count]);
+        installmentGroups.set(group, [...installmentGroups.get(group) ?? [],
+          { id, number: part.number, count: part.count, cents: Math.abs(f.amountCents) }]);
+      }
+    }
+
     const protectsDate = locked?.has("settlementDate") || f.settlementDate !== undefined ||
       !!rawText(candidate.original.settlementDate);
     const canSetStatus = cash && !locked?.has("status") && f.status === undefined &&
@@ -175,8 +230,9 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) {
       draft.changes.set(id, { id, before, after: next, fields });
-      for (const field of ["currency", "status", "settlementDate", "cardConfirmed"] as const)
-        if (fields.includes(field)) fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;
+      for (const field of ["currency", "status", "settlementDate", "cardConfirmed", "invoicePeriod"] as const)
+        if (field === "invoicePeriod" ? fields.some(name => name === "period" || name === "invoicePeriod" || name === "dueDate") : fields.includes(field))
+          fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;
     }
 
     if (rules.review && !manual.has(id)) {
@@ -188,6 +244,9 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       const authorizedCard = typeof next.fields?.cardConfirmed === "boolean" && source.cardConfirmed?.confidence !== "secure" &&
         candidate.original.status?.formula === undefined;
       if (authorizedCard) resolved.add(source.status.reason);
+      // On a card, a competence after the purchase month is expected when it matches the invoice of the registered card.
+      if (f.nature === "card" && f.period !== undefined && f.period === calculatedInvoice(candidate, f, catalog)?.period)
+        resolved.add(periodAfterPurchase);
       const cardEvidence = f.nature === "card" &&
         (authorizedCard || (source.cardConfirmed?.confidence === "secure" && f.cardConfirmed === source.cardConfirmed.value)) &&
         (!rawText(candidate.original.invoicePeriod) || source.invoicePeriod.confidence === "secure");
@@ -200,8 +259,34 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         draft.reviews.set(id, reviewed);
     }
     if (!fields.length && !draft.reviews.has(id)) {
-      if (incompatible || rules.review) draft.incompatible++;
-      else draft.preserved++;
+      const bucket = incompatible || rules.review ? "incompatible" : "preserved";
+      draft[bucket]++;
+      counted.set(id, bucket);
+    }
+  }
+  // Only complete sets with each part number exactly once become one purchase. Anything else stays for individual review.
+  for (const [group, parts] of installmentGroups) {
+    const count = parts[0].count;
+    const numbers = new Set(parts.map(part => part.number));
+    if (parts.length !== count || numbers.size !== count || parts.some(part => part.number < 1 || part.number > count)) {
+      for (const { id } of parts) if (counted.get(id) === "preserved") {
+        draft.preserved--;
+        draft.incompatible++;
+        counted.set(id, "incompatible");
+      }
+      continue;
+    }
+    const purchase = { key: "importacao:" + group, originalCents: checkedSum(parts.map(part => part.cents)) };
+    for (const { id } of parts) {
+      const change = draft.changes.get(id);
+      const after = change?.after ?? edits.get(id) ?? { candidateId: id };
+      const next = { ...after, fields: { ...after.fields, purchase }, allowSimilar: undefined, acceptInvoicePeriod: undefined };
+      const bucket = counted.get(id);
+      if (bucket) draft[bucket]--;
+      draft.changes.set(id, { id, before: edits.get(id), after: next, fields: [...change?.fields ?? [], "purchase"] });
+      const review = draft.reviews.get(id);
+      if (review) draft.reviews.set(id, { ...review, fields: { ...review.fields, purchase } });
+      fieldCounts.purchase = (fieldCounts.purchase ?? 0) + 1;
     }
   }
   return draft;

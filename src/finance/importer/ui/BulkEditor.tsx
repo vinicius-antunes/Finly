@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { usePrivacy } from "../../privacy";
-import { associationFields, associationSource, canSetCardStatus, isBulkEligible, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
+import { associationFields, associationSource, canSetCardStatus, installmentPart, invoiceDiverges, isBulkEligible, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
-import { reviewedFields } from "../integration/validate";
+import { reviewedFields, validationCatalog, type ValidationCatalog } from "../integration/validate";
 import type { Candidate } from "../interpretation/contracts";
 import { rawText } from "../interpretation/normalize";
 import { fileName, location, sheetName } from "./presentation";
@@ -17,6 +17,7 @@ type Mapping = { id: number; source?: string; target: string };
 const fields = {
   accountId: "Conta", cardId: "Cartão", categoryId: "Categoria", currency: "Moeda",
   cardConfirmed: "Situação da compra", status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
+  invoicePeriod: "Fatura do cartão", purchase: "Compra parcelada",
 };
 const emptySource = "Sem identificação na origem";
 
@@ -33,16 +34,19 @@ function FullSelect({ label, value, options, onChange, disabled, invalid }: {
 }
 
 export function bulkOpportunities(candidates: readonly Candidate[], edits: ReadonlyMap<string, ImportSelection>,
-  reports: ReadonlyMap<string, PreviewRow>) {
+  reports: ReadonlyMap<string, PreviewRow>, catalog?: ValidationCatalog) {
   const sources = { accountId: new Set<string>(), cardId: new Set<string>(), categoryId: new Set<string>() };
   const natures = new Set<string>();
   let currency = false, status = false, settlement = false, settlementAfterStatus = false, cardStatus = false, eligible = 0;
+  let invoiceFromCard = false, installments = false;
   for (const candidate of candidates) {
     const edit = edits.get(candidate.id);
     const fields = reviewedFields(candidate, edit ?? { candidateId: candidate.id });
     if (edit?.reviewed || !isBulkEligible(candidate, fields, reports.get(candidate.id))) continue;
     eligible++;
     cardStatus ||= canSetCardStatus(candidate, fields, edit);
+    invoiceFromCard ||= !!catalog && invoiceDiverges(candidate, fields, catalog);
+    installments ||= !!installmentPart(candidate, fields);
     const cash = fields.nature !== "card";
     for (const field of associationFields) {
       if (fields[field] === undefined && !Object.hasOwn(edit?.fields ?? {}, field) &&
@@ -57,7 +61,7 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
     settlement ||= cash && datePending && fields.status === "settled";
     settlementAfterStatus ||= cash && datePending && statusPending;
   }
-  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, eligible };
+  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, invoiceFromCard, installments, eligible };
 }
 
 export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, preview, rememberEnabled, automatic, busy, onPreview, onChange, onApply, onCancel }: {
@@ -72,7 +76,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const [mappings, setMappings] = useState<Partial<Record<Association, Mapping[]>>>({});
   const nextId = useRef(1);
   const effective = scope ?? (scopes.length === 1 ? scopes[0] : scopes.find(item => item.id === origin));
-  const opportunities = useMemo(() => bulkOpportunities(effective?.candidates ?? [], edits, reports), [effective, edits, reports]);
+  const catalog = useMemo(() => validationCatalog(ledger), [ledger]);
+  const opportunities = useMemo(() => bulkOpportunities(effective?.candidates ?? [], edits, reports, catalog), [effective, edits, reports, catalog]);
   const show = (field: string) => !issueField || issueField === field;
   const targets = {
     accountId: ledger.accounts.filter(item => !item.archived && item.type !== "credit_card"),
@@ -86,6 +91,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       ...previous,
       ...(field === "status" || field === "settlement" ? { authorizeSettlement: undefined } : {}),
       ...(field === "cardConfirmed" ? { authorizeCardStatus: undefined } : {}),
+      ...(field === "invoiceFromCard" ? { authorizeInvoiceFromCard: undefined } : {}),
+      ...(field === "groupInstallments" ? { authorizeInstallments: undefined } : {}),
       [field]: value,
     }));
   }
@@ -106,6 +113,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const canSetDate = (show("settlementDate") || issueField === "status") &&
     (opportunities.settlement || (opportunities.settlementAfterStatus && settings.status === "settled"));
   const showCardStatus = show("cardConfirmed") && opportunities.cardStatus;
+  const showInvoice = (show("invoicePeriod") || issueField === "period") && opportunities.invoiceFromCard;
+  const showInstallments = show("purchase") && opportunities.installments;
   const rules: BulkRules = {
     currency: show("currency") && opportunities.currency ? settings.currency : undefined,
     status: show("status") && opportunities.status ? settings.status : undefined,
@@ -113,6 +122,10 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     cardConfirmed: showCardStatus ? settings.cardConfirmed : undefined,
     authorizeCardStatus: settings.authorizeCardStatus,
     authorizeSettlement: settings.authorizeSettlement,
+    invoiceFromCard: showInvoice ? settings.invoiceFromCard : undefined,
+    authorizeInvoiceFromCard: settings.authorizeInvoiceFromCard,
+    groupInstallments: showInstallments ? settings.groupInstallments : undefined,
+    authorizeInstallments: settings.authorizeInstallments,
     review: !automatic && opportunities.eligible > 0 && settings.review,
     remember: settings.remember,
   };
@@ -128,9 +141,11 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       canRemember ||= associations.some(({ source, value }) => !!source && value !== null);
     }
   }
-  const requestReady = hasAssociation || rules.currency || rules.status || rules.settlement || rules.review || typeof rules.cardConfirmed === "boolean";
+  const requestReady = hasAssociation || rules.currency || rules.status || rules.settlement || rules.review || typeof rules.cardConfirmed === "boolean" ||
+    rules.invoiceFromCard || rules.groupInstallments;
   const requiresAuthorization = rules.status === "settled" || !!rules.settlement;
-  const generalRules = ([["cardConfirmed", typeof rules.cardConfirmed === "boolean"], ["currency", rules.currency], ["status", rules.status], ["settlementDate", rules.settlement]] as const)
+  const generalRules = ([["cardConfirmed", typeof rules.cardConfirmed === "boolean"], ["currency", rules.currency], ["status", rules.status], ["settlementDate", rules.settlement],
+    ["invoicePeriod", rules.invoiceFromCard], ["purchase", rules.groupInstallments]] as const)
     .filter(([, configured]) => configured);
   const byId = useMemo(() => new Map(effective?.candidates.map(candidate => [candidate.id, candidate])), [effective]);
 
@@ -187,7 +202,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
             }}>Adicionar associação de {label.toLowerCase()}</Button></div>}
         </fieldset>;
       })}
-      {((show("currency") && opportunities.currency) || (show("status") && opportunities.status) || canSetDate || showCardStatus) && <div className="importer-grid">
+      {((show("currency") && opportunities.currency) || (show("status") && opportunities.status) || canSetDate || showCardStatus ||
+        showInvoice || showInstallments) && <div className="importer-grid">
         {show("currency") && opportunities.currency && <FullSelect label="Moeda padrão" value={rules.currency ?? ""}
           options={[{ id: "", label: "Manter como está" }, { id: "BRL", label: "BRL quando a origem não informa a moeda" }]}
           onChange={value => changeSetting("currency", value ? "BRL" : undefined)} />}
@@ -197,6 +213,12 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         {showCardStatus && <FullSelect label="Situação da compra" value={typeof rules.cardConfirmed === "boolean" ? String(rules.cardConfirmed) : ""}
           options={[{ id: "", label: "Manter como está" }, { id: "true", label: "Confirmada" }, { id: "false", label: "Prevista" }]}
           onChange={value => changeSetting("cardConfirmed", value ? value === "true" : undefined)} />}
+        {showInvoice && <FullSelect label="Fatura das compras no cartão" value={rules.invoiceFromCard ? "card" : ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "card", label: "Usar a fatura calculada pelo cartão" }]}
+          onChange={value => changeSetting("invoiceFromCard", value ? true : undefined)} />}
+        {showInstallments && <FullSelect label="Parcelas da mesma compra" value={rules.groupInstallments ? "group" : ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "group", label: "Agrupar parcelas completas e somar o valor" }]}
+          onChange={value => changeSetting("groupInstallments", value ? true : undefined)} />}
         {canSetDate && <FullSelect label="Regra da data efetiva" value={rules.settlement?.mode ?? ""}
           options={[{ id: "", label: "Manter como está" }, { id: "operation", label: "Mesma data de cada operação" },
             { id: "fixed", label: "Usar uma data comprovada" }]}
@@ -209,6 +231,16 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         <input type="checkbox" checked={rules.authorizeCardStatus === true}
           onChange={event => changeSetting("authorizeCardStatus", event.currentTarget.checked)} />
         Confirmei a situação indicada para as compras elegíveis. Rótulos como “Pago” ou “Pendente” não comprovam essa situação.
+      </label>}
+      {rules.invoiceFromCard && <label className="importer-check">
+        <input type="checkbox" checked={rules.authorizeInvoiceFromCard === true}
+          onChange={event => changeSetting("authorizeInvoiceFromCard", event.currentTarget.checked)} />
+        Confirmo usar a fatura calculada pelo fechamento e vencimento do cartão no lugar da competência informada na origem.
+      </label>}
+      {rules.groupInstallments && <label className="importer-check">
+        <input type="checkbox" checked={rules.authorizeInstallments === true}
+          onChange={event => changeSetting("authorizeInstallments", event.currentTarget.checked)} />
+        Confirmo que as parcelas de cada grupo pertencem à mesma compra e que o valor da compra é a soma delas. Se houve juros, ajuste o valor individualmente.
       </label>}
       {requiresAuthorization && <label className="importer-check"><input type="checkbox" checked={rules.authorizeSettlement === true}
         onChange={event => changeSetting("authorizeSettlement", event.currentTarget.checked)} />
@@ -249,7 +281,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     </section>}
     <div className="finance-actions">
       <Button variant={preview ? "outline" : "default"}
-        disabled={(typeof rules.cardConfirmed === "boolean" && !rules.authorizeCardStatus) || !effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
+        disabled={(typeof rules.cardConfirmed === "boolean" && !rules.authorizeCardStatus) ||
+          (rules.invoiceFromCard && !rules.authorizeInvoiceFromCard) || (rules.groupInstallments && !rules.authorizeInstallments) || !effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
           (rules.settlement?.mode === "fixed" && !rules.settlement.date)}
         onClick={() => effective && onPreview(effective.candidates, { ...rules, remember: (canRemember || !!rules.currency) && rules.remember })}>Revisar edição coletiva</Button>
       {preview && !preview.conflicts.length && <Button disabled={!preview.changes.length || busy} onClick={onApply}>Aplicar ao rascunho</Button>}

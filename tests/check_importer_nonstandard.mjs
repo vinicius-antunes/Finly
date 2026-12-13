@@ -1,0 +1,136 @@
+// 4.1G.4B · Etapa 5: planilhas fora do padrão do Finly, com dados sintéticos.
+import assert from "node:assert/strict";
+import { readContent } from "../src/finance/importer/read.ts";
+import { interpret } from "../src/finance/importer/interpretation/engine.ts";
+import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
+import { finishBulkDraft, prepareBulkDraft } from "../src/finance/importer/integration/bulk.ts";
+import { validationCatalog } from "../src/finance/importer/integration/validate.ts";
+import { empty } from "../src/finance/model.ts";
+import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
+import { invoiceBalance } from "../src/finance/entry-system/finance.ts";
+
+const at = "2026-12-25T12:00:00.000Z", today = "2026-12-25";
+const base = empty();
+base.settings.salary = 0;
+const ledger = base.entryLedger = emptyLedgerDraft();
+ledger.accounts.push({ id: "a", name: "Conta Teste", type: "bank", archived: false },
+  { id: "account-card", name: "Cartão Azul", type: "credit_card", archived: false });
+ledger.cards.push({ id: "card", accountId: "account-card", name: "Cartão Azul", closingDay: 25, dueDay: 5, onClosingDay: "next", limitCents: 900000 });
+ledger.categories.push({ id: "casa", name: "Casa", archived: false, types: ["expense", "card"] });
+const catalog = { accounts: ledger.accounts, cards: ledger.cards, categories: ledger.categories };
+const HEADER = "data_compra;competencia;descricao;categoria;tipo;valor;forma_pagamento;cartao;parcela_atual;total_parcelas";
+let fileIndex = 0, sessionIndex = 0;
+
+async function csv(rows) {
+  const bytes = new TextEncoder().encode([HEADER, ...rows.map(row => row.join(";"))].join("\n"));
+  const { result } = await readContent({ name: `fora-do-padrao-${fileIndex + 1}.csv`, index: ++fileIndex, size: bytes.length }, bytes);
+  assert.equal(result.status, "read", JSON.stringify(result));
+  return interpret([result], { catalog });
+}
+const baseFields = candidate => candidate.fields.nature.value === "card" ? { cardConfirmed: true } :
+  { accountId: "a", status: "settled", settlementDate: candidate.fields.operationDate.value };
+const edits = interpretation => new Map(interpretation.candidates.map(candidate =>
+  [candidate.id, { candidateId: candidate.id, fields: baseFields(candidate) }]));
+function bulk(interpretation, rules, current = edits(interpretation)) {
+  const draft = prepareBulkDraft(interpretation.candidates, rules, current, new Map(), validationCatalog(ledger), new Map(), today);
+  const result = finishBulkDraft(draft, undefined, current);
+  const next = new Map(current);
+  for (const change of result.changes) next.set(change.id, change.after);
+  return { result, next };
+}
+const simulate = (interpretation, selected) => simulateImport(base, {
+  interpretation, at, selection: [...selected.values()].map(row => ({ ...row, reviewed: true })),
+}, { at, id: "00000000-0000-4000-8000-" + String(++sessionIndex).padStart(12, "0") });
+const blocked = result => result.preview.rows.filter(row => row.status !== "ready").map(row => row.issues.join(" "));
+const results = [];
+const pass = (name, detail) => { results.push(name); console.log("PASS", name, detail ?? ""); };
+
+// 1. Cabeçalhos com sublinhado e sem "de": total_parcelas, parcela_atual, forma_pagamento, data_compra.
+{
+  const file = await csv([["2026-02-03", "2026-02", "Lâmpadas", "Casa", "despesa", "45,90", "Débito", "", "1", "1"]]);
+  const mapping = Object.keys(file.regions[0].mapping);
+  for (const field of ["operationDate", "period", "description", "category", "kind", "amount", "paymentMethod", "card", "part", "parts"])
+    assert.ok(mapping.includes(field), "coluna não reconhecida: " + field + " em " + JSON.stringify(mapping));
+  pass("cabeçalhos alternativos", mapping.join(", "));
+}
+
+// 2. "1 de 1" é compra à vista: sem parcelamento, tanto fora quanto dentro do cartão.
+{
+  const file = await csv([
+    ["2026-02-03", "2026-02", "Lâmpadas", "Casa", "despesa", "45,90", "Débito", "", "1", "1"],
+    ["2026-02-04", "2026-03", "Tomadas", "Casa", "despesa", "32,10", "Cartão de crédito", "Cartão Azul", "1", "1"],
+  ]);
+  const [cash, card] = file.candidates;
+  assert.equal(cash.fields.nature.value, "expense");
+  assert.equal(card.fields.nature.value, "card");
+  for (const candidate of file.candidates) assert.equal(candidate.fields.installment.value, undefined, "1 de 1 virou parcela");
+  const state = (await simulate(file, edits(file))).next;
+  assert.ok(state, "linhas 1 de 1 deveriam gravar");
+  assert.ok(state.entryLedger.purchases.every(row => row.installmentIds.length === 1), "1 de 1 gerou parcelamento");
+  assert.deepEqual(state.entryLedger.operations.map(row => row.amountCents), [4590, 3210]);
+  pass("parcela única", "duas linhas 1 de 1 gravadas como compra à vista");
+}
+
+// 3. Competência da compra no lugar da fatura: bloqueia sem ação; ação coletiva aplica a fatura do cartão com autorização.
+{
+  const rows = [["2026-04-10", "2026-04", "Cortina", "Casa", "despesa", "120,00", "Cartão de crédito", "Cartão Azul", "1", "1"],
+    ["2026-04-26", "2026-04", "Tapete", "Casa", "despesa", "80,00", "Cartão de crédito", "Cartão Azul", "1", "1"],
+    ["2026-04-12", "2026-05", "Persiana", "Casa", "despesa", "64,00", "Cartão de crédito", "Cartão Azul", "1", "1"]];
+  const file = await csv(rows);
+  const before = await simulate(file, edits(file));
+  assert.equal(before.next, undefined);
+  assert.equal(blocked(before).length, 2, JSON.stringify(blocked(before)));
+  const unauthorized = bulk(file, { invoiceFromCard: true });
+  assert.equal(unauthorized.result.changes.length, 0, "sem autorização nada muda");
+  const { result, next } = bulk(file, { invoiceFromCard: true, authorizeInvoiceFromCard: true });
+  assert.equal(result.fieldCounts.invoicePeriod, 2);
+  const state = (await simulate(file, next)).next;
+  assert.ok(state, JSON.stringify(blocked(await simulate(file, next))));
+  assert.deepEqual(state.entryLedger.operations.map(row => row.period), ["2026-05", "2026-06", "2026-05"]);
+  const automatic = prepareBulkDraft(file.candidates, { review: true, currency: "BRL" }, next, new Map(), validationCatalog(ledger), new Map(), today);
+  assert.equal(automatic.reviews.size, 3, "competência igual à fatura do cartão resolve o aviso de mês diferente da compra");
+  const pending = prepareBulkDraft(file.candidates, { review: true, currency: "BRL" }, edits(file), new Map(), validationCatalog(ledger), new Map(), today);
+  assert.ok(pending.reviews.has(file.candidates[2].id), "competência igual à fatura não precisa da ação");
+  const odd = await csv([["2026-04-14", "2026-07", "Varal", "Casa", "despesa", "20,00", "Cartão de crédito", "Cartão Azul", "1", "1"]]);
+  const oddReview = prepareBulkDraft(odd.candidates, { review: true, currency: "BRL" }, edits(odd), new Map(), validationCatalog(ledger), new Map(), today);
+  assert.equal(oddReview.reviews.size, 0, "competência diferente da compra e da fatura continua exigindo revisão");
+  pass("fatura calculada pelo cartão", "10/04 → 2026-05 e 26/04 → 2026-06 só após autorização; competência igual à fatura aceita na revisão automática");
+}
+
+// 4. Parcelas da mesma compra: grupo completo vira uma compra com valor somado; grupo incompleto fica para revisão individual.
+{
+  const parts = [1, 2, 3].map(n => ["2026-05-12", "2026-0" + (5 + n), "Sofá", "Casa", "despesa", "333,34", "Cartão de crédito", "Cartão Azul", String(n), "3"]);
+  const incomplete = [1, 2].map(n => ["2026-05-14", "2026-0" + (5 + n), "Estante", "Casa", "despesa", "150,00", "Cartão de crédito", "Cartão Azul", String(n), "4"]);
+  const file = await csv([...parts, ...incomplete]);
+  const before = await simulate(file, edits(file));
+  assert.equal(before.next, undefined);
+  const unauthorized = bulk(file, { invoiceFromCard: true, authorizeInvoiceFromCard: true, groupInstallments: true });
+  assert.equal(unauthorized.result.fieldCounts.purchase, undefined, "sem autorização nada é agrupado");
+  const { result, next } = bulk(file, { invoiceFromCard: true, authorizeInvoiceFromCard: true, groupInstallments: true, authorizeInstallments: true });
+  assert.equal(result.fieldCounts.purchase, 3);
+  assert.ok(result.incompatible >= 2, "grupo incompleto deve ficar como incompatível");
+  const sofa = file.candidates.slice(0, 3).map(candidate => next.get(candidate.id).fields.purchase);
+  assert.ok(sofa.every(value => value?.originalCents === 100002 && value.key === sofa[0].key));
+  assert.ok(file.candidates.slice(3).every(candidate => !next.get(candidate.id).fields?.purchase));
+  const onlySofa = new Map([...next].slice(0, 3));
+  const state = (await simulate(file, onlySofa)).next;
+  assert.ok(state, JSON.stringify(blocked(await simulate(file, onlySofa))));
+  assert.equal(state.entryLedger.purchases.length, 1);
+  assert.deepEqual([state.entryLedger.purchases[0].originalCents, state.entryLedger.purchases[0].contractedCents], [100002, 100002]);
+  assert.deepEqual(state.entryLedger.operations.map(row => row.period), ["2026-06", "2026-07", "2026-08"]);
+  const june = state.entryLedger.invoices.find(row => row.period === "2026-06");
+  assert.equal(invoiceBalance(state.entryLedger, june.id).remaining, 33334);
+  const withIncomplete = await simulate(file, next);
+  assert.equal(withIncomplete.next, undefined, "parcelamento incompleto continua bloqueado");
+  pass("agrupar parcelas", "Sofá 3x 333,34 → compra de 1.000,02 em 2026-06..08; Estante 2 de 4 segue bloqueada");
+}
+
+// 5. Valor zero continua bloqueado mesmo com as ações coletivas.
+{
+  const file = await csv([["2026-06-01", "2026-06", "Brinde", "Casa", "despesa", "0", "Débito", "", "1", "1"]]);
+  const { next } = bulk(file, { invoiceFromCard: true, authorizeInvoiceFromCard: true, groupInstallments: true, authorizeInstallments: true });
+  assert.equal((await simulate(file, next)).next, undefined);
+  pass("valor zero bloqueado");
+}
+
+console.log(`PASS ${results.length} cenários de planilhas fora do padrão.`);

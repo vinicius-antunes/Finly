@@ -91,8 +91,11 @@ assert.equal(authorized.changes.get(id("Sem confirmação de pagamento")).after.
 assert.equal(authorized.changes.get(id("Pendente explícito")), undefined);
 assert.equal(authorized.changes.get(id("Pago com data comprovada")), undefined);
 assert.deepEqual(authorized.changes.get(id("Compra")).after.fields, { cardId: "card", accountId: "credit" });
-for (const title of ["Pix sintético", "Reembolso sintético", "Estorno sintético", "Pagamento de fatura", "Compra parcela 1/3"])
+for (const title of ["Pix sintético", "Reembolso sintético", "Estorno sintético", "Pagamento de fatura"])
   assert.equal(authorized.changes.get(id(title)), undefined);
+// Etapa 5 (4.1G.4B): parcelas no cartão aceitam vínculos coletivos; o agrupamento da compra continua exigindo ação própria e autorização.
+assert.deepEqual(authorized.changes.get(id("Compra parcela 1/3")).after.fields, { cardId: "card", accountId: "credit" });
+assert.equal(authorized.changes.get(id("Compra parcela 1/3")).after.fields.purchase, undefined);
 const future = calc([found("Pago sem data")], { settlement: { mode: "fixed", date: "2026-11-30" }, authorizeSettlement: true });
 assert.equal(future.changes.size, 0);
 

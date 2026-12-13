@@ -27,6 +27,12 @@ import { currentFields, formatBytes, fileName, isBlockedDuplicate, sheetKey, she
 import "./import-wizard.css";
 
 const formats = [".xlsx", ".xls", ".csv", ".ofx"];
+const invoiceIssues = new Set([
+  "A competência financeira informada difere da fatura. O contrato do cartão usa a competência da fatura.",
+  "A competência informada diverge do fechamento. Confirme a competência da origem.",
+  "O vencimento diverge da regra do cartão. Confirme a data da origem.",
+]);
+const installmentIssue = "Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.";
 type Phase = "guide" | "files" | "review" | "confirm" | "result";
 type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string }>;
 
@@ -376,7 +382,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     const catalog = validationCatalog(ledger);
     const today = new Date().toISOString().slice(0, 10);
     const rows = ids.flatMap(id => byId.get(id) ?? []);
-    const options = bulkOpportunities(rows, edits, reports);
+    const options = bulkOpportunities(rows, edits, reports, catalog);
     const fields = new Set(rows.flatMap(candidate => {
       const selected = effectiveEdits.get(candidate.id) ?? { candidateId: candidate.id };
       return rowProblems({ candidate, selected, fields: reviewedFields(candidate, selected) }, catalog, today)
@@ -392,6 +398,8 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (fields.has("currency") && options.currency) return "currency";
     if (fields.has("status") && options.status) return "status";
     if (fields.has("settlementDate") && options.settlement) return "settlementDate";
+    if (options.invoiceFromCard && invoiceIssues.has(issue)) return "invoicePeriod";
+    if (options.installments && issue === installmentIssue) return "purchase";
   }
   function openBulk(ids?: readonly string[], label = "", issueField?: keyof ConfirmedFields) {
     if (!ledger || busy || uncertain) return;
