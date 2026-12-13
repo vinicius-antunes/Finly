@@ -26,6 +26,8 @@ const synonyms: Record<Field, string> = {
   status: "status|situacao|situacao financeira|situacao do pagamento|situacao da compra|status da compra|pago|paid|pendente|payment status|transaction status|purchase status",
   interestRate: "juros pct|juros percentual|juros ao mes|juros mensal|taxa de juros|taxa juros|taxa de juros ao mes|percentual de juros|interest rate|monthly interest",
   originalAmount: "valor a vista|valor original|valor sem juros|preco a vista|valor da compra a vista|original amount|cash price",
+  reimbursementAmount: "reembolso valor|valor do reembolso|valor reembolso|valor a reembolsar|reembolso a receber|reimbursement amount|amount owed",
+  reimbursementPerson: "reembolso pessoa|pessoa do reembolso|quem reembolsa|quem deve|reembolsado por|devedor|reimbursement person|owed by",
   externalId: "fitid|id externo|id da transacao|referencia|reference|transaction id|external id",
 };
 const aliases = new Map(Object.entries(synonyms).flatMap(([field, words]) => words.split("|").map(word => [word, field as Field] as const)));

@@ -24,6 +24,10 @@ export type ConfirmedFields = {
   reversesId?: string;
   reimbursementOperationId?: string;
   purchase?: { key: string; originalCents: number };
+  /** Amount another person owes for this purchase, recorded as a pending reimbursement. */
+  reimbursement?: { personLabel: string; amountCents: number };
+  /** A row without its own value that only carries a reimbursement of another candidate's purchase. */
+  reimbursementOf?: string;
 };
 export type ImportSelection = {
   candidateId: string;
@@ -47,7 +51,7 @@ export type PreviewRow = {
   targets?: ImportTarget[];
 };
 export type FinancialAppend = Partial<Pick<LedgerDraft, "operations" | "settlements" | "transfers" |
-  "purchases" | "invoicePayments" | "claims" | "invoices">>;
+  "purchases" | "invoicePayments" | "claims" | "invoices" | "agreements">>;
 export type ImportRequest = { interpretation: Interpretation; selection: ImportSelection[]; inspectOnly?: true; at: string; signal?: AbortSignal };
 export type Impact = {
   periods: { period: string; income: number; expectedIncome: number; expenses: number; cash: number; projections: number; reimbursements: number;

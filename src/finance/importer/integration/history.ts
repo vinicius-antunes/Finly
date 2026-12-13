@@ -2,7 +2,7 @@ import { dateOK, periodOK } from "../../entry-system/schema.ts";
 
 /** Essential provenance travels in the same state and backup as financial records. */
 export type ImportTarget = {
-  kind: "operation" | "settlement" | "transfer" | "purchase" | "invoice" | "invoicePayment" | "claim";
+  kind: "operation" | "settlement" | "transfer" | "purchase" | "invoice" | "invoicePayment" | "claim" | "agreement";
   id: string;
   existing?: true;
 };
@@ -23,7 +23,7 @@ const digest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/
 const id = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 200;
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const allowed = (value: Record<string, unknown>, keys: string[]) => Object.keys(value).every(key => keys.includes(key));
-const targets = ["operation", "settlement", "transfer", "purchase", "invoice", "invoicePayment", "claim"];
+const targets = ["operation", "settlement", "transfer", "purchase", "invoice", "invoicePayment", "claim", "agreement"];
 export const importTimestamp = (value: unknown): value is string => typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value && dateOK(value.slice(0, 10));

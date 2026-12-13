@@ -26,6 +26,9 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   /** When grouping, derive the cash price from the monthly rate in the source (Price table). */
   interestFromRate?: boolean;
   authorizeInterest?: boolean;
+  /** Record reimbursements written in the source as pending amounts owed by the named person. */
+  reimbursementsFromSource?: boolean;
+  authorizeReimbursements?: boolean;
   review?: boolean;
   remember?: boolean;
 };
@@ -36,7 +39,7 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest" | "reimbursement", number>>;
 export type BulkDraft = {
   /** Interest in grouped purchases: contracted total minus cash price. */
   interestCents?: number;
@@ -60,6 +63,7 @@ export function canSetCardStatus(candidate: Candidate, fields: ConfirmedFields, 
     !Object.hasOwn(edit?.fields ?? {}, "cardConfirmed") && candidate.original.status?.formula === undefined;
 }
 
+const zeroValue = "Valor zerado precisa de revisão.";
 const periodAfterPurchase = "A competência financeira informada difere do mês da operação ou do registro bancário.";
 
 /** Invoice competence from the registered card, offset by the installment number when the source has one. */
@@ -97,6 +101,19 @@ export function sourceOriginal(candidate: Candidate) {
   const value = monetary(candidate.original.originalAmount).value;
   return value !== undefined && value !== 0 ? Math.abs(value) : null;
 }
+/** Reimbursement written in the source: a positive amount and a person. Zero or blank means none. */
+export function sourceReimbursement(candidate: Candidate) {
+  const amount = candidate.original.reimbursementAmount, person = candidate.original.reimbursementPerson;
+  const text = rawText(amount);
+  if (!text || /^0+(?:[.,]0+)?$/.test(text)) return;
+  const cents = monetary(amount).value;
+  const personLabel = rawText(person).replace(/\s+/g, " ");
+  return cents !== undefined && cents !== 0 && personLabel && personLabel.length <= 100
+    ? { personLabel, amountCents: Math.abs(cents) } : null;
+}
+const companionKey = (fields: ConfirmedFields) =>
+  JSON.stringify([fields.nature, fields.cardId ?? fields.accountId ?? "", fields.operationDate, key(fields.description ?? "")]);
+
 /** Present value of the parts at a monthly rate, first part one month after the purchase (Price table). */
 export function priceOriginal(parts: readonly { number: number; cents: number }[], percent: number) {
   const rate = percent / 100;
@@ -150,6 +167,12 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
   const installmentGroups = new Map<string, { id: string; number: number; count: number; cents: number;
     rate?: number | null; original?: number | null }[]>();
   const counted = new Map<string, "preserved" | "incompatible">();
+  // A zero-value row that only repeats a purchase to name another person attaches to the one row with the purchase value.
+  const companions = new Map<string, string[]>();
+  if (rules.reimbursementsFromSource && rules.authorizeReimbursements) for (const candidate of candidates) {
+    const fields = reviewedFields(candidate, edits.get(candidate.id) ?? { candidateId: candidate.id });
+    if (fields.amountCents) companions.set(companionKey(fields), [...companions.get(companionKey(fields)) ?? [], candidate.id]);
+  }
   for (const candidate of candidates) {
     const id = candidate.id, source = candidate.fields;
     const before = edits.get(id), previous = before ?? { candidateId: id };
@@ -231,6 +254,18 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       }
     }
 
+    const owed = rules.reimbursementsFromSource && rules.authorizeReimbursements ? sourceReimbursement(candidate) : undefined;
+    if (owed === null || (owed && (locked?.has("reimbursement") || (f.nature !== "card" && f.nature !== "expense")))) incompatible = true;
+    else if (owed && !f.reimbursement) {
+      if (f.amountCents === 0) {
+        const matches = companions.get(companionKey(f)) ?? [];
+        if (matches.length === 1 && !locked?.has("reimbursementOf")) {
+          set("reimbursementOf", matches[0]);
+          set("reimbursement", owed);
+        } else incompatible = true;
+      } else set("reimbursement", owed);
+    }
+
     const protectsDate = locked?.has("settlementDate") || f.settlementDate !== undefined ||
       !!rawText(candidate.original.settlementDate);
     const canSetStatus = cash && !locked?.has("status") && f.status === undefined &&
@@ -256,7 +291,7 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) {
       draft.changes.set(id, { id, before, after: next, fields });
-      for (const field of ["currency", "status", "settlementDate", "cardConfirmed", "invoicePeriod"] as const)
+      for (const field of ["currency", "status", "settlementDate", "cardConfirmed", "invoicePeriod", "reimbursement"] as const)
         if (field === "invoicePeriod" ? fields.some(name => name === "period" || name === "invoicePeriod" || name === "dueDate") : fields.includes(field))
           fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;
     }
@@ -270,6 +305,7 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       const authorizedCard = typeof next.fields?.cardConfirmed === "boolean" && source.cardConfirmed?.confidence !== "secure" &&
         candidate.original.status?.formula === undefined;
       if (authorizedCard) resolved.add(source.status.reason);
+      if (next.fields?.reimbursementOf) resolved.add(zeroValue);
       // On a card, a competence after the purchase month is expected when it matches the invoice of the registered card.
       if (f.nature === "card" && f.period !== undefined && f.period === calculatedInvoice(candidate, f, catalog)?.period)
         resolved.add(periodAfterPurchase);

@@ -32,6 +32,7 @@ const invoiceIssues = new Set([
   "A competência informada diverge do fechamento. Confirme a competência da origem.",
   "O vencimento diverge da regra do cartão. Confirme a data da origem.",
 ]);
+const zeroIssue = "Informe um valor diferente de zero em centavos inteiros seguros.";
 const installmentIssue = "Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.";
 type Phase = "guide" | "files" | "review" | "confirm" | "result";
 type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string }>;
@@ -400,6 +401,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (fields.has("settlementDate") && options.settlement) return "settlementDate";
     if (options.invoiceFromCard && invoiceIssues.has(issue)) return "invoicePeriod";
     if (options.installments && issue === installmentIssue) return "purchase";
+    if (options.reimbursements && issue === zeroIssue) return "reimbursement";
   }
   function openBulk(ids?: readonly string[], label = "", issueField?: keyof ConfirmedFields) {
     if (!ledger || busy || uncertain) return;

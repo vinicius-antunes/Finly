@@ -21,6 +21,7 @@ export const columnLabels: Record<Field, string> = {
   card: "Cartão", installment: "Parcela", part: "Número da parcela", parts: "Total de parcelas",
   status: "Situação", externalId: "Referência da origem",
   interestRate: "Taxa de juros ao mês (%)", originalAmount: "Valor à vista",
+  reimbursementAmount: "Valor do reembolso", reimbursementPerson: "Pessoa do reembolso",
 };
 export const fileFailures: Record<ImportFailure, string> = {
   "unsupported-format": "Formato incompatível. Use XLSX, XLS, CSV ou OFX.",

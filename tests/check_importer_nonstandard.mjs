@@ -7,7 +7,8 @@ import { finishBulkDraft, prepareBulkDraft } from "../src/finance/importer/integ
 import { validationCatalog } from "../src/finance/importer/integration/validate.ts";
 import { empty } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
-import { invoiceBalance } from "../src/finance/entry-system/finance.ts";
+import { accountVariation, invoiceBalance, settled } from "../src/finance/entry-system/finance.ts";
+import { simulateReversal } from "../src/finance/importer/integration/reversal.ts";
 
 const at = "2026-12-25T12:00:00.000Z", today = "2026-12-25";
 const base = empty();
@@ -175,6 +176,54 @@ const pass = (name, detail) => { results.push(name); console.log("PASS", name, d
   const above = await csvJuros(parts("Ventilador", "100,00", 3, "", "350,00"));
   assert.ok(above.candidates.every(candidate => !bulk(above, group).next.get(candidate.id).fields?.purchase), "valor à vista acima do total não agrupa");
   pass("juros", "Geladeira 4 × 263,03 a 2% → à vista 1.001,55 e total 1.052,12; coluna de valor à vista respeitada; divergências recusadas");
+}
+
+// 7. Etapa 6B · Reembolsos: pendentes, ligados à compra, só com autorização; linha de valor zero vira 2º reembolso.
+{
+  const header = HEADER + ";reembolso_valor;reembolso_pessoa";
+  async function csvReembolso(rows) {
+    const bytes = new TextEncoder().encode([header, ...rows.map(row => row.join(";"))].join("\n"));
+    const { result } = await readContent({ name: `reembolso-${fileIndex + 1}.csv`, index: ++fileIndex, size: bytes.length }, bytes);
+    return interpret([result], { catalog });
+  }
+  const card = (date, description, value, owed = "", person = "") =>
+    [date, "2026-0" + (Number(date.slice(5, 7)) + 1), description, "Casa", "despesa", value, "Cartão de crédito", "Cartão Azul", "1", "1", owed, person];
+  const file = await csvReembolso([
+    card("2026-07-03", "Pizza", "300,00", "100,00", "João"),
+    card("2026-07-03", "Pizza", "0", "50,00", "Maria"),
+    ["2026-07-04", "2026-07", "Mercado", "Casa", "despesa", "80,00", "Débito", "", "1", "1", "30,00", "Ana"],
+  ]);
+  const mapping = Object.keys(file.regions[0].mapping);
+  assert.ok(mapping.includes("reimbursementAmount") && mapping.includes("reimbursementPerson"), JSON.stringify(mapping));
+  const before = await simulate(file, edits(file));
+  assert.equal(before.next, undefined, "linha de valor zero bloqueia sem a ação");
+  assert.equal(bulk(file, { reimbursementsFromSource: true }).result.changes.length, 0, "sem autorização nada muda");
+  const { result, next } = bulk(file, { reimbursementsFromSource: true, authorizeReimbursements: true });
+  assert.equal(result.fieldCounts.reimbursement, 3);
+  assert.equal(next.get(file.candidates[1].id).fields.reimbursementOf, file.candidates[0].id);
+  const simulated = await simulate(file, next);
+  const state = simulated.next;
+  assert.ok(state, JSON.stringify(blocked(simulated)));
+  const l = state.entryLedger;
+  const purchase = l.purchases.find(row => row.contractedCents === 30000);
+  const owed = l.agreements.map(row => [row.terms.personLabel, row.terms.totalCents, row.purchaseId ?? null, row.origin]);
+  assert.deepEqual(owed, [["João", 10000, purchase.id, "purchase"], ["Maria", 5000, purchase.id, "purchase"], ["Ana", 3000, null, "standalone"]]);
+  const reimbursements = l.operations.filter(row => row.type === "reimbursement");
+  assert.equal(reimbursements.length, 3);
+  assert.ok(reimbursements.every(row => settled(l, row.id) === 0), "reembolso prometido não é dinheiro recebido");
+  assert.equal(l.operations.filter(row => row.type === "card").length, 1, "a linha de valor zero não cria compra");
+  assert.equal(accountVariation(l, "a"), -8000, "só a despesa paga no débito mexe no saldo");
+  const back = (await simulateReversal(state, state.importHistory.batches[0].id, "2026-12-26T12:00:00.000Z")).next.entryLedger;
+  assert.deepEqual([back.operations.length, back.claims.length, back.agreements.length, back.purchases.length], [0, 0, 0, 0]);
+
+  const excess = await csvReembolso([card("2026-07-05", "Café", "20,00", "30,00", "João")]);
+  const refused = await simulate(excess, bulk(excess, { reimbursementsFromSource: true, authorizeReimbursements: true }).next);
+  assert.equal(refused.next, undefined);
+  assert.match(blocked(refused).join(" "), /excedem o valor da compra/);
+  const orphan = await csvReembolso([card("2026-07-06", "Bolo", "0", "15,00", "Maria")]);
+  const lonely = bulk(orphan, { reimbursementsFromSource: true, authorizeReimbursements: true });
+  assert.equal(lonely.next.get(orphan.candidates[0].id).fields?.reimbursementOf, undefined, "sem a compra original, nada é ligado");
+  pass("reembolsos", "Pizza R$ 300 com João R$ 100 e Maria R$ 50 pendentes; Ana R$ 30 avulso; excesso e linha órfã recusados; desfazer limpa tudo");
 }
 
 console.log(`PASS ${results.length} cenários de planilhas fora do padrão.`);

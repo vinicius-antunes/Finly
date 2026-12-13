@@ -10,7 +10,7 @@ import { compareImpact } from "./impact.ts";
 
 const collections = {
   operation: "operations", settlement: "settlements", transfer: "transfers", purchase: "purchases",
-  invoice: "invoices", invoicePayment: "invoicePayments", claim: "claims",
+  invoice: "invoices", invoicePayment: "invoicePayments", claim: "claims", agreement: "agreements",
 } as const;
 const changed = "Os registros ou vínculos da importação mudaram. Confira as movimentações de origem.";
 const dependent = "Há pagamentos, comprovantes ou outros registros que dependem desta importação.";
@@ -34,7 +34,7 @@ export function batchTargets(batch: ImportBatch) {
 
 export async function reversalFingerprint(ledger: NonNullable<State["entryLedger"]>, batch: ImportBatch) {
   const targets = batchTargets(batch);
-  const maps = Object.fromEntries(Object.values(collections).map(key => [key, new Map(ledger[key].map(row => [row.id, row]))]));
+  const maps = Object.fromEntries(Object.values(collections).map(key => [key, new Map((ledger[key] ?? []).map(row => [row.id, row]))]));
   const records = targets.map(target => {
     const record = maps[collections[target.kind]].get(target.id);
     if (!record) throw Error(changed);
@@ -93,6 +93,7 @@ export async function simulateReversal(base: State, id: string, at: string, sign
       ? { ...row, installmentIds: row.installmentIds.filter(part => !assignments.has(part)) } : row);
   const removedSettlements = removed("settlement"), removedTransfers = removed("transfer");
   const removedPurchases = removed("purchase"), removedPayments = removed("invoicePayment"), removedClaims = removed("claim");
+  const removedAgreements = removed("agreement");
   const nextLedger = {
     ...ledger,
     operations: ledger.operations.filter(row => !assignments.has(row.id)),
@@ -101,6 +102,7 @@ export async function simulateReversal(base: State, id: string, at: string, sign
     purchases: ledger.purchases.filter(row => !removedPurchases.has(row.id)),
     invoicePayments: ledger.invoicePayments.filter(row => !removedPayments.has(row.id)),
     claims: ledger.claims.filter(row => !removedClaims.has(row.id)),
+    ...(ledger.agreements ? { agreements: ledger.agreements.filter(row => !removedAgreements.has(row.id)) } : {}),
     invoices: retainedInvoices,
   };
   const next: State = { ...base, revision: base.revision + 1, entryLedger: nextLedger,
@@ -117,6 +119,8 @@ export async function simulateReversal(base: State, id: string, at: string, sign
     purchases: ledger.purchases.filter(row => removedPurchases.has(row.id)),
     invoicePayments: ledger.invoicePayments.filter(row => removedPayments.has(row.id)),
     invoices: ledger.invoices.filter(row => evidencedInvoices.has(row.id)),
+    claims: ledger.claims.filter(row => removedClaims.has(row.id)),
+    agreements: (ledger.agreements ?? []).filter(row => removedAgreements.has(row.id)),
   };
   return { next, impact: compareImpact(base, next, affected, -1), operations: affected, count: created.length };
 }

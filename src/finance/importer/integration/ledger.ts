@@ -1,4 +1,6 @@
 import type { Invoice, LedgerDraft, Operation, Purchase } from "../../entry-system/contracts.ts";
+import type { Agreement } from "../../entry-system/reimbursements/contracts.ts";
+import { key } from "../interpretation/normalize.ts";
 import { dateInMonth, firstInvoice, monthOffset } from "../../entry-system/credit/dates.ts";
 import { checkedSum } from "../../entry-system/finance.ts";
 import { periodOK } from "../../entry-system/schema.ts";
@@ -7,7 +9,8 @@ import type { ImportTarget } from "./history.ts";
 import { activeCash, type ValidationCatalog } from "./validate.ts";
 
 const method = "Importador Finly";
-export type Additions = Pick<LedgerDraft, "operations" | "settlements" | "invoicePayments" | "transfers" | "purchases" | "invoices">;
+export type Additions = Pick<LedgerDraft, "operations" | "settlements" | "invoicePayments" | "transfers" | "purchases" | "invoices" | "claims"> &
+  { agreements: Agreement[] };
 type IndexedRow = PreparedCandidate & { id: string };
 
 const block = (input: PreparedCandidate, message: string) => {
@@ -20,7 +23,8 @@ const attach = (input: PreparedCandidate, targets: ImportTarget[]) => {
 const invoiceKey = (cardId: string, period: string) => JSON.stringify([cardId, period]);
 
 export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog: ValidationCatalog) {
-  const additions: Additions = { operations: [], settlements: [], invoicePayments: [], transfers: [], purchases: [], invoices: [] };
+  const additions: Additions = { operations: [], settlements: [], invoicePayments: [], transfers: [], purchases: [], invoices: [],
+    claims: [], agreements: [] };
   const existingInvoices = new Map(ledger.invoices.map(invoice => [invoice.id, invoice]));
   const byCard = new Map(ledger.invoices.map(invoice => [invoiceKey(invoice.cardId, invoice.period), invoice.id]));
   const patchedInvoices = new Map<string, Invoice>();
@@ -36,6 +40,29 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
   const invoicePayments = new Map(ledger.invoicePayments.map(payment => [payment.id, payment]));
   const settlements = new Map(ledger.settlements.map(payment => [payment.id, payment]));
   const operationsById = new Map(ledger.operations.map(operation => [operation.id, operation]));
+  const purchaseOf = new Map<string, { id: string; period: string }>();
+
+  // Reimbursements written in the source are checked before any record is built, so a refusal never leaves half a purchase.
+  const owners = new Map<string, IndexedRow[]>();
+  for (const input of rows) {
+    const { fields: f, candidate } = input;
+    if (input.row.status !== "ready" || !f.reimbursement) continue;
+    const owner = candidates.get(f.reimbursementOf ?? candidate.id);
+    if (!input.selected.reviewed) block(input, "Confirme o reembolso informado na origem.");
+    else if (!owner || owner.row.status !== "ready" || (f.reimbursementOf && (owner === input || owner.fields.reimbursementOf)))
+      block(input, "Selecione também a compra original deste reembolso.");
+    else {
+      const owned = owner.fields.purchase?.key ?? owner.candidate.id;
+      owners.set(owned, [...owners.get(owned) ?? [], input]);
+    }
+  }
+  for (const [owned, carriers] of owners) {
+    const parts = rows.filter(input => input.row.status === "ready" && !input.fields.reimbursementOf &&
+      (input.fields.purchase?.key ?? input.candidate.id) === owned);
+    const cost = checkedSum(parts.map(input => Math.abs(input.fields.amountCents ?? 0)));
+    if (checkedSum(carriers.map(input => input.fields.reimbursement!.amountCents)) > cost)
+      for (const input of carriers) block(input, "Os reembolsos informados excedem o valor da compra.");
+  }
 
   function addPurchase(group: IndexedRow[]) {
     const first = group[0], f = first.fields;
@@ -78,6 +105,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
       periods.push(period);
     }
     const purchase: Purchase = { id: purchaseId, originalCents: original, contractedCents: total, installmentIds: operations.map(item => item.id) };
+    for (const input of group) purchaseOf.set(input.candidate.id, { id: purchaseId, period: operations[0].period });
     additions.purchases.push(purchase);
     additions.operations.push(...operations);
     for (const [index, operation] of operations.entries()) {
@@ -98,7 +126,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
 
   for (const input of rows) {
     const { fields: f, candidate, selected, id, row } = input;
-    if (row.status !== "ready" || used.has(candidate.id)) continue;
+    if (row.status !== "ready" || used.has(candidate.id) || f.reimbursementOf) continue;
     try {
       if (f.nature === "card") {
         const part = candidate.fields.installment.value;
@@ -184,6 +212,31 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
     }
   }
   additions.invoices = [...patchedInvoices.values()];
+
+  for (const input of rows) {
+    const { fields: f, candidate, id } = input;
+    const owed = f.reimbursement;
+    if (input.row.status !== "ready" || !owed) continue;
+    const owner = candidates.get(f.reimbursementOf ?? candidate.id)!;
+    if (owner.row.status !== "ready") {
+      block(input, "Selecione também a compra original deste reembolso.");
+      continue;
+    }
+    const bought = purchaseOf.get(owner.candidate.id);
+    const operationId = id + ":r1", claimId = id + ":rc", agreementId = id + ":r";
+    const period = bought?.period ?? owner.fields.period!;
+    const personId = "person:importacao:" + key(owed.personLabel);
+    const description = ("Reembolso · " + owner.fields.description!.trim()).slice(0, 500);
+    additions.operations.push({ id: operationId, type: "reimbursement", description, amountCents: owed.amountCents,
+      operationDate: owner.fields.operationDate, period, cancelled: false });
+    additions.claims.push({ id: claimId, operationId, ...(bought ? { purchaseId: bought.id } : {}), personId, personLabel: owed.personLabel });
+    additions.agreements.push({ id: agreementId, ...(bought ? { purchaseId: bought.id } : {}), origin: bought ? "purchase" : "standalone",
+      creationKey: "importacao:" + id, operationIds: [operationId], events: [],
+      terms: { totalCents: owed.amountCents, personId, personLabel: owed.personLabel, description, note: "", mode: "single",
+        schedule: [{ id: operationId, amountCents: owed.amountCents, period }] } });
+    input.row.targets = [...(f.reimbursementOf ? [] : input.row.targets ?? []), { kind: "operation", id: operationId },
+      { kind: "claim", id: claimId }, { kind: "agreement", id: agreementId }];
+  }
 
   for (const input of rows) {
     const { fields: f, id, selected } = input;

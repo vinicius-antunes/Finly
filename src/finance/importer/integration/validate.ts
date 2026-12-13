@@ -62,7 +62,7 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   if (/^(?:total|subtotal|saldo|valor(?: total)?) (?:da|desta) fatura$/.test(originalDescription) ||
     (/^(?:total a pagar|saldo anterior)$/.test(originalDescription) && (f.cardId || f.invoicePeriod || f.nature === "card")))
     issue("O total da fatura é um resumo. Selecione apenas as compras ou os pagamentos comprovados.");
-  if (typeof f.amountCents !== "number" || !Number.isSafeInteger(f.amountCents) || f.amountCents === 0)
+  if (typeof f.amountCents !== "number" || !Number.isSafeInteger(f.amountCents) || (f.amountCents === 0 && !f.reimbursementOf))
     issue("Informe um valor diferente de zero em centavos inteiros seguros.", "amountCents");
   if (!f.nature || f.nature === "unknown") issue("Confirme a natureza da movimentação.", "nature");
   if (!periodOK(f.period)) issue("Informe uma competência válida entre 2000 e 2099.", "period");
@@ -105,6 +105,12 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     issue("Confira a categoria da origem ou indique que a linha ficará sem categoria.", "categoryId");
   if (f.nature !== "card" && f.nature !== "invoice-payment" && f.nature !== "reversal" &&
     (f.cardId || f.invoiceId || f.invoicePeriod)) issue("Revise os vínculos de cartão e fatura desta movimentação.");
+  if (f.reimbursementOf && (f.amountCents !== 0 || !f.reimbursement))
+    issue("Uma linha só de reembolso precisa de valor zero e de um reembolso informado.", "reimbursement");
+  if (f.reimbursement && (!f.reimbursement.personLabel.trim() || f.reimbursement.personLabel.length > 100 ||
+    !Number.isSafeInteger(f.reimbursement.amountCents) || f.reimbursement.amountCents <= 0 ||
+    (f.nature !== "card" && f.nature !== "expense")))
+    issue("Confira o valor e a pessoa do reembolso.", "reimbursement");
   if (f.nature !== "transfer" && f.destinationId) issue("Conta de destino é usada apenas em transferências.");
   if (f.reimbursementOperationId && (f.nature !== "reimbursement" || f.status !== "settled"))
     issue("Vincule um reembolso existente somente para registrar um recebimento confirmado.", "reimbursementOperationId");

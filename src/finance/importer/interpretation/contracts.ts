@@ -20,7 +20,7 @@ export type Nature = "income" | "expense" | "card" | "transfer" | "invoice-payme
 export type Field = "description" | "operationDate" | "period" | "invoicePeriod" | "dueDate" |
   "settlementDate" | "amount" | "debit" | "credit" | "currency" | "paymentMethod" | "kind" | "category" |
   "institution" | "account" | "destination" | "card" | "installment" | "part" | "parts" | "status" | "externalId" |
-  "interestRate" | "originalAmount";
+  "interestRate" | "originalAmount" | "reimbursementAmount" | "reimbursementPerson";
 export type Mapping = Partial<Record<Field, Evidence<number>>>;
 export type Region = {
   id: string;

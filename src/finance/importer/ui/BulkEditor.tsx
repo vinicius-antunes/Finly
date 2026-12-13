@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { useDisplayMoney, usePrivacy } from "../../privacy";
-import { associationFields, associationSource, canSetCardStatus, installmentPart, invoiceDiverges, isBulkEligible, sourceOriginal, sourceRate, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
+import { associationFields, associationSource, canSetCardStatus, installmentPart, invoiceDiverges, isBulkEligible, sourceOriginal, sourceRate, sourceReimbursement, type Association, type BulkRules, type finishBulkDraft } from "../integration/bulk";
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
 import { reviewedFields, validationCatalog, type ValidationCatalog } from "../integration/validate";
 import type { Candidate } from "../interpretation/contracts";
@@ -18,6 +18,7 @@ const fields = {
   accountId: "Conta", cardId: "Cartão", categoryId: "Categoria", currency: "Moeda",
   cardConfirmed: "Situação da compra", status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
   invoicePeriod: "Fatura do cartão", purchase: "Compra parcelada", interest: "Juros calculados",
+  reimbursement: "Reembolsos a receber",
 };
 const emptySource = "Sem identificação na origem";
 
@@ -38,7 +39,7 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
   const sources = { accountId: new Set<string>(), cardId: new Set<string>(), categoryId: new Set<string>() };
   const natures = new Set<string>();
   let currency = false, status = false, settlement = false, settlementAfterStatus = false, cardStatus = false, eligible = 0;
-  let invoiceFromCard = false, installments = false, interest = false;
+  let invoiceFromCard = false, installments = false, interest = false, reimbursements = false;
   for (const candidate of candidates) {
     const edit = edits.get(candidate.id);
     const fields = reviewedFields(candidate, edit ?? { candidateId: candidate.id });
@@ -47,6 +48,7 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
     cardStatus ||= canSetCardStatus(candidate, fields, edit);
     invoiceFromCard ||= !!catalog && invoiceDiverges(candidate, fields, catalog);
     installments ||= !!installmentPart(candidate, fields);
+    reimbursements ||= !fields.reimbursement && !!sourceReimbursement(candidate);
     interest ||= !!installmentPart(candidate, fields) && sourceOriginal(candidate) === undefined && (sourceRate(candidate) ?? 0) > 0;
     const cash = fields.nature !== "card";
     for (const field of associationFields) {
@@ -62,7 +64,7 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
     settlement ||= cash && datePending && fields.status === "settled";
     settlementAfterStatus ||= cash && datePending && statusPending;
   }
-  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, invoiceFromCard, installments, interest, eligible };
+  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, invoiceFromCard, installments, interest, reimbursements, eligible };
 }
 
 export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, preview, rememberEnabled, automatic, busy, onPreview, onChange, onApply, onCancel }: {
@@ -96,6 +98,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       ...(field === "invoiceFromCard" ? { authorizeInvoiceFromCard: undefined } : {}),
       ...(field === "groupInstallments" ? { authorizeInstallments: undefined, interestFromRate: undefined, authorizeInterest: undefined } : {}),
       ...(field === "interestFromRate" ? { authorizeInterest: undefined } : {}),
+      ...(field === "reimbursementsFromSource" ? { authorizeReimbursements: undefined } : {}),
       [field]: value,
     }));
   }
@@ -118,6 +121,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const showCardStatus = show("cardConfirmed") && opportunities.cardStatus;
   const showInvoice = (show("invoicePeriod") || issueField === "period") && opportunities.invoiceFromCard;
   const showInstallments = show("purchase") && opportunities.installments;
+  const showReimbursements = show("reimbursement") && opportunities.reimbursements;
   const showInterest = showInstallments && opportunities.interest && settings.groupInstallments === true;
   const rules: BulkRules = {
     currency: show("currency") && opportunities.currency ? settings.currency : undefined,
@@ -132,6 +136,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     authorizeInstallments: settings.authorizeInstallments,
     interestFromRate: showInterest ? settings.interestFromRate : undefined,
     authorizeInterest: settings.authorizeInterest,
+    reimbursementsFromSource: showReimbursements ? settings.reimbursementsFromSource : undefined,
+    authorizeReimbursements: settings.authorizeReimbursements,
     review: !automatic && opportunities.eligible > 0 && settings.review,
     remember: settings.remember,
   };
@@ -148,10 +154,10 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     }
   }
   const requestReady = hasAssociation || rules.currency || rules.status || rules.settlement || rules.review || typeof rules.cardConfirmed === "boolean" ||
-    rules.invoiceFromCard || rules.groupInstallments;
+    rules.invoiceFromCard || rules.groupInstallments || rules.reimbursementsFromSource;
   const requiresAuthorization = rules.status === "settled" || !!rules.settlement;
   const generalRules = ([["cardConfirmed", typeof rules.cardConfirmed === "boolean"], ["currency", rules.currency], ["status", rules.status], ["settlementDate", rules.settlement],
-    ["invoicePeriod", rules.invoiceFromCard], ["purchase", rules.groupInstallments], ["interest", rules.interestFromRate]] as const)
+    ["invoicePeriod", rules.invoiceFromCard], ["purchase", rules.groupInstallments], ["interest", rules.interestFromRate], ["reimbursement", rules.reimbursementsFromSource]] as const)
     .filter(([, configured]) => configured);
   const byId = useMemo(() => new Map(effective?.candidates.map(candidate => [candidate.id, candidate])), [effective]);
 
@@ -209,7 +215,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         </fieldset>;
       })}
       {((show("currency") && opportunities.currency) || (show("status") && opportunities.status) || canSetDate || showCardStatus ||
-        showInvoice || showInstallments) && <div className="importer-grid">
+        showInvoice || showInstallments || showReimbursements) && <div className="importer-grid">
         {show("currency") && opportunities.currency && <FullSelect label="Moeda padrão" value={rules.currency ?? ""}
           options={[{ id: "", label: "Manter como está" }, { id: "BRL", label: "BRL quando a origem não informa a moeda" }]}
           onChange={value => changeSetting("currency", value ? "BRL" : undefined)} />}
@@ -228,6 +234,9 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         {showInterest && <FullSelect label="Valor à vista das compras com juros" value={rules.interestFromRate ? "rate" : ""}
           options={[{ id: "", label: "Usar a soma das parcelas" }, { id: "rate", label: "Calcular pela taxa de juros da origem" }]}
           onChange={value => changeSetting("interestFromRate", value ? true : undefined)} />}
+        {showReimbursements && <FullSelect label="Reembolsos informados na origem" value={rules.reimbursementsFromSource ? "pending" : ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "pending", label: "Registrar como a receber" }]}
+          onChange={value => changeSetting("reimbursementsFromSource", value ? true : undefined)} />}
         {canSetDate && <FullSelect label="Regra da data efetiva" value={rules.settlement?.mode ?? ""}
           options={[{ id: "", label: "Manter como está" }, { id: "operation", label: "Mesma data de cada operação" },
             { id: "fixed", label: "Usar uma data comprovada" }]}
@@ -255,6 +264,11 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         <input type="checkbox" checked={rules.authorizeInterest === true}
           onChange={event => changeSetting("authorizeInterest", event.currentTarget.checked)} />
         Confirmo calcular o valor à vista pela taxa mensal informada na origem, pela tabela Price, com a primeira parcela um mês após a compra.
+      </label>}
+      {rules.reimbursementsFromSource && <label className="importer-check">
+        <input type="checkbox" checked={rules.authorizeReimbursements === true}
+          onChange={event => changeSetting("authorizeReimbursements", event.currentTarget.checked)} />
+        Confirmo registrar os reembolsos informados na origem como valores a receber das pessoas indicadas. Nada é marcado como recebido.
       </label>}
       {requiresAuthorization && <label className="importer-check"><input type="checkbox" checked={rules.authorizeSettlement === true}
         onChange={event => changeSetting("authorizeSettlement", event.currentTarget.checked)} />
@@ -299,7 +313,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       <Button variant={preview ? "outline" : "default"}
         disabled={(typeof rules.cardConfirmed === "boolean" && !rules.authorizeCardStatus) ||
           (rules.invoiceFromCard && !rules.authorizeInvoiceFromCard) || (rules.groupInstallments && !rules.authorizeInstallments) ||
-          (rules.interestFromRate && !rules.authorizeInterest) || !effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
+          (rules.interestFromRate && !rules.authorizeInterest) ||
+          (rules.reimbursementsFromSource && !rules.authorizeReimbursements) || !effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
           (rules.settlement?.mode === "fixed" && !rules.settlement.date)}
         onClick={() => effective && onPreview(effective.candidates, { ...rules, remember: (canRemember || !!rules.currency) && rules.remember })}>Revisar edição coletiva</Button>
       {preview && !preview.conflicts.length && <Button disabled={!preview.changes.length || busy} onClick={onApply}>Aplicar ao rascunho</Button>}
