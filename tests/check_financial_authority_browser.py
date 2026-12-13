@@ -606,11 +606,22 @@ def measure(browser):
 
 
 def measure_import(browser):
-    for count in (100, 1000, 10000, 40000):
+    for count in [int(n) for n in os.environ.get("FINLY_IMPORT_COUNTS", "100,1000,10000,40000").split(",")]:
         with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
             page = probe(context)
             page.evaluate("authorityTest.initialize()")
             devtools = context.new_cdp_session(page)
+            if os.environ.get("FINLY_IMPORT_MEMORY"):
+                # Memory study: live heap after garbage collection at each stage, holding what the screen would hold.
+                live = {}
+                for stage in ("start", "read", "review", "confirm", "undo", "release"):
+                    if stage != "start":
+                        page.evaluate("([stage, count]) => authorityTest.importStage(stage, count)", [stage, count])
+                    devtools.send("HeapProfiler.collectGarbage")
+                    live[stage] = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)
+                devtools.detach()
+                print(json.dumps({"linhas": count, "heapVivoMiB": live}, ensure_ascii=False), flush=True)
+                continue
             before = devtools.send("Runtime.getHeapUsage")["usedSize"]
             stats = page.evaluate("count => authorityTest.importVolume(count)", count)
             after = devtools.send("Runtime.getHeapUsage")["usedSize"]

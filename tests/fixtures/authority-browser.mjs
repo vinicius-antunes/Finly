@@ -99,6 +99,20 @@ window.authorityTest = {
     equal(!!final.state.importHistory.batches[0].reversedAt, true);
     return { ...stages, capacidade: review.capacity.jsonBytes, gravados: count };
   },
+  /** Same flow as importVolume, one stage per call, so the suite can sample the live heap between stages. */
+  async importStage(stage, count) {
+    const run = window.importRun ??= {};
+    if (stage === "read") {
+      run.before = await confirmedSnapshot();
+      run.interpreted = await readImport(run.before, "Volume sintético", count);
+    } else if (stage === "review") run.review = await reviewImport(run.interpreted);
+    else if (stage === "confirm") run.confirmed = await confirmImport(run.review, true);
+    else if (stage === "undo") {
+      run.undo = await prepareReversal(run.review.sessionId);
+      await confirmReversal(run.undo, true);
+    } else if (stage === "release") window.importRun = undefined;
+    return stage;
+  },
   async initialize(count) {
     const state = count ? syntheticPerformanceState(count) : syntheticCreditState();
     if (count) {
