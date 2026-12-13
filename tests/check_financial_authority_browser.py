@@ -606,7 +606,7 @@ def measure(browser):
 
 
 def measure_import(browser):
-    for count in (100, 1000, 10000):
+    for count in (100, 1000, 10000, 40000):
         with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
             page = probe(context)
             page.evaluate("authorityTest.initialize()")

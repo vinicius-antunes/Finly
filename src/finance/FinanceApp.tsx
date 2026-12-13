@@ -39,7 +39,7 @@ import {
   entrySituation,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
-import { prepareBackup } from "./backup";
+import { BACKUP_LIMIT, megabytes, prepareBackup } from "./backup";
 import { setSkipImportGuide } from "./importer/ui/preferences";
 import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
@@ -1567,9 +1567,17 @@ function FinanceWorkspace({
                               try {
                                 const source = authorityEnabled ? (await confirmedSnapshot())?.state : s;
                                 if (!source) throw Error("Nenhum estado confirmado está disponível.");
-                                download(JSON.stringify(source, null, 2), "Finly-v2-backup.json");
-                                if (!recordExport("JSON"))
+                                const raw = JSON.stringify(source, null, 2);
+                                // Large bases exceed the plain JSON limit; the ZIP keeps the same state compressed.
+                                const large = new TextEncoder().encode(raw).byteLength > BACKUP_LIMIT;
+                                if (large) {
+                                  const { exportZip } = await import("./receipts/zip");
+                                  download(new Blob([await exportZip(source)], { type: "application/zip" }), "Finly-v2-backup.zip");
+                                } else download(raw, "Finly-v2-backup.json");
+                                if (!recordExport(large ? "ZIP" : "JSON"))
                                   setError("Backup gerado. Histórico local indisponível.");
+                                else if (large)
+                                  setNotice(`A base passou de ${megabytes(BACKUP_LIMIT)} MiB. O backup foi gerado em ZIP comprimido.`);
                               } catch (cause) { setError(String(cause)); }
                             }}
                           >

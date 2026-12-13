@@ -1,6 +1,7 @@
 import { profileStorage as localStorage, ensureBackupProfile } from "../experimental/profile.ts";
+import { STATE_LIMIT, megabytes } from "./state-limits.ts";
 import { empty, migrate, validate, type State } from "./model.ts";
-export const BACKUP_LIMIT = 4 * 1024 * 1024;
+export { AUTHORITY_STATE_LIMIT, BACKUP_LIMIT, STATE_LIMIT, megabytes } from "./state-limits.ts";
 export class BackupError extends Error {
   details: string;
   constructor(message: string, details = "") {
@@ -9,8 +10,8 @@ export class BackupError extends Error {
   }
 }
 export async function prepareBackup(raw: string): Promise<State> {
-  if (new TextEncoder().encode(raw).byteLength > BACKUP_LIMIT)
-    throw new BackupError("O arquivo ultrapassa o limite de 4 MB.");
+  if (new TextEncoder().encode(raw).byteLength > STATE_LIMIT)
+    throw new BackupError(`O arquivo ultrapassa o limite de ${megabytes(STATE_LIMIT)} MB.`);
   const clean = raw.replace(/^\uFEFF/, "").trim();
   let parsed: unknown;
   try {

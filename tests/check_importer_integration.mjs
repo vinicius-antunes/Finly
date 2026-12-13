@@ -15,6 +15,10 @@ import { prepareBackup } from "../src/finance/backup.ts";
 import { exportZip, importZip } from "../src/finance/receipts/zip.ts";
 import { encryptBackup, decryptBackup } from "../src/finance/backup-advanced/encryption.ts";
 import { bankOfx, financialImportFiles } from "./fixtures/importer.mjs";
+import { verifyStorageSpace } from "../src/finance/importer/integration/capacity.ts";
+import { AUTHORITY_STATE_LIMIT, BACKUP_LIMIT, STATE_LIMIT } from "../src/finance/state-limits.ts";
+import { LEDGER_COLLECTION_LIMIT } from "../src/finance/entry-system/schema.ts";
+import { limits } from "../src/finance/importer/limits.ts";
 
 const at = "2026-12-25T12:00:00.000Z";
 const state = empty();
@@ -218,7 +222,7 @@ const capacity = await simulate(oversized, annual, selection.slice(0, 1));
 assert.match(capacity.preview.issues[0], /4 MiB/);
 assert.ok(capacity.preview.capacity.jsonBytes > capacity.preview.capacity.jsonLimit);
 const atLimit = structuredClone(state);
-atLimit.entryLedger.operations = Array.from({ length: 20000 }, (_, i) => ({
+atLimit.entryLedger.operations = Array.from({ length: LEDGER_COLLECTION_LIMIT }, (_, i) => ({
   id: "s" + i, type: "expense", description: "Limite", amountCents: 1, period: "2025-01", accountId: "a", cancelled: false,
 }));
 assert.match((await simulate(atLimit, annual, selection.slice(0, 1))).preview.issues[0], /Coleção inválida/);
@@ -227,6 +231,23 @@ assert.deepEqual(await prepareBackup(JSON.stringify(state)), state);
 assert.deepEqual(await prepareBackup(JSON.stringify(undone)), undone);
 const zip = await exportZip(undone);
 assert.deepEqual((await importZip(new Blob([zip]))).state, undone);
+// 4.1G.4B: the state JSON inside the ZIP is deflated; receipts stay stored.
+assert.ok(zip.byteLength < new TextEncoder().encode(JSON.stringify(undone)).byteLength / 2);
+
+// 4.1G.4B: limits by profile, browser space and spreadsheet cells.
+assert.equal(BACKUP_LIMIT, 4 * 1024 * 1024);
+assert.equal(AUTHORITY_STATE_LIMIT, 32 * 1024 * 1024);
+assert.equal(STATE_LIMIT, BACKUP_LIMIT, "Sem IndexedDB autorizado, o estado continua limitado a 4 MiB.");
+assert.equal(LEDGER_COLLECTION_LIMIT, 100_000);
+assert.equal(limits.cells, 400_000);
+assert.ok(limits.batchCells >= limits.cells);
+assert.ok(40_000 * 8 <= limits.cells, "Uma planilha de 40 mil linhas e 8 colunas cabe no limite.");
+await assert.rejects(() => prepareBackup(" ".repeat(BACKUP_LIMIT + 1)), /limite de 4 MB/);
+await assert.rejects(() => verifyStorageSpace(10, async () => ({ quota: 100, usage: 90 })), /Espaço insuficiente/);
+await verifyStorageSpace(10, async () => ({ quota: 100, usage: 80 }));
+await verifyStorageSpace(10, async () => { throw Error("indisponível"); });
+await verifyStorageSpace(10, async () => ({}));
+await verifyStorageSpace(10_000_000);
 const encrypted = await encryptBackup(zip, "senha-sintetica-4.1c");
 assert.deepEqual((await importZip(await decryptBackup(new Blob([encrypted]), "senha-sintetica-4.1c"))).state, undone);
 assert.ok(!JSON.stringify(undone.importHistory).includes("Pagamento da fatura"));

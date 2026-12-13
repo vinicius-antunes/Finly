@@ -1,5 +1,7 @@
 import type { LedgerDraft } from "./contracts.ts";
 type Obj = Record<string, unknown>;
+/** Per collection; the 32 MiB IndexedDB state holds about 80 thousand imported operations. */
+export const LEDGER_COLLECTION_LIMIT = 100_000;
 const object = (v: unknown): v is Obj =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max = 500): v is string =>
@@ -48,7 +50,7 @@ export function validateLedgerDraft(
   const maps = new Map<string, Map<string, Obj>>();
   for (const key of lists) {
     require(Array.isArray(s[key] === undefined && key === "agreements" ? [] : s[key]) &&
-      ((s[key] ?? []) as unknown[]).length <= 20000, "Coleção inválida: " +
+      ((s[key] ?? []) as unknown[]).length <= LEDGER_COLLECTION_LIMIT, "Coleção inválida: " +
       key);
     const map = new Map<string, Obj>();
     for (const row of (s[key] ?? []) as unknown[]) {

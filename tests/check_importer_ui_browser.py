@@ -687,17 +687,20 @@ def test_mixed_commit(browser, origin):
 
 def test_performance(browser, origin):
     data = []
-    for count in (100, 1000, 10000, 40000):
+    counts = tuple(int(value) for value in os.environ.get("FINLY_IMPORTER_PERFORMANCE_COUNTS", "100,1000,10000,40000").split(","))
+    for count in counts:
         with synthetic_context(browser, viewport={"width": 1440, "height": 900}) as context:
             page = tab(context, origin)
+            account = next(row["name"] for row in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))["entryLedger"]["accounts"]
+                           if not row["archived"] and row["type"] != "credit_card")
             page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
             start = perf_counter()
             dialog = open_importer(page)
             expect(dialog.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
             opened = perf_counter()
-            content = "Data;Descrição;Valor\n" + "".join(
-                f"2025-01-10;Documento sintético {row:05d};-12,34\n" for row in range(count))
-            dialog.locator("input[type=file]").set_input_files({"name": "lote.csv", "mimeType": "text/csv", "buffer": content.encode()})
+            # Eight columns with a registered account make the rows eligible, as in a real statement.
+            payload = csv_payload(account, [("2025-01-10", f"Documento sintético {row:05d}", "-12,34") for row in range(count)], "lote.csv")
+            dialog.locator("input[type=file]").set_input_files(payload)
             start_processing = perf_counter()
             page.evaluate("""() => {
                 const Original = window.Worker;
@@ -729,6 +732,9 @@ def test_performance(browser, origin):
             dialog.get_by_label("Ano", exact=True).select_option("2025")
             expect(dialog.get_by_role("row")).to_have_count(26)
             filtered = perf_counter()
+            automatic = dialog.get_by_label("Selecionar aptos automaticamente")
+            if automatic.count():
+                automatic.uncheck()
             button(dialog, "Selecionar registros filtrados").click()
             expect(dialog.get_by_role("status").filter(has_text=f"{count} selecionado(s)")).to_be_visible()
             selected = perf_counter()
@@ -739,6 +745,7 @@ def test_performance(browser, origin):
             prepare(dialog)
             prepared = perf_counter()
             assert dialog.get_by_role("row").count() <= 26
+            expect(dialog.get_by_text(f"{count} selecionado(s) · {count} apto(s) · 0 impedimento(s)")).to_be_visible()
             worker = {step: round(ms) for step, ms in page.evaluate("window.importTiming")}
             data.append({"candidatos": count, "heapRevisaoMiB": heap, "abrir": round((opened-start)*1000), **worker,
                          "ler_interpretar_renderizar": round((interpreted-start_processing)*1000),

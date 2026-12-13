@@ -146,7 +146,7 @@ Em **Configurações → Backup**:
 4. **Histórico, lembretes e ponto local:** o Finly registra até dez exportações iniciadas, oferece lembretes em Configurações e tenta guardar os registros anteriores a uma substituição ou limpeza. Guarde também um backup externo para proteger os arquivos dos comprovantes.
 5. **Armazenamento local:** quantidade, espaço, quota estimada, integridade, ausências e órfãos. Limpeza definitiva exige confirmação.
 
-Limites iniciais: 10 MiB por arquivo, 200 vínculos, 100 MiB de comprovantes locais, 4 MiB por JSON e 106 MiB por ZIP. JPG/PNG/WebP têm prévia; PDF usa download sem interpretador ativo incorporado. Gravação coordenada de arquivos requer IndexedDB, Web Crypto, Web Locks e contexto seguro (HTTPS ou localhost).
+Limites iniciais: 10 MiB por arquivo, 200 vínculos, 100 MiB de comprovantes locais, 4 MiB por JSON e 106 MiB por ZIP. Com a autoridade IndexedDB do laboratório, a base aceita até 32 MiB (cerca de 80 mil lançamentos importados) e o backup acima de 4 MiB é gerado em ZIP comprimido automaticamente. JPG/PNG/WebP têm prévia; PDF usa download sem interpretador ativo incorporado. Gravação coordenada de arquivos requer IndexedDB, Web Crypto, Web Locks e contexto seguro (HTTPS ou localhost).
 
 Guarde backups privados fora do repositório. Limpar o navegador, trocar de domínio/dispositivo ou o descarte de armazenamento pelo navegador pode remover dados. A criptografia por senha se aplica apenas ao arquivo .finly. JSON, ZIP e os dados neste navegador continuam no formato original. O hash do ZIP verifica a integridade dos arquivos. A chave antiga `saldoclaro-v1` permanece intacta. [Backup avançado e recuperação](docs/evolution/FASE_02_ETAPA_01_BACKUP.md)
 

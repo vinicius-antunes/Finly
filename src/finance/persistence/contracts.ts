@@ -58,7 +58,7 @@ const messages = {
   aborted: "A transação foi interrompida. Confira se a operação foi registrada antes de tentar novamente.",
   "outcome-unknown": "A última gravação ainda precisa ser conferida. Reabra o Finly para consultar o recibo antes de tentar de novo.",
   "invalid-state": "O estado financeiro é inválido ou pertence a outro perfil.",
-  capacity: "O estado excede o limite de 4 MiB do backup JSON.",
+  capacity: "O estado excede o limite de armazenamento desta base.",
   "invalid-metadata": "Os dados de controle do armazenamento são inconsistentes. Consulte um backup para recuperação.",
   "receipt-missing": "Há comprovantes ausentes nesta base. Confira um backup ZIP ou .finly para recuperação.",
   "receipt-corrupt": "Há comprovantes com integridade inválida. Preserve a base e confira um backup completo.",
