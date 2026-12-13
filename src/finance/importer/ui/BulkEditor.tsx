@@ -21,6 +21,7 @@ const fields = {
   reimbursement: "Reembolsos a receber",
 };
 const emptySource = "Sem identificação na origem";
+const cardActions = new Set(["cardConfirmed", "invoicePeriod", "purchase"]);
 
 function FullSelect({ label, value, options, onChange, disabled, invalid }: {
   label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; invalid?: boolean;
@@ -82,7 +83,9 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const effective = scope ?? (scopes.length === 1 ? scopes[0] : scopes.find(item => item.id === origin));
   const catalog = useMemo(() => validationCatalog(ledger), [ledger]);
   const opportunities = useMemo(() => bulkOpportunities(effective?.candidates ?? [], edits, reports, catalog), [effective, edits, reports, catalog]);
-  const show = (field: string) => !issueField || issueField === field;
+  // Card problems usually come together: opening one of them also offers the other card actions.
+  const show = (field: string) => !issueField || issueField === field ||
+    (cardActions.has(issueField) && cardActions.has(field));
   const targets = {
     accountId: ledger.accounts.filter(item => !item.archived && item.type !== "credit_card"),
     cardId: ledger.cards.filter(item => !item.archived && ledger.accounts.some(
