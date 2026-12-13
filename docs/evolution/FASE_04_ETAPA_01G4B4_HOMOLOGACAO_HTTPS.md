@@ -100,7 +100,7 @@ Executado pelo usuário em 13/12/2026 no laboratório HTTPS, versão `f4b1267` (
 | C2.7 · Valores | Totais calculados de forma independente | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; cartão R$ 10.876,96 (Nubank R$ 6.464,66 + Inter R$ 4.412,30) | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; faturas R$ 10.055,72 em 2026 e R$ 821,24 em 2027, soma R$ 10.876,96 | Aprovado |
 | D · Conferência de valores e faturas de dezembro | Mesma base | Valores conforme o roteiro | "Tudo certo", segundo o usuário | Aprovado |
 | E (17 a 19) · F5 e duas abas | Mesma base | Dados mantidos após recarregar; segunda aba sem duplicar nem sobrescrever | "Tudo certo", segundo o usuário | Aprovado |
-| E (20) · Reimportação | Mesmo arquivo | Duplicidade comprovada | Aguardando o usuário | Não executado |
+| E (20) · Reimportação | Mesma planilha de 185 linhas | Duplicidade comprovada; nada gravado de novo | 184 linhas bloqueadas com "A linha ou o identificador bancário já foi importado"; a linha de valor zero, nunca importada, segue bloqueada pelo valor. Com a seleção automática desligada, as linhas marcadas manualmente continuam selecionadas, mas ficam impedidas na preparação | Aprovado |
 | F · Reversão | Lote importado | Valores voltam ao estado anterior | Aguardando o usuário | Não executado |
 | G · Backups | JSON, ZIP e `.finly` | Restauração com os mesmos totais | Aguardando o usuário | Não executado |
 | H · Celular | Passos 2, 7 e 17 | Abre, lê e mantém os dados | Aguardando o usuário | Não executado |
