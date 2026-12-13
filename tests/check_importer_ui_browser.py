@@ -868,7 +868,7 @@ def test_bulk_review(browser, origin):
         button(dialog, "Configurar por origem").click()
         expect(dialog.get_by_label("Arquivo, planilha ou região")).to_have_count(0)
         expect(dialog.get_by_role("region", name="Edição em massa").get_by_text("edicao-coletiva.csv", exact=True)).to_be_visible()
-        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        dialog.get_by_label("Conta para todas as linhas").select_option(first["id"])
         button(dialog, "Revisar edição coletiva").click()
         preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
         expect(preview).to_contain_text("113 alterado(s) · 1 preservado(s) · 0 ignorado(s)")
@@ -881,7 +881,7 @@ def test_bulk_review(browser, origin):
         problems = dialog.get_by_label("Problema", exact=True)
         problems.select_option(label="Impedimento · Escolha uma conta de caixa ativa. (113)")
         button(dialog, "Editar candidatos deste problema").click()
-        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        dialog.get_by_label("Conta para todas as linhas").select_option(first["id"])
         button(dialog, "Revisar edição coletiva").click()
         expect(preview).to_contain_text("113 alterado(s) · 0 preservado(s) · 0 ignorado(s)")
         button(dialog, "Aplicar ao rascunho").click()
@@ -897,7 +897,7 @@ def test_bulk_review(browser, origin):
         button(dialog, "Cancelar edição coletiva").click()
         expect(dialog.get_by_label("Buscar por descrição")).to_have_value("026")
         button(dialog, "Editar resultados do filtro").click()
-        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        dialog.get_by_label("Conta para todas as linhas").select_option(first["id"])
         button(dialog, "Revisar edição coletiva").click()
         expect(preview).to_contain_text("1 alterado(s) · 0 preservado(s) · 0 ignorado(s)")
         button(dialog, "Aplicar ao rascunho").click()
@@ -910,7 +910,7 @@ def test_bulk_review(browser, origin):
         button(pages, "Próxima").click()
         dialog.get_by_role("checkbox", name="Selecionar candidato 26", exact=True).check()
         button(dialog, "Editar selecionados").click()
-        dialog.get_by_label("Conta a aplicar").select_option(first["id"])
+        dialog.get_by_label("Conta para todas as linhas").select_option(first["id"])
         dialog.get_by_label("Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis").check()
         button(dialog, "Revisar edição coletiva").click()
         expect(preview).to_contain_text("1 alterado(s) · 1 preservado(s) · 0 ignorado(s)")
@@ -967,22 +967,14 @@ def test_multiple_bulk_associations(browser, origin):
                       "Conferi as evidências e autorizo marcar como revisadas as linhas elegíveis"):
             expect(bulk.get_by_label(label, exact=True)).to_have_count(0)
 
-        bulk.get_by_label("Conta na origem", exact=True).select_option(label=BULK_LONG_SOURCE)
-        bulk.get_by_label("Conta a aplicar", exact=True).select_option(accounts[0]["id"])
-        button(bulk, "Adicionar associação de conta").tap()
-        bulk.get_by_label("Conta na origem 2", exact=True).select_option(label=BULK_LONG_SOURCE)
-        bulk.get_by_label("Conta a aplicar 2", exact=True).select_option(accounts[1]["id"])
-        button(bulk, "Revisar edição coletiva").tap()
+        # Each value found in the file has its own destination. Choosing two destinations for one value is no longer possible.
+        for label in ("Conta na origem", "Adicionar associação de conta", "Escolher identificação"):
+            expect(bulk.get_by_label(label, exact=True)).to_have_count(0)
+        bulk.get_by_label("Conta · " + BULK_LONG_SOURCE, exact=True).select_option(accounts[0]["id"])
+        bulk.get_by_label("Conta · Caixa de origem B", exact=True).select_option(accounts[1]["id"])
+        bulk.get_by_label("Categoria · Alimentação na origem", exact=True).select_option("none")
+        bulk.get_by_label("Categoria · Material na origem", exact=True).select_option("none")
         preview = bulk.get_by_role("region", name="Prévia da edição coletiva")
-        expect(preview.get_by_role("alert")).to_contain_text("tem mais de um destino")
-        expect(button(bulk, "Aplicar ao rascunho")).to_have_count(0)
-        expect(bulk.get_by_label("Conta na origem", exact=True)).to_have_attribute("aria-invalid", "true")
-        bulk.get_by_label("Conta na origem 2", exact=True).select_option(label="Caixa de origem B")
-        expect(preview).to_have_count(0)
-        bulk.get_by_label("Categoria na origem", exact=True).select_option(label="Alimentação na origem")
-        bulk.get_by_label("Categoria a aplicar", exact=True).select_option("none")
-        button(bulk, "Adicionar associação de categoria").tap()
-        bulk.get_by_label("Categoria a aplicar 2", exact=True).select_option("none")
         button(bulk, "Revisar edição coletiva").tap()
         expect(preview).to_contain_text("2 alterado(s) · 0 preservado(s) · 1 ignorado(s) por incompatibilidade")
         rule_rows = preview.get_by_role("list", name="Movimentações afetadas por regra").get_by_role("listitem")
@@ -996,10 +988,8 @@ def test_multiple_bulk_associations(browser, origin):
 
         # Reapply a subset. The other pending lines must stay outside the financial preview.
         button(dialog, "Configurar por origem").tap()
-        bulk.get_by_label("Conta na origem", exact=True).select_option(label=BULK_LONG_SOURCE)
-        bulk.get_by_label("Conta a aplicar", exact=True).select_option(accounts[0]["id"])
-        bulk.get_by_label("Categoria na origem", exact=True).select_option(label="Alimentação na origem")
-        bulk.get_by_label("Categoria a aplicar", exact=True).select_option("none")
+        bulk.get_by_label("Conta · " + BULK_LONG_SOURCE, exact=True).select_option(accounts[0]["id"])
+        bulk.get_by_label("Categoria · Alimentação na origem", exact=True).select_option("none")
         button(bulk, "Revisar edição coletiva").tap()
         expect(preview).to_contain_text("1 alterado(s)")
         button(bulk, "Aplicar ao rascunho").tap()
@@ -1017,7 +1007,7 @@ def test_multiple_bulk_associations(browser, origin):
             assert [(row["description"], row["amountCents"], row["accountId"]) for row in created] == [
                 ("Compra de alimentos", 1234, accounts[0]["id"]),
             ]
-    print("Associações simultâneas, conflitos, quatro contagens, desfazer e importação parcial conferidos.", flush=True)
+    print("Associações por valor da planilha, quatro contagens, desfazer e importação parcial conferidos.", flush=True)
 
 
 def test_bulk_select_layout(browser, origin):
@@ -1039,10 +1029,9 @@ def test_bulk_select_layout(browser, origin):
                 expect(source.locator("option")).to_have_count(3)
                 expect(source).to_have_value("")
                 source.select_option(label="associacoes.csv · 3 candidato(s)")
-                field = bulk.get_by_label("Conta na origem", exact=True)
+                field = bulk.get_by_label("Conta · " + BULK_LONG_SOURCE, exact=True)
                 field.focus()
-                page.keyboard.press("ArrowDown")
-                shown = bulk.locator(".importer-select-text").filter(has_text=BULK_LONG_SOURCE)
+                shown = bulk.locator("p").filter(has_text=BULK_LONG_SOURCE)
                 expect(shown).to_be_visible()
                 assert shown.evaluate("(element) => element.scrollWidth <= element.clientWidth && element.clientHeight > 40")
                 assert dialog.evaluate("(element) => element.scrollWidth <= element.clientWidth")
@@ -1072,7 +1061,7 @@ def test_bulk_volumes(browser, origin):
             button(pages, "Próxima").click()
             expect(pages.get_by_text(f"Página 2 de {count // 50}", exact=True)).to_be_visible()
             button(dialog, "Editar resultados do filtro").click()
-            dialog.get_by_label("Conta a aplicar").select_option(account)
+            dialog.get_by_label("Conta para todas as linhas").select_option(account)
             start = perf_counter()
             button(dialog, "Revisar edição coletiva").click()
             preview = dialog.get_by_role("region", name="Prévia da edição coletiva")
@@ -1166,8 +1155,7 @@ def test_bulk_memory(browser, origin):
 
         for cancelled in [True, False]:
             button(dialog, "Editar resultados do filtro").click()
-            dialog.get_by_label("Conta na origem").select_option(label="Origem de caixa fictícia")
-            dialog.get_by_label("Conta a aplicar").select_option("cash-a")
+            dialog.get_by_label("Conta · Origem de caixa fictícia").select_option("cash-a")
             dialog.get_by_label("Memorizar associações identificadas e moeda para origens compatíveis").check()
             button(dialog, "Revisar edição coletiva").click()
             expect(dialog.get_by_role("region", name="Prévia da edição coletiva")).to_contain_text("1 alterado(s)")
@@ -1283,7 +1271,7 @@ def test_manual_homologation_fixes(browser, origin):
         problems.select_option(option.get_attribute("value"))
         button(dialog, "Editar candidatos deste problema").click()
         bulk = dialog.get_by_role("region", name="Edição em massa")
-        expect(bulk.get_by_label("Conta a aplicar", exact=True)).to_have_count(0)
+        expect(bulk.get_by_label("Conta para todas as linhas", exact=True)).to_have_count(0)
         bulk.get_by_label("Situação da compra", exact=True).select_option("true")
         expect(button(bulk, "Revisar edição coletiva")).to_be_disabled()
         bulk.get_by_label("Confirmei a situação indicada", exact=False).check()

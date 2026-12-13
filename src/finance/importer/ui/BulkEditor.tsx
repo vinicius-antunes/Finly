@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
@@ -7,27 +7,26 @@ import { associationFields, associationSource, canSetCardStatus, installmentPart
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
 import { reviewedFields, validationCatalog, type ValidationCatalog } from "../integration/validate";
 import type { Candidate } from "../interpretation/contracts";
-import { rawText } from "../interpretation/normalize";
+import { key, rawText } from "../interpretation/normalize";
 import { fileName, location, sheetName } from "./presentation";
 
 export type BulkScope = { id: string; label: string; candidates: Candidate[] };
 export type BulkResult = ReturnType<typeof finishBulkDraft>;
 type Option = { id: string; label: string };
-type Mapping = { id: number; source?: string; target: string };
 const fields = {
   accountId: "Conta", cardId: "Cartão", categoryId: "Categoria", currency: "Moeda",
   cardConfirmed: "Situação da compra", status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
   invoicePeriod: "Fatura do cartão", purchase: "Compra parcelada", interest: "Juros calculados",
   reimbursement: "Reembolsos a receber",
 };
-const emptySource = "Sem identificação na origem";
+const emptySource = "Sem nome na planilha";
 const cardActions = new Set(["cardConfirmed", "invoicePeriod", "purchase"]);
 
-function FullSelect({ label, value, options, onChange, disabled, invalid }: {
-  label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; invalid?: boolean;
+function FullSelect({ label, name, value, options, onChange, disabled, invalid }: {
+  label: string; name?: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; invalid?: boolean;
 }) {
   return <label>{label}<span className="importer-select">
-    <select aria-label={label} value={value} disabled={disabled} aria-invalid={invalid || undefined}
+    <select aria-label={name ?? label} value={value} disabled={disabled} aria-invalid={invalid || undefined}
       onChange={event => onChange(event.currentTarget.value)}>
       {options.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
@@ -78,8 +77,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const money = useDisplayMoney();
   const [origin, setOrigin] = useState("");
   const [settings, setSettings] = useState<BulkRules>({});
-  const [mappings, setMappings] = useState<Partial<Record<Association, Mapping[]>>>({});
-  const nextId = useRef(1);
+  // Destination chosen for each value found in the file; a missing entry falls back to a registration with the same name.
+  const [mappings, setMappings] = useState<Partial<Record<Association, Record<string, string>>>>({});
   const effective = scope ?? (scopes.length === 1 ? scopes[0] : scopes.find(item => item.id === origin));
   const catalog = useMemo(() => validationCatalog(ledger), [ledger]);
   const opportunities = useMemo(() => bulkOpportunities(effective?.candidates ?? [], edits, reports, catalog), [effective, edits, reports, catalog]);
@@ -105,9 +104,9 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       [field]: value,
     }));
   }
-  function changeMappings(field: Association, rows: Mapping[]) {
+  function changeMapping(field: Association, source: string, target: string) {
     onChange();
-    setMappings(previous => ({ ...previous, [field]: rows }));
+    setMappings(previous => ({ ...previous, [field]: { ...previous[field], [source]: target } }));
   }
   function sourceLabel(field: Association, source: string) {
     return !source ? emptySource : hidden ? fields[field] + " da origem " + ([...opportunities.sources[field]].indexOf(source) + 1) : source;
@@ -144,12 +143,17 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     review: !automatic && opportunities.eligible > 0 && settings.review,
     remember: settings.remember,
   };
-  let incomplete = false, hasAssociation = false, canRemember = false;
+  function chosen(field: Association, source: string) {
+    const picked = mappings[field]?.[source];
+    if (picked !== undefined || !source) return picked ?? "";
+    return targets[field].find(item => key(item.name) === key(source))?.id ?? "";
+  }
+  let hasAssociation = false, canRemember = false;
   for (const field of available) {
-    const rows = mappings[field]?.filter(row => row.target) ?? [];
-    incomplete ||= rows.some(row => row.source === undefined);
-    const associations = rows.flatMap(row => row.source === undefined ? [] :
-      [{ source: row.source, value: row.target === "none" ? null : row.target }]);
+    const associations = [...opportunities.sources[field]].flatMap(source => {
+      const target = chosen(field, source);
+      return target ? [{ source, value: target === "none" ? null : target }] : [];
+    });
     if (associations.length) {
       rules[field] = associations;
       hasAssociation = true;
@@ -182,39 +186,25 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       {available.map(field => {
         const label = fields[field];
         const sources = [...opportunities.sources[field]];
-        const rows = mappings[field] ?? [{ id: 0, source: sources.length === 1 ? sources[0] : sources.includes("") ? "" : undefined, target: "" }];
-        const sourceOptions = [{ id: "", label: "Escolher identificação" }, ...sources.map((source, index) => ({
-          id: String(index), label: sourceLabel(field, source),
-        }))];
         const targetOptions = [{ id: "", label: "Manter como está" },
           ...(field === "categoryId" ? [{ id: "none", label: "Sem categoria" }] : []),
           ...targets[field].map(item => ({ id: item.id, label: targetLabel(field, item.id) }))];
+        if (sources.length === 1 && !sources[0]) return <fieldset key={field} className="importer-bulk-associations">
+          <legend>{label}</legend>
+          <FullSelect label={label + " para todas as linhas"} value={chosen(field, "")} options={targetOptions}
+            onChange={target => changeMapping(field, "", target)} />
+        </fieldset>;
         return <fieldset key={field} className="importer-bulk-associations">
           <legend>{label}</legend>
-          {rows.map((row, index) => {
-            const suffix = index ? " " + (index + 1) : "";
-            const conflicting = preview?.conflicts.some(conflict => conflict.field === field && conflict.source === row.source);
-            function update(patch: Partial<Mapping>) {
-              changeMappings(field, rows.map(item => item.id === row.id ? { ...item, ...patch } : item));
-            }
-            return <div className="finance-stack" key={row.id}>
-              <div className="importer-grid">
-                <FullSelect label={label + " na origem" + suffix} value={row.source === undefined ? "" : String(sources.indexOf(row.source))}
-                  options={sourceOptions} invalid={conflicting}
-                  onChange={value => update({ source: value ? sources[Number(value)] : undefined })} />
-                <FullSelect label={label + " a aplicar" + suffix} value={row.target} options={targetOptions} invalid={conflicting}
-                  onChange={target => update({ target })} />
-              </div>
-              {rows.length > 1 && <div className="finance-actions"><Button variant="ghost" size="sm"
-                aria-label={"Remover associação de " + label.toLowerCase() + " " + (index + 1)}
-                onClick={() => changeMappings(field, rows.filter(item => item.id !== row.id))}>Remover associação</Button></div>}
+          {sources.map(source => {
+            const shown = sourceLabel(field, source);
+            const conflicting = preview?.conflicts.some(conflict => conflict.field === field && conflict.source === source);
+            return <div className="importer-grid" key={source}>
+              <p><span className="muted">Na planilha</span><br />{shown}</p>
+              <FullSelect label="No Finly" name={label + " · " + shown} value={chosen(field, source)} options={targetOptions}
+                invalid={conflicting} onChange={target => changeMapping(field, source, target)} />
             </div>;
           })}
-          {rows.length < sources.length && <div className="finance-actions"><Button variant="outline" size="sm"
-            onClick={() => {
-              const source = sources.find(value => !rows.some(row => row.source === value));
-              changeMappings(field, [...rows, { id: nextId.current++, source, target: "" }]);
-            }}>Adicionar associação de {label.toLowerCase()}</Button></div>}
         </fieldset>;
       })}
       {((show("currency") && opportunities.currency) || (show("status") && opportunities.status) || canSetDate || showCardStatus ||
@@ -317,7 +307,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         disabled={(typeof rules.cardConfirmed === "boolean" && !rules.authorizeCardStatus) ||
           (rules.invoiceFromCard && !rules.authorizeInvoiceFromCard) || (rules.groupInstallments && !rules.authorizeInstallments) ||
           (rules.interestFromRate && !rules.authorizeInterest) ||
-          (rules.reimbursementsFromSource && !rules.authorizeReimbursements) || !effective?.candidates.length || !requestReady || incomplete || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
+          (rules.reimbursementsFromSource && !rules.authorizeReimbursements) || !effective?.candidates.length || !requestReady || busy || (requiresAuthorization && !rules.authorizeSettlement) ||
           (rules.settlement?.mode === "fixed" && !rules.settlement.date)}
         onClick={() => effective && onPreview(effective.candidates, { ...rules, remember: (canRemember || !!rules.currency) && rules.remember })}>Revisar edição coletiva</Button>
       {preview && !preview.conflicts.length && <Button disabled={!preview.changes.length || busy} onClick={onApply}>Aplicar ao rascunho</Button>}
