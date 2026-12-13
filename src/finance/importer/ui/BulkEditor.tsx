@@ -228,16 +228,16 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         {showCardStatus && <FullSelect label="Situação da compra" value={typeof rules.cardConfirmed === "boolean" ? String(rules.cardConfirmed) : ""}
           options={[{ id: "", label: "Manter como está" }, { id: "true", label: "Confirmada" }, { id: "false", label: "Prevista" }]}
           onChange={value => changeSetting("cardConfirmed", value ? value === "true" : undefined)} />}
-        {showInvoice && <FullSelect label="Fatura das compras no cartão" value={rules.invoiceFromCard ? "card" : ""}
-          options={[{ id: "", label: "Manter como está" }, { id: "card", label: "Usar a fatura calculada pelo cartão" }]}
+        {showInvoice && <FullSelect label="Fatura do cartão" value={rules.invoiceFromCard ? "card" : ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "card", label: "Calcular pelo fechamento do cartão" }]}
           onChange={value => changeSetting("invoiceFromCard", value ? true : undefined)} />}
-        {showInstallments && <FullSelect label="Parcelas da mesma compra" value={rules.groupInstallments ? "group" : ""}
-          options={[{ id: "", label: "Manter como está" }, { id: "group", label: "Agrupar parcelas completas e somar o valor" }]}
+        {showInstallments && <FullSelect label="Parcelas" value={rules.groupInstallments ? "group" : ""}
+          options={[{ id: "", label: "Manter como está" }, { id: "group", label: "Juntar em uma compra" }]}
           onChange={value => changeSetting("groupInstallments", value ? true : undefined)} />}
-        {showInterest && <FullSelect label="Valor à vista das compras com juros" value={rules.interestFromRate ? "rate" : ""}
-          options={[{ id: "", label: "Usar a soma das parcelas" }, { id: "rate", label: "Calcular pela taxa de juros da origem" }]}
+        {showInterest && <FullSelect label="Valor à vista" value={rules.interestFromRate ? "rate" : ""}
+          options={[{ id: "", label: "Usar a soma das parcelas" }, { id: "rate", label: "Calcular pela taxa de juros" }]}
           onChange={value => changeSetting("interestFromRate", value ? true : undefined)} />}
-        {showReimbursements && <FullSelect label="Reembolsos informados na origem" value={rules.reimbursementsFromSource ? "pending" : ""}
+        {showReimbursements && <FullSelect label="Reembolsos" value={rules.reimbursementsFromSource ? "pending" : ""}
           options={[{ id: "", label: "Manter como está" }, { id: "pending", label: "Registrar como a receber" }]}
           onChange={value => changeSetting("reimbursementsFromSource", value ? true : undefined)} />}
         {canSetDate && <FullSelect label="Regra da data efetiva" value={rules.settlement?.mode ?? ""}
@@ -256,22 +256,22 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
       {rules.invoiceFromCard && <label className="importer-check">
         <input type="checkbox" checked={rules.authorizeInvoiceFromCard === true}
           onChange={event => changeSetting("authorizeInvoiceFromCard", event.currentTarget.checked)} />
-        Confirmo usar a fatura calculada pelo fechamento e vencimento do cartão no lugar da competência informada na origem.
+        Confirmo trocar o mês da planilha pela fatura calculada pelo cartão.
       </label>}
       {rules.groupInstallments && <label className="importer-check">
         <input type="checkbox" checked={rules.authorizeInstallments === true}
           onChange={event => changeSetting("authorizeInstallments", event.currentTarget.checked)} />
-        Confirmo que as parcelas de cada grupo pertencem à mesma compra e que o valor da compra é a soma delas. Se houve juros, ajuste o valor individualmente.
+        Confirmo que cada grupo de parcelas é uma única compra.
       </label>}
       {rules.interestFromRate && <label className="importer-check">
         <input type="checkbox" checked={rules.authorizeInterest === true}
           onChange={event => changeSetting("authorizeInterest", event.currentTarget.checked)} />
-        Confirmo calcular o valor à vista pela taxa mensal informada na origem, pela tabela Price, com a primeira parcela um mês após a compra.
+        Confirmo calcular o valor à vista pela taxa mensal da planilha (tabela Price).
       </label>}
       {rules.reimbursementsFromSource && <label className="importer-check">
         <input type="checkbox" checked={rules.authorizeReimbursements === true}
           onChange={event => changeSetting("authorizeReimbursements", event.currentTarget.checked)} />
-        Confirmo registrar os reembolsos informados na origem como valores a receber das pessoas indicadas. Nada é marcado como recebido.
+        Confirmo registrar esses reembolsos como a receber. Nada entra como recebido.
       </label>}
       {requiresAuthorization && <label className="importer-check"><input type="checkbox" checked={rules.authorizeSettlement === true}
         onChange={event => changeSetting("authorizeSettlement", event.currentTarget.checked)} />

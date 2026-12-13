@@ -20,7 +20,7 @@ export const columnLabels: Record<Field, string> = {
   category: "Categoria", institution: "Instituição", account: "Conta", destination: "Conta de destino",
   card: "Cartão", installment: "Parcela", part: "Número da parcela", parts: "Total de parcelas",
   status: "Situação", externalId: "Referência da origem",
-  interestRate: "Taxa de juros ao mês (%)", originalAmount: "Valor à vista",
+  interestRate: "Juros ao mês (%)", originalAmount: "Valor à vista",
   reimbursementAmount: "Valor do reembolso", reimbursementPerson: "Pessoa do reembolso",
 };
 export const fileFailures: Record<ImportFailure, string> = {

@@ -219,7 +219,7 @@ const pass = (name, detail) => { results.push(name); console.log("PASS", name, d
   const excess = await csvReembolso([card("2026-07-05", "Café", "20,00", "30,00", "João")]);
   const refused = await simulate(excess, bulk(excess, { reimbursementsFromSource: true, authorizeReimbursements: true }).next);
   assert.equal(refused.next, undefined);
-  assert.match(blocked(refused).join(" "), /excedem o valor da compra/);
+  assert.match(blocked(refused).join(" "), /passam do valor da compra/);
   const orphan = await csvReembolso([card("2026-07-06", "Bolo", "0", "15,00", "Maria")]);
   const lonely = bulk(orphan, { reimbursementsFromSource: true, authorizeReimbursements: true });
   assert.equal(lonely.next.get(orphan.candidates[0].id).fields?.reimbursementOf, undefined, "sem a compra original, nada é ligado");

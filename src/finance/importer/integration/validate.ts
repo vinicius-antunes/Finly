@@ -106,7 +106,7 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   if (f.nature !== "card" && f.nature !== "invoice-payment" && f.nature !== "reversal" &&
     (f.cardId || f.invoiceId || f.invoicePeriod)) issue("Revise os vínculos de cartão e fatura desta movimentação.");
   if (f.reimbursementOf && (f.amountCents !== 0 || !f.reimbursement))
-    issue("Uma linha só de reembolso precisa de valor zero e de um reembolso informado.", "reimbursement");
+    issue("Linha de reembolso sem compra de origem ou sem valor.", "reimbursement");
   if (f.reimbursement && (!f.reimbursement.personLabel.trim() || f.reimbursement.personLabel.length > 100 ||
     !Number.isSafeInteger(f.reimbursement.amountCents) || f.reimbursement.amountCents <= 0 ||
     (f.nature !== "card" && f.nature !== "expense")))

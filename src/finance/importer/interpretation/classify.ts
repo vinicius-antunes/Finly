@@ -186,7 +186,7 @@ export function installment(part: Source | undefined, parts: Source | undefined,
     return evidence<CandidateInstallment>(undefined, "O número e o total de parcelas são inválidos ou conflitantes.", sources);
   // "1 de 1" (or a total of 1) is a single payment, not an installment plan. No installment rule applies to it.
   if (count === 1 && (number === undefined || number === 1))
-    return evidence<CandidateInstallment>(undefined, "A origem indica parcela única (1 de 1). A linha é tratada como pagamento à vista.");
+    return evidence<CandidateInstallment>(undefined, "Parcela única (1 de 1), tratada como à vista.");
   const value = number !== undefined || count !== undefined ? { number, count } : undefined;
   return evidence(value, value && number !== undefined && count !== undefined ? "Número e total indicados na origem." :
     "A origem informa apenas parte dos dados do parcelamento.", sources,

@@ -48,7 +48,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
     const { fields: f, candidate } = input;
     if (input.row.status !== "ready" || !f.reimbursement) continue;
     const owner = candidates.get(f.reimbursementOf ?? candidate.id);
-    if (!input.selected.reviewed) block(input, "Confirme o reembolso informado na origem.");
+    if (!input.selected.reviewed) block(input, "Confirme o reembolso.");
     else if (!owner || owner.row.status !== "ready" || (f.reimbursementOf && (owner === input || owner.fields.reimbursementOf)))
       block(input, "Selecione também a compra original deste reembolso.");
     else {
@@ -61,7 +61,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
       (input.fields.purchase?.key ?? input.candidate.id) === owned);
     const cost = checkedSum(parts.map(input => Math.abs(input.fields.amountCents ?? 0)));
     if (checkedSum(carriers.map(input => input.fields.reimbursement!.amountCents)) > cost)
-      for (const input of carriers) block(input, "Os reembolsos informados excedem o valor da compra.");
+      for (const input of carriers) block(input, "Os reembolsos passam do valor da compra.");
   }
 
   function addPurchase(group: IndexedRow[]) {

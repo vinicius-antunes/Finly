@@ -20,7 +20,7 @@ Planilhas de outras ferramentas trazem quem deve parte de uma compra (`reembolso
 | Sem autorização | Pizza R$ 300,00 com João R$ 100,00 | Nada muda | Zero alterações | Executado e aprovado |
 | Reembolsos ligados à compra | Pizza R$ 300,00 (João R$ 100,00) e linha de valor zero (Maria R$ 50,00) | Uma compra; dois reembolsos pendentes nela; nenhuma compra para a linha zero | 1 compra de 30.000; acordos João 10.000 e Maria 5.000 na mesma compra; 0 recebido | Executado e aprovado |
 | Reembolso de despesa no débito | Mercado R$ 80,00 pago, Ana R$ 30,00 | Reembolso avulso; saldo só com a despesa | Acordo avulso de 3.000; conta −8.000 | Executado e aprovado |
-| Excesso | Café R$ 20,00 com reembolso de R$ 30,00 | Bloquear | Bloqueado: "Os reembolsos informados excedem o valor da compra." | Executado e aprovado |
+| Excesso | Café R$ 20,00 com reembolso de R$ 30,00 | Bloquear | Bloqueado: "Os reembolsos passam do valor da compra." | Executado e aprovado |
 | Linha zero sem compra de origem | Bolo R$ 0,00 com Maria R$ 15,00 | Não ligar | Nada ligado; continua bloqueada | Executado e aprovado |
 | Desfazer | Lote da Pizza e do Mercado | Remover tudo | Operações, vínculos, acordos e compras zerados | Executado e aprovado |
 | Planilha de 185 linhas do usuário (fora do repositório) | Jantar aniversário R$ 360,00 com João R$ 120,00 e linha zero com Maria R$ 90,00 | 185 aptos no motor; dois reembolsos pendentes na compra | Motor (data 13/12): 185 aptos; João 12.000 e Maria 9.000 na compra do Jantar, competência 2026-10; desfazer removeu tudo. Navegador (relógio 25/12, sem marcar as datas futuras como pendentes): 183 aptos e 2 bloqueados | Executado e aprovado |
