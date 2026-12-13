@@ -6,20 +6,20 @@ Laboratório: `https://finly-lab-indexeddb.pages.dev`. Use somente dados fictíc
 
 | Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
 | --- | --- | --- | --- | --- |
-| Versão publicada | `build-info.json` do laboratório | Commit da etapa 2 ou posterior, branch `codex/finly-evolution`, modo experimental | `dea16663d925…`, branch e modo corretos, build de 13/12 03:34 UTC. O commit seguinte (`0238989`) só mudou testes e documentação; o código servido é o mesmo | Aprovado |
+| Versão publicada | `build-info.json` do laboratório | Commit da etapa 2 ou posterior, branch `codex/finly-evolution`, modo experimental | `dea16663d925…`, branch e modo corretos, build de 13/12 03:34 UTC. O commit seguinte (`0238989`) só mudou testes e documentação; o código servido é o mesmo. Após a etapa 5, a publicação automática passou a servir `f4b1267`, build de 13/12 04:27 UTC | Aprovado |
 | Roteiro hospedado em loopback (`experimental_hosted_authority_browser.py`) | Build de laboratório sem Seed em `127.0.0.1:4174`, alias `localhost:4174` | Inicialização vazia, isolamento, IndexedDB indisponível sem fallback, backup, confirmação, reversão e reimportação | Todos aprovados no commit `0238989` | Aprovado |
 | Roteiro contra o deployment real | Mesmo roteiro com `--origin https://finly-lab-indexeddb.pages.dev` | Igual ao anterior | Não executado: o ambiente de testes não alcança o domínio do laboratório | Não executado |
 | Cabeçalhos (CSP) no deployment real | Leitura de `/` | CSP presente | Não executado: o navegador usado não permitiu ler os cabeçalhos | Não executado |
 
 ## Parte manual (para o usuário)
 
-Antes de começar: abra o laboratório em uma janela anônima ou em um perfil do navegador sem uso, para começar com a base vazia. Tenha em mãos `Finly_Lab_Cadastros_Teste.json` e **um** dos arquivos `Finly_importacao.xlsx` ou `.csv`.
+Antes de começar: abra o laboratório em uma janela anônima ou em um perfil do navegador sem uso, para começar com a base vazia. Tenha em mãos `Finly_Lab_Cadastros_Teste.json` e **um** dos arquivos `Finly_importacao.xlsx` ou `.csv`. Para a seção C2, tenha também `finly_gastos_teste.xlsx` (185 linhas, gerada por outra ferramenta) e `cadastros-planilha-gastos-teste.json`.
 
 Anote em cada item: OK, Falhou (com print) ou Não testado.
 
 ### A. Abertura e versão
 
-1. Abra `https://finly-lab-indexeddb.pages.dev/build-info.json`. **Esperado:** `commit` começando com `dea1666` ou mais novo e `branch` `codex/finly-evolution`.
+1. Abra `https://finly-lab-indexeddb.pages.dev/build-info.json`. **Esperado:** `commit` começando com `f4b1267` ou mais novo e `branch` `codex/finly-evolution`.
 2. Abra o laboratório. **Esperado:** Visão Geral zerada, sem dados fictícios automáticos.
 3. Troque os três temas em Configurações. **Esperado:** layout igual ao de antes, sem textos cortados.
 
@@ -38,6 +38,26 @@ Anote em cada item: OK, Falhou (com print) ou Não testado.
 11. Abra a compra "Combustível" (R$ 87,17, 09/07/2026). **Esperado:** cartão principal, conta vinculada do cartão, fatura com vencimento em 05/08/2026.
 12. Prepare o impacto financeiro. **Esperado:** nenhuma saída de caixa para compras no cartão; totais por mês coerentes com a planilha.
 13. Autorize e confirme. **Esperado:** "Importação confirmada" com a quantidade de linhas importadas.
+
+### C2. Planilha fora do padrão (185 linhas, etapa 5)
+
+Faça numa janela anônima nova, separada das seções C a G, para começar com a base vazia.
+
+C2.1. Configurações → Backup → importe `cadastros-planilha-gastos-teste.json`. **Esperado:** Conta corrente, cartões Nubank e Inter (fecham dia 25, vencem dia 5) e 11 categorias; nenhum lançamento.
+C2.2. Lançamentos → Importar → `finly_gastos_teste.xlsx` → Ler arquivos. **Esperado:** 185 candidatos; em Mapeamento de tabelas, as colunas `total_parcelas`, `parcela_atual` e `forma_pagamento` aparecem reconhecidas. Ainda 0 aptos, porque faltam conta e situação.
+C2.3. **Configurar por origem** e preencha de uma vez: Conta a aplicar = Conta corrente; Situação financeira = Liquidada; Regra da data efetiva = Mesma data de cada operação; Situação da compra = Confirmada; Fatura das compras no cartão = Usar a fatura calculada pelo cartão; Parcelas da mesma compra = Agrupar parcelas completas e somar o valor. Marque as quatro confirmações. **Esperado:** o botão Revisar só libera depois das confirmações. Prévia: 185 alterados; Conta 115; Situação da compra 70; Fatura do cartão 67; Compra parcelada 13; Situação financeira e Data efetiva 110 (se fizer o teste entre 13/12 e 17/12/2026).
+C2.4. Aplique ao rascunho. **Esperado:** 179 aptos e 6 bloqueados: o Jantar aniversário com valor 0 e 5 despesas com data futura (Farmácia, Cinema e Shopee de 18/12, Farmácia de 27/12 e 28/12).
+C2.5. Inconsistências e avisos → "Confirme se a movimentação está pendente ou liquidada" → Editar candidatos deste problema → Situação = Pendente. **Esperado:** 184 aptos e 1 bloqueado (o Jantar com valor 0).
+C2.6. Prepare o impacto financeiro, autorize e confirme. **Esperado:** 184 lançamentos importados; nenhum pagamento de fatura criado.
+C2.7. Confira os valores. **Esperado:**
+- Saldo da Conta corrente: **R$ 15.739,53** (receitas de R$ 39.200,00 menos despesas pagas de R$ 23.460,47).
+- Dezembro/2026 fora do cartão: receitas R$ 3.200,00; despesas R$ 1.807,91, sendo R$ 1.541,08 pagas e R$ 266,83 pendentes.
+- Compras no cartão: Nubank R$ 6.464,66 e Inter R$ 4.412,30 no total.
+- Notebook: uma compra de R$ 4.262,30 em 10 parcelas, faturas de abril/2026 a janeiro/2027. Passagem aérea: uma compra de R$ 1.200,00 em 3 parcelas, faturas de julho a setembro/2026.
+- Faturas de dezembro/2026: Nubank R$ 512,52 e Inter R$ 426,23. Faturas de janeiro/2027: Nubank R$ 245,01 e Inter R$ 576,23. Faturas de agosto/2026: Nubank R$ 774,59 e Inter R$ 426,23.
+C2.8. Juros (`juros_pct`) e reembolso (`reembolso_valor`) da planilha **não** são lidos nesta versão. **Esperado:** nenhum reembolso criado.
+
+Se fizer o teste depois de 17/12/2026, as despesas de 18/12 já não são futuras: passo C2.4 mostra 182 aptos e 3 bloqueados, e os valores pagos e pendentes de dezembro mudam. Os totais de saldo também mudam conforme a data.
 
 ### D. Conferência dos valores
 
