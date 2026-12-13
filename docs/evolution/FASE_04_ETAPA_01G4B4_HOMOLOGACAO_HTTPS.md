@@ -89,4 +89,20 @@ Se fizer o teste depois de 17/12/2026, as despesas de 18/12 já não são futura
 
 ## Resultado da parte manual
 
-Pendente. Registrar aqui as anotações do usuário.
+Executado pelo usuário em 13/12/2026 no laboratório HTTPS, versão `f4b1267` (código igual a `bbac321`).
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+| --- | --- | --- | --- | --- |
+| C2.1 a C2.2 · Cadastros e leitura | `cadastros-planilha-gastos-teste.json` e planilha de 185 linhas | 185 candidatos, 0 aptos antes da edição coletiva | 185 candidatos, 0 aptos, 185 bloqueados, 8 tipos | Aprovado |
+| C2.3 a C2.4 · Edição coletiva | Conta, liquidação, situação da compra, fatura calculada, agrupar parcelas | 179 aptos e 6 bloqueados | 179 e 6. Na primeira tentativa, as opções do cartão não foram aplicadas e a prévia mostrou 110 aptos e faturas zeradas; depois de aplicá-las, o resultado bateu | Aprovado |
+| C2.5 · Datas futuras como pendentes | 5 despesas de 18/12, 27/12 e 28/12 | 184 aptos e 1 bloqueado | 184 aptos | Aprovado |
+| C2.6 · Confirmação | Lote de 184 linhas | 184 importadas, nenhum pagamento de fatura | 184 importadas, 2 ignoradas, 0 pagamentos de fatura, 110 liquidações | Aprovado |
+| C2.7 · Valores | Totais calculados de forma independente | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; cartão R$ 10.876,96 (Nubank R$ 6.464,66 + Inter R$ 4.412,30) | Caixa R$ 15.739,53; receitas R$ 39.200,00; despesas R$ 23.727,30; faturas R$ 10.055,72 em 2026 e R$ 821,24 em 2027, soma R$ 10.876,96 | Aprovado |
+| D · Conferência de valores e faturas de dezembro | Mesma base | Valores conforme o roteiro | "Tudo certo", segundo o usuário | Aprovado |
+| E (17 a 19) · F5 e duas abas | Mesma base | Dados mantidos após recarregar; segunda aba sem duplicar nem sobrescrever | "Tudo certo", segundo o usuário | Aprovado |
+| E (20) · Reimportação | Mesmo arquivo | Duplicidade comprovada | Aguardando o usuário | Não executado |
+| F · Reversão | Lote importado | Valores voltam ao estado anterior | Aguardando o usuário | Não executado |
+| G · Backups | JSON, ZIP e `.finly` | Restauração com os mesmos totais | Aguardando o usuário | Não executado |
+| H · Celular | Passos 2, 7 e 17 | Abre, lê e mantém os dados | Aguardando o usuário | Não executado |
+
+Observação: o botão "Editar candidatos deste problema" abre só as opções do problema escolhido. Para as ações do cartão, use "Configurar por origem".
