@@ -107,4 +107,6 @@ Executado pelo usuário em 13/12/2026 no laboratório HTTPS, versão `f4b1267` (
 | G · Backups | JSON, ZIP e `.finly` | Restauração com os mesmos totais | Aguardando o usuário | Não executado |
 | H · Celular | Passos 2, 7 e 17 | Abre, lê e mantém os dados | Aguardando o usuário | Não executado |
 
+Encerramento: o usuário encerrou a homologação manual em 13/12/2026 para seguir com melhorias. Os itens marcados como "Não executado" (importar de novo após desfazer, duas abas, backups e celular) ficam pendentes. Esta homologação não aprova esses itens.
+
 Observação: o botão "Editar candidatos deste problema" abre só as opções do problema escolhido. Para as ações do cartão, use "Configurar por origem".
