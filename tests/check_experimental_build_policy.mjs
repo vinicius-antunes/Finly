@@ -41,6 +41,37 @@ assert.throws(() => policy(localhost, { mode: "production", authority: "1" }), /
 assert.throws(() => policy(localhost, { mode: "production", seed: "1" }), /Seed Data exige/);
 assert.throws(() => policy(localhost, { seed: "sim" }), /como 0 ou 1/);
 
+// Production IndexedDB: separate opt-in, exact approved address, never mixed with the laboratory.
+const stableAddress = "https://finly-estavel.pages.dev";
+const stableLocal = "http://127.0.0.1:4175";
+function stablePolicy(env, { mode = "production", command = "build", stable = [stableAddress] } = {}) {
+  return experimentBuildPolicy(mode, command, env, undefined, stable);
+}
+assert.deepEqual(stablePolicy({}), { origin: "", authority: false, seed: false });
+assert.deepEqual(stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }),
+  { origin: "", authority: false, seed: false, stableOrigin: stableAddress });
+assert.deepEqual(stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableLocal }, { stable: [] }),
+  { origin: "", authority: false, seed: false, stableOrigin: stableLocal });
+assert.deepEqual(stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress,
+  CF_PAGES_URL: "https://abc123.finly-estavel.pages.dev" }).stableOrigin, stableAddress);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1" }), /juntas/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }), /juntas/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "sim", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }), /juntas/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }, { stable: [] }),
+  /endereço estável aprovado/);
+for (const origin of [approved, existing, stableAddress + "/", "http://finly-estavel.pages.dev", "https://x.finly-estavel.pages.dev"])
+  assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: origin },
+    { stable: [origin] }), /endereço estável aprovado/);
+for (const extra of [{ FINLY_EXPERIMENT_ORIGIN: localhost }, { FINLY_EXPERIMENT_INDEXEDDB: "1" }, { FINLY_EXPERIMENT_SEED: "0" }])
+  assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress, ...extra }),
+    /variáveis do laboratório/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }, { mode: "experimental" }),
+  /variáveis do laboratório/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }, { command: "serve" }),
+  /build de produção/);
+assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress,
+  CF_PAGES_URL: "https://abc.finly-lab-indexeddb.pages.dev" }), /não corresponde/);
+
 globalThis.__FINLY_EXPERIMENT_ORIGIN__ = approved;
 globalThis.__FINLY_INDEXEDDB__ = true;
 globalThis.__FINLY_SEED__ = false;
@@ -73,4 +104,23 @@ globalThis.__FINLY_INDEXEDDB__ = true;
 globalThis.__FINLY_SEED__ = true;
 const seeded = await import("../src/experimental/profile.ts?seeded");
 assert.throws(() => seeded.ensureExperimentOrigin(), /sem dados fictícios/);
-console.log("PASS: controles independentes, lista HTTPS exata, previews recusados, chaves e backups isolados.");
+globalThis.__FINLY_EXPERIMENT_ORIGIN__ = "";
+globalThis.__FINLY_INDEXEDDB__ = false;
+globalThis.__FINLY_SEED__ = false;
+globalThis.__FINLY_STABLE_AUTHORITY_ORIGIN__ = stableAddress;
+globalThis.location.origin = stableAddress;
+const production = await import("../src/experimental/profile.ts?production");
+assert.equal(production.authorityEnabled, true);
+assert.equal(production.experimental, false);
+assert.equal(production.scopedName("finly-v2"), "finly-v2");
+assert.throws(() => production.profileStorage.setItem("finly-v2", "x"), /autoridade IndexedDB/);
+production.ensureBackupProfile(undefined);
+assert.throws(() => production.ensureBackupProfile("finly-lab-v1"), /outro perfil/);
+globalThis.location.origin = "https://abc.finly-estavel.pages.dev";
+assert.throws(() => production.ensureExperimentOrigin(), /endereço aprovado/);
+globalThis.__FINLY_EXPERIMENT_ORIGIN__ = approved;
+globalThis.__FINLY_INDEXEDDB__ = true;
+globalThis.location.origin = approved;
+const mixed = await import("../src/experimental/profile.ts?mixed");
+assert.equal(mixed.stableAuthorityOrigin, "");
+console.log("PASS: IndexedDB estável separado do laboratório, controles independentes, lista HTTPS exata, previews recusados, chaves e backups isolados.");

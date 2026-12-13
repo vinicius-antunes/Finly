@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { profileStorage, scopedName } from "../../experimental/profile";
+import { experimental, profileStorage, scopedName } from "../../experimental/profile";
 import { empty, type State, V2_KEY } from "../model";
 import { download } from "../storage";
 import { createOperationId, PersistenceError, type BackupFormat } from "./index";
@@ -142,7 +142,7 @@ export function AuthorityRoot({ App }: { App: ComponentType<{ initial: State; in
   if (state) return <App initial={state} initialNotice={notice} />;
   return (
     <main className="finance-recovery">
-      <h1>Migração do laboratório para IndexedDB</h1>
+      <h1>{experimental ? "Migração do laboratório para IndexedDB" : "Migração para IndexedDB"}</h1>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Conferindo o armazenamento…</p>}
       {draft && <section className="category-panel finance-stack">

@@ -117,7 +117,7 @@ export default function ImportManagement({ state, onReceipt, onClose, view, Moda
           <Button disabled={busy || reload} onClick={() => void run(false)}>Preparar reversão</Button>}
         <Button variant="outline" disabled={busy} onClick={() => { setSelected(undefined); setError(""); }}>Voltar ao histórico</Button>
       </div>
-      {!authorityEnabled && <p className="muted">A reversão está disponível somente no laboratório local com IndexedDB.</p>}
+      {!authorityEnabled && <p className="muted">A reversão exige a base no IndexedDB.</p>}
     </> : <>
       <div className="importer-inline">
         <label>Buscar sessão ou data<Input type="search" value={query} onChange={event => { setQuery(event.currentTarget.value); setPage(0); }} /></label>

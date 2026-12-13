@@ -238,7 +238,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     try {
       const snapshot = await confirmedSnapshot();
       if (!snapshot || snapshot.adoption || snapshot.token !== authorityToken(state))
-        throw Error("O cadastro exige a base atual do laboratório em uma origem isolada.");
+        throw Error("A base mudou. Recarregue a página antes de salvar o cadastro.");
       if (!await onCatalogCommit(next, { expected: snapshot.token })) return false;
       setAnalysis(undefined);
       resetPreview();

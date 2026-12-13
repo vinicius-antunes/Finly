@@ -19,7 +19,7 @@ export default defineConfig(({ command, mode }) => {
       return null;
     }
   };
-  const { origin: experimentOrigin, authority, seed } = experimentBuildPolicy(mode, command, process.env);
+  const { origin: experimentOrigin, authority, seed, stableOrigin = "" } = experimentBuildPolicy(mode, command, process.env);
 
   const identity = {
     version: JSON.parse(
@@ -37,6 +37,7 @@ export default defineConfig(({ command, mode }) => {
       __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin),
       __FINLY_INDEXEDDB__: JSON.stringify(authority),
       __FINLY_SEED__: JSON.stringify(seed),
+      __FINLY_STABLE_AUTHORITY_ORIGIN__: JSON.stringify(stableOrigin),
     },
     worker: { format: "es" },
     plugins: [

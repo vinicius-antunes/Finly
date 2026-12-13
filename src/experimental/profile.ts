@@ -2,16 +2,23 @@ import { approvedHostedAuthorityOrigins } from "./authority-origins.ts";
 
 declare const __FINLY_EXPERIMENT_ORIGIN__: string;
 declare const __FINLY_INDEXEDDB__: boolean;
+declare const __FINLY_STABLE_AUTHORITY_ORIGIN__: string;
 export const experimentOrigin = typeof __FINLY_EXPERIMENT_ORIGIN__ === "string" ? __FINLY_EXPERIMENT_ORIGIN__ : "";
 export const experimentProfile = "finly-lab-v1";
 export const experimental = !!experimentOrigin;
-export const authorityEnabled = experimental && typeof __FINLY_INDEXEDDB__ === "boolean" && __FINLY_INDEXEDDB__;
+/** Production build with IndexedDB, locked to one approved address. Never combined with the laboratory profile. */
+export const stableAuthorityOrigin = !experimental && typeof __FINLY_STABLE_AUTHORITY_ORIGIN__ === "string" ?
+  __FINLY_STABLE_AUTHORITY_ORIGIN__ : "";
+export const authorityEnabled = experimental ? typeof __FINLY_INDEXEDDB__ === "boolean" && __FINLY_INDEXEDDB__ :
+  !!stableAuthorityOrigin;
 export const seedEnabled = experimental && typeof __FINLY_SEED__ === "boolean" && __FINLY_SEED__;
 
 export function ensureExperimentOrigin() {
   const actualOrigin = globalThis.location?.origin;
   if (experimental && actualOrigin !== experimentOrigin)
     throw Error("Este build experimental só pode ser aberto na origem de testes configurada.");
+  if (stableAuthorityOrigin && actualOrigin !== stableAuthorityOrigin)
+    throw Error("Esta versão do Finly só pode ser aberta no endereço aprovado.");
   if (actualOrigin && approvedHostedAuthorityOrigins.includes(actualOrigin) && (!authorityEnabled || seedEnabled))
     throw Error("Este ambiente de testes exige IndexedDB e inicia sem dados fictícios.");
 }

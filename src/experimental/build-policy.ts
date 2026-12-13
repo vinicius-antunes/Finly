@@ -1,7 +1,8 @@
-import { approvedHostedAuthorityOrigins } from "./authority-origins.ts";
+import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "./authority-origins.ts";
 
 const currentHostedOrigin = "https://finly-evolution.pages.dev";
 const loopback = ["http://localhost:4174", "http://127.0.0.1:4174"];
+const stableLoopback = ["http://localhost:4175", "http://127.0.0.1:4175"];
 const existingPagesLab = /^https:\/\/finly-lab-[a-z0-9-]+\.pages\.dev$/;
 
 function isDedicatedHttpsOrigin(origin: string) {
@@ -11,8 +12,37 @@ function isDedicatedHttpsOrigin(origin: string) {
   return !origin.endsWith(".pages.dev") || /^https:\/\/[a-z0-9-]+\.pages\.dev$/.test(origin);
 }
 
+/**
+ * Production IndexedDB is opt-in per build: FINLY_STABLE_INDEXEDDB=1 plus an exact approved
+ * FINLY_STABLE_AUTHORITY_ORIGIN. It never mixes with the laboratory variables.
+ */
+function stableAuthorityPolicy(mode: string, command: string, env: Record<string, string | undefined>,
+  approvedStable: readonly string[], approvedLab: readonly string[]) {
+  const enabled = env.FINLY_STABLE_INDEXEDDB;
+  const origin = env.FINLY_STABLE_AUTHORITY_ORIGIN;
+  if (enabled === undefined && origin === undefined) return "";
+  if (enabled !== "1" || !origin)
+    throw Error("Configure FINLY_STABLE_INDEXEDDB=1 e FINLY_STABLE_AUTHORITY_ORIGIN juntas.");
+  if (mode === "experimental" || ["FINLY_EXPERIMENT_ORIGIN", "FINLY_EXPERIMENT_INDEXEDDB", "FINLY_EXPERIMENT_SEED"]
+    .some(name => env[name] !== undefined))
+    throw Error("O IndexedDB estável não pode ser combinado com as variáveis do laboratório.");
+  if (command !== "build") throw Error("O IndexedDB estável só vale no build de produção.");
+  const approved = stableLoopback.includes(origin) ||
+    (approvedStable.includes(origin) && isDedicatedHttpsOrigin(origin) && !approvedLab.includes(origin));
+  if (!approved) throw Error("FINLY_STABLE_AUTHORITY_ORIGIN precisa ser um endereço estável aprovado.");
+  const pagesUrl = env.CF_PAGES_URL ?? "";
+  if (URL.canParse(pagesUrl) && !stableLoopback.includes(origin)) {
+    const hostname = new URL(pagesUrl).hostname, expected = new URL(origin).hostname;
+    if (hostname !== expected && !hostname.endsWith(`.${expected}`))
+      throw Error("Este projeto do Cloudflare não corresponde ao endereço estável aprovado.");
+  }
+  return origin;
+}
+
 export function experimentBuildPolicy(mode: string, command: string, env: Record<string, string | undefined>,
-  approvedOrigins: readonly string[] = approvedHostedAuthorityOrigins) {
+  approvedOrigins: readonly string[] = approvedHostedAuthorityOrigins,
+  approvedStable: readonly string[] = approvedStableAuthorityOrigins) {
+  const stableOrigin = stableAuthorityPolicy(mode, command, env, approvedStable, approvedOrigins);
   const experiment = mode === "experimental";
   const requestedOrigin = env.FINLY_EXPERIMENT_ORIGIN ?? "";
   const origin = experiment ? requestedOrigin : "";
@@ -44,5 +74,5 @@ export function experimentBuildPolicy(mode: string, command: string, env: Record
   if (!experiment && seedOption === "1")
     throw Error("O Seed Data exige um build experimental.");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");
-  return { origin, authority, seed };
+  return stableOrigin ? { origin, authority, seed, stableOrigin } : { origin, authority, seed };
 }
