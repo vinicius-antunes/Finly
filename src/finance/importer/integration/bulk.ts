@@ -2,7 +2,7 @@ import { dateOK } from "../../entry-system/schema.ts";
 import { dateInMonth, firstInvoice, monthOffset } from "../../entry-system/credit/dates.ts";
 import { checkedSum } from "../../entry-system/finance.ts";
 import type { Candidate } from "../interpretation/contracts.ts";
-import { key, rawText } from "../interpretation/normalize.ts";
+import { key, monetary, rawText } from "../interpretation/normalize.ts";
 import type { ConfirmedFields, ImportPreview, ImportSelection, PreviewRow } from "./contracts.ts";
 import { activeCash, reviewedFields, rowProblems, type ValidationCatalog } from "./validate.ts";
 
@@ -23,6 +23,9 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   /** Group complete installment sets of one purchase, using the sum of the parts as the purchase value. */
   groupInstallments?: boolean;
   authorizeInstallments?: boolean;
+  /** When grouping, derive the cash price from the monthly rate in the source (Price table). */
+  interestFromRate?: boolean;
+  authorizeInterest?: boolean;
   review?: boolean;
   remember?: boolean;
 };
@@ -33,8 +36,10 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest", number>>;
 export type BulkDraft = {
+  /** Interest in grouped purchases: contracted total minus cash price. */
+  interestCents?: number;
   changes: Map<string, BulkChange>;
   reviews: Map<string, ImportSelection>;
   preserved: number;
@@ -78,6 +83,25 @@ export const installmentPart = (candidate: Candidate, fields: ConfirmedFields) =
   const part = candidate.fields.installment.value;
   return fields.nature === "card" && !fields.purchase && part?.number && part.count && part.count > 1 ? part as { number: number; count: number } : undefined;
 };
+
+/** Monthly interest rate written as a percentage ("1,99", "1.99%", 1.99). Zero means no interest. */
+export function sourceRate(candidate: Candidate) {
+  const text = rawText(candidate.original.interestRate).replace(/\s|%/g, "").replace(",", ".");
+  if (!text) return;
+  const value = /^\d{1,3}(?:\.\d{1,6})?$/.test(text) ? Number(text) : NaN;
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+/** Cash price written in the source, in cents. */
+export function sourceOriginal(candidate: Candidate) {
+  if (!rawText(candidate.original.originalAmount)) return;
+  const value = monetary(candidate.original.originalAmount).value;
+  return value !== undefined && value !== 0 ? Math.abs(value) : null;
+}
+/** Present value of the parts at a monthly rate, first part one month after the purchase (Price table). */
+export function priceOriginal(parts: readonly { number: number; cents: number }[], percent: number) {
+  const rate = percent / 100;
+  return Math.round(parts.reduce((total, part) => total + part.cents / (1 + rate) ** part.number, 0));
+}
 
 export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, report?: PreviewRow) {
   const { nature, status } = fields;
@@ -123,7 +147,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
   // A source can have only one destination within each field in a given preview.
   if (conflicts.length) return draft;
   const authorizes = rules.authorizeSettlement === true;
-  const installmentGroups = new Map<string, { id: string; number: number; count: number; cents: number }[]>();
+  const installmentGroups = new Map<string, { id: string; number: number; count: number; cents: number;
+    rate?: number | null; original?: number | null }[]>();
   const counted = new Map<string, "preserved" | "incompatible">();
   for (const candidate of candidates) {
     const id = candidate.id, source = candidate.fields;
@@ -201,7 +226,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       else {
         const group = JSON.stringify([f.cardId, f.operationDate, key(f.description ?? ""), part.count]);
         installmentGroups.set(group, [...installmentGroups.get(group) ?? [],
-          { id, number: part.number, count: part.count, cents: Math.abs(f.amountCents) }]);
+          { id, number: part.number, count: part.count, cents: Math.abs(f.amountCents),
+            rate: sourceRate(candidate), original: sourceOriginal(candidate) }]);
       }
     }
 
@@ -268,7 +294,15 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
   for (const [group, parts] of installmentGroups) {
     const count = parts[0].count;
     const numbers = new Set(parts.map(part => part.number));
-    if (parts.length !== count || numbers.size !== count || parts.some(part => part.number < 1 || part.number > count)) {
+    const total = checkedSum(parts.map(part => part.cents));
+    const originals = new Set(parts.flatMap(part => part.original === undefined ? [] : [part.original]));
+    const rates = new Set(parts.flatMap(part => part.rate === undefined ? [] : [part.rate]));
+    const [written] = originals, [rate] = rates;
+    const byRate = !originals.size && rules.interestFromRate === true && rules.authorizeInterest === true && rates.size > 0;
+    // A written cash price wins over the rate. Divergent or impossible values never become a purchase.
+    if (parts.length !== count || numbers.size !== count || parts.some(part => part.number < 1 || part.number > count) ||
+      (originals.size && (originals.size !== 1 || written === null || written > total)) ||
+      (byRate && (rates.size !== 1 || rate === null))) {
       for (const { id } of parts) if (counted.get(id) === "preserved") {
         draft.preserved--;
         draft.incompatible++;
@@ -276,7 +310,12 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       }
       continue;
     }
-    const purchase = { key: "importacao:" + group, originalCents: checkedSum(parts.map(part => part.cents)) };
+    const originalCents = written ?? (byRate && rate ? priceOriginal(parts, rate) : total);
+    if (originalCents < total) {
+      fieldCounts.interest = (fieldCounts.interest ?? 0) + 1;
+      draft.interestCents = (draft.interestCents ?? 0) + total - originalCents;
+    }
+    const purchase = { key: "importacao:" + group, originalCents };
     for (const { id } of parts) {
       const change = draft.changes.get(id);
       const after = change?.after ?? edits.get(id) ?? { candidateId: id };
@@ -309,5 +348,6 @@ export function finishBulkDraft(draft: BulkDraft, preview: ImportPreview | undef
   }
   return { changes: [...changes.values()], preserved: draft.preserved, incompatible,
     individualReview: draft.reviewRequested - reviewed, reviewed,
-    associationCounts: draft.associationCounts, fieldCounts: draft.fieldCounts, conflicts: draft.conflicts };
+    associationCounts: draft.associationCounts, fieldCounts: draft.fieldCounts, conflicts: draft.conflicts,
+    interestCents: draft.interestCents ?? 0 };
 }

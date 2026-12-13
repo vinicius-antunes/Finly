@@ -133,4 +133,48 @@ const pass = (name, detail) => { results.push(name); console.log("PASS", name, d
   pass("valor zero bloqueado");
 }
 
+// 6. Etapa 6A · Juros: colunas reconhecidas; valor à vista pela coluna ou pela taxa, só com autorização.
+{
+  const header = HEADER + ";juros_pct;valor_a_vista";
+  async function csvJuros(rows) {
+    const bytes = new TextEncoder().encode([header, ...rows.map(row => row.join(";"))].join("\n"));
+    const { result } = await readContent({ name: `juros-${fileIndex + 1}.csv`, index: ++fileIndex, size: bytes.length }, bytes);
+    return interpret([result], { catalog });
+  }
+  const parts = (description, value, count, rate, original = "") => Array.from({ length: count }, (_, i) =>
+    ["2026-05-20", "2026-0" + (6 + i), description, "Casa", "despesa", value, "Cartão de crédito", "Cartão Azul", String(i + 1), String(count), rate, original]);
+  const byRate = await csvJuros(parts("Geladeira", "263,03", 4, "2"));
+  const mapping = Object.keys(byRate.regions[0].mapping);
+  assert.ok(mapping.includes("interestRate") && mapping.includes("originalAmount"), JSON.stringify(mapping));
+  const group = { invoiceFromCard: true, authorizeInvoiceFromCard: true, groupInstallments: true, authorizeInstallments: true };
+  const purchaseOf = (file, next) => next.get(file.candidates[0].id).fields.purchase.originalCents;
+  assert.equal(purchaseOf(byRate, bulk(byRate, group).next), 105212, "sem a regra de juros, o valor à vista é a soma");
+  assert.equal(purchaseOf(byRate, bulk(byRate, { ...group, interestFromRate: true }).next), 105212, "sem autorização, nada é calculado");
+  const calculated = bulk(byRate, { ...group, interestFromRate: true, authorizeInterest: true });
+  // Cálculo independente da tabela Price: P × (1 − 1,02^−4) / 0,02.
+  const expected = Math.round(26303 * (1 - 1.02 ** -4) / 0.02);
+  assert.equal(expected, 100155);
+  assert.equal(purchaseOf(byRate, calculated.next), expected);
+  assert.deepEqual([calculated.result.fieldCounts.interest, calculated.result.interestCents], [1, 105212 - expected]);
+  const state = (await simulate(byRate, calculated.next)).next;
+  assert.ok(state, JSON.stringify(blocked(await simulate(byRate, calculated.next))));
+  const purchase = state.entryLedger.purchases.find(row => row.installmentIds.length === 4);
+  assert.deepEqual([purchase.originalCents, purchase.contractedCents], [expected, 105212]);
+  assert.equal(state.entryLedger.operations.reduce((total, row) => total + row.amountCents, 0), purchase.contractedCents);
+
+  const written = await csvJuros(parts("Fogão", "100,00", 3, "1,5", "280,00"));
+  const fromColumn = bulk(written, { ...group, interestFromRate: true, authorizeInterest: true });
+  assert.equal(purchaseOf(written, fromColumn.next), 28000, "o valor à vista escrito na origem vence a taxa");
+  assert.equal(purchaseOf(written, bulk(written, group).next), 28000, "o valor à vista escrito vale sem a regra de juros");
+
+  const divergent = parts("Micro-ondas", "100,00", 3, "", "280,00");
+  divergent[2][11] = "270,00";
+  const conflict = await csvJuros(divergent);
+  const refused = bulk(conflict, group);
+  assert.ok(conflict.candidates.every(candidate => !refused.next.get(candidate.id).fields?.purchase), "valores à vista divergentes não agrupam");
+  const above = await csvJuros(parts("Ventilador", "100,00", 3, "", "350,00"));
+  assert.ok(above.candidates.every(candidate => !bulk(above, group).next.get(candidate.id).fields?.purchase), "valor à vista acima do total não agrupa");
+  pass("juros", "Geladeira 4 × 263,03 a 2% → à vista 1.001,55 e total 1.052,12; coluna de valor à vista respeitada; divergências recusadas");
+}
+
 console.log(`PASS ${results.length} cenários de planilhas fora do padrão.`);

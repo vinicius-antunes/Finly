@@ -19,7 +19,8 @@ export type Nature = "income" | "expense" | "card" | "transfer" | "invoice-payme
   "reimbursement" | "reversal" | "unknown";
 export type Field = "description" | "operationDate" | "period" | "invoicePeriod" | "dueDate" |
   "settlementDate" | "amount" | "debit" | "credit" | "currency" | "paymentMethod" | "kind" | "category" |
-  "institution" | "account" | "destination" | "card" | "installment" | "part" | "parts" | "status" | "externalId";
+  "institution" | "account" | "destination" | "card" | "installment" | "part" | "parts" | "status" | "externalId" |
+  "interestRate" | "originalAmount";
 export type Mapping = Partial<Record<Field, Evidence<number>>>;
 export type Region = {
   id: string;
