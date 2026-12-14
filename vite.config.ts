@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -31,6 +32,7 @@ export default defineConfig(({ command, mode }) => {
     environment: mode,
   };
   const metadata = JSON.stringify(identity);
+  let outputDir: string | undefined;
   return {
     resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
     define: {
@@ -61,6 +63,7 @@ export default defineConfig(({ command, mode }) => {
           ];
         },
         writeBundle(output) {
+          outputDir = output.dir;
           if (!experimentOrigin || !output.dir) return;
           rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
           rmSync(resolve(output.dir, "theme-init.js"), { force: true });
@@ -68,6 +71,27 @@ export default defineConfig(({ command, mode }) => {
           const manifest = resolve(output.dir, "manifest.webmanifest");
           const data = JSON.parse(readFileSync(manifest, "utf8"));
           writeFileSync(manifest, JSON.stringify({ ...data, name: "Finly Lab — laboratório", short_name: "Finly Lab" }, null, 2) + "\n");
+        },
+        // After every file is in place (public copy and lab clean-up), list them for the offline cache.
+        closeBundle() {
+          if (command !== "build" || !outputDir) return;
+          const files: string[] = [];
+          const walk = (dir: string) => {
+            for (const name of readdirSync(dir).sort()) {
+              const path = resolve(dir, name);
+              if (statSync(path).isDirectory()) walk(path);
+              else files.push(path.slice(outputDir!.length).replaceAll("\\", "/"));
+            }
+          };
+          walk(outputDir);
+          const cached = files.filter((file) => !["/_headers", "/sw.js", "/build-info.json"].includes(file));
+          const hash = createHash("sha256");
+          for (const file of cached) hash.update(file).update(readFileSync(resolve(outputDir, "." + file)));
+          const template = readFileSync(new URL("./src/pwa/sw.template.js", import.meta.url), "utf8");
+          writeFileSync(resolve(outputDir, "sw.js"), template
+            .replace("__FINLY_SW_VERSION__", hash.digest("hex").slice(0, 16))
+            // Cloudflare Pages redirects /x/index.html to /x/, and a redirected response cannot answer a navigation.
+            .replace("__FINLY_SW_FILES__", JSON.stringify(cached.map((file) => file.replace(/index\.html$/, "")))));
         },
         generateBundle() {
           this.emitFile({
