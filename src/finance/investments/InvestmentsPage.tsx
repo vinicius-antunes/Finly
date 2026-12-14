@@ -10,6 +10,7 @@ import { indicators } from "../indicators/sgs";
 import { today } from "../entry-system/ui/money";
 import { estimate, ratesFrom, type Estimate } from "./returns";
 import InvestmentForm, { type Action } from "./InvestmentForm";
+import InvestmentSimulator from "./InvestmentSimulator";
 import { indexLabel, movementLabels, productLabel } from "./labels";
 import { informedBalance, investedCents, investmentHistory, netWithdrawal, products, totalInvestments,
   type Investment, type Product } from "./model";
@@ -96,6 +97,7 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
   const money = useDisplayMoney();
   const [action, setAction] = useState<Action>();
   const [selected, setSelected] = useState<string>();
+  const [view, setView] = useState<"records" | "simulator">("records");
   const items = state.investments?.items ?? noItems;
   const selectedItem = items.find(item => item.id === selected);
   const byProduct = useMemo(() => {
@@ -118,11 +120,12 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
     });
     return () => { mounted = false; };
   }, []);
+  const rates = useMemo(() => quotes && ratesFrom(quotes.cdi, quotes.sgs), [quotes]);
   const estimates = useMemo(() => {
-    if (!quotes) return new Map<string, Estimate>();
-    const rates = ratesFrom(quotes.cdi, quotes.sgs), now = today();
+    if (!rates) return new Map<string, Estimate>();
+    const now = today();
     return new Map(items.map(item => [item.id, estimate(item, now, rates)]));
-  }, [items, quotes]);
+  }, [items, rates]);
   const estimatedTotal = [...estimates.values()].every(row => row.status === "estimated") && estimates.size ?
     [...estimates.values()].reduce((sum, row) => sum + (row.status === "estimated" ? row.netCents : 0), 0) : undefined;
   const stale = quotes && (quotes.cdi?.status !== "current" || quotes.sgs?.status !== "current");
@@ -140,9 +143,13 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
         <Button variant="outline" disabled={loading} onClick={() => void load(true)}>
           <RefreshCw aria-hidden="true" /> {loading ? "Consultando…" : "Atualizar índices"}
         </Button>
+        <Button variant="outline" aria-pressed={view === "simulator"} onClick={() => setView(value => value === "records" ? "simulator" : "records")}>
+          {view === "records" ? "Simular e comparar" : "Voltar aos investimentos"}
+        </Button>
         <Button onClick={() => setAction({ type: "create" })}><Plus aria-hidden="true" /> Novo investimento</Button>
       </div>
     </section>
+    {view === "simulator" ? <InvestmentSimulator rates={rates} stale={stale} /> : <>
     {!!byProduct.length && <section className="category-panel pig-panel" aria-label="Saldo por produto">
       <h2>Por produto</h2>
       <ul className="pig-links">{byProduct.map(([product, cents]) => <li key={product}>{products[product]} · {money(cents)}</li>)}</ul>
@@ -168,6 +175,7 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
       </ul> : <p className="muted">Cadastre um investimento para acompanhar aplicações, resgates e o saldo de cada instituição.</p>}
     </section>
     {selectedItem && <History key={selectedItem.id} item={selectedItem} state={state} open={setAction} estimated={estimates.get(selectedItem.id)} />}
+    </>}
     {action && <InvestmentForm action={action} state={state} snapshot={snapshot} onClose={() => setAction(undefined)} onSaved={onSaved} />}
   </div>;
 }

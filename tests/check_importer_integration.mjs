@@ -359,10 +359,14 @@ const attempts = await Promise.allSettled([
   confirmWithAtomicStore(previewA, true, writer), confirmWithAtomicStore(previewB, true, writer),
   confirmWithAtomicStore(previewC, true, writer),
 ]);
-assert.deepEqual(attempts.map(result => result.status), ["fulfilled", "rejected", "rejected"]);
+// A and B are the same request: whichever finishes hashing first wins, the other and C are refused.
+const statuses = attempts.map(result => result.status);
+assert.equal(statuses.filter(status => status === "fulfilled").length, 1, String(statuses));
+assert.equal(statuses[2], "rejected");
+const winner = statuses[0] === "fulfilled" ? previewA : previewB;
 assert.equal(writes.length, 1);
 assert.equal(JSON.parse(actualRaw).revision, 1);
-assert.equal(JSON.parse(actualRaw).entryLedger.operations[0].id, previewA.rows[0].targets[0].id);
+assert.equal(JSON.parse(actualRaw).entryLedger.operations[0].id, winner.rows[0].targets[0].id);
 assert.equal(JSON.parse(actualRaw).entryLedger.operations.length, 1);
 await assert.rejects(confirmImport(previewB, true), /indisponível/);
 assert.equal(writes.length, 1); // LocalStorage still reports the old snapshot.
@@ -389,7 +393,7 @@ const concurrentManual = {
 };
 await assert.rejects(confirmWithAtomicStore(future, true, concurrentManual), /Conflito/);
 assert.equal(actualRaw, manualRaw);
-assert.equal(JSON.parse(actualRaw).entryLedger.operations[0].id, previewA.rows[0].targets[0].id);
+assert.equal(JSON.parse(actualRaw).entryLedger.operations[0].id, winner.rows[0].targets[0].id);
 const controller = new AbortController();
 controller.abort();
 await assert.rejects(confirmWithAtomicStore(future, true, writer, controller.signal), { name: "AbortError" });

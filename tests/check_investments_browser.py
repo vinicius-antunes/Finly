@@ -136,6 +136,33 @@ def main():
             # Reload keeps everything.
             page.reload()
             expect(page.get_by_test_id("investments-total")).to_have_text("R$ 512,34")
+
+            # Simulator: same rules as the estimate, nothing saved.
+            stored = state(page)
+            button(page, "Simular e comparar").click()
+            sim = page.get_by_role("region", name="Simular e comparar investimentos")
+            sim.get_by_label("Valor inicial", exact=True).fill("1000000")
+            sim.get_by_label("Prazo em meses", exact=True).fill("12")
+            button(sim, "Comparar").click()
+            rows = sim.get_by_test_id("simulation-row")
+            expect(rows).to_have_count(4)
+            # CDI 0,05% a.d.: LCI 90% isenta rende mais que CDB 100% com IR 17,5%; poupança fica por último.
+            expect(rows.first).to_contain_text("LCI/LCA 90% do CDI · melhor resultado")
+            expect(rows.last).to_contain_text("Poupança")
+            expect(sim.get_by_text("Índices de CDI 04/12/2026", exact=False)).to_be_visible()
+            sim.get_by_label("Tesouro Prefixado (% a.a., opcional)").fill("12,5")
+            button(sim, "Comparar").click()
+            expect(rows).to_have_count(5)
+            expect(sim.get_by_text("Tesouro Prefixado 12,5% a.a.")).to_be_visible()
+            sim.get_by_label("Prazo em meses", exact=True).fill("0")
+            sim.get_by_label("Prazo em meses", exact=True).evaluate("input => input.form.noValidate = true")
+            button(sim, "Comparar").click()
+            expect(sim.get_by_role("alert")).to_have_text("Informe um prazo de 1 a 600 meses.")
+            assert state(page) == stored
+            if shots := __import__("os").environ.get("FINLY_INVESTMENTS_EVIDENCE"):
+                page.screenshot(path=shots + "/simulator.png", full_page=True)
+            button(page, "Voltar aos investimentos").click()
+            expect(page.get_by_test_id("investment-item")).to_have_count(1)
             assert not errors, errors
 
             # Mobile layout: page usable without horizontal overflow.
@@ -149,10 +176,23 @@ def main():
             if shots:
                 phone.screenshot(path=shots + "/mobile.png", full_page=True)
             assert width <= 390, width
+            # Simulator on the phone, offline: CDI-based rows say unavailable, prefixado still compares.
+            button(phone, "Simular e comparar").click()
+            sim = phone.get_by_role("region", name="Simular e comparar investimentos")
+            sim.get_by_label("Aporte mensal", exact=True).fill("50000")
+            sim.get_by_label("Tesouro Prefixado (% a.a., opcional)").fill("12")
+            button(sim, "Comparar").click()
+            expect(sim.get_by_test_id("simulation-row")).to_have_count(5)
+            expect(sim.get_by_text("CDI indisponível", exact=True)).to_have_count(2)
+            expect(sim.get_by_test_id("simulation-row").first).to_contain_text("Tesouro Prefixado 12% a.a. · melhor resultado")
+            width = phone.evaluate("document.documentElement.scrollWidth")
+            if shots:
+                phone.screenshot(path=shots + "/simulator-mobile.png", full_page=True)
+            assert width <= 390, width
             browser.close()
     finally:
         server.shutdown()
-    print("PASS Investimentos: barra lateral, cadastro, aplicação, extrato, resgate com IR, recusa acima do saldo e celular.")
+    print("PASS Investimentos: barra lateral, cadastro, aplicação, extrato, resgate com IR, recusa acima do saldo, simulador e celular.")
 
 
 if __name__ == "__main__":
