@@ -3,16 +3,17 @@ import type { DateOrder, Field, Mapping, MappingOverride, Region, Separators, So
 import { evidence, key, orderClue, periodClue, rawText, separatorClue } from "./normalize.ts";
 
 const synonyms: Record<Field, string> = {
-  description: "descricao|historico|estabelecimento|compra|lancamento|memo|description|merchant|details|narrative|payee",
-  operationDate: "data|dia|data da compra|data compra|data da operacao|data operacao|data da transacao|date|transaction date|purchase date",
+  description: "descricao|historico|historico do lancamento|estabelecimento|compra|lancamento|memo|description|merchant|details|narrative|payee",
+  operationDate: "data|dia|data da compra|data compra|data da operacao|data operacao|data da transacao|data transacao|date|transaction date|purchase date",
   period: "competencia|mes de referencia|competencia financeira|periodo|reference month|period",
   invoicePeriod: "mes da fatura|competencia da fatura|fatura|invoice month|statement month|billing period",
   dueDate: "vencimento|data de vencimento|due date|dates vencimento",
-  settlementDate: "pagamento|liquidacao|data de pagamento|data de recebimento|data liquidacao|payment date|settlement date|dates pagamento",
+  settlementDate: "pagamento|liquidacao|data de pagamento|data do pagamento|data de recebimento|data do recebimento|data liquidacao|data da liquidacao|data efetiva da liquidacao|data da quitacao|payment date|settlement date|dates pagamento",
   amount: "valor|quantia|total|amount|transaction amount|valor total|valor da parcela",
   debit: "debito|saida|valor debito|amount debit|debit|withdrawal|despesa|despesas",
   credit: "credito|entrada|valor credito|amount credit|credit|deposit|receita|receitas",
   currency: "moeda|currency|currency code",
+  paymentMethod: "forma de pagamento|meio de pagamento|metodo de pagamento|payment method",
   kind: "tipo|operacao|natureza|tipo de movimentacao|movimentacao|type|transaction type|direction",
   category: "categoria|grupo|classificacao|category|group",
   institution: "banco|instituicao|instituicao financeira|bank|institution",
@@ -21,11 +22,26 @@ const synonyms: Record<Field, string> = {
   card: "cartao|cartao de credito|card|credit card",
   installment: "parcela|parcelamento|installment|instalment|installments",
   part: "numero da parcela|parcela atual|installment number",
-  parts: "total de parcelas|numero de parcelas|installment count",
-  status: "status|situacao|pago|paid|pendente|payment status|transaction status",
+  parts: "total de parcelas|numero de parcelas|quantidade de parcelas|qtd parcelas|qtde parcelas|installment count",
+  status: "status|situacao|situacao financeira|situacao do pagamento|situacao da compra|status da compra|pago|paid|pendente|payment status|transaction status|purchase status",
+  interestRate: "juros pct|juros percentual|juros ao mes|juros mensal|taxa de juros|taxa juros|taxa de juros ao mes|percentual de juros|interest rate|monthly interest",
+  originalAmount: "valor a vista|valor original|valor sem juros|preco a vista|valor da compra a vista|original amount|cash price",
+  reimbursementAmount: "reembolso valor|valor do reembolso|valor reembolso|valor a reembolsar|reembolso a receber|reimbursement amount|amount owed",
+  reimbursementPerson: "reembolso pessoa|pessoa do reembolso|quem reembolsa|quem deve|reembolsado por|devedor|reimbursement person|owed by",
   externalId: "fitid|id externo|id da transacao|referencia|reference|transaction id|external id",
 };
 const aliases = new Map(Object.entries(synonyms).flatMap(([field, words]) => words.split("|").map(word => [word, field as Field] as const)));
+// Spreadsheets exported by other tools often drop connectives: "total_parcelas", "forma_pagamento", "data_compra".
+const connectives = /\b(?:de|da|do|das|dos)\b/g;
+const compact = (label: string) => label.replace(connectives, " ").replace(/\s+/g, " ").trim();
+const compactAliases = new Map<string, Field | null>();
+for (const [word, field] of aliases) {
+  const short = compact(word);
+  if (short === word || aliases.has(short)) continue;
+  const known = compactAliases.get(short);
+  compactAliases.set(short, known === undefined || known === field ? field : null); // null: ambiguous, never guessed
+}
+const alias = (label: string) => aliases.get(label) ?? compactAliases.get(compact(label)) ?? undefined;
 const moneyFields = ["amount", "debit", "credit"] as const;
 type Row = Sheet["rows"][number];
 
@@ -59,8 +75,8 @@ function mapCells(file: ImportedFile, sheet: Sheet, row: Row, cells: Cell[], par
     if (!label) continue;
     const ancestor = group?.get(cell.column);
     const parentLabel = ancestor && lookup(ancestor);
-    const combined = parentLabel ? aliases.get(parentLabel + " " + label) : undefined;
-    const field = combined ?? aliases.get(label);
+    const combined = parentLabel ? alias(parentLabel + " " + label) : undefined;
+    const field = combined ?? alias(label);
     if (!field) continue;
     const source = sourceOf(file, sheet, row, cell);
     if (mapping[field]) mapping[field] = evidence<number>(undefined, "Há mais de uma coluna compatível com este campo.", [...mapping[field]!.sources, source]);

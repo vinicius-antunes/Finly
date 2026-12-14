@@ -39,7 +39,7 @@ import {
   entrySituation,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
-import { prepareBackup } from "./backup";
+import { BACKUP_LIMIT, megabytes, prepareBackup } from "./backup";
 import { setSkipImportGuide } from "./importer/ui/preferences";
 import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
@@ -88,6 +88,7 @@ const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
+const ImportManagement = lazy(() => import("./importer/ui/ImportManagement"));
 function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
@@ -619,6 +620,7 @@ function FinanceWorkspace({
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
     [importing, setImporting] = useState(false),
     [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
+    [importManagement, setImportManagement] = useState<"history" | "preferences">(),
     [notifications, setNotifications] = useState(false);
   const {
     screen,
@@ -744,6 +746,13 @@ function FinanceWorkspace({
     }
     raw.current = token;
     setS(next);
+  }
+  async function acceptImportReceipt(receipt: Awaited<ReturnType<typeof saveConfirmed>>["receipt"]) {
+    const latest = await confirmedSnapshot();
+    if (!latest || latest.sequence < receipt.sequence ||
+      (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
+    acceptConfirmed(latest.state, latest.token);
+    return true;
   }
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -1526,6 +1535,8 @@ function FinanceWorkspace({
                             setNotice("As orientações aparecerão na próxima importação.");
                           } catch { setError("Não foi possível salvar a preferência de importação."); }
                         }}>Reativar orientações</Button>
+                        <Button variant="outline" onClick={() => setImportManagement("history")}>Histórico de importações</Button>
+                        <Button variant="outline" onClick={() => setImportManagement("preferences")}>Modelos e aprendizado</Button>
                       </div>
                     </section>
                   </>
@@ -1556,9 +1567,17 @@ function FinanceWorkspace({
                               try {
                                 const source = authorityEnabled ? (await confirmedSnapshot())?.state : s;
                                 if (!source) throw Error("Nenhum estado confirmado está disponível.");
-                                download(JSON.stringify(source, null, 2), "Finly-v2-backup.json");
-                                if (!recordExport("JSON"))
+                                const raw = JSON.stringify(source, null, 2);
+                                // Large bases exceed the plain JSON limit; the ZIP keeps the same state compressed.
+                                const large = new TextEncoder().encode(raw).byteLength > BACKUP_LIMIT;
+                                if (large) {
+                                  const { exportZip } = await import("./receipts/zip");
+                                  download(new Blob([await exportZip(source)], { type: "application/zip" }), "Finly-v2-backup.zip");
+                                } else download(raw, "Finly-v2-backup.json");
+                                if (!recordExport(large ? "ZIP" : "JSON"))
                                   setError("Backup gerado. Histórico local indisponível.");
+                                else if (large)
+                                  setNotice(`A base passou de ${megabytes(BACKUP_LIMIT)} MiB. O backup foi gerado em ZIP comprimido.`);
                               } catch (cause) { setError(String(cause)); }
                             }}
                           >
@@ -1845,17 +1864,24 @@ function FinanceWorkspace({
               <p role="status">Carregando o assistente…</p>
             </Modal>}>
               <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
+                onPrepareCatalog={() => {
+                  setIntelligentImport(undefined);
+                  setScreen("settings");
+                  setTab("financeiro");
+                  setPreparingCatalog(true);
+                }}
+                onCatalogCommit={commit}
                 onClose={() => setIntelligentImport(undefined)}
                 onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
-                onImported={async receipt => {
-                  const latest = await confirmedSnapshot();
-                  if (!latest || latest.sequence < receipt.sequence ||
-                    (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
-                  acceptConfirmed(latest.state, latest.token);
-                  return true;
-                }} />
+                onImported={acceptImportReceipt} />
             </Suspense>
           )}
+          {importManagement && <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setImportManagement(undefined)}>
+            <p role="status">Carregando…</p>
+          </Modal>}>
+            <ImportManagement Modal={Modal} state={s} view={importManagement} onClose={() => setImportManagement(undefined)}
+              onReceipt={acceptImportReceipt} />
+          </Suspense>}
           {!notificationCenter.local.onboarded && (
             <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
               onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>

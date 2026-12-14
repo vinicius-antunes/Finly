@@ -48,7 +48,9 @@ Conecte o repositório `vinicius-antunes/Finly` a um projeto Pages e configure:
 | Build output directory | `dist` |
 | Variável `NODE_VERSION` | `24` |
 
-Não configure `FINLY_EXPERIMENT_ORIGIN`, `FINLY_EXPERIMENT_INDEXEDDB` nem o modo experimental na produção. Confira branch, commit e ambiente em [build-info.json](https://finly-main.pages.dev/build-info.json).
+Não configure `FINLY_EXPERIMENT_ORIGIN`, `FINLY_EXPERIMENT_INDEXEDDB` nem o modo experimental na produção.
+
+O IndexedDB na produção vale só no projeto `finly-app` (`https://finly-app.pages.dev`), com `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN=https://finly-app.pages.dev`. O build recusa essas variáveis em outro projeto ou junto com as variáveis do laboratório. O `finly-main.pages.dev` continua com LocalStorage. [Detalhes](docs/evolution/FASE_04_ETAPA_01G4B8B_INDEXEDDB_ESTAVEL.md) Confira branch, commit e ambiente em [build-info.json](https://finly-main.pages.dev/build-info.json).
 
 ## Funcionalidades
 
@@ -58,7 +60,7 @@ Não configure `FINLY_EXPERIMENT_ORIGIN`, `FINLY_EXPERIMENT_INDEXEDDB` nem o mod
 - Comprovantes locais, filtros, exportação CSV, modo privacidade e diagnóstico.
 - Importador Inteligente em **Lançamentos → Importar** ou **Configurações → Financeiro → Importador Inteligente**: leitura local de XLSX, XLS, CSV e OFX, classificação, revisão, deduplicação e prévia financeira.
 
-**Limite da versão atual:** a confirmação de importações está bloqueada na produção. A nova autoridade financeira IndexedDB está em validação no laboratório local isolado; os dados financeiros da versão estável continuam no LocalStorage. Há uma limitação de concorrência documentada: evite editar os mesmos dados em várias abas simultaneamente. Não há integração bancária automática, OCR, login ou sincronização em nuvem implementados.
+**Limite da versão atual:** no `finly-main.pages.dev` os dados continuam no LocalStorage (até 4 MiB) e a confirmação de importações fica bloqueada. O endereço `finly-app.pages.dev` usa IndexedDB (até 32 MiB), confirma e desfaz importações e está em homologação. Para levar seus dados, exporte um backup no endereço antigo e restaure no novo. Há uma limitação de concorrência documentada: evite editar os mesmos dados em várias abas simultaneamente. Não há integração bancária automática, OCR, login ou sincronização em nuvem implementados.
 
 Valores registrados, projeções e saldos bancários são conceitos distintos. O Finly não presume saldos de abertura nem duplica despesas ao registrar pagamentos de faturas ou transferências.
 
@@ -72,6 +74,6 @@ Veja [backup e recuperação](docs/evolution/FASE_02_ETAPA_01_BACKUP.md), [segur
 
 ## Desenvolvimento
 
-O desenvolvimento, os testes sintéticos e os experimentos acontecem na branch [codex/finly-evolution](https://github.com/vinicius-antunes/Finly/tree/codex/finly-evolution). Consulte seu [README técnico](https://github.com/vinicius-antunes/Finly/blob/codex/finly-evolution/README.md), o [roadmap](docs/evolution/ROADMAP.md), [AGENTS.md](AGENTS.md) e [fluxo de agentes](docs/AGENT_WORKFLOW.md). A main recebe entregas aprovadas via pull request; as verificações essenciais são preservadas para CI.
+O desenvolvimento, os testes sintéticos e os experimentos acontecem na branch [codex/finly-evolution](https://github.com/vinicius-antunes/Finly/tree/codex/finly-evolution). Consulte o [README técnico](README_TECNICO.md), o [roadmap](docs/evolution/ROADMAP.md), [AGENTS.md](AGENTS.md) e [fluxo de agentes](docs/AGENT_WORKFLOW.md). A main recebe entregas aprovadas via pull request; as verificações essenciais são preservadas para CI.
 
 A aplicação HTML v1.1.1 permanece como referência independente em `public/legacy/`. As dependências mantêm suas [licenças e atribuições](docs/licenses/); o projeto não concede licença própria de reutilização neste estágio.

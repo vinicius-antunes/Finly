@@ -25,12 +25,14 @@ export function CatalogSettings({
   onDirtyChange,
   focusCardId,
   section = "all",
+  creationOnly = false,
 }: {
   state: State;
   onCommit: FinancialCommit;
   onDirtyChange?: (dirty: boolean) => void;
   focusCardId?: string;
   section?: "all" | "finance" | "categories";
+  creationOnly?: boolean;
 }) {
   const l = state.entryLedger;
   const { hidden } = usePrivacy();
@@ -131,12 +133,10 @@ export function CatalogSettings({
 
   return (
     <section className="entry-catalog">
-      <h2>{section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
-      <p className="entry-hint">
-        Edite os cadastros usados nos lançamentos.
-      </p>
+      <h2>{creationOnly ? (section === "categories" ? "Nova categoria" : "Nova conta") : section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
+      {!creationOnly && <p className="entry-hint">Edite os cadastros usados nos lançamentos.</p>}
       {section !== "categories" && <>
-      <details>
+      <details open={creationOnly || undefined}>
         <summary data-setting="accounts">Gerenciar contas</summary>
         <div className="entry-grid">
           {field("Nome da conta", name, setName, "text", accountNameField)}
@@ -151,7 +151,7 @@ export function CatalogSettings({
                 <option value="bank">Conta bancária</option>
                 <option value="cash">Dinheiro</option>
                 <option value="savings">Poupança</option>
-                <option value="credit_card">Conta de cartão</option>
+                {!creationOnly && <option value="credit_card">Conta de cartão</option>}
               </select>
             )}
           </FormField>
@@ -180,8 +180,8 @@ export function CatalogSettings({
           {editingAccount ? "Salvar conta" : "Adicionar conta"}
         </Button>
         {editingAccount && <Button type="button" variant="ghost" onClick={() => editAccount()}>Cancelar edição da conta</Button>}
-        {!l.accounts.length && <p className="entry-hint">Nenhuma conta cadastrada.</p>}
-        {l.accounts.map((a) => (
+        {!creationOnly && !l.accounts.length && <p className="entry-hint">Nenhuma conta cadastrada.</p>}
+        {!creationOnly && l.accounts.map((a) => (
           <div className="catalog-row" key={a.id} role="group" aria-label={a.name}>
             <strong>
               {a.name}
@@ -208,7 +208,7 @@ export function CatalogSettings({
           </div>
         ))}
       </details>
-      <details ref={cardsSection}>
+      {!creationOnly && <details ref={cardsSection}>
         <summary data-setting="cards">Gerenciar cartões</summary>
         <div className="entry-grid">
           {field("Nome do cartão", cardName, setCardName, "text", cardNameField)}
@@ -305,7 +305,7 @@ export function CatalogSettings({
             </Button>
           </div>
         })}
-      </details>
+      </details>}
       </>}
       {section !== "finance" && <details open={section === "categories" || undefined}>
         <summary data-setting="categories">Gerenciar categorias</summary>
@@ -327,7 +327,7 @@ export function CatalogSettings({
         >
           Adicionar categoria
         </Button>
-        {l.categories.map((c) => (
+        {!creationOnly && l.categories.map((c) => (
           <div className="catalog-row" key={c.id} role="group" aria-label={c.name}>
             <strong>
               {c.name}

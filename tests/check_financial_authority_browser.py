@@ -25,8 +25,8 @@ KEY = PREFIX + "finly-v2"
 DATE = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
 
 
-def route(page, screen="lancamentos"):
-    page.goto(f"{ORIGIN}/#/{screen}?competencia=2026-11")
+def route(page, screen="lancamentos", origin=ORIGIN):
+    page.goto(f"{origin}/#/{screen}?competencia=2026-11")
 
 
 def tab(context):
@@ -75,9 +75,9 @@ def payment(page):
     return dialog
 
 
-def open_base(context):
+def open_base(context, origin=ORIGIN):
     page = tab(context)
-    page.goto(ORIGIN + "/build-info.json")
+    page.goto(origin + "/build-info.json")
     page.evaluate("""prefix => localStorage.setItem(prefix + 'finly-notifications-v1', '{"onboarded":true}')""", PREFIX)
     return page
 
@@ -115,17 +115,52 @@ def test_seed(browser):
     print("Seed transacional único, reabertura e isolamento OK", flush=True)
 
 
-def test_unavailable_authority(browser):
+def test_unavailable_authority(browser, origin=ORIGIN):
     with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
-        page = open_base(context)
+        page = open_base(context, origin)
         page.add_init_script("""IDBFactory.prototype.open = () => {
             throw new DOMException('Banco indisponível no teste', 'SecurityError');
         };""")
-        route(page)
+        route(page, origin=origin)
         expect(page.get_by_role("alert")).to_contain_text("O IndexedDB está indisponível")
         assert page.evaluate("key => localStorage.getItem(key)", KEY) is None
         assert page.evaluate("key => localStorage.getItem(key)", PREFIX + "seed-initialized-v1") is None
     print("IndexedDB indisponível: nenhuma inicialização ou gravação de fallback", flush=True)
+
+
+def test_empty_without_seed(browser, origin=ORIGIN, alias=OLD_ORIGIN):
+    with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+        page = open_base(context, origin)
+        page.evaluate("""() => {
+            localStorage.setItem('finly-v2', 'pessoal-sintetico');
+            localStorage.setItem('saldoclaro-v1', 'legado-sintetico');
+        }""")
+        peer = tab(context)
+        route(page, origin=origin)
+        route(peer, origin=origin)
+        for current in (page, peer):
+            expect(current.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        initial = head(page)
+        assert initial["sequence"] == 1 and initial["origin"] == "new-installation"
+        assert initial["state"]["experimentalProfile"] == "finly-lab-v1"
+        assert initial["state"]["transactions"] == []
+        assert not initial["state"].get("entryLedger", {}).get("operations")
+        assert not initial["state"].get("porquinhos") and not initial["state"].get("planning")
+        assert head(peer)["token"] == initial["token"]
+        page.reload()
+        expect(page.get_by_role("heading", name="Lançamentos", exact=True)).to_be_visible()
+        assert head(page) == initial
+        assert page.evaluate("key => localStorage.getItem(key)", PREFIX + "seed-initialized-v1") is None
+        assert page.evaluate("key => localStorage.getItem(key)", KEY) is None
+        assert page.evaluate("localStorage.getItem('finly-v2')") == "pessoal-sintetico"
+        assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == "legado-sintetico"
+
+        if alias:
+            peer.goto(alias)
+            expect(peer.get_by_role("alert")).to_contain_text("origem de testes configurada")
+            assert peer.evaluate("localStorage.length") == 0
+            assert peer.evaluate("indexedDB.databases()") == []
+    print("Autoridade sem Seed: inicialização vazia única, reabertura e isolamento OK", flush=True)
 
 
 def test_volatile_browser_state(browser):
@@ -570,6 +605,31 @@ def measure(browser):
           + json.dumps(results, ensure_ascii=False), flush=True)
 
 
+def measure_import(browser):
+    for count in [int(n) for n in os.environ.get("FINLY_IMPORT_COUNTS", "100,1000,10000,40000").split(",")]:
+        with browser.new_context(reduced_motion="reduce", locale="pt-BR") as context:
+            page = probe(context)
+            page.evaluate("authorityTest.initialize()")
+            devtools = context.new_cdp_session(page)
+            if os.environ.get("FINLY_IMPORT_MEMORY"):
+                # Memory study: live heap after garbage collection at each stage, holding what the screen would hold.
+                live = {}
+                for stage in ("start", "read", "review", "confirm", "undo", "release"):
+                    if stage != "start":
+                        page.evaluate("([stage, count]) => authorityTest.importStage(stage, count)", [stage, count])
+                    devtools.send("HeapProfiler.collectGarbage")
+                    live[stage] = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)
+                devtools.detach()
+                print(json.dumps({"linhas": count, "heapVivoMiB": live}, ensure_ascii=False), flush=True)
+                continue
+            before = devtools.send("Runtime.getHeapUsage")["usedSize"]
+            stats = page.evaluate("count => authorityTest.importVolume(count)", count)
+            after = devtools.send("Runtime.getHeapUsage")["usedSize"]
+            devtools.detach()
+            print(json.dumps({"linhas": count, **stats, "heapAntesMiB": round(before / 1048576, 1),
+                              "heapDepoisMiB": round(after / 1048576, 1)}, ensure_ascii=False), flush=True)
+
+
 def build_probe(directory, origin=ORIGIN, enabled=True):
     code = """
         import { build } from "vite";
@@ -583,19 +643,23 @@ def build_probe(directory, origin=ORIGIN, enabled=True):
     (directory / "index.html").write_text('<meta charset="utf-8"><script type="module" src="./index.js"></script>')
 
 def main():
+    selected = os.environ.get("FINLY_AUTHORITY_SUITE")
     with tempfile.TemporaryDirectory(prefix="finly-authority-") as output:
         dist = Path(os.environ.get("FINLY_AUTHORITY_DIST", output))
         if "FINLY_AUTHORITY_DIST" not in os.environ:
             subprocess.run(
                 [str(ROOT / "node_modules/.bin/vite"), "build", "--mode", "experimental", "--outDir", str(dist)],
                 cwd=ROOT, check=True,
-                env={**os.environ, "FINLY_EXPERIMENT_ORIGIN": ORIGIN, "FINLY_EXPERIMENT_INDEXEDDB": "1"},
+                env={**os.environ, "FINLY_EXPERIMENT_ORIGIN": ORIGIN, "FINLY_EXPERIMENT_INDEXEDDB": "1",
+                     **({"FINLY_EXPERIMENT_SEED": "0"} if selected == "empty" else {})},
                 stdout=subprocess.DEVNULL,
             )
         if "FINLY_AUTHORITY_DIST" in os.environ:
             from shutil import copytree
             dist = Path(output) / "lab"
             copytree(os.environ["FINLY_AUTHORITY_DIST"], dist)
+        if selected == "empty":
+            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed distribuiu o módulo fictício."
         build_probe(dist / "probe")
         build_probe(dist / "probe-v1", enabled=False)
         build_probe(dist / "probe-legacy", origin=OLD_ORIGIN, enabled=False)
@@ -608,8 +672,10 @@ def main():
                     suites = {"app": (test_seed, test_unavailable_authority, test_volatile_browser_state, test_adoption_and_writes),
                               "transactions": (test_transactions,),
                               "migration": (test_schema_upgrade_and_isolated_restore,), "measure": (measure,)}
-                    selected = os.environ.get("FINLY_AUTHORITY_SUITE")
-                    for suite in suites[selected] if selected else (check for group in suites.values() for check in group):
+                    directed = {"import-volume": (measure_import,), "empty": (test_empty_without_seed,)}
+                    checks = directed[selected] if selected in directed else (
+                        suites[selected] if selected else (check for group in suites.values() for check in group))
+                    for suite in checks:
                         suite(browser)
                     browser.close()
             finally:

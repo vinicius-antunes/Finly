@@ -192,9 +192,9 @@ export function possibleDuplicates(l: LedgerDraft, o: Operation) {
 
 /** Apply a reviewed set of additions once, with the same validation as individual commands. */
 export function postFinancialBatch(l: LedgerDraft, additions: Partial<Pick<LedgerDraft,
-  "operations" | "settlements" | "transfers" | "purchases" | "invoicePayments" | "claims" | "invoices">>) {
+  "operations" | "settlements" | "transfers" | "purchases" | "invoicePayments" | "claims" | "invoices" | "agreements">>) {
   const next = { ...l };
-  function extend<K extends keyof typeof additions>(key: K) {
+  function extend<K extends Exclude<keyof typeof additions, "agreements">>(key: K) {
     const rows = additions[key];
     if (rows?.length) next[key] = [...l[key], ...structuredClone(rows)] as LedgerDraft[K];
   }
@@ -204,6 +204,7 @@ export function postFinancialBatch(l: LedgerDraft, additions: Partial<Pick<Ledge
     additions.invoicePayments?.some(p => !p.reversesId && archived.has(p.accountId)))
     throw Error("Conta arquivada");
   for (const key of ["operations", "settlements", "transfers", "purchases", "invoicePayments", "claims"] as const) extend(key);
+  if (additions.agreements?.length) next.agreements = [...l.agreements ?? [], ...structuredClone(additions.agreements)];
   if (additions.invoices?.length) {
     const replacements = new Map(additions.invoices.map(invoice => [invoice.id, invoice]));
     next.invoices = l.invoices.map(invoice => {

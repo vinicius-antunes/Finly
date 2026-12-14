@@ -10,7 +10,8 @@ import type { State } from "./model";
 import { download } from "./storage";
 import { confirmedSnapshot } from "./persistence/runtime";
 import {
-  BACKUP_LIMIT,
+  STATE_LIMIT,
+  megabytes,
   BackupError,
   prepareBackup,
   readCurrentBackup,
@@ -141,12 +142,12 @@ export function BackupImport({
       const isZip = isEncrypted || /\.zip$/i.test(file.name);
       if (
         file.size >
-        (isEncrypted ? ENCRYPTED_LIMIT : isZip ? ZIP_LIMIT : BACKUP_LIMIT)
+        (isEncrypted ? ENCRYPTED_LIMIT : isZip ? ZIP_LIMIT : STATE_LIMIT)
       )
         throw new BackupError(
           isEncrypted
             ? "O arquivo criptografado ultrapassa o limite de 106 MiB mais cabeçalho."
-            : "O arquivo ultrapassa o limite (JSON: 4 MiB; ZIP: 106 MiB).",
+            : `O arquivo ultrapassa o limite (JSON: ${megabytes(STATE_LIMIT)} MiB; ZIP: 106 MiB).`,
         );
       if (authorityEnabled && recoveryRaw && (await readRecoveryPoint())?.raw !== recoveryRaw)
         throw new BackupError("O ponto de recuperação mudou. Abra a opção novamente.");
@@ -361,7 +362,7 @@ export function BackupImport({
               }}
             />
             <p id={id + "-formats"}>
-              Compatível com JSON (4 MiB), ZIP (106 MiB) e backup criptografado
+              Compatível com JSON ({megabytes(STATE_LIMIT)} MiB), ZIP (106 MiB) e backup criptografado
               (.finly).
             </p>
           </div>

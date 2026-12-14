@@ -1,6 +1,7 @@
-import { zip, Unzip, UnzipInflate, strToU8 } from "fflate";
+import { zip, Unzip, UnzipInflate, strToU8, type AsyncZippable } from "fflate";
 import { validate, type State } from "../model.ts";
 import { prepareBackup } from "../backup.ts";
+import { AUTHORITY_STATE_LIMIT, megabytes } from "../state-limits.ts";
 import {
   allReceipts,
   verifyBlob,
@@ -13,7 +14,7 @@ import {
 } from "./model.ts";
 import { getBlob } from "./storage.ts";
 export { ZIP_LIMIT } from "./model.ts";
-const JSON_LIMIT = 4 * 1024 * 1024,
+const JSON_LIMIT = AUTHORITY_STATE_LIMIT,
   MANIFEST_LIMIT = 1024 * 1024;
 type Manifest = {
   version: 1;
@@ -66,7 +67,7 @@ export async function exportZip(s: State, existingOnly = false, legacy = false):
         p.problems.join("; "),
     );
   const backup = strToU8(JSON.stringify(s));
-  if (backup.length > JSON_LIMIT) throw Error("O JSON ultrapassa 4 MiB.");
+  if (backup.length > JSON_LIMIT) throw Error(`O JSON ultrapassa ${megabytes(JSON_LIMIT)} MiB.`);
   const rows = allReceipts(s),
     paths = new Set<string>();
   const manifest: Manifest = {
@@ -85,11 +86,13 @@ export async function exportZip(s: State, existingOnly = false, legacy = false):
       sha256: r.sha256,
     })),
   };
-  const files: Record<string, Uint8Array> = {
-    "backup.json": backup,
-    "manifest.json": strToU8(JSON.stringify(manifest)),
+  // Financial JSON compresses well; receipts stay stored because images and PDFs are already compressed.
+  const manifestBytes = strToU8(JSON.stringify(manifest));
+  const files: AsyncZippable = {
+    "backup.json": [backup, { level: 6 }],
+    "manifest.json": manifestBytes,
   };
-  if (files["manifest.json"].length > MANIFEST_LIMIT)
+  if (manifestBytes.length > MANIFEST_LIMIT)
     throw Error("O manifesto ultrapassa 1 MiB.");
   for (const r of rows) {
     const path = pathFor(r);

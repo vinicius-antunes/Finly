@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { profileStorage, scopedName } from "../../experimental/profile";
-import { type State, V2_KEY } from "../model";
+import { experimental, profileStorage, scopedName } from "../../experimental/profile";
+import { empty, type State, V2_KEY } from "../model";
 import { download } from "../storage";
 import { createOperationId, PersistenceError, type BackupFormat } from "./index";
 import {
@@ -58,14 +58,17 @@ export function AuthorityRoot({ App }: { App: ComponentType<{ initial: State; in
       }
       if (profileStorage.getItem("seed-initialized-v1") !== null)
         throw Error("A base experimental anterior não está disponível. Confira um backup antes de continuar.");
-      const { buildSeed } = await import("../../experimental/seed");
-      const { today } = await import("../entry-system/ui/money");
-      const seed = buildSeed(today());
+      let initial = empty();
+      if (__FINLY_SEED__) {
+        const { buildSeed } = await import("../../experimental/seed");
+        const { today } = await import("../entry-system/ui/money");
+        initial = buildSeed(today());
+      }
       if (profileStorage.getItem(V2_KEY) !== null) {
         setDraft(await prepareMigration(buildCommit()));
         return;
       }
-      try { await store.initialize(seed, createOperationId(null), "new-installation"); }
+      try { await store.initialize(initial, createOperationId(null), "new-installation"); }
       catch (cause) { if (!(cause instanceof PersistenceError && cause.code === "conflict")) throw cause; }
       snapshot = await confirmedSnapshot();
     } else {
@@ -83,7 +86,7 @@ export function AuthorityRoot({ App }: { App: ComponentType<{ initial: State; in
       if (pending) sessionStorage.removeItem(pendingAdoption);
       setNotice("Adoção confirmada no IndexedDB.");
     }
-    if (snapshot.origin === "new-installation") {
+    if (__FINLY_SEED__ && snapshot.origin === "new-installation") {
       if (profileStorage.getItem("seed-initialized-v1") === null)
         profileStorage.setItem("seed-initialized-v1", "1");
       const { initializeSeedNotifications } = await import("../../experimental/seed");
@@ -139,7 +142,7 @@ export function AuthorityRoot({ App }: { App: ComponentType<{ initial: State; in
   if (state) return <App initial={state} initialNotice={notice} />;
   return (
     <main className="finance-recovery">
-      <h1>Migração do laboratório para IndexedDB</h1>
+      <h1>{experimental ? "Migração do laboratório para IndexedDB" : "Migração para IndexedDB"}</h1>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Conferindo o armazenamento…</p>}
       {draft && <section className="category-panel finance-stack">

@@ -47,7 +47,7 @@ export function duplicateIndex(state: State) {
   const bank = new Map<string, { original: string; ids: string[] }>();
   const exact = new Map<string, string[]>(), legacy = new Map<string, string[]>(), settlements = new Map<string, string[]>();
   for (const batch of state.importHistory?.batches ?? []) for (const row of batch.rows) {
-    if (!row.targets) continue; // A skipped row remains eligible.
+    if (batch.reversedAt || !row.targets) continue;
     const ids = row.targets.map(target => target.id);
     knownRows.set(row.row, ids);
     if (row.bank) bank.set(row.bank[0], { original: row.bank[1], ids });

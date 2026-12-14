@@ -11,7 +11,7 @@ import { dateOK } from "../finance/entry-system/schema.ts";
 import { porquinhoBalance } from "../finance/porquinho/model.ts";
 import { applyPorquinho } from "../finance/porquinho/commands.ts";
 import { save } from "../finance/storage.ts";
-import { ensureExperimentOrigin, experimental, profileStorage, scopedName } from "./profile.ts";
+import { ensureExperimentOrigin, profileStorage, scopedName, seedEnabled } from "./profile.ts";
 
 export const seedMarker = "seed-initialized-v1";
 const categories = ["Alimentação", "Transporte", "Lazer", "Educação", "Saúde", "Vestuário", "Moradia", "Assinaturas"];
@@ -145,7 +145,7 @@ export function buildSeed(date: string): State {
 }
 
 export async function initializeExperiment() {
-  if (!experimental) return;
+  if (!seedEnabled) return;
   ensureExperimentOrigin();
   if (!navigator.locks) throw Error("A inicialização experimental exige Web Locks.");
   await navigator.locks.request(scopedName("finly-receipts-write"), () => {

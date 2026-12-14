@@ -1,5 +1,5 @@
 import { authorityEnabled, ensureBackupProfile, experimental, experimentProfile } from "../../experimental/profile.ts";
-import { BACKUP_LIMIT } from "../backup.ts";
+import { STATE_LIMIT } from "../backup.ts";
 import { validate } from "../model.ts";
 import { allReceipts, digest, TOTAL_LIMIT, verifyBlob, type PendingReceipt, type Receipt } from "../receipts/model.ts";
 import type { State } from "../state-types.ts";
@@ -149,9 +149,9 @@ function metadata(db: IDBDatabase, operationId?: OperationId) {
 
 async function validState(raw: string, persisted = false) {
   try {
-    if (raw.length > BACKUP_LIMIT) throw new PersistenceError("capacity");
+    if (raw.length > STATE_LIMIT) throw new PersistenceError("capacity");
     const bytes = encoder.encode(raw);
-    if (bytes.length > BACKUP_LIMIT) throw new PersistenceError("capacity");
+    if (bytes.length > STATE_LIMIT) throw new PersistenceError("capacity");
     const state: unknown = JSON.parse(raw);
     validate(state);
     ensureBackupProfile(state.experimentalProfile);

@@ -3,6 +3,8 @@ import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
 import { confirmImport, confirmWithAtomicStore, prepareImport, suggestTransferPairs } from "../src/finance/importer/integration/index.ts";
 import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
+import { simulateReversal } from "../src/finance/importer/integration/reversal.ts";
+import { applyTemplate, createTemplate, learnedDefaults, rememberReview, updatePreferences, validSuggestions } from "../src/finance/importer/preferences/local.ts";
 import { empty, metrics, validate } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
 import { accountVariation, invoiceBalance } from "../src/finance/entry-system/finance.ts";
@@ -12,7 +14,11 @@ import { entryViews } from "../src/finance/entry-system/ui/views.ts";
 import { prepareBackup } from "../src/finance/backup.ts";
 import { exportZip, importZip } from "../src/finance/receipts/zip.ts";
 import { encryptBackup, decryptBackup } from "../src/finance/backup-advanced/encryption.ts";
-import { bankOfx } from "./fixtures/importer.mjs";
+import { bankOfx, financialImportFiles } from "./fixtures/importer.mjs";
+import { verifyStorageSpace } from "../src/finance/importer/integration/capacity.ts";
+import { AUTHORITY_STATE_LIMIT, BACKUP_LIMIT, STATE_LIMIT } from "../src/finance/state-limits.ts";
+import { LEDGER_COLLECTION_LIMIT } from "../src/finance/entry-system/schema.ts";
+import { limits } from "../src/finance/importer/limits.ts";
 
 const at = "2026-12-25T12:00:00.000Z";
 const state = empty();
@@ -123,6 +129,19 @@ assert.deepEqual(bankPosted.entryLedger.operations.map(row => row.amountCents), 
 const conflict = interpret([differentAmount], { catalog });
 assert.equal((await simulate(bankPosted, conflict)).preview.rows[0].duplicate.status, "conflict");
 
+const mixedFiles = [];
+for (const [name, bytes] of financialImportFiles(catalog.accounts[0].name)) mixedFiles.push(await load(name, bytes));
+const combined = interpret(mixedFiles, { catalog });
+assert.equal(combined.candidates.length, 5);
+const mixed = await simulate(state, combined, select(combined, row => row.source.file.name.endsWith(".ofx")
+  ? { fields: { status: "settled", settlementDate: "2024-01-04" } } : {}));
+const mixedState = next(mixed);
+assert.deepEqual(mixedState.entryLedger.operations.map(row => [row.period, row.amountCents]).sort(),
+  [["2024-01", 1050], ["2025-01", 1234], ["2025-02", 2345], ["2026-03", 3456], ["2026-11", 4567]]);
+assert.deepEqual(mixed.preview.impact.years.map(row => [row.year, row.expenses, row.cash]),
+  [["2024", "1050", "-1050"], ["2025", "3579", "0"], ["2026", "8023", "0"]]);
+assert.equal(mixedState.importHistory.batches[0].proof.files, 4);
+
 const cashTransfer = await csv([
   ["2025-03-01", "Transferência sintética", "-50,00", "Transferência", catalog.accounts[0].name, "BRL", "Pago", "2025-03-02"],
   ["2025-03-01", "Transferência sintética", "50,00", "Transferência", catalog.accounts[1].name, "BRL", "Pago", "2025-03-02"],
@@ -203,7 +222,7 @@ const capacity = await simulate(oversized, annual, selection.slice(0, 1));
 assert.match(capacity.preview.issues[0], /4 MiB/);
 assert.ok(capacity.preview.capacity.jsonBytes > capacity.preview.capacity.jsonLimit);
 const atLimit = structuredClone(state);
-atLimit.entryLedger.operations = Array.from({ length: 20000 }, (_, i) => ({
+atLimit.entryLedger.operations = Array.from({ length: LEDGER_COLLECTION_LIMIT }, (_, i) => ({
   id: "s" + i, type: "expense", description: "Limite", amountCents: 1, period: "2025-01", accountId: "a", cancelled: false,
 }));
 assert.match((await simulate(atLimit, annual, selection.slice(0, 1))).preview.issues[0], /Coleção inválida/);
@@ -212,9 +231,107 @@ assert.deepEqual(await prepareBackup(JSON.stringify(state)), state);
 assert.deepEqual(await prepareBackup(JSON.stringify(undone)), undone);
 const zip = await exportZip(undone);
 assert.deepEqual((await importZip(new Blob([zip]))).state, undone);
+// 4.1G.4B: the state JSON inside the ZIP is deflated; receipts stay stored.
+assert.ok(zip.byteLength < new TextEncoder().encode(JSON.stringify(undone)).byteLength / 2);
+
+// 4.1G.4B: limits by profile, browser space and spreadsheet cells.
+assert.equal(BACKUP_LIMIT, 4 * 1024 * 1024);
+assert.equal(AUTHORITY_STATE_LIMIT, 32 * 1024 * 1024);
+assert.equal(STATE_LIMIT, BACKUP_LIMIT, "Sem IndexedDB autorizado, o estado continua limitado a 4 MiB.");
+assert.equal(LEDGER_COLLECTION_LIMIT, 100_000);
+assert.equal(limits.cells, 400_000);
+assert.ok(limits.batchCells >= limits.cells);
+assert.ok(40_000 * 8 <= limits.cells, "Uma planilha de 40 mil linhas e 8 colunas cabe no limite.");
+await assert.rejects(() => prepareBackup(" ".repeat(BACKUP_LIMIT + 1)), /limite de 4 MB/);
+await assert.rejects(() => verifyStorageSpace(10, async () => ({ quota: 100, usage: 90 })), /Espaço insuficiente/);
+await verifyStorageSpace(10, async () => ({ quota: 100, usage: 80 }));
+await verifyStorageSpace(10, async () => { throw Error("indisponível"); });
+await verifyStorageSpace(10, async () => ({}));
+await verifyStorageSpace(10_000_000);
 const encrypted = await encryptBackup(zip, "senha-sintetica-4.1c");
 assert.deepEqual((await importZip(await decryptBackup(new Blob([encrypted]), "senha-sintetica-4.1c"))).state, undone);
 assert.ok(!JSON.stringify(undone.importHistory).includes("Pagamento da fatura"));
+
+const reverseAt = "2026-12-26T12:00:00.000Z";
+const reverse = (base, index = 0) => simulateReversal(base, base.importHistory.batches[index].id, reverseAt);
+const reversed = await reverse(posted);
+assert.equal(reversed.count, 2);
+assert.equal(reversed.next.entryLedger.operations.length, 24);
+assert.equal(metrics(reversed.next, "2025-01").income, 0);
+assert.equal(reversed.impact.years[0].income, "-10100");
+assert.equal(reversed.next.importHistory.batches[0].reversedAt, reverseAt);
+await assert.rejects(reverse(reversed.next), /já foi desfeita/);
+assert.equal((await simulate(reversed.next, annual, selection.slice(0, 1))).preview.rows[0].duplicate.status, "new");
+assert.equal((await simulate(reversed.next, annual, selection.slice(1, 2))).preview.rows[0].duplicate.status, "proven");
+await assert.rejects(reverse(changed), /mudaram/);
+const withReceipt = structuredClone(onlyOne);
+withReceipt.receipts = [{ id: "comprovante-ficticio", target: { kind: "operation", id: onlyOne.entryLedger.operations[0].id },
+  name: "comprovante-ficticio.pdf", mime: "application/pdf", sha256: "c".repeat(64), size: 32 }];
+await assert.rejects(reverse(withReceipt), /dependem/);
+const oldBatch = structuredClone(onlyOne);
+delete oldBatch.importHistory.batches[0].proof;
+oldBatch.importHistory.version = 1;
+assert.deepEqual(await prepareBackup(JSON.stringify(oldBatch)), oldBatch);
+await assert.rejects(reverse(oldBatch), /evidências suficientes/);
+const invalidProof = structuredClone(onlyOne);
+invalidProof.importHistory.batches[0].proof.hash = "outro conteúdo";
+assert.throws(() => validate(invalidProof), /Metadados de importação inválidos/);
+const cardBack = await reverse(cardPosted);
+assert.equal(cardBack.next.entryLedger.invoices.length, 0);
+assert.equal(cardBack.next.entryLedger.purchases.length, 0);
+assert.equal(cardBack.impact.invoices.reduce((sum, row) => sum + row.billed, 0), -20001);
+const planLinked = structuredClone(cardPosted);
+Object.assign(planLinked.entryLedger.purchases[0], { goalId: "meta-sintetica", planningCompletionKey: "conclusao-sintetica" });
+planLinked.planning = { version: 1, goals: [{ id: "meta-sintetica", name: "Meta sintética", category: "Casa", target: 20001,
+  monthly: 0, deadline: "", note: "", status: "purchased", months: {}, movements: [], purchaseIds: [],
+  completionKey: "conclusao-sintetica", ledgerPurchaseId: cardPosted.entryLedger.purchases[0].id }] };
+await assert.rejects(reverse(planLinked), /mudaram|dependem/);
+await assert.rejects(reverse(payment), /mudaram|dependem/);
+await assert.rejects(reverse(undone, 1), /mudaram|dependem/);
+const paymentBack = await reverse(payment, 1);
+assert.equal(accountVariation(paymentBack.next.entryLedger, "a"), 0);
+assert.equal(invoiceBalance(paymentBack.next.entryLedger, invoice.id).remaining, 10001);
+const refundBack = await reverse(linked, 1);
+assert.deepEqual(refundBack.next.entryLedger.operations, refunds.entryLedger.operations);
+assert.equal(metrics(refundBack.next, "2026-09").received, 3000);
+await assert.rejects(reverse(linked), /mudaram|dependem/);
+const partlyLinkedFile = await csv([
+  ["2026-09-10", "Recebimento parcial", "20,00", "Reembolso", catalog.accounts[0].name, "BRL", "Recebido", "2026-09-10"],
+  ["2026-09-11", "Despesa autônoma do mesmo arquivo", "-11,11", "Despesa", catalog.accounts[0].name, "BRL", "Pendente"],
+]);
+const partlyLinkedSelection = select(partlyLinkedFile, (_, i) => i === 0
+  ? { fields: { reimbursementOperationId: refunds.entryLedger.operations[0].id } } : {});
+const partlyLinked = next(await simulate(refunds, partlyLinkedFile, partlyLinkedSelection));
+assert.equal(metrics(partlyLinked, "2026-09").received, 5000);
+assert.equal(metrics(partlyLinked, "2026-09").cash, 1111);
+const afterPartlyLinked = (await reverse(partlyLinked, 1)).next;
+assert.deepEqual(afterPartlyLinked.entryLedger, refunds.entryLedger);
+const retainedRecord = await simulate(afterPartlyLinked, refund);
+assert.ok(retainedRecord.preview.rows.every(row => row.duplicate.status === "proven"));
+assert.equal(retainedRecord.next, undefined);
+const reimported = next(await simulate(afterPartlyLinked, partlyLinkedFile, partlyLinkedSelection));
+assert.equal(metrics(reimported, "2026-09").received, 5000);
+assert.equal(metrics(reimported, "2026-09").pending, 3000);
+assert.equal(reimported.entryLedger.operations.length, refunds.entryLedger.operations.length + 1);
+// A surviving manual payment must still be found by the live financial index.
+const laterManual = structuredClone(afterPartlyLinked);
+laterManual.entryLedger.settlements.push({ ...partlyLinked.entryLedger.settlements.at(-1), id: "recebimento-manual-posterior" });
+const manualRepeat = await simulate(laterManual, partlyLinkedFile, partlyLinkedSelection);
+assert.deepEqual(manualRepeat.preview.rows[0].duplicate.ids, ["recebimento-manual-posterior"]);
+assert.equal(manualRepeat.preview.rows[0].duplicate.status, "possible");
+assert.equal(manualRepeat.next, undefined);
+const transferBack = await reverse(merged);
+assert.deepEqual(transferBack.next.entryLedger.transfers, []);
+assert.equal(accountVariation(transferBack.next.entryLedger, "a"), 0);
+assert.equal(accountVariation(transferBack.next.entryLedger, "b"), 0);
+const appended = next(await simulate(cardPosted, paidInvoice, select(paidInvoice, () => ({ fields: { cardConfirmed: true } }))));
+const detached = await reverse(appended, 1);
+assert.deepEqual(detached.next.entryLedger, cardPosted.entryLedger);
+const reversedZip = await exportZip(reversed.next);
+assert.deepEqual(await prepareBackup(JSON.stringify(reversed.next)), reversed.next);
+assert.deepEqual((await importZip(new Blob([reversedZip]))).state, reversed.next);
+assert.deepEqual((await importZip(await decryptBackup(new Blob([await encryptBackup(reversedZip, "senha-sintetica-4.1e")]),
+  "senha-sintetica-4.1e"))).state, reversed.next);
 
 let actualRaw = original, cache = original;
 const writes = [];
@@ -277,6 +394,32 @@ const controller = new AbortController();
 controller.abort();
 await assert.rejects(confirmWithAtomicStore(future, true, writer, controller.signal), { name: "AbortError" });
 assert.equal(writes.length, 1);
+
+const templateFile = await load("modelo-sintetico.csv", "Data;Descrição;Valor;Conta\n03/11/2025;Mercado fictício;-8,52;Conta Sintética A");
+const templateResult = interpret([templateFile], { catalog });
+const [templateRegion] = templateResult.regions;
+const [templateSheet] = templateFile.content.sheets;
+const template = await createTemplate("Modelo sintético", templateRegion, { columns: { description: 2 }, dateOrder: "dmy" }, templateSheet);
+assert.equal((await applyTemplate(template, templateRegion, templateSheet)).columns.description, 2);
+const incompatible = structuredClone(templateSheet);
+incompatible.rows[0].cells[1].value = "Campo incompatível";
+await assert.rejects(applyTemplate(template, templateRegion, incompatible), /estrutura/);
+await assert.rejects(applyTemplate({ ...template, institution: "Banco A" }, templateRegion, templateSheet, ["Banco B"]), /instituição/);
+const prefs = new Map();
+globalThis.localStorage = { getItem: name => prefs.get(name) ?? null, setItem: (name, value) => prefs.set(name, value) };
+const [merchant] = templateResult.candidates;
+assert.deepEqual(await learnedDefaults(merchant), {});
+await assert.rejects(rememberReview(merchant, { accountId: "b" }), /Ative o aprendizado/);
+updatePreferences(value => { value.enabled = true; value.templates.push(template); });
+await rememberReview(merchant, { accountId: "b", categoryId: "custom" });
+assert.deepEqual(await learnedDefaults(merchant), { accountId: "b", categoryId: "custom" });
+assert.deepEqual(validSuggestions(await learnedDefaults(merchant), ledger, "income"), { accountId: "b" });
+const otherMerchantContext = structuredClone(merchant);
+otherMerchantContext.original.account.raw = "Outra conta sintética";
+assert.deepEqual(await learnedDefaults(otherMerchantContext), {});
+assert.doesNotMatch([...prefs.values()][0], /Mercado fictício|Conta Sintética A|Campo incompatível/);
+updatePreferences(value => { value.enabled = false; });
+assert.deepEqual(await learnedDefaults(merchant), {});
 
 const largeRows = Array.from({ length: 2000 }, (_, i) => ["2025-11-03", "Sintético " + i, "-1,25", "Despesa", catalog.accounts[0].name, "BRL", "Pendente"]);
 const large = await csv(largeRows);

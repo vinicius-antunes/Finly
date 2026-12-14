@@ -4,11 +4,19 @@ import { authorityReadyToWrite, confirmedSnapshot, saveConfirmed } from "../../p
 import type { CommitReceipt, CommitToken } from "../../persistence/index.ts";
 import type { ImportPreview, ImportRequest } from "./contracts.ts";
 import { simulateImport, type Session } from "./prepare.ts";
+import { digest } from "../../receipts/model.ts";
 
 export type { ConfirmedFields, ImportRequest, ImportPreview, ImportSelection } from "./contracts.ts";
 export { suggestTransferPairs } from "./reconcile.ts";
 
-type Review = { raw: string; token?: CommitToken; request: ImportRequest; session: Session };
+/**
+ * A review keeps fingerprints instead of copies: the base text and the
+ * interpretation can be tens of MiB on large imports. Confirmation recomputes
+ * both and refuses when either changed after the preview.
+ */
+type Review = { base: string; token?: CommitToken; request: ImportRequest; fingerprint: string; session: Session };
+const fingerprint = (text: string) => digest(new TextEncoder().encode(text));
+const requestPrint = ({ signal: _signal, ...input }: ImportRequest) => fingerprint(JSON.stringify(input));
 const previews = new WeakMap<ImportPreview, Review>();
 const stale = "A base mudou desde a prévia. Confira os dados e prepare novamente.";
 const blocked = "A confirmação está indisponível nesta versão. Você pode revisar a prévia sem alterar os dados.";
@@ -21,8 +29,7 @@ export async function prepareImport(request: ImportRequest) {
   let state: State;
   try { state = JSON.parse(raw) as State; }
   catch { throw Error("A base financeira não pôde ser lida. Verifique o armazenamento antes de importar."); }
-  const { signal, ...input } = request;
-  const reviewed = structuredClone(input);
+  const { signal, ...reviewed } = request;
   const session = { id: crypto.randomUUID(), at: request.at };
   const { preview } = await simulateImport(state, { ...reviewed, signal }, session);
   preview.sessionId = session.id;
@@ -31,7 +38,9 @@ export async function prepareImport(request: ImportRequest) {
     reason: !snapshot ? blocked : snapshot.adoption ? isolated :
       preview.canConfirm ? "Confira a gravação pendente antes de confirmar." : "Revise a seleção.",
   };
-  if (preview.canConfirm) previews.set(preview, { raw, token: snapshot?.token, request: reviewed, session });
+  if (preview.canConfirm) previews.set(preview, {
+    base: await fingerprint(raw), token: snapshot?.token, request: reviewed, fingerprint: await requestPrint(reviewed), session,
+  });
   return preview;
 }
 
@@ -42,13 +51,18 @@ function reviewOf(preview: ImportPreview, confirmed: boolean, signal?: AbortSign
   return review;
 }
 
+async function unchanged(review: Review, raw: string | null) {
+  if (raw === null || await fingerprint(raw) !== review.base) throw Error(stale);
+  if (await requestPrint(review.request) !== review.fingerprint) throw Error("A seleção mudou depois da prévia. Prepare novamente.");
+}
+
 export async function confirmImport(preview: ImportPreview, confirmed: boolean, signal?: AbortSignal): Promise<CommitReceipt> {
   const review = reviewOf(preview, confirmed, signal);
   if (!authorityEnabled) {
     let raw: string | null;
     try { raw = profileStorage.getItem(V2_KEY); }
     catch { throw Error(blocked); }
-    if (raw !== review.raw) throw Error(stale);
+    await unchanged(review, raw);
     throw Error(blocked);
   }
   return confirmExperimentalImport(preview, confirmed, signal);
@@ -84,7 +98,7 @@ export async function confirmWithAtomicStore<Result>(preview: ImportPreview, con
   const review = reviewOf(preview, confirmed, signal);
   return store.transact(async effectiveRaw => {
     signal?.throwIfAborted();
-    if (effectiveRaw !== review.raw) throw Error(stale);
+    await unchanged(review, effectiveRaw);
     const verified = await simulateImport(JSON.parse(effectiveRaw) as State, { ...review.request, signal }, review.session);
     if (!verified.next || !verified.preview.canConfirm) throw Error("A seleção deixou de ser válida. Confira a nova prévia.");
     signal?.throwIfAborted();

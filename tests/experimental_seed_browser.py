@@ -149,9 +149,9 @@ def financial_browser(browser):
         expect(dialog.locator("li")).to_have_count(18)
         button(dialog, "Adicionar: Porquinho").click()
         init.keyboard.press("Escape")
-        grip = button(init, "Mover ou redimensionar Porquinho")
+        card = init.get_by_role("group", name="Mover ou redimensionar Porquinho", exact=True)
         for _ in range(4):
-            grip.press("Shift+ArrowDown")
+            card.press("Shift+ArrowDown")
         button(init, "Salvar alterações").click()
         widget = init.get_by_test_id("pig-widget-total")
         expect(widget).to_be_visible()

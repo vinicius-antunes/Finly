@@ -117,3 +117,24 @@ export const cardOfx = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <MEMO>Peça &amp; revisão &#xE7;</MEMO></STMTTRN></BANKTRANLIST>
 <LEDGERBAL><BALAMT>-234.56</BALAMT></LEDGERBAL>
 </CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>`);
+
+export function financialImportFiles(account) {
+  const headers = ["Data", "Descrição", "Valor", "Tipo", "Conta", "Moeda", "Status", "Vencimento"];
+  const books = [
+    ["xlsx", [["2025-01", "2025-01-03", "Revisão XLSX janeiro", -12.34], ["2025-02", "2025-02-04", "Revisão XLSX fevereiro", -23.45]]],
+    ["xls", [["2026-03", "2026-03-02", "Revisão XLS março", -34.56]]],
+  ];
+  return [
+    ...books.map(([format, sheets]) => {
+      const book = utils.book_new();
+      for (const [sheet, day, description, value] of sheets) {
+        const row = [day, description, value, "Despesa", account, "BRL", "Pendente", day];
+        const columns = format === "xls" ? [1, 2, 0, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
+        utils.book_append_sheet(book, utils.aoa_to_sheet([headers, row].map(cells => columns.map(index => cells[index]))), sheet);
+      }
+      return ["revisao." + format, new Uint8Array(write(book, { type: "array", bookType: format }))];
+    }),
+    ["revisao.csv", strToU8(headers.join(";") + "\n2026-11-06;Revisão CSV novembro;-45,67;Despesa;" + account + ";BRL;Pendente;2026-11-06")],
+    ["revisao.ofx", bankOfx],
+  ];
+}

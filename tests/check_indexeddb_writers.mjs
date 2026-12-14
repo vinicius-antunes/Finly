@@ -36,7 +36,8 @@ assert.equal([...profile.matchAll(/if \(authorityEnabled && key === "finly-v2"\)
 const receipts = reader("src/finance/receipts/storage.ts").split("export function coordinatedSave(").at(-1);
 assert.match(receipts, /if \(authorityEnabled\)[\s\S]*await saveConfirmed[\s\S]*return receiptLock/);
 const main = reader("src/main.tsx");
-assert.match(main, /if \(import\.meta\.env\.MODE === "experimental" && !authorityEnabled\)[\s\S]*initializeExperiment/);
+assert.match(main, /ensureExperimentOrigin\(\);\s*if \(__FINLY_SEED__ && !authorityEnabled\)[\s\S]*initializeExperiment/);
+assert.match(reader("src/finance/persistence/AuthorityRoot.tsx"), /if \(__FINLY_SEED__ && snapshot\.origin === "new-installation"\)[\s\S]*initializeSeedNotifications/);
 assert.match(reader("src/finance/FinanceApp.tsx"), /authorityEnabled[\s\S]*import\("\.\/persistence\/AuthorityRoot"\)/);
 const importer = reader("src/finance/importer/integration/index.ts");
 const publicConfirmation = importer.split("export async function confirmImport")[1].split("export async function confirmExperimentalImport")[0];

@@ -1,9 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import { useDisplayMoney, usePrivacy } from "../../privacy";
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
+import type { ExceptionRow } from "../integration/exceptions";
 import type { Interpretation } from "../interpretation/contracts";
 import { confidenceLabels, currentFields, duplicateLabels, fileName, isBlockedDuplicate,
   natureLabels, searchKey, sheetKey, sheetName } from "./presentation";
@@ -12,21 +13,23 @@ const pageSize = 25;
 const allFilters = {
   period: "", year: "", file: "", sheet: "", type: "", account: "", card: "", category: "", confidence: "", duplicate: "", status: "", situation: "",
 };
-const statuses = { ready: "Apto", blocked: "Bloqueado", review: "Requer revisão", unchecked: "A conferir" };
+const statuses = { ready: "Apto", caution: "Com ressalva", blocked: "Bloqueado", review: "Requer revisão", unchecked: "A conferir" };
 const situations = { settled: "Liquidada", pending: "Pendente", cancelled: "Cancelada" };
 type Filters = typeof allFilters;
 type Option = [string, string];
 
-export function ReviewRows({ interpretation, edits, selection, reports, ledger, onSelect, onEligible, onEdit, busy, focusId }: {
+export function ReviewRows({ interpretation, edits, selection, reports, exceptions, ledger, onSelect, onEligible, onEdit, onBulk, busy, focusId }: {
   interpretation: Interpretation; edits: Map<string, ImportSelection>; selection: Set<string>; reports: Map<string, PreviewRow>;
   ledger: State["entryLedger"]; onSelect: (ids: string[], checked: boolean) => void; onEligible: (ids: string[]) => void;
-  onEdit: (id: string) => void; busy: boolean; focusId?: string;
+  onEdit: (id: string) => void; onBulk?: (ids: string[]) => void; busy: boolean; focusId?: string;
+  exceptions?: ReadonlyMap<string, ExceptionRow>;
 }) {
   const money = useDisplayMoney(), { hidden } = usePrivacy();
   const [filters, setFilters] = useState<Filters>(allFilters);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [page, setPage] = useState(0);
+  const lastFocus = useRef<string | undefined>(undefined);
 
   function setFilter(key: keyof Filters, value: string) {
     setFilters(current => ({ ...current, [key]: value }));
@@ -55,6 +58,8 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       years: [...new Set(periods.map(period => period.slice(0, 4)))].map(year => [year, year] as Option), sheets: [...sheets] };
   }, [index, hidden]);
   function statusOf(id: string, needsReview: boolean) {
+    const exception = exceptions?.get(id);
+    if (exception) return exception.status;
     const status = reports.get(id)?.status;
     if (status === "ready" || status === "blocked") return status;
     return needsReview && !edits.get(id)?.reviewed ? "review" : "unchecked";
@@ -76,11 +81,12 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       (!filters.duplicate || report?.duplicate.status === filters.duplicate ||
         (filters.duplicate === "unchecked" && !report)) &&
       (!filters.status || filters.status === statusOf(candidate.id, candidate.needsReview));
-  }), [index, reports, edits, filters, term]);
+  }), [index, reports, edits, exceptions, filters, term]);
   useEffect(() => {
-    if (!focusId) return;
+    if (!focusId || focusId === lastFocus.current) return;
     const position = index.findIndex(({ candidate }) => candidate.id === focusId);
     if (position < 0) return;
+    lastFocus.current = focusId;
     setFilters(allFilters);
     setQuery("");
     setPage(Math.floor(position / pageSize));
@@ -88,7 +94,7 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
 
   const pageCount = Math.max(1, Math.ceil(matching.length / pageSize));
   const displayedPage = Math.min(page, pageCount - 1);
-  const ids = matching.filter(({ candidate }) => !isBlockedDuplicate(reports.get(candidate.id)?.duplicate.status))
+  const ids = matching.filter(({ candidate }) => !isBlockedDuplicate(reports.get(candidate.id)?.duplicate.status) && (!exceptions || exceptions.get(candidate.id)?.status === "ready"))
     .map(({ candidate }) => candidate.id);
   const matchingIds = matching.map(({ candidate }) => candidate.id);
   const allChosen = ids.every(id => selection.has(id)) && matchingIds.some(id => selection.has(id));
@@ -116,11 +122,13 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
       </div>
     </details>
     <div className="finance-actions importer-selection">
-      <Button variant="outline" disabled={(!ids.length && !allChosen) || busy}
+      <Button variant="outline" disabled={!ledger || (!ids.length && !allChosen) || busy}
         onClick={() => onSelect(allChosen ? matchingIds : ids, !allChosen)}>
         {allChosen ? "Desmarcar registros filtrados" : "Selecionar registros filtrados"}
       </Button>
-      <Button variant="outline" disabled={!ids.length || busy} onClick={() => onEligible(ids)}>Selecionar aptos do filtro</Button>
+      <Button variant="outline" disabled={!ledger || !ids.length || busy} onClick={() => onEligible(ids)}>Selecionar aptos do filtro</Button>
+      {onBulk && <Button variant="outline" disabled={!matchingIds.length || busy || query !== deferredQuery}
+        onClick={() => onBulk(matchingIds)}>Editar resultados do filtro</Button>}
       <Button variant="ghost" onClick={() => { setFilters(allFilters); setQuery(""); setPage(0); }}>Limpar filtros</Button>
     </div>
     <p className="muted" role="status">{selection.size} selecionado(s) · {matching.length} no filtro</p>
@@ -134,7 +142,7 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
           const label = "Candidato " + (displayedPage * pageSize + row + 1);
           return <tr key={candidate.id} id={"import-candidate-" + candidate.id}>
             <td><input type="checkbox" aria-label={"Selecionar " + label.toLowerCase()} checked={selection.has(candidate.id)}
-              disabled={(isBlockedDuplicate(report?.duplicate.status) && !selection.has(candidate.id)) || busy}
+              disabled={!ledger || (isBlockedDuplicate(report?.duplicate.status) && !selection.has(candidate.id)) || busy}
               onChange={event => onSelect([candidate.id], event.currentTarget.checked)} /></td>
             <td className="importer-nowrap">{fields.operationDate?.split("-").reverse().join("/") ?? "—"}</td>
             <th scope="row">{hidden ? label : fields.description || "Descrição ausente"}</th>
@@ -143,7 +151,8 @@ export function ReviewRows({ interpretation, edits, selection, reports, ledger, 
             <td>{names.category.get(fields.categoryId ?? "") ?? "—"}</td>
             <td>{names.card.get(fields.cardId ?? "") ?? names.account.get(fields.accountId ?? "") ?? "—"}</td>
             <td>{fields.period ?? "—"}</td>
-            <td>{fields.status ? situations[fields.status] : "Situação a definir"}
+            <td>{fields.nature === "card" && typeof fields.cardConfirmed === "boolean" ?
+              fields.cardConfirmed ? "Compra confirmada" : "Compra prevista" : fields.status ? situations[fields.status] : "Situação a definir"}
               <small>{statuses[statusOf(candidate.id, candidate.needsReview)]} · {confidenceLabels[candidate.confidence]}</small>
               {report && report.duplicate.status !== "new" && <small>{duplicateLabels[report.duplicate.status]}</small>}
             </td>

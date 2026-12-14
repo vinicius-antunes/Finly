@@ -5,15 +5,15 @@ import { accountVariation, invoiceBalance } from "../../entry-system/finance.ts"
 import type { Additions } from "./ledger.ts";
 import type { Impact } from "./contracts.ts";
 
-export function compareImpact(before: State, after: State, additions: Additions): Impact {
+export function compareImpact(before: State, after: State, additions: Additions, direction = 1): Impact {
   const old = before.entryLedger!, next = after.entryLedger!;
   const changedInvoices = new Set([...additions.invoices.map(row => row.id), ...additions.invoicePayments.map(row => row.invoiceId)]);
   const nextInvoices = new Map(next.invoices.map(row => [row.id, row]));
-  const oldInvoices = new Set(old.invoices.map(row => row.id));
+  const oldInvoices = new Map(old.invoices.map(row => [row.id, row]));
   const periods = new Set([
     ...additions.operations.map(row => row.period),
     ...[...additions.settlements, ...additions.invoicePayments, ...additions.transfers].map(row => row.date.slice(0, 7)),
-    ...[...changedInvoices].map(id => nextInvoices.get(id)!.period),
+    ...[...changedInvoices].map(id => (nextInvoices.get(id) ?? oldInvoices.get(id))!.period),
   ]);
   const oldOperations = new Map(old.operations.map(op => [op.id, op]));
   for (const row of additions.settlements) {
@@ -49,11 +49,11 @@ export function compareImpact(before: State, after: State, additions: Additions)
       cents: accountVariation(next, accountId, undefined, after.porquinhos) - accountVariation(old, accountId, undefined, before.porquinhos) })),
     invoices: [...changedInvoices].sort().map(invoiceId => {
       const original = oldInvoices.has(invoiceId) ? invoiceBalance(old, invoiceId) : { total: 0, paid: 0, remaining: 0 };
-      const updated = invoiceBalance(next, invoiceId);
+      const updated = nextInvoices.has(invoiceId) ? invoiceBalance(next, invoiceId) : { total: 0, paid: 0, remaining: 0 };
       return { invoiceId, billed: updated.total - original.total, paid: updated.paid - original.paid, remaining: updated.remaining - original.remaining };
     }),
-    transfers: additions.transfers.length,
-    settlements: additions.settlements.length,
-    invoicePayments: additions.invoicePayments.length,
+    transfers: direction * additions.transfers.length,
+    settlements: direction * additions.settlements.length,
+    invoicePayments: direction * additions.invoicePayments.length,
   };
 }

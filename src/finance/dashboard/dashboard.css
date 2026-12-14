@@ -12,7 +12,10 @@
 .executive-dashboard .dashboard-editor p { margin: 4px 0 0; }
 .dashboard-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dashboard-grid { min-inline-size: 0; }
-.dashboard-grid[data-editing="true"] .react-grid-item { user-select: none; touch-action: auto; }
+.dashboard-grid[data-editing="true"] .react-grid-item { user-select: none; cursor: grab; }
+.dashboard-grid[data-editing="true"] .react-draggable-dragging { cursor: grabbing; }
+.dashboard-grid[data-editing="true"] .widget-card-content :is(button, a[href], summary, [role="button"], [role="link"]) { cursor: pointer; }
+.dashboard-grid[data-editing="true"] .widget-card-content :is(input, select, textarea, [contenteditable="true"]) { cursor: auto; }
 .dashboard-grid .react-grid-item { min-inline-size: 0; }
 .dashboard-grid .react-grid-item.cssTransforms { transition-duration: 200ms; }
 .dashboard-grid .react-grid-item.react-draggable-dragging,
@@ -47,7 +50,7 @@
   inset: 6px 6px auto;
   z-index: 2;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   pointer-events: none;
 }
 .widget-tools > button {
@@ -57,8 +60,6 @@
   background: var(--card);
   color: var(--foreground);
 }
-.widget-grip { cursor: grab; touch-action: none; }
-.react-draggable-dragging .widget-grip { cursor: grabbing; }
 .dashboard-grid .react-grid-item > .react-resizable-handle {
   touch-action: none;
   z-index: 3;

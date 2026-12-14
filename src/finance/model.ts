@@ -10,6 +10,7 @@ import {
 } from "./entry-system/finance.ts";
 import { validatePlanning } from "./planning/data.ts";
 import type { Entry, Kind, State } from "./state-types.ts";
+import { STATE_LIMIT, megabytes } from "./state-limits.ts";
 
 export type { Entry, Kind, Pending, Settings, State } from "./state-types.ts";
 
@@ -200,7 +201,7 @@ export function validate(s: unknown): asserts s is State {
   if (!Number.isSafeInteger(budget)) throw Error("Soma excede o limite seguro");
 }
 export async function migrate(raw: string): Promise<State> {
-  if (raw.length > 4 * 1024 * 1024) throw Error("Backup excede 4 MB");
+  if (raw.length > STATE_LIMIT) throw Error(`Backup excede ${megabytes(STATE_LIMIT)} MB`);
   const v: unknown = JSON.parse(raw);
   if (!record(v)) throw Error("Backup inválido");
   if (v.version === 2) {
