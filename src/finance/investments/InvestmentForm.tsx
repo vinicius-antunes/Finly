@@ -171,7 +171,7 @@ export default function InvestmentForm({ action, state, snapshot, onClose, onSav
           <Field label="Imposto de renda"><select value={tax} onChange={event => setTax(event.target.value as TaxRule)}>
             <option value="ir-regressivo">Tabela regressiva</option><option value="isento">Isento</option>
           </select></Field>
-          <p className="muted">Aplicações e resgates entram depois, a partir de uma conta. O rendimento estimado chega em uma próxima versão.</p>
+          <p className="muted">Aplicações e resgates entram depois, a partir de uma conta.</p>
         </>}
         {action.type === "archive" && <p>{item?.archived ? "O investimento voltará a aceitar movimentações." :
           "O saldo continua no total e o histórico é preservado."}</p>}

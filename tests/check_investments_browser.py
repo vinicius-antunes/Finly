@@ -24,7 +24,18 @@ def state(page):
     return page.evaluate("JSON.parse(localStorage.getItem('finly-v2'))")
 
 
-def open_page(context, url, fixture):
+def rates(context, url, available=True):
+    values = {"12": "0.05", "4389": "13.40", "11": "0.05", "432": "13.75", "433": "0.40", "195": "0.60"}
+
+    def answer(route):
+        code = route.request.url.split("bcdata.sgs.")[1].split("/")[0]
+        route.fulfill(status=200 if available else 503, json=[{"data": "04/12/2026", "valor": values[code]}] if available else {},
+                      headers={"Access-Control-Allow-Origin": url})
+    context.route("https://api.bcb.gov.br/**", answer)
+
+
+def open_page(context, url, fixture, available=True):
+    rates(context, url, available)
     context.add_init_script(f"if(!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2',{json.dumps(json.dumps(fixture))});")
     page = after_notification_setup(context.new_page())
     page.clock.set_fixed_time(FIXED_DATE)
@@ -99,6 +110,10 @@ def main():
 
             movement(page, "withdrawal", 50000, tax=300)
             expect(page.get_by_test_id("investments-total")).to_have_text("R$ 512,34")
+            expect(page.get_by_test_id("investment-estimate")).to_contain_text("Estimado hoje")
+            expect(page.get_by_test_id("investment-estimate")).to_contain_text("índice de 04/12/2026")
+            expect(page.get_by_test_id("investment-breakdown")).to_contain_text("IR 22,5%")
+            expect(page.get_by_test_id("investments-estimate")).to_be_visible()
             after = state(page)
             # Account leg: -1.000,00 + 497,00; ledger operations untouched (no income or expense created).
             assert after["entryLedger"]["operations"] == before["entryLedger"]["operations"]
@@ -125,8 +140,11 @@ def main():
 
             # Mobile layout: page usable without horizontal overflow.
             mobile = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo", viewport={"width": 390, "height": 844})
-            phone = open_page(mobile, url, fixture)
+            phone = open_page(mobile, url, json.loads(json.dumps(after)), available=False)
             expect(button(phone, "Novo investimento")).to_be_visible()
+            # Offline without cache: no invented estimate.
+            expect(phone.get_by_text("Estimativa indisponível · CDI indisponível")).to_be_visible()
+            expect(phone.get_by_test_id("investments-estimate")).to_have_count(0)
             width = phone.evaluate("document.documentElement.scrollWidth")
             if shots:
                 phone.screenshot(path=shots + "/mobile.png", full_page=True)
