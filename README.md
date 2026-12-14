@@ -99,7 +99,7 @@ No painel do Cloudflare, crie ou selecione um projeto Pages conectado ao reposit
 | Variável `FINLY_EXPERIMENT_ORIGIN` | não definir | `https://finly-evolution.pages.dev` |
 | Variável `FINLY_EXPERIMENT_INDEXEDDB` | não definir | **não definir** |
 
-O build estável aceita IndexedDB somente com `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN`. O endereço também precisa constar em `approvedStableAuthorityOrigins`, e não pode haver nenhuma variável `FINLY_EXPERIMENT_*`. A lista ainda está vazia: o endereço novo será aprovado na etapa 8D. [Detalhes](docs/evolution/FASE_04_ETAPA_01G4B8B_INDEXEDDB_ESTAVEL.md)
+O build estável aceita IndexedDB somente com `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN`. O endereço também precisa constar em `approvedStableAuthorityOrigins`, e não pode haver nenhuma variável `FINLY_EXPERIMENT_*`. O endereço aprovado é `https://finly-app.pages.dev`, um projeto Pages próprio na branch `main`. O endereço `finly-main.pages.dev` continua com LocalStorage para exportar o backup. [Detalhes](docs/evolution/FASE_04_ETAPA_01G4B8B_INDEXEDDB_ESTAVEL.md)
 
 Salve as configurações e execute o deploy. No laboratório hospedado, abra o [endereço canônico](https://finly-evolution.pages.dev); URLs de preview por commit podem ter hostname incompatível com a proteção de origem. Confira a branch e o commit publicados em `/build-info.json`.
 

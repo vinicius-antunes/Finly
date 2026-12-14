@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { approvedHostedAuthorityOrigins } from "../src/experimental/authority-origins.ts";
+import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "../src/experimental/authority-origins.ts";
 import { experimentBuildPolicy } from "../src/experimental/build-policy.ts";
 
 const approved = "https://finly-lab-indexeddb.pages.dev";
@@ -12,6 +12,15 @@ function policy(origin, { authority, seed, mode = "experimental", command = "bui
   }, list);
 }
 assert.deepEqual(approvedHostedAuthorityOrigins, [approved]);
+assert.deepEqual(approvedStableAuthorityOrigins, ["https://finly-app.pages.dev"]);
+// Default list: the real address with its own Cloudflare project, and refusals for the old production and previews.
+const real = { FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: "https://finly-app.pages.dev" };
+assert.equal(experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: "https://0bb279a9.finly-app.pages.dev" }).stableOrigin,
+  "https://finly-app.pages.dev");
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: "https://0bb279a9.finly-main.pages.dev" }),
+  /não corresponde/);
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, FINLY_STABLE_AUTHORITY_ORIGIN: "https://finly-main.pages.dev" }),
+  /endereço estável aprovado/);
 assert.deepEqual(policy(undefined, { mode: "production" }), { origin: "", authority: false, seed: false });
 assert.deepEqual(policy(localhost, { authority: "1" }), { origin: localhost, authority: true, seed: true });
 assert.deepEqual(policy(localhost, { authority: "1", seed: "0" }), { origin: localhost, authority: true, seed: false });
