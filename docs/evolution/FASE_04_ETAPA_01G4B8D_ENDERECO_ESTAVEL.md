@@ -28,3 +28,17 @@
 | Build com variáveis reais | Nenhum | Build conclui e embute o endereço | Concluído | Executado e aprovado |
 | Suíte rápida | Fixtures | Todas aprovadas | 43 de 43 | Executado e aprovado |
 | Homologação em `finly-app.pages.dev` | Backup do Vinicius | Depois do merge | Não executado | Dependente de homologação manual |
+
+## Resultado (14/12)
+
+- O Vinicius aprovou o PR 10, mesclado na `main` em 92cf4d5 depois de todos os testes passarem.
+- O Vinicius colocou `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN=https://finly-app.pages.dev` no projeto `finly-app` e refez o deploy.
+- O `/build-info.json` mostra o commit 92cf4d5, a branch `main`, `production` e builtAt 2026-12-14T13:59:22Z.
+- Em Configurações → Diagnóstico, o `finly-app` mostra as 4 verificações operacionais e "Leitura concluída pela autoridade IndexedDB", com a base vazia.
+- O `finly-main` não tinha dados, então não houve backup para migrar. O projeto `finly-main` no Cloudflare fica sem uso.
+
+| Teste | Dados | Resultado obtido | Status |
+| --- | --- | --- | --- |
+| IndexedDB ativo em `finly-app.pages.dev` | Instalação vazia | Diagnóstico pela autoridade IndexedDB | Executado e aprovado (manual, Vinicius) |
+| Exportar e restaurar backup | Nenhum dado no endereço antigo | Não se aplica | Não executado |
+| Importação pequena no endereço novo | Nenhum | Não feito | Não executado |
