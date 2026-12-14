@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   PiggyBank,
+  TrendingUp,
   House,
   ReceiptText,
   CreditCard,
@@ -34,6 +35,7 @@ const icons = {
   refunds: RefreshCw,
   planning: Target,
   porquinho: PiggyBank,
+  investments: TrendingUp,
   settings: Settings,
 };
 export function FinanceSidebar({

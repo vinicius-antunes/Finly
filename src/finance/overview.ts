@@ -5,6 +5,7 @@ import {
   settlementTotals,
 } from "./entry-system/finance.ts";
 import { planningTotals } from "./planning/rules.ts";
+import { totalInvestments } from "./investments/model.ts";
 /** Presentation of existing finance rules. Effective cash uses actual settlement dates; no opening bank balance is invented. */
 export function overviewDetails(s: State, period: string) {
   const l = s.entryLedger,
@@ -44,12 +45,13 @@ export function overviewDetails(s: State, period: string) {
     recordedCash: checkedSum([
       ...(l?.accounts
         .filter((a) => a.type !== "credit_card")
-        .map((a) => accountVariation(l, a.id, period, s.porquinhos)) ?? []),
+        .map((a) => accountVariation(l, a.id, period, s.porquinhos, s.investments)) ?? []),
       ...legacy
         .filter((o) => o.status === "received" && o.legacyKind !== "credit")
         .map((o) => o.amountCents * (o.legacyKind === "out" ? -1 : 1)),
     ]),
     goalReserve: planningTotals(s, period).reserved,
+    investments: totalInvestments(s.investments),
     projection: metrics(s, period).available,
   };
 }

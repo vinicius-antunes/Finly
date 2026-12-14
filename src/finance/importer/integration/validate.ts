@@ -3,6 +3,7 @@ import { dateOK, periodOK } from "../../entry-system/schema.ts";
 import type { LedgerDraft } from "../../entry-system/contracts.ts";
 import type { Candidate } from "../interpretation/contracts.ts";
 import { key, rawText } from "../interpretation/normalize.ts";
+import { investmentMovement, investmentReason } from "../interpretation/classify.ts";
 import type { ConfirmedFields, ImportSelection, PreparedCandidate } from "./contracts.ts";
 
 export function reviewedFields(candidate: Candidate, selection: ImportSelection): ConfirmedFields {
@@ -65,6 +66,9 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   if (typeof f.amountCents !== "number" || !Number.isSafeInteger(f.amountCents) || (f.amountCents === 0 && !f.reimbursementOf))
     issue("Informe um valor diferente de zero em centavos inteiros seguros.", "amountCents");
   if (!f.nature || f.nature === "unknown") issue("Confirme a natureza da movimentação.", "nature");
+  if ((f.nature === "income" || f.nature === "expense" || f.nature === "card") &&
+    investmentMovement(key(rawText(candidate.original.kind) + " " + rawText(candidate.original.description))))
+    issue(investmentReason + " Deixe esta linha fora do lote.", "nature");
   if (!periodOK(f.period)) issue("Informe uma competência válida entre 2000 e 2099.", "period");
   if (!dateOK(f.operationDate)) issue("Informe a data completa da operação comprovada na origem.", "operationDate");
   if (f.invoicePeriod !== undefined && !periodOK(f.invoicePeriod)) issue("A competência da fatura é inválida.", "invoicePeriod");

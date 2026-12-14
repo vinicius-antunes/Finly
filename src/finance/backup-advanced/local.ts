@@ -99,7 +99,7 @@ export function makeRecoveryPoint(state: State, reason: Reason, raw = JSON.strin
   const baseline = empty();
   if (
     !state.transactions.length && !state.pending.length && !state.entryLedger && !state.planning &&
-    !state.porquinhos?.items.length && !state.receipts?.length && !state.migration &&
+    !state.porquinhos?.items.length && !state.investments?.items.length && !state.receipts?.length && !state.migration &&
     Object.keys(state.invoiceStatuses).length === 0 && Object.keys(state.notificationReads).length === 0 &&
     JSON.stringify(state.settings) === JSON.stringify(baseline.settings) &&
     JSON.stringify(state.accounts) === JSON.stringify(baseline.accounts)
