@@ -86,6 +86,7 @@ import { load, save, download, initialize } from "./storage";
 import { authorityRevision, authorityToken, confirmedSnapshot, financialAuthority, saveConfirmed, type FinancialCommit } from "./persistence/runtime";
 const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module => ({ default: module.AuthorityRoot })));
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
+const InvestmentsPage = lazy(() => import("./investments/InvestmentsPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
 const ImportManagement = lazy(() => import("./importer/ui/ImportManagement"));
@@ -1064,6 +1065,7 @@ function FinanceWorkspace({
                   {screen === "planning"
                     ? "Organize suas metas e planeje suas próximas conquistas."
                     : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
+                    : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
                       : "Organize seus registros e referências financeiras."}
                 </p>
               )}
@@ -1081,7 +1083,7 @@ function FinanceWorkspace({
                   />
                 </Field>
               </div>
-              {screen !== "porquinho" && (
+              {screen !== "porquinho" && screen !== "investments" && (
                 <Button
                   onClick={() =>
                     newEntry(
@@ -1313,6 +1315,16 @@ function FinanceWorkspace({
                   acceptConfirmed(next, serialized);
                   setError("");
                   setNotice("Porquinho atualizado.");
+                }} />
+            </Suspense>
+          )}
+          {screen === "investments" && (
+            <Suspense fallback={<p role="status">Carregando Investimentos…</p>}>
+              <InvestmentsPage state={s} snapshot={raw.current}
+                onSaved={(next, serialized) => {
+                  acceptConfirmed(next, serialized);
+                  setError("");
+                  setNotice("Investimento atualizado.");
                 }} />
             </Suspense>
           )}

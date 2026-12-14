@@ -84,6 +84,7 @@ export function needsAcknowledgment(current: CurrentBackup) {
     s.entryLedger?.accounts.length ||
     s.planning?.goals.length ||
     s.porquinhos?.items.length ||
+    s.investments?.items.length ||
     s.transactions.length ||
     s.pending.length ||
     Object.keys(s.invoiceStatuses).length ||

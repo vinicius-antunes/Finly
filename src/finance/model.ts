@@ -1,6 +1,7 @@
 import { validateImportHistory } from "./importer/integration/history.ts";
 import { experimental, experimentProfile } from "../experimental/profile.ts";
 import { validatePorquinhos } from "./porquinho/model.ts";
+import { validateInvestments } from "./investments/model.ts";
 import { validateReceipts } from "./receipts/model.ts";
 import { validatePlanningLinks } from "./planning/entry-links.ts";
 import {
@@ -173,6 +174,12 @@ export function validate(s: unknown): asserts s is State {
   if (s.porquinhos !== undefined) {
     const state = s as State;
     validatePorquinhos(s.porquinhos, state.entryLedger, new Set(state.planning?.goals.map(goal => goal.id)));
+  }
+  if (s.investments !== undefined) {
+    const state = s as State;
+    const reserved = new Set(state.porquinhos?.items.flatMap(item =>
+      [item.id, ...item.rates.map(row => row.id), ...item.movements.map(row => row.id)]) ?? []);
+    validateInvestments(s.investments, state.entryLedger, reserved);
   }
   validatePlanningLinks(s as State);
   validateReceipts(s as State);

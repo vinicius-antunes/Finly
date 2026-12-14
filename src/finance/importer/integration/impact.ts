@@ -46,7 +46,7 @@ export function compareImpact(before: State, after: State, additions: Additions,
     years: [...yearly].map(([year, total]) => ({ year, income: String(total.income), expenses: String(total.expenses),
       cash: String(total.cash), invoices: String(total.invoices), reimbursements: String(total.reimbursements) })),
     accounts: [...affectedAccounts].sort().map(accountId => ({ accountId,
-      cents: accountVariation(next, accountId, undefined, after.porquinhos) - accountVariation(old, accountId, undefined, before.porquinhos) })),
+      cents: accountVariation(next, accountId, undefined, after.porquinhos, after.investments) - accountVariation(old, accountId, undefined, before.porquinhos, before.investments) })),
     invoices: [...changedInvoices].sort().map(invoiceId => {
       const original = oldInvoices.has(invoiceId) ? invoiceBalance(old, invoiceId) : { total: 0, paid: 0, remaining: 0 };
       const updated = nextInvoices.has(invoiceId) ? invoiceBalance(next, invoiceId) : { total: 0, paid: 0, remaining: 0 };

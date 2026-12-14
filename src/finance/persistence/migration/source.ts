@@ -85,6 +85,7 @@ export function summarize(state: State) {
     ...(ledger?.invoicePayments.map(row => row.date.slice(0, 7)) ?? []),
     ...(state.planning?.goals.flatMap(goal => goal.movements.map(row => row.period)) ?? []),
     ...(state.porquinhos?.items.flatMap(piggy => piggy.movements.map(row => row.date.slice(0, 7))) ?? []),
+    ...(state.investments?.items.flatMap(item => item.movements.map(row => row.date.slice(0, 7))) ?? []),
   ])].filter(monthOK).sort();
   const byPeriod = periods.map(period => {
     const { income, invoice, cash, received, pending } = metrics(state, period);

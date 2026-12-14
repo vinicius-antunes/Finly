@@ -29,6 +29,7 @@ function Summary({ state }: { state: State }) {
           ["Comprovantes (metadados)", allReceipts(state).length],
           ["Planejamentos preservados", s.goals],
           ...(state.porquinhos?.items.length ? [["Porquinhos preservados", state.porquinhos.items.length]] : []),
+          ...(state.investments?.items.length ? [["Investimentos preservados", state.investments.items.length]] : []),
           ["Operações do novo motor", s.ledgerOperations],
           ["Transferências", s.ledgerTransfers],
           ["Cartões do novo motor", s.ledgerCards],

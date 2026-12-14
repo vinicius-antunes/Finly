@@ -9,6 +9,7 @@ export const destinations = [
   { id: "refunds", path: "reembolsos", label: "Reembolsos" },
   { id: "planning", path: "planejamentos", label: "Planejamentos" },
   { id: "porquinho", path: "porquinho", label: "Porquinho" },
+  { id: "investments", path: "investimentos", label: "Investimentos" },
   { id: "calendar", path: "calendario", label: "Calendário financeiro" },
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
