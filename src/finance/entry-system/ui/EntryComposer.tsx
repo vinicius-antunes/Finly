@@ -2,7 +2,9 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useDisplayMoney } from "@/finance/privacy";
 import { DatePicker } from "@/components/ui/date-picker";
 import { PeriodInput } from "@/components/ui/month-picker";
-import { deleteOperation } from "../commands";
+import { deletableOperation, deleteOperation } from "../commands";
+import { cancelPurchase } from "../credit/purchases";
+import { today as todayDate } from "./money";
 import { ReceiptFields, SavedReceipts } from "../../receipts/ReceiptFields";
 import {
   allReceipts,
@@ -903,72 +905,64 @@ export function EntryComposer({
                   onCommit={onCommit}
                 />
               )}
-              {old && (
-                <details className="entry-section">
-                  <summary>Ações e vínculos do registro</summary>
-                  <p>
-                    Vínculos: {old.purchaseId ? "compra; " : ""}
-                    {old.recurrenceId ? "recorrência; " : ""}
-                    {
-                      l.settlements.filter((p) => p.operationId === old.id)
-                        .length
-                    }{" "}
-                    liquidações;{" "}
-                    {
-                      allReceipts(state).filter((r) => r.target.id === old.id)
-                        .length
-                    }{" "}
-                    comprovantes. Registros com vínculos ou correções são
-                    protegidos contra exclusão; regularize ou cancele
-                    preservando o histórico.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      saving ||
-                      filesValidating ||
-                      files.length > 0 ||
-                      paymentDirty ||
-                      catalogDirty
-                    }
-                    onClick={async () => {
-                      try {
-                        if (
-                          allReceipts(state).some((r) => r.target.id === old.id)
-                        )
-                          throw Error(
-                            "Registro possui comprovantes vinculados; exclua os vínculos explicitamente ou preserve o histórico com cancelamento.",
-                          );
-                        const next = {
-                          ...state,
-                          entryLedger: deleteOperation(l, old.id),
-                        };
-                        if (
-                          !confirm(
-                            `Excluir definitivamente ${old.description}? A exclusão não pode ser desfeita. Registros vinculados são protegidos; exporte um backup antes.`,
-                          )
-                        )
-                          return;
-                        if (!await onCommit(next))
-                          throw Error(
-                            "Não foi possível excluir. Revise os dados atuais.",
-                          );
-                        onDeleted();
-                      } catch (e) {
-                        errorFocus({
-                          _form:
-                            e instanceof Error
-                              ? e.message
-                              : "Exclusão recusada.",
-                        });
-                      }
-                    }}
-                  >
-                    Excluir registro sem vínculos
-                  </Button>
-                </details>
-              )}
+              {old && (() => {
+                const purchase = old.purchaseId
+                  ? l.purchases.find((p) => p.id === old.purchaseId)
+                  : undefined;
+                const hasReceipts = allReceipts(state).some((r) => r.target.id === old.id);
+                const canDelete = !purchase && !hasReceipts && deletableOperation(l, old.id);
+                if (purchase?.cancelled || old.cancelled) return null;
+                const run = async (message: string, change: () => State["entryLedger"]) => {
+                  try {
+                    const next = { ...state, entryLedger: change() };
+                    if (!confirm(message)) return;
+                    if (!await onCommit(next))
+                      throw Error("Não foi possível excluir. Revise os dados atuais.");
+                    onDeleted();
+                  } catch (e) {
+                    errorFocus({ _form: e instanceof Error ? e.message : "Exclusão recusada." });
+                  }
+                };
+                const busy = saving || filesValidating || files.length > 0 || paymentDirty || catalogDirty;
+                return (
+                  <details className="entry-section">
+                    <summary>Excluir</summary>
+                    {purchase ? (
+                      <>
+                        <p>
+                          Exclui a compra inteira
+                          {purchase.installmentIds.length > 1
+                            ? ` (${purchase.installmentIds.length} parcelas)`
+                            : ""}
+                          . Ela sai das faturas e fica no histórico como cancelada.
+                        </p>
+                        <Button type="button" variant="outline" disabled={busy}
+                          onClick={() => void run(`Excluir a compra ${old.description}?`, () =>
+                            cancelPurchase(l, purchase.id, {
+                              id: crypto.randomUUID(), date: todayDate(), reason: "Excluída pelo usuário", confirmed: true,
+                            }))}>
+                          Excluir compra
+                        </Button>
+                      </>
+                    ) : canDelete ? (
+                      <>
+                        <p>Apaga este lançamento. Não dá para desfazer.</p>
+                        <Button type="button" variant="outline" disabled={busy}
+                          onClick={() => void run(`Excluir ${old.description}? Não dá para desfazer.`, () =>
+                            deleteOperation(l, old.id))}>
+                          Excluir lançamento
+                        </Button>
+                      </>
+                    ) : (
+                      <p>
+                        {old.recurrenceId
+                          ? "Este lançamento faz parte de uma recorrência. Para tirá-lo, pause ou encerre a recorrência em Parcelas e recorrências."
+                          : "Este lançamento tem pagamento, comprovante ou outro registro ligado a ele e não pode ser apagado. Para tirá-lo das contas, cancele em Gerenciar pagamentos e histórico."}
+                      </p>
+                    )}
+                  </details>
+                );
+              })()}
               {isEdit && old.type !== "card" && (
                 <details className="entry-section">
                   <summary>Gerenciar pagamentos e histórico</summary>

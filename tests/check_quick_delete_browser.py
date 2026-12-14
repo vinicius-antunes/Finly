@@ -70,10 +70,31 @@ def main():
             page.locator('.entry-row[data-entry-id="c"]').get_by_role("button", name="Editar").click()
             expect(page.get_by_text("A data da compra não muda na edição.", exact=False)).to_be_visible()
             assert not errors, errors
+
+            # Card purchase: one "Excluir compra" button cancels the whole purchase, kept as history.
+            credit = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
+                "import {syntheticCreditState} from './tests/fixtures/credit-ledger.mjs';console.log(JSON.stringify(syntheticCreditState()));"],
+                cwd=ROOT, text=True))
+            part = credit["entryLedger"]["purchases"][0]["installmentIds"][0]
+            other = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo", viewport={"width": 1440, "height": 1000})
+            other.add_init_script(f"if(!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2',{json.dumps(json.dumps(credit))});")
+            card = after_notification_setup(other.new_page())
+            card.clock.set_fixed_time(datetime(2026, 12, 7, 15, tzinfo=timezone.utc))
+            card.goto(url + "/#/lancamentos?competencia=2026-11")
+            card.locator(f'.entry-row[data-entry-id="{part}"]').get_by_role("button", name="Editar").click()
+            dialog = card.get_by_role("dialog")
+            dialog.get_by_text("Excluir", exact=True).click()
+            expect(dialog.get_by_text("Exclui a compra inteira (3 parcelas)", exact=False)).to_be_visible()
+            card.once("dialog", lambda d: d.accept())
+            dialog.get_by_role("button", name="Excluir compra", exact=True).click()
+            expect(dialog).to_be_hidden()
+            saved = state(card)["entryLedger"]
+            assert saved["purchases"][0]["cancelled"] is True
+            assert all(o["cancelled"] for o in saved["operations"] if o["id"] in saved["purchases"][0]["installmentIds"])
             browser.close()
     finally:
         server.shutdown()
-    print("PASS exclusão rápida: registro sem vínculos sai pelo menu com confirmação; com vínculos segue protegido; aviso de data na edição do cartão.")
+    print("PASS exclusão rápida: registro sem vínculos sai pelo menu com confirmação; com vínculos segue protegido; aviso de data na edição do cartão; Excluir compra cancela a compra inteira.")
 
 
 if __name__ == "__main__":
