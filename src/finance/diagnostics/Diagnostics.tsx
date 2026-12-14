@@ -30,6 +30,8 @@ const checks = {
   financialIntegrity: "Integridade financeira",
   indexedDB: "IndexedDB e comprovantes",
   quota: "Uso e quota da origem",
+  offline: "Abrir sem internet",
+  persistence: "Armazenamento persistente",
 } as const;
 const operationNames: Record<string, string> = {
   expense: "Despesa",

@@ -20,6 +20,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "finly-version") event.ports[0]?.postMessage({ version: VERSION });
+  // A waiting version only takes over when the person clicks "Atualizar".
+  if (event.data?.type === "finly-activate") self.skipWaiting();
 });
 
 self.addEventListener("fetch", (event) => {

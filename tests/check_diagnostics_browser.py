@@ -60,7 +60,7 @@ def run():
                 expect(page.get_by_role("tab", name="Diagnóstico")).to_be_focused()
                 expect(page.get_by_role("heading", name="Diagnóstico")).to_be_visible()
                 expect(page.get_by_role("button", name="Exportar relatório JSON")).to_be_disabled()
-                assert page.get_by_text("Não verificado", exact=True).count() == 4
+                assert page.get_by_text("Não verificado", exact=True).count() == 6
                 page.get_by_role("button", name="Executar verificações").click()
                 expect(page.get_by_role("status").filter(has_text="Verificações concluídas.")).to_be_visible()
                 report = exported(page)
@@ -70,6 +70,8 @@ def run():
                 assert report["checks"]["localStorage"]["status"] == "Operacional"
                 assert report["checks"]["financialIntegrity"]["status"] == "Operacional"
                 assert report["checks"]["indexedDB"]["status"] == "Atenção"
+                assert report["checks"]["offline"]["status"] in ("Operacional", "Indisponível")
+                assert report["checks"]["persistence"]["status"] in ("Operacional", "Atenção", "Indisponível")
                 assert report["receipts"]["missing"] == 1
                 assert report["records"]["receipts"] == 1
                 assert not page.evaluate("async () => (await indexedDB.databases()).some(db => db.name === 'finly-receipts')")
