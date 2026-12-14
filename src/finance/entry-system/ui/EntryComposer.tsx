@@ -483,6 +483,13 @@ export function EntryComposer({
           role="tabpanel"
           aria-labelledby={`entry-tab-${d.type}`}
         >
+          {old?.type === "card" && !preview && (
+            <p className="entry-hint">
+              A data da compra não muda na edição. Para trocar a data, cancele
+              a compra e lance de novo. Para mudar a fatura de todas as
+              parcelas, escolha Toda a compra.
+            </p>
+          )}
           {duplicate && (
             <p className="entry-hint">
               A cópia recebe novos IDs, sem pagamentos, parcelas ou vínculos

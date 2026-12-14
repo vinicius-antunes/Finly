@@ -1,7 +1,7 @@
 import type { Invoice, LedgerDraft, Operation, Purchase } from "../../entry-system/contracts.ts";
 import type { Agreement } from "../../entry-system/reimbursements/contracts.ts";
 import { key } from "../interpretation/normalize.ts";
-import { dateInMonth, firstInvoice, monthOffset } from "../../entry-system/credit/dates.ts";
+import { dateInMonth, firstInvoice, invoiceBeforePurchase, monthOffset } from "../../entry-system/credit/dates.ts";
 import { checkedSum } from "../../entry-system/finance.ts";
 import { periodOK } from "../../entry-system/schema.ts";
 import type { PreparedCandidate } from "./contracts.ts";
@@ -86,6 +86,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
       const period = value.invoicePeriod ?? calculated!;
       if ((input.candidate.original.period || input.selected.fields?.period) && value.period !== period)
         throw Error("A competência financeira informada difere da fatura. O contrato do cartão usa a competência da fatura.");
+      if (period < value.operationDate!.slice(0, 7)) throw Error(invoiceBeforePurchase);
       if (!periodOK(period) || (index > 0 && period <= periods[index - 1]))
         throw Error("Confira as competências e a ordem das parcelas.");
       if (calculated && value.invoicePeriod && period !== calculated && !input.selected.acceptInvoicePeriod)

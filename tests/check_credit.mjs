@@ -244,9 +244,10 @@ l = recordInvoicePayment(l, {
   note: "",
 });
 assert.equal(invoiceBalance(l, invoice.id).status, "paid");
-const paidPreview = previewInstallments(l, ids[0], "one", {
-  firstPeriod: "2026-12",
-});
+// Moving 1/N onto 2/N's month is refused (same month since 14/12); the paid invoice also refuses it.
+assert.throws(() =>
+  previewInstallments(l, ids[0], "one", { firstPeriod: "2026-12" }), /mês diferente/);
+const paidPreview = previewInstallments(l, ids[0], "one", { amountCents: 29000 });
 assert.throws(() =>
   applyInstallments(l, paidPreview, {
     confirmed: true,

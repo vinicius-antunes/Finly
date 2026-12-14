@@ -1,0 +1,80 @@
+"""Exclusão rápida no menu da linha e aviso de data travada na edição de compra no cartão. Dados sintéticos."""
+import json
+import subprocess
+from datetime import datetime, timezone
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+from notification_test_helpers import after_notification_setup
+from pages_headers import PagesHandler
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def state(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('finly-v2'))")
+
+
+def menu(page, entry_id):
+    row = page.locator(f'.entry-row[data-entry-id="{entry_id}"]')
+    row.locator("summary").click()
+    return row
+
+
+def main():
+    fixture = json.loads(subprocess.check_output(["node", "--input-type=module", "-e",
+        "import {syntheticLedgerState} from './tests/fixtures/entry-ledger.mjs';const s=syntheticLedgerState();"
+        "const e=s.entryLedger.operations.find(o=>o.id==='e');"
+        "s.entryLedger.operations.push({...e,id:'free',description:'Despesa avulsa'});console.log(JSON.stringify(s));"],
+        cwd=ROOT, text=True))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PagesHandler, directory=ROOT / "dist"))
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as p:
+            executable = Path("/usr/bin/chromium")
+            browser = p.chromium.launch(executable_path=str(executable) if executable.exists() else None)
+            context = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo", viewport={"width": 1440, "height": 1000})
+            context.add_init_script(f"if(!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2',{json.dumps(json.dumps(fixture))});")
+            page = after_notification_setup(context.new_page())
+            page.clock.set_fixed_time(datetime(2026, 12, 7, 15, tzinfo=timezone.utc))
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url + "/#/lancamentos?competencia=2026-11")
+            expect(page.locator('.entry-row[data-entry-id="free"]')).to_be_visible()
+
+            # Record with links keeps the protected flow.
+            linked = menu(page, "e")
+            expect(linked.get_by_role("button", name="Cancelar / regularizar obrigação")).to_be_visible()
+            page.keyboard.press("Escape")
+
+            # Dismissed confirmation keeps the record.
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            expect(page.locator('.entry-row[data-entry-id="free"]')).to_be_visible()
+            assert any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
+
+            # Accepted confirmation deletes it at once, without opening the form.
+            messages = []
+            page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
+            menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            expect(page.locator('.entry-row[data-entry-id="free"]')).to_have_count(0)
+            assert "Não dá para desfazer" in messages[0], messages
+            assert not any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
+            expect(page.get_by_role("dialog")).to_have_count(0)
+
+            # Editing a card purchase explains that the purchase date stays.
+            page.locator('.entry-row[data-entry-id="c"]').get_by_role("button", name="Editar").click()
+            expect(page.get_by_text("A data da compra não muda na edição.", exact=False)).to_be_visible()
+            assert not errors, errors
+            browser.close()
+    finally:
+        server.shutdown()
+    print("PASS exclusão rápida: registro sem vínculos sai pelo menu com confirmação; com vínculos segue protegido; aviso de data na edição do cartão.")
+
+
+if __name__ == "__main__":
+    main()

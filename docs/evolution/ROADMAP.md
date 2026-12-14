@@ -112,6 +112,7 @@ Planejamento aprovado para depois da Fase 5; nenhuma integração bancária est�
 | AJ-001 | Formatação monetária automática semelhante à de aplicativos bancários | Entregue na 2.1 |
 | AJ-002 | Remover a alça visual de nove pontos para movimentar widgets no modo Personalizar da Visão Geral. | Concluído e validado. [Relatório](AJUSTES_MOVIMENTACAO_WIDGETS.md) |
 | AJ-003 | Arrastar o widget pelo próprio card, exceto controles interativos. | Concluído e validado com AJ-002. [Relatório](AJUSTES_MOVIMENTACAO_WIDGETS.md) |
+| AJ-004 | Travas do cartão (fatura antes da compra, parcelas no mesmo mês, aviso de data) e "Excluir lançamento" direto no menu da linha | Concluído. [Relatório](AJUSTE_TRAVAS_CARTAO_EXCLUSAO_RAPIDA.md) |
 
 Backup automático e restauração seletiva continuam em avaliação.
 

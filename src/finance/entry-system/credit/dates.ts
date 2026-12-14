@@ -17,10 +17,12 @@ export function dateInMonth(period: string, day: number) {
     last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${period}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
+export const invoiceBeforePurchase = "A fatura não pode ser anterior ao mês da compra.";
 export function firstInvoice(card: Card, date: string, manualPeriod?: string) {
   if (!dateOK(date)) throw Error("Data da compra inválida");
   if (manualPeriod !== undefined) {
     if (!periodOK(manualPeriod)) throw Error("Mês de referência manual inválido");
+    if (manualPeriod < date.slice(0, 7)) throw Error(invoiceBeforePurchase);
     return {
       period: manualPeriod,
       dueDate: card.dueDay ? dateInMonth(manualPeriod, card.dueDay) : undefined,
