@@ -12,6 +12,7 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { StoragePanel } from "./receipts/StoragePanel";
 import { ReceiptManager } from "./receipts/ReceiptFields";
 import { allReceipts, entryTargets, type Target } from "./receipts/model";
+import { deleteOperation } from "./entry-system/commands";
 import "./receipts/receipts.css";
 import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
@@ -863,6 +864,14 @@ function FinanceWorkspace({
         ),
       });
   }
+  async function quickDelete(x: Entry) {
+    if (!s.entryLedger || !confirm(`Excluir ${x.description}? Não dá para desfazer.`)) return;
+    try {
+      await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Exclusão recusada.");
+    }
+  }
   function toggle(x: Entry) {
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       editEntry(x);
@@ -1172,6 +1181,7 @@ function FinanceWorkspace({
               onEdit={editEntry}
               onDuplicate={duplicateEntry}
               onRemove={remove}
+              onDelete={(x) => void quickDelete(x)}
               onToggle={toggle}
               onNew={() => newEntry("out")}
             />

@@ -2,6 +2,7 @@ import { PrivateInput } from "@/finance/privacy";
 import { MASKED_MONEY, useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import type { State } from "./model";
 import { entryTargets, linked } from "./receipts/model";
+import { deletableOperation } from "./entry-system/commands";
 import { ChevronDown, Download, MoreHorizontal, Paperclip, Pencil, X } from "lucide-react";
 import { useId, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function EntriesWorkspace({
   onEdit,
   onDuplicate,
   onRemove,
+  onDelete,
   onToggle,
   onNew,
 }: {
@@ -56,6 +58,7 @@ export function EntriesWorkspace({
   onEdit: (x: Entry) => void;
   onDuplicate: (x: Entry) => void;
   onRemove: (x: Entry) => void;
+  onDelete: (x: Entry) => void;
   onToggle: (x: Entry) => void;
   onNew: () => void;
 }) {
@@ -157,6 +160,10 @@ export function EntriesWorkspace({
     [ledgerOperations],
   );
   function actions(x: Entry) {
+    // Ledger records without links or receipts can be deleted straight from the menu.
+    const quick = !!x.ledgerManaged && !!state.entryLedger && x.status !== "cancelled" &&
+      deletableOperation(state.entryLedger, x.id) &&
+      entryTargets(state, x.id).every((target) => !linked(state, target).length);
     return (
       <div className="entry-actions">
         <Button
@@ -239,10 +246,11 @@ export function EntriesWorkspace({
                 const menu = e.currentTarget.closest("details");
                 menu?.removeAttribute("open");
                 menu?.querySelector("summary")?.focus();
-                onRemove(x);
+                if (quick) onDelete(x);
+                else onRemove(x);
               }}
             >
-              {x.ledgerManaged
+              {x.ledgerManaged && !quick
                 ? "Cancelar / regularizar obrigação"
                 : "Excluir lançamento"}
             </button>

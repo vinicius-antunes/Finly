@@ -6,7 +6,7 @@ import {
   settled,
 } from "../finance.ts";
 import { dateOK, periodOK } from "../schema.ts";
-import { firstInvoice, dateInMonth, monthOffset } from "./dates.ts";
+import { firstInvoice, dateInMonth, monthOffset, invoiceBeforePurchase } from "./dates.ts";
 import { quotePurchase, type QuoteInput } from "./quote.ts";
 export function syncInvoices(l: LedgerDraft) {
   const next = structuredClone(l);
@@ -207,6 +207,21 @@ export function previewInstallments(
     amountCents: patch.amountCents ?? o.amountCents,
     period: patch.firstPeriod ? monthOffset(patch.firstPeriod, i) : o.period,
   }));
+  // Only refuse what this edit makes wrong, so purchases saved before the rule stay editable.
+  if (patch.firstPeriod) {
+    const moved = new Map(changes.map((c) => [c.operationId, c.period]));
+    const periods = ordered.map((o) => moved.get(o.id) ?? o.period);
+    const changed = (index: number) => moved.get(ordered[index].id) !== undefined &&
+      moved.get(ordered[index].id) !== ordered[index].period;
+    const before = new Map(ordered.map((o) => [o.id, o.period]));
+    if (start.operationDate && changes.some((c) => c.period !== before.get(c.operationId) &&
+      c.period < start.operationDate!.slice(0, 7)))
+      throw Error(invoiceBeforePurchase);
+    if (periods.some((period, i) => i > 0 && period <= periods[i - 1] && (changed(i) || changed(i - 1))))
+      throw Error(
+        "Cada parcela precisa ficar num mês diferente e em ordem. Use Esta e as próximas ou Toda a compra.",
+      );
+  }
   const impacts = changes.map((c) => {
     const op = l.operations.find((x) => x.id === c.operationId)!;
     const invoice = l.invoices.find((x) => x.installmentIds.includes(op.id)),

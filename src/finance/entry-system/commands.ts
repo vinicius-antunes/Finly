@@ -155,18 +155,21 @@ export function correctOperation(
     corrections: append(l.corrections, change),
   });
 }
+/** True when the record has no purchase, recurrence, payment, correction, invoice, claim or attachment links. */
+export function deletableOperation(l: LedgerDraft, id: string) {
+  const o = l.operations.find((x) => x.id === id);
+  return !!o && !o.purchaseId && !o.recurrenceId &&
+    !l.settlements.some((x) => x.operationId === id) &&
+    !l.corrections.some((x) => x.operationId === id) &&
+    !l.invoices.some((x) => x.installmentIds.includes(id)) &&
+    !l.claims.some((x) => x.operationId === id) &&
+    !l.attachments.some((x) => x.operationId === id) &&
+    !(l.agreements ?? []).some((x) => x.operationIds.includes(id));
+}
 export function deleteOperation(l: LedgerDraft, id: string) {
   if (!l.operations.some((x) => x.id === id))
     throw Error("Operação inexistente");
-  if (
-    l.operations.find((x) => x.id === id)!.purchaseId ||
-    l.operations.find((x) => x.id === id)!.recurrenceId ||
-    l.settlements.some((x) => x.operationId === id) ||
-    l.corrections.some((x) => x.operationId === id) ||
-    l.invoices.some((x) => x.installmentIds.includes(id)) ||
-    l.claims.some((x) => x.operationId === id) ||
-    l.attachments.some((x) => x.operationId === id)
-  )
+  if (!deletableOperation(l, id))
     throw Error("Registro possui vínculos ou histórico; exclusão recusada");
   return commit({ ...l, operations: l.operations.filter((x) => x.id !== id) });
 }
