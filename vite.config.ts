@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -64,6 +64,10 @@ export default defineConfig(({ command, mode }) => {
           if (!experimentOrigin || !output.dir) return;
           rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
           rmSync(resolve(output.dir, "theme-init.js"), { force: true });
+          // The lab installs as its own app, so it must not look like the stable Finly.
+          const manifest = resolve(output.dir, "manifest.webmanifest");
+          const data = JSON.parse(readFileSync(manifest, "utf8"));
+          writeFileSync(manifest, JSON.stringify({ ...data, name: "Finly Lab — laboratório", short_name: "Finly Lab" }, null, 2) + "\n");
         },
         generateBundle() {
           this.emitFile({
