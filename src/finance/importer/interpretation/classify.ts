@@ -126,6 +126,11 @@ export function category(source: Source | undefined, description: Source | undef
     "Sem evidência para sugerir uma categoria cadastrada.", [source, description]);
 }
 
+/** Aplicação or resgate between an account and an investment: never income or expense. Text must already be normalized by key(). */
+export const investmentMovement = (text: string) => /\b(aplicacao|aplic|resgate|resg)\b/.test(text) &&
+  /\b(cdb|lci|lca|rdb|tesouro|poupanca|investimentos?|renda fixa|automatic[ao])\b/.test(text);
+export const investmentReason = "Aplicação ou resgate de investimento não é receita nem despesa. Registre em Investimentos.";
+
 export function classify(description: Source | undefined, kind: Source | undefined, section: Source | undefined,
   amount: Evidence<number>, side: "debit" | "credit" | undefined, from?: Source, to?: Source, card?: Source,
   statement?: "bank" | "credit-card", method?: Source, namedCard?: Source) {
@@ -138,6 +143,8 @@ export function classify(description: Source | undefined, kind: Source | undefin
   if (/\b((?:pagamento|quitacao) (?:d[aeo] )?(?:fatura|cartao)|fatura (?:paga|quitada)|cartao pago|(?:card|invoice) payment|payment thank you)\b/.test(all) ||
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
+  if (investmentMovement(all))
+    return evidence<Nature>("unknown", investmentReason, [kind, description], "insufficient");
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)

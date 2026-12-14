@@ -144,6 +144,10 @@ export function HomeOverview({
             <strong data-testid="goal-reserve">
               {displayMoney(details.goalReserve)}
             </strong>
+            {!!s.investments?.items.length && <>
+              {" · "}Investimentos:{" "}
+              <strong data-testid="home-investments">{displayMoney(details.investments)}</strong>
+            </>}
           </p>
           <Button variant="ghost" onClick={onSettings}>
             Ajustar referências →

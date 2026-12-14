@@ -163,6 +163,12 @@ def main():
                 page.screenshot(path=shots + "/simulator.png", full_page=True)
             button(page, "Voltar aos investimentos").click()
             expect(page.get_by_test_id("investment-item")).to_have_count(1)
+
+            # Visão geral: total informado dos investimentos no cartão da reserva.
+            page.goto(url + "/#/visao-geral?competencia=2026-12")
+            expect(page.get_by_test_id("home-investments")).to_have_text("R$ 512,34")
+            page.goto(url + ROUTE)
+            expect(page.get_by_test_id("investments-total")).to_have_text("R$ 512,34")
             assert not errors, errors
 
             # Mobile layout: page usable without horizontal overflow.
@@ -192,7 +198,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print("PASS Investimentos: barra lateral, cadastro, aplicação, extrato, resgate com IR, recusa acima do saldo, simulador e celular.")
+    print("PASS Investimentos: barra lateral, cadastro, aplicação, extrato, resgate com IR, recusa acima do saldo, simulador, Visão geral e celular.")
 
 
 if __name__ == "__main__":
