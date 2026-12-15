@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { authorityEnabled, ensureExperimentOrigin } from './experimental/profile';
+import { registerServiceWorker } from './pwa/register';
 import './styles.css';
 import './theme/typography.css';
 
@@ -17,6 +18,7 @@ async function start() {
     createRoot(container!).render(<main role="alert">{error instanceof Error ? error.message : "Perfil experimental indisponível."}</main>);
     return;
   }
+  registerServiceWorker();
   createRoot(container!).render(
     <StrictMode>
       <App />

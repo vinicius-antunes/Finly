@@ -101,6 +101,8 @@ export async function runDiagnostics() {
       detail: "Leitura dos comprovantes.",
     },
     quota: { status: "Não verificado", detail: "Estimativa da origem." },
+    offline: { status: "Não verificado", detail: "Arquivos do app guardados para abrir sem internet." },
+    persistence: { status: "Não verificado", detail: "Proteção dos dados contra limpeza automática do navegador." },
   };
   const errors: { code: string }[] = [];
   let raw: string | null | undefined;
@@ -223,6 +225,21 @@ export async function runDiagnostics() {
       detail: "A estimativa não pôde ser lida.",
     };
     errors.push({ code: "STORAGE_ESTIMATE" });
+  }
+
+  const worker = "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
+  checks.offline = worker
+    ? { status: "Operacional", detail: "Esta versão abre sem internet." }
+    : { status: "Indisponível", detail: "Abra o Finly com internet uma vez para guardar os arquivos do app." };
+  try {
+    const persisted = await navigator.storage?.persisted?.();
+    checks.persistence = persisted === true
+      ? { status: "Operacional", detail: "O navegador não apaga os dados sozinho quando faltar espaço." }
+      : persisted === false
+        ? { status: "Atenção", detail: "O navegador pode apagar os dados se faltar espaço. Instale o Finly e mantenha backups." }
+        : { status: "Indisponível", detail: "O navegador não informa a proteção dos dados." };
+  } catch {
+    checks.persistence = { status: "Indisponível", detail: "A proteção dos dados não pôde ser lida." };
   }
 
   const ledger = state?.entryLedger;
