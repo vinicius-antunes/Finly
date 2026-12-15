@@ -10,7 +10,7 @@ import type { ImportBatch } from "./history.ts";
 import { compareImpact } from "./impact.ts";
 import { reversalFingerprint } from "./reversal.ts";
 import { buildAdditions } from "./ledger.ts";
-import { comparisonFields, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
+import { comparisonFields, investmentBatchProblems, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
 
 export type Session = { id: string; at: string };
 const message = (error: unknown) => error instanceof Error ? error.message : "Não foi possível preparar o lote financeiro.";
@@ -43,7 +43,7 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
 
   const readFiles = new Map(interpretation.files.filter(file => file.status === "read" && file.file.sha256)
     .map(file => [file.file.index, file.file.sha256]));
-  const catalog = validationCatalog(base.entryLedger);
+  const catalog = validationCatalog(base.entryLedger, base.investments);
   const index = duplicateIndex(base);
   const identities = new Map<string, Identity>();
   // Bounded groups keep hashing parallel without creating one pending job per row.
@@ -84,6 +84,14 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
     }
   }
   signal?.throwIfAborted();
+  const investmentProblems = investmentBatchProblems(rows.filter(input => input.row.status === "ready"), catalog);
+  for (const input of rows) {
+    const problem = investmentProblems.get(input.candidate.id);
+    // 9B: review is ready; recording in Investimentos arrives with 9C.
+    const pending = input.fields.nature === "investment" && input.row.status === "ready" && !problem
+      ? "A gravação em Investimentos ainda não está disponível. Deixe esta linha fora do lote por enquanto." : undefined;
+    if (problem || pending) { input.row.issues.push((problem ?? pending)!); input.row.status = "blocked"; }
+  }
   const additions = buildAdditions(base.entryLedger, rows, catalog);
   const ready = rows.filter(input => input.row.status === "ready" && input.row.targets?.length);
   for (const input of rows) if (input.row.status === "ready" && !input.row.targets?.length) {

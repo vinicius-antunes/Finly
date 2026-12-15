@@ -16,7 +16,7 @@ export type Source = {
 };
 export type Evidence<T> = { value?: T; confidence: Confidence; reason: string; sources: Source[] };
 export type Nature = "income" | "expense" | "card" | "transfer" | "invoice-payment" |
-  "reimbursement" | "reversal" | "unknown";
+  "reimbursement" | "reversal" | "investment" | "unknown";
 export type Field = "description" | "operationDate" | "period" | "invoicePeriod" | "dueDate" |
   "settlementDate" | "amount" | "debit" | "credit" | "currency" | "paymentMethod" | "kind" | "category" |
   "institution" | "account" | "destination" | "card" | "installment" | "part" | "parts" | "status" | "externalId" |

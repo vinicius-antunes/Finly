@@ -1321,6 +1321,33 @@ def test_importer_needs_catalog(browser, origin):
     print("Motor desativado: acesso à preparação existente de cadastros, sem ativar nem preparar lote.", flush=True)
 
 
+def test_investment_review(browser, origin):
+    """9B: aplicação reconhecida pede o investimento; a direção vem do texto e o lote fica bloqueado até a 9C."""
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("""() => {
+            const state = JSON.parse(localStorage.getItem("finly-v2"));
+            state.investments = { version: 1, items: [{ id: "inv-sint", name: "CDB sintético", institution: "Banco sintético",
+              product: "cdb", index: { kind: "cdi", percent: 100 }, startDate: "2026-11-01", liquidity: "diaria",
+              tax: "ir-regressivo", archived: false, movements: [], statements: [] }] };
+            localStorage.setItem("finly-v2", JSON.stringify(state));
+        }""")
+        page.reload()
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        read(dialog, csv_payload("Conta sintética A", [("2026-11-21", "Aplicação CDB", "-300,00")]))
+        expect(dialog.get_by_role("row").filter(has_text="Aplicação CDB")).to_contain_text("Aplicação ou resgate")
+        edit(dialog, "Aplicação CDB")
+        investment = dialog.get_by_label("Investimento", exact=True)
+        expect(investment).to_be_visible()
+        expect(dialog.get_by_label("Aplicação ou resgate", exact=True)).to_have_value("deposit")
+        expect(dialog.get_by_label("Situação", exact=True)).to_have_count(0)
+        expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_be_visible()
+        investment.select_option("inv-sint")
+        expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_have_count(0)
+    print("Investimentos na revisão: campo Investimento, aplicação pelo texto, sem Situação.", flush=True)
+
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -1347,6 +1374,7 @@ def main():
                 else:
                     test_manual_homologation_fixes(browser, origin)
                     test_importer_needs_catalog(browser, origin)
+                    test_investment_review(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)

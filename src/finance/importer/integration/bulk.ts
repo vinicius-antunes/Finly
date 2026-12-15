@@ -29,6 +29,8 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   /** Record reimbursements written in the source as pending amounts owed by the named person. */
   reimbursementsFromSource?: boolean;
   authorizeReimbursements?: boolean;
+  /** Existing investment for aplicação and resgate rows that still have none. */
+  investmentId?: string;
   review?: boolean;
   remember?: boolean;
 };
@@ -39,7 +41,7 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest" | "reimbursement", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest" | "reimbursement" | "investment", number>>;
 export type BulkDraft = {
   /** Interest in grouped purchases: contracted total minus cash price. */
   interestCents?: number;
@@ -179,6 +181,17 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const f = reviewedFields(candidate, previous);
     const cash = f.nature === "expense" || f.nature === "income";
     if (rules.review && !before?.reviewed) draft.reviewRequested++;
+    if (f.nature === "investment" && rules.investmentId && !candidate.hidden) {
+      const item = catalog.investments.get(rules.investmentId);
+      if (before?.reviewed || f.investmentId || manual.get(id)?.has("investmentId")) draft.preserved++;
+      else if (!item || item.archived) draft.incompatible++;
+      else {
+        const next = { ...previous, fields: { ...previous.fields, investmentId: item.id }, allowSimilar: undefined };
+        draft.changes.set(id, { id, before, after: next, fields: ["investmentId"] });
+        fieldCounts.investment = (fieldCounts.investment ?? 0) + 1;
+      }
+      continue;
+    }
     if (!isBulkEligible(candidate, f, reports.get(id))) {
       draft.incompatible++;
       continue;

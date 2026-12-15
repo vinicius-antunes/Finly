@@ -66,8 +66,8 @@ const withInvestment = [
   const { result } = await readContent({ name: "investimentos.csv", index: 1, size: bytes.length }, bytes);
   const file = interpret([result], { catalog });
   const natures = file.candidates.map(row => row.fields.nature.value);
-  assert.deepEqual(natures, ["unknown", "unknown", "income", "expense"]);
-  for (const row of file.candidates.slice(0, 2)) assert.match(row.fields.nature.reason, /não é receita nem despesa/);
+  assert.deepEqual(natures, ["investment", "investment", "income", "expense"]);
+  for (const row of file.candidates.slice(0, 2)) assert.equal(row.fields.nature.confidence, "probable");
 
   // Forçar "despesa" ou "receita" na revisão é recusado; a linha comum passa.
   const at = "2026-12-25T12:00:00.000Z";
@@ -82,6 +82,6 @@ const withInvestment = [
   assert.equal(preview.rows[2].issues.length, 0, issues[2]);
   assert.equal(preview.rows[3].issues.length, 0, issues[3]);
   assert.equal(preview.canConfirm, false);
-  console.log("PASS Importador: aplicação e resgate ficam sem natureza e são recusados como receita ou despesa.");
+  console.log('PASS Importador: aplicação e resgate viram "Aplicação ou resgate" e são recusados como receita ou despesa.');
 }
 console.log("PASS integração dos investimentos.");

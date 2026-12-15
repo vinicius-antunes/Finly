@@ -9,6 +9,7 @@ import { reviewedFields, validationCatalog, type ValidationCatalog } from "../in
 import type { Candidate } from "../interpretation/contracts";
 import { key, rawText } from "../interpretation/normalize";
 import { fileName, location, sheetName } from "./presentation";
+import type { Investment } from "../../investments/model";
 
 export type BulkScope = { id: string; label: string; candidates: Candidate[] };
 export type BulkResult = ReturnType<typeof finishBulkDraft>;
@@ -17,9 +18,10 @@ const fields = {
   accountId: "Conta", cardId: "Cartão", categoryId: "Categoria", currency: "Moeda",
   cardConfirmed: "Situação da compra", status: "Situação financeira", settlementDate: "Data efetiva da liquidação",
   invoicePeriod: "Fatura do cartão", purchase: "Compra parcelada", interest: "Juros calculados",
-  reimbursement: "Reembolsos a receber",
+  reimbursement: "Reembolsos a receber", investment: "Investimento",
 };
 const emptySource = "Sem nome na planilha";
+const noInvestments: readonly Investment[] = [];
 const cardActions = new Set(["cardConfirmed", "invoicePeriod", "purchase"]);
 
 function FullSelect({ label, name, value, options, onChange, disabled, invalid }: {
@@ -39,10 +41,11 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
   const sources = { accountId: new Set<string>(), cardId: new Set<string>(), categoryId: new Set<string>() };
   const natures = new Set<string>();
   let currency = false, status = false, settlement = false, settlementAfterStatus = false, cardStatus = false, eligible = 0;
-  let invoiceFromCard = false, installments = false, interest = false, reimbursements = false;
+  let invoiceFromCard = false, installments = false, interest = false, reimbursements = false, investments = false;
   for (const candidate of candidates) {
     const edit = edits.get(candidate.id);
     const fields = reviewedFields(candidate, edit ?? { candidateId: candidate.id });
+    investments ||= !edit?.reviewed && !candidate.hidden && fields.nature === "investment" && !fields.investmentId;
     if (edit?.reviewed || !isBulkEligible(candidate, fields, reports.get(candidate.id))) continue;
     eligible++;
     cardStatus ||= canSetCardStatus(candidate, fields, edit);
@@ -64,11 +67,11 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
     settlement ||= cash && datePending && fields.status === "settled";
     settlementAfterStatus ||= cash && datePending && statusPending;
   }
-  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, invoiceFromCard, installments, interest, reimbursements, eligible };
+  return { sources, natures, currency, status, settlement, settlementAfterStatus, cardStatus, invoiceFromCard, installments, interest, reimbursements, investments, eligible };
 }
 
-export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, preview, rememberEnabled, automatic, busy, onPreview, onChange, onApply, onCancel }: {
-  scope?: BulkScope; scopes: BulkScope[]; ledger: LedgerDraft; preview?: BulkResult; busy: boolean; automatic: boolean;
+export function BulkEditor({ scope, scopes, ledger, investments = noInvestments, issueField, edits, reports, preview, rememberEnabled, automatic, busy, onPreview, onChange, onApply, onCancel }: {
+  scope?: BulkScope; scopes: BulkScope[]; ledger: LedgerDraft; investments?: readonly Investment[]; preview?: BulkResult; busy: boolean; automatic: boolean;
   issueField?: string; edits: ReadonlyMap<string, ImportSelection>; reports: ReadonlyMap<string, PreviewRow>;
   onPreview: (candidates: Candidate[], rules: BulkRules) => void;
   onChange: () => void; onApply: () => void; onCancel: () => void; rememberEnabled?: boolean;
@@ -80,7 +83,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   // Destination chosen for each value found in the file; a missing entry falls back to a registration with the same name.
   const [mappings, setMappings] = useState<Partial<Record<Association, Record<string, string>>>>({});
   const effective = scope ?? (scopes.length === 1 ? scopes[0] : scopes.find(item => item.id === origin));
-  const catalog = useMemo(() => validationCatalog(ledger), [ledger]);
+  const catalog = useMemo(() => validationCatalog(ledger, { version: 1, items: [...investments] }), [ledger, investments]);
   const opportunities = useMemo(() => bulkOpportunities(effective?.candidates ?? [], edits, reports, catalog), [effective, edits, reports, catalog]);
   // Card problems usually come together: opening one of them also offers the other card actions.
   const show = (field: string) => !issueField || issueField === field ||
@@ -124,6 +127,8 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
   const showInvoice = (show("invoicePeriod") || issueField === "period") && opportunities.invoiceFromCard;
   const showInstallments = show("purchase") && opportunities.installments;
   const showReimbursements = show("reimbursement") && opportunities.reimbursements;
+  const activeInvestments = investments.filter(item => !item.archived);
+  const showInvestment = show("investmentId") && opportunities.investments && activeInvestments.length > 0;
   const showInterest = showInstallments && opportunities.interest && settings.groupInstallments === true;
   const rules: BulkRules = {
     currency: show("currency") && opportunities.currency ? settings.currency : undefined,
@@ -140,6 +145,7 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     authorizeInterest: settings.authorizeInterest,
     reimbursementsFromSource: showReimbursements ? settings.reimbursementsFromSource : undefined,
     authorizeReimbursements: settings.authorizeReimbursements,
+    investmentId: showInvestment ? settings.investmentId : undefined,
     review: !automatic && opportunities.eligible > 0 && settings.review,
     remember: settings.remember,
   };
@@ -161,10 +167,10 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
     }
   }
   const requestReady = hasAssociation || rules.currency || rules.status || rules.settlement || rules.review || typeof rules.cardConfirmed === "boolean" ||
-    rules.invoiceFromCard || rules.groupInstallments || rules.reimbursementsFromSource;
+    rules.invoiceFromCard || rules.groupInstallments || rules.reimbursementsFromSource || rules.investmentId;
   const requiresAuthorization = rules.status === "settled" || !!rules.settlement;
   const generalRules = ([["cardConfirmed", typeof rules.cardConfirmed === "boolean"], ["currency", rules.currency], ["status", rules.status], ["settlementDate", rules.settlement],
-    ["invoicePeriod", rules.invoiceFromCard], ["purchase", rules.groupInstallments], ["interest", rules.interestFromRate], ["reimbursement", rules.reimbursementsFromSource]] as const)
+    ["invoicePeriod", rules.invoiceFromCard], ["purchase", rules.groupInstallments], ["interest", rules.interestFromRate], ["reimbursement", rules.reimbursementsFromSource], ["investment", rules.investmentId]] as const)
     .filter(([, configured]) => configured);
   const byId = useMemo(() => new Map(effective?.candidates.map(candidate => [candidate.id, candidate])), [effective]);
 
@@ -230,6 +236,9 @@ export function BulkEditor({ scope, scopes, ledger, issueField, edits, reports, 
         {showReimbursements && <FullSelect label="Reembolsos" value={rules.reimbursementsFromSource ? "pending" : ""}
           options={[{ id: "", label: "Manter como está" }, { id: "pending", label: "Registrar como a receber" }]}
           onChange={value => changeSetting("reimbursementsFromSource", value ? true : undefined)} />}
+        {showInvestment && <FullSelect label="Investimento" value={rules.investmentId ?? ""}
+          options={[{ id: "", label: "Manter como está" }, ...activeInvestments.map(item => ({ id: item.id, label: hidden ? "Investimento" : item.name }))]}
+          onChange={value => changeSetting("investmentId", value || undefined)} />}
         {canSetDate && <FullSelect label="Regra da data efetiva" value={rules.settlement?.mode ?? ""}
           options={[{ id: "", label: "Manter como está" }, { id: "operation", label: "Mesma data de cada operação" },
             { id: "fixed", label: "Usar uma data comprovada" }]}

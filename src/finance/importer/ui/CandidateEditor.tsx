@@ -7,7 +7,7 @@ import { MoneyInput, decimal, parseMoney } from "../../entry-system/ui/fields";
 import { CatalogSettings } from "../../entry-system/ui/CatalogSettings";
 import { dateOK } from "../../entry-system/schema";
 import type { FinancialCommit } from "../../persistence/runtime";
-import { rowProblems, validationCatalog } from "../integration/validate";
+import { investmentKindOf, rowProblems, validationCatalog } from "../integration/validate";
 import type { State } from "../../model";
 import { PrivateInput, usePrivacy } from "../../privacy";
 import { suggestTransferPairs } from "../integration";
@@ -56,7 +56,7 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
   useEffect(() => {
     if (creation) catalogSection.current?.querySelector("input")?.focus();
   }, [creation]);
-  const catalog = useMemo(() => ledger && validationCatalog(ledger), [ledger]);
+  const catalog = useMemo(() => ledger && validationCatalog(ledger, state.investments), [ledger, state.investments]);
   const [manual, setManual] = useState<Set<string>>(new Set());
   useEffect(() => {
     let current = true;
@@ -145,6 +145,7 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
     if (changed.nature !== "invoice-payment") changed.advance = undefined;
     if (changed.nature !== "reversal") changed.reversesId = undefined;
     if (changed.nature !== "reimbursement") changed.reimbursementOperationId = undefined;
+    if (changed.nature !== "investment") { changed.investmentId = undefined; changed.investmentKind = undefined; }
     if (changed.nature !== "card" && changed.nature !== "invoice-payment" && changed.nature !== "reversal") {
       changed.cardId = undefined;
       changed.invoicePeriod = undefined;
@@ -227,11 +228,20 @@ export function CandidateEditor({ candidate, selection, report, candidates, edit
         { id: "none", label: "Sem categoria" }, ...asChoices(ledger?.categories.filter(item => !item.archived) ?? [], "Categoria"),
       ]} onChange={value => set("categoryId", value === "none" ? null : value || undefined)} />
       {fields.nature !== "card" && <Picker label="Conta" invalid={invalid("accountId")} value={fields.accountId} choices={accountChoices} onChange={value => set("accountId", value || undefined)} />}
-      {fields.nature !== "card" && <Picker label="Situação" invalid={invalid("status")} value={fields.status} choices={[{ id: "pending", label: "Pendente" },
+      {fields.nature === "investment" && <>
+        <Picker label="Investimento" invalid={invalid("investmentId")} value={fields.investmentId} choices={(state.investments?.items ?? [])
+          .filter(item => !item.archived || item.id === fields.investmentId)
+          .map((item, i) => ({ id: item.id, label: hidden ? "Investimento " + (i + 1) : item.name }))}
+          onChange={value => set("investmentId", value || undefined)} />
+        <Picker label="Aplicação ou resgate" invalid={invalid("investmentKind")} value={investmentKindOf(candidate, draft)}
+          choices={[{ id: "deposit", label: "Aplicação (sai da conta)" }, { id: "withdrawal", label: "Resgate (volta para a conta)" }]}
+          onChange={value => set("investmentKind", (value || undefined) as ConfirmedFields["investmentKind"])} />
+      </>}
+      {fields.nature !== "card" && fields.nature !== "investment" && <Picker label="Situação" invalid={invalid("status")} value={fields.status} choices={[{ id: "pending", label: "Pendente" },
         { id: "settled", label: "Liquidada" }, { id: "cancelled", label: "Cancelada – revisar na origem" }]}
         onChange={value => set("status", (value || undefined) as ConfirmedFields["status"])} />}
       {date("Vencimento", "dueDate")}
-      {(fields.nature !== "card" || fields.settlementDate) && date("Data efetiva da liquidação", "settlementDate")}
+      {((fields.nature !== "card" && fields.nature !== "investment") || fields.settlementDate) && date("Data efetiva da liquidação", "settlementDate")}
       {fields.nature === "transfer" && <>
         <Picker label="Conta de destino" invalid={invalid("destinationId")} value={fields.destinationId} choices={accountChoices} onChange={value => set("destinationId", value || undefined)} />
         <Picker label="Outro lado da transferência" value={peer} choices={peerChoices()} empty="Sem correspondência selecionada"

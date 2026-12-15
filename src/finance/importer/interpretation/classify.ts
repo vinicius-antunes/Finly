@@ -94,7 +94,7 @@ export function category(source: Source | undefined, description: Source | undef
   const compatible = (id: string) => {
     const item = context.categories.get(id);
     return !!item && (nature === undefined || nature === "unknown" ||
-      (nature !== "reversal" && nature !== "invoice-payment" && item.types.includes(nature)));
+      (nature !== "reversal" && nature !== "invoice-payment" && nature !== "investment" && item.types.includes(nature)));
   };
   const named = context.categoryNames.exact.get(key(rawText(source)));
   const matching = [...named ?? []].filter(compatible);
@@ -130,6 +130,12 @@ export function category(source: Source | undefined, description: Source | undef
 export const investmentMovement = (text: string) => /\b(aplicacao|aplic|resgate|resg)\b/.test(text) &&
   /\b(cdb|lci|lca|rdb|tesouro|poupanca|investimentos?|renda fixa|automatic[ao])\b/.test(text);
 export const investmentReason = "Aplicação ou resgate de investimento não é receita nem despesa. Registre em Investimentos.";
+/** Text decides the direction; the sign is only a fallback (negative leaves the account). */
+export function investmentDirection(text: string, amountCents?: number): "deposit" | "withdrawal" | undefined {
+  if (/\b(resgate|resg)\b/.test(text)) return "withdrawal";
+  if (/\b(aplicacao|aplic)\b/.test(text)) return "deposit";
+  return amountCents ? amountCents < 0 ? "deposit" : "withdrawal" : undefined;
+}
 
 export function classify(description: Source | undefined, kind: Source | undefined, section: Source | undefined,
   amount: Evidence<number>, side: "debit" | "credit" | undefined, from?: Source, to?: Source, card?: Source,
@@ -144,7 +150,7 @@ export function classify(description: Source | undefined, kind: Source | undefin
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
   if (investmentMovement(all))
-    return evidence<Nature>("unknown", investmentReason, [kind, description], "insufficient");
+    return evidence<Nature>("investment", "Aplicação ou resgate de investimento. Escolha o investimento.", [kind, description], "probable");
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)
