@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Plus, RefreshCw } from "lucide-react";
 import { cdi } from "../indicators/cdi";
@@ -209,7 +210,8 @@ export default function PorquinhoPage({ state, period, selectedId, snapshot, onS
               </div>
             </li>;
           })}
-        </ul> : <p className="muted">Cadastre um porquinho para acompanhar uma reserva.</p>}
+        </ul> : <Empty title="Nenhum porquinho cadastrado" description="Cadastre um porquinho para acompanhar uma reserva."
+          action={<Button variant="outline" onClick={() => setAction({ type: "create" })}>Criar primeiro porquinho</Button>} />}
       </section>
       {selectedItem && <History key={selectedItem.id} item={selectedItem} period={period} state={state} open={setAction} />}
     </> : <PorquinhoSimulator quote={quote} capital={selectedItem && porquinhoBalance(selectedItem)}

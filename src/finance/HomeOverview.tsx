@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PanelSkeleton } from "@/components/ui/app-skeleton";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { type metrics, type State } from "./model";
@@ -156,14 +157,7 @@ export function HomeOverview({
             Ajustar referências →
           </Button>
         </MagicCard>,
-    spending: <Suspense
-          fallback={
-            <section className="home-panel">
-              <h2>Gastos mensais</h2>
-              <p>Carregando gráfico…</p>
-            </section>
-          }
-        >
+    spending: <Suspense fallback={<PanelSkeleton label="Carregando gráfico…" />}>
           <Chart entries={chartEntries} period={period} />
         </Suspense>,
     budget: <MagicCard className="home-panel">
@@ -296,7 +290,7 @@ export function HomeOverview({
         </MagicCard>
       )}
       {editingDashboard || !isOriginal(dashboard, breakpoint) ? (
-        <Suspense fallback={<p role="status">Carregando widgets…</p>}>
+        <Suspense fallback={<PanelSkeleton label="Carregando widgets…" />}>
           <WidgetGrid dashboard={dashboard} onSave={setDashboard} onClose={onCloseDashboard}
             editing={editingDashboard} breakpoint={breakpoint} reduceMotion={reduceMotion}
             core={core} data={widgetData} standard={standard} />

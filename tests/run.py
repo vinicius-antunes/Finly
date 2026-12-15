@@ -29,6 +29,7 @@ CRITICAL = {
     "check_quick_delete_browser.py",
     "check_ux_feedback_browser.py",
     "check_ux_first_use_browser.py",
+    "check_ux_empty_states_browser.py",
     "check_pwa_install_browser.py",
     "check_pwa_offline_browser.py",
     "check_pwa_update_browser.py",

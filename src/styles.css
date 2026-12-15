@@ -1374,3 +1374,26 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
 @media(max-width:1100px){.home-start{grid-template-columns:1fr}.home-start-actions{grid-column:1;grid-row:auto}}
 @media(max-width:640px){.home-start-actions>button{flex:1 1 100%}}
 .success-toast .success-toast-action{width:auto;height:auto;padding:0;margin-top:2px}
+.empty-state{display:grid;justify-items:start;gap:6px;padding:16px 0}
+.empty-state-title{margin:0;font-size:16px;font-weight:650}
+.empty-state-description{margin:0;color:var(--muted-foreground);font-size:14px;line-height:1.5}
+.empty-state-action{margin-top:6px}
+.monthly-spending .empty-state{min-height:var(--dashboard-chart-height,130px);align-content:center}
+.app-skeleton{position:fixed;inset:0;display:flex;gap:24px;background:var(--background);overflow:hidden}
+.app-skeleton-rail{display:grid;align-content:start;gap:16px;width:60px;padding:24px 12px;border-right:1px solid var(--border)}
+.app-skeleton-icon{width:36px;height:36px;border-radius:12px}
+.app-skeleton-main{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;padding:28px 48px 28px 24px;max-width:1440px}
+.app-skeleton-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:36px}
+.app-skeleton-title{width:min(220px,45%);height:36px}
+.app-skeleton-button{width:min(160px,40%);height:42px;border-radius:999px}
+.app-skeleton-line{height:14px;width:60%}
+.app-skeleton-line.short{width:30%}
+.app-skeleton-grid{display:grid;grid-template-columns:1.6fr 1fr 1.6fr;gap:16px}
+.app-skeleton-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.app-skeleton-card{height:150px;border-radius:var(--radius)}
+.app-skeleton-card.tall{height:220px}
+.panel-skeleton{display:grid;gap:12px;align-content:start}
+.panel-skeleton-body{height:var(--dashboard-chart-height,130px)}
+@media(max-width:768px){.app-skeleton-rail{display:none}.app-skeleton-main{padding:20px 16px}.app-skeleton-grid,.app-skeleton-grid.four{grid-template-columns:1fr}.app-skeleton-grid.four>:nth-child(n+2){display:none}}
+@media(prefers-reduced-motion:reduce){.app-skeleton [data-slot=skeleton],.panel-skeleton [data-slot=skeleton]{animation:none}}
+.planning-empty.empty-state{padding:16px}

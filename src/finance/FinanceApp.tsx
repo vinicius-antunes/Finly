@@ -16,6 +16,7 @@ import { deleteOperation } from "./entry-system/commands";
 import "./receipts/receipts.css";
 import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
+import { AppSkeleton, PanelSkeleton } from "@/components/ui/app-skeleton";
 import { CatalogSettings } from "./entry-system/ui/CatalogSettings";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
@@ -251,7 +252,7 @@ function Modal({
   );
 }
 export function FinanceRoot() {
-  if (authorityEnabled) return <Suspense fallback={<main role="status">Conferindo armazenamento…</main>}><IndexedRoot App={FinanceApp} /></Suspense>;
+  if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
   return <LegacyFinanceRoot />;
 }
 
@@ -272,12 +273,7 @@ function LegacyFinanceRoot() {
     start();
   }, []);
   if (state) return <FinanceApp initial={state} initialNotice={notice} />;
-  if (!error)
-    return (
-      <main className="finance-recovery">
-        <p role="status">Carregando seus dados locais…</p>
-      </main>
-    );
+  if (!error) return <AppSkeleton />;
   return (
     <main className="finance-recovery">
       <h1>Não foi possível abrir seus dados</h1>
@@ -1342,7 +1338,7 @@ function FinanceWorkspace({
             </>
           )}{" "}
           {screen === "porquinho" && (
-            <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
+            <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>
               <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
                 onSaved={(next, serialized) => {
                   acceptConfirmed(next, serialized);
@@ -1352,7 +1348,7 @@ function FinanceWorkspace({
             </Suspense>
           )}
           {screen === "investments" && (
-            <Suspense fallback={<p role="status">Carregando Investimentos…</p>}>
+            <Suspense fallback={<PanelSkeleton label="Carregando Investimentos…" className="category-panel" />}>
               <InvestmentsPage state={s} snapshot={raw.current}
                 onSaved={(next, serialized) => {
                   acceptConfirmed(next, serialized);

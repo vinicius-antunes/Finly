@@ -1,5 +1,6 @@
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { MagicCard } from "@/components/visual/MagicCard";
+import { Empty } from "@/components/ui/empty";
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Text, XAxis } from "recharts";
 import {
@@ -22,7 +23,21 @@ export function MonthlySpendingChart({
 }) {
   const displayMoney = useDisplayMoney();
   const data = useMemo(() => monthlySpending(entries, period), [entries, period]);
-  if (usePrivacy().hidden) return <p role="status">Gráfico oculto pelo modo privacidade.</p>;
+  const hidden = usePrivacy().hidden;
+  const empty = data.every((month) => !month.total);
+  if (hidden || empty)
+    return (
+      <MagicCard className="home-panel monthly-spending">
+        <h2>Gastos mensais</h2>
+        {hidden ? (
+          <Empty role="status" heading="strong" title="Gráfico oculto pelo modo privacidade."
+            description="Revele os valores no ícone de olho para ver os gastos." />
+        ) : (
+          <Empty heading="strong" title="Nenhuma despesa nos últimos seis meses"
+            description="Os gastos de cada mês aparecem aqui assim que houver despesas lançadas." />
+        )}
+      </MagicCard>
+    );
   return (
     <MagicCard className="home-panel monthly-spending">
       <h2>Gastos mensais</h2>

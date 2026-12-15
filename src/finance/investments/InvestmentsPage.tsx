@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
 import type { State } from "../model";
 import { useDisplayMoney, usePrivacy } from "../privacy";
 import { dateLabel } from "../porquinho/fields";
@@ -172,7 +173,8 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
             </div>
           </li>;
         })}
-      </ul> : <p className="muted">Cadastre um investimento para acompanhar aplicações, resgates e o saldo de cada instituição.</p>}
+      </ul> : <Empty title="Nenhum investimento cadastrado" description="Cadastre um investimento para acompanhar aplicações, resgates e o saldo de cada instituição."
+          action={<Button variant="outline" onClick={() => setAction({ type: "create" })}>Criar primeiro investimento</Button>} />}
     </section>
     {selectedItem && <History key={selectedItem.id} item={selectedItem} state={state} open={setAction} estimated={estimates.get(selectedItem.id)} />}
     </>}

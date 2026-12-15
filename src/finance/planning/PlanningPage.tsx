@@ -3,6 +3,8 @@ import { goalAllocation, goalProgress } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
+import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
 import { type State } from "../model";
 import { balance, type Goal } from "./data";
 import { planningTotals, forecast } from "./rules";
@@ -436,18 +438,22 @@ export function PlanningPage({
             })}
           </div>
           {!visibleGoals.length && (
-            <div className="planning-empty" role="status">
-              <strong>
-                {goals.length
-                  ? "Nenhum objetivo nesse filtro"
-                  : "Nenhum planejamento"}
-              </strong>
-              <p>
-                {goals.length
+            <Empty
+              className="planning-empty"
+              role="status"
+              heading="strong"
+              title={goals.length ? "Nenhum objetivo nesse filtro" : "Nenhum planejamento"}
+              description={
+                goals.length
                   ? "Escolha outra situação em Mostrar objetivos."
-                  : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."}
-              </p>
-            </div>
+                  : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."
+              }
+              action={!goals.length && (
+                <Button variant="outline" onClick={() => { setForm(true); setDestination("formulario"); }}>
+                  Criar primeira meta
+                </Button>
+              )}
+            />
           )}
         </>
       )}
