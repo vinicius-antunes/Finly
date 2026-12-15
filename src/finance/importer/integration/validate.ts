@@ -137,8 +137,7 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     if (!kind) issue("Indique se é aplicação ou resgate.", "investmentKind");
     if (item && dateOK(investmentDate(f)) && investmentDate(f)! < investmentLastDate(item))
       issue("A data é anterior à última movimentação ou ao último saldo deste investimento.", "operationDate");
-    if (item && kind === "withdrawal" && Math.abs(f.amountCents ?? 0) > informedBalance(item).cents)
-      issue("O resgate é maior que o saldo informado do investimento.", "amountCents");
+    // The balance check counts aplicações of the same file, so it runs over the whole batch (investmentBatchProblems).
   } else if (f.investmentId || f.investmentKind) issue("Investimento é usado apenas em aplicação ou resgate.");
   if (f.nature !== "transfer" && f.destinationId) issue("Conta de destino é usada apenas em transferências.");
   if (f.reimbursementOperationId && (f.nature !== "reimbursement" || f.status !== "settled"))
@@ -168,7 +167,7 @@ export function investmentBatchProblems(entries: readonly Omit<PreparedCandidate
     for (const entry of ordered) {
       const cents = BigInt(Math.abs(entry.fields.amountCents ?? 0));
       if (investmentKindOf(entry.candidate, entry.fields) === "deposit") balance += cents;
-      else if ((balance -= cents) < 0n) problems.set(entry.candidate.id, "Os resgates deste lote passam do saldo informado do investimento.");
+      else if ((balance -= cents) < 0n) problems.set(entry.candidate.id, "O resgate passa do saldo informado do investimento, contando as aplicações deste arquivo.");
     }
   }
   return problems;

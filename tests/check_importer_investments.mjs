@@ -71,9 +71,9 @@ async function issues(fieldsFor) {
   const found = await issues(() => ({ investmentId: "cdb" }));
   // Saldo informado 1.005,00 + aplicação 300,00 = 1.305,00. Resgate 900,00 cabe; o de 600,00 passa do saldo.
   assert.doesNotMatch(found[1], /saldo/, found[1]);
-  assert.match(found[2], /resgates deste lote passam do saldo/);
+  assert.match(found[2], /resgate passa do saldo informado/);
   assert.match(found[3], /anterior à última movimentação/);
-  assert.match(found[4], /maior que o saldo informado/);
+  assert.match(found[4], /resgate passa do saldo informado/);
   console.log("PASS bloqueio: data antiga, resgate grande e soma dos resgates do lote.");
 }
 
@@ -150,6 +150,37 @@ let imported;
   assert.equal(again.rows[0].duplicate.status, "new");
   assert.equal(again.canConfirm, true);
   console.log("PASS reimportar depois de desfazer: linha nova e apta.");
+}
+
+// 6b. Aplicação e resgate no mesmo arquivo, num investimento sem saldo: o resgate cabe na aplicação.
+{
+  const fresh = applyInvestment(state, create("novo", "CDB novo"));
+  const selection = file.candidates.slice(0, 2).map(candidate => ({ candidateId: candidate.id, reviewed: true,
+    fields: { nature: "investment", accountId: "a", investmentId: "novo" } }));
+  const small = structuredClone(selection);
+  small[1].fields.amountCents = 20000;
+  const ok = (await simulateImport(fresh, { interpretation: file, at, selection: small }, { at, id: "00000000-0000-4000-8000-000000000096" })).preview;
+  assert.equal(ok.canConfirm, true, JSON.stringify(ok.rows.map(row => row.issues)));
+  const tooMuch = (await simulateImport(fresh, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000097" })).preview;
+  assert.match(tooMuch.rows[1].issues.join(" "), /resgate passa do saldo informado/);
+  console.log("PASS mesmo arquivo: resgate R$ 200,00 cabe na aplicação R$ 300,00; resgate R$ 900,00 bloqueado.");
+}
+
+// 6c. Planilha do roteiro manual (tests/fixtures/importador-investimentos.csv).
+{
+  const raw = await import("node:fs").then(fs => fs.readFileSync(new URL("./fixtures/importador-investimentos.csv", import.meta.url)));
+  const read = await readContent({ name: "importador-investimentos.csv", index: 1, size: raw.length }, new Uint8Array(raw));
+  const roteiro = interpret([read.result], { catalog: catalogInput });
+  assert.deepEqual(roteiro.candidates.map(row => row.fields.nature.value), ["investment", "investment", "expense"]);
+  const fresh = applyInvestment(state, create("roteiro", "CDB do roteiro"));
+  const selection = roteiro.candidates.map((candidate, index) => ({ candidateId: candidate.id, reviewed: true, fields: index < 2
+    ? { nature: "investment", accountId: "a", investmentId: "roteiro" }
+    : { nature: "expense", accountId: "a", categoryId: null, status: "settled", settlementDate: "2026-12-14" } }));
+  const { preview } = await simulateImport(fresh, { interpretation: roteiro, at, selection }, { at, id: "00000000-0000-4000-8000-000000000098" });
+  assert.equal(preview.canConfirm, true, JSON.stringify(preview.rows.map(row => row.issues)));
+  assert.equal(preview.impact.investments, 20000);
+  assert.equal(preview.impact.periods.reduce((sum, row) => sum + row.expenses, 0), 4590);
+  console.log("PASS planilha do roteiro: Investimentos +R$ 200,00 e despesa R$ 45,90.");
 }
 
 // 7. Receita, despesa ou categoria numa linha de investimento são recusadas.
