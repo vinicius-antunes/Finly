@@ -118,6 +118,32 @@ export function EntryComposer({
     }
   }, [signature, operationId, duplicate]);
   const isEdit = !!old;
+  const catalogArea = useRef<HTMLDivElement>(null);
+  const activeCash = l.accounts.filter((a) => a.type !== "credit_card" && !a.archived);
+  const activeCards = l.cards.filter((c) => !c.archived);
+  const missingSetup = isEdit
+    ? ""
+    : d.type === "card"
+      ? activeCards.length ? "" : "Para salvar uma compra no cartão, cadastre primeiro um cartão."
+      : d.type === "transfer"
+        ? activeCash.length >= 2 ? "" : "Para transferir, cadastre pelo menos duas contas."
+        : activeCash.length ? "" : "Para salvar, cadastre primeiro a conta de onde o dinheiro sai ou entra."
+  ;
+  function openCatalog() {
+    setCatalog(true);
+    requestAnimationFrame(() => catalogArea.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+  // A conta ou o cartão recém-cadastrado entra sozinho quando é a única opção.
+  useEffect(() => {
+    if (isEdit) return;
+    const next: Partial<EntryDraft> = {};
+    if (!activeCash.some((a) => a.id === d.accountId) && activeCash.length === 1)
+      next.accountId = activeCash[0].id;
+    if (d.type === "card" && !activeCards.some((c) => c.id === d.cardId) && activeCards.length === 1)
+      next.cardId = activeCards[0].id;
+    if (Object.keys(next).length) setD((x) => ({ ...x, ...next }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [l.accounts, l.cards, d.type]);
   const paid =
     old && old.type !== "card" ? operationBalance(l, old.id) : undefined;
   useEffect(() => {
@@ -497,6 +523,14 @@ export function EntryComposer({
               A cópia recebe novos IDs, sem pagamentos, parcelas ou vínculos
               originais.
             </p>
+          )}
+          {missingSetup && !preview && (
+            <div className="info-banner entry-setup-banner" role="note">
+              <p>{missingSetup}</p>
+              <Button type="button" variant="outline" size="sm" onClick={openCatalog}>
+                Cadastrar agora
+              </Button>
+            </div>
           )}
           {preview ? (
             <EntryPreview
@@ -995,11 +1029,13 @@ export function EntryComposer({
                     </Button>
                   </div>
                   {catalog && (
+                    <div ref={catalogArea}>
                     <CatalogSettings
                       state={state}
                       onCommit={onCommit}
                       onDirtyChange={setCatalogDirty}
                     />
+                    </div>
                   )}
                 </>
               )}

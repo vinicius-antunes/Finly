@@ -1,4 +1,4 @@
-import type { LedgerDraft, Account, Category } from "./contracts.ts";
+import type { LedgerDraft, Account, Category, EntryType } from "./contracts.ts";
 import { validateFinancialLedger } from "./finance.ts";
 export function configureAccount(l: LedgerDraft, account: Account) {
   const old = l.accounts.find((a) => a.id === account.id);
@@ -94,6 +94,36 @@ export function reclassifyCategory(
     recurrences: l.recurrences.map((r) =>
       r.categoryId === from ? { ...r, categoryId: to } : r,
     ),
+  };
+  validateFinancialLedger(next);
+  return next;
+}
+const spending: EntryType[] = ["expense", "card", "reimbursement"];
+export const SUGGESTED_CATEGORIES: { name: string; types: EntryType[] }[] = [
+  { name: "Alimentação", types: spending },
+  { name: "Moradia", types: spending },
+  { name: "Transporte", types: spending },
+  { name: "Saúde", types: spending },
+  { name: "Educação", types: spending },
+  { name: "Lazer", types: spending },
+  { name: "Compras", types: spending },
+  { name: "Salário", types: ["income"] },
+  { name: "Outras receitas", types: ["income"] },
+];
+/** Adds the suggested categories the person accepted, skipping names already in use. */
+export function addSuggestedCategories(l: LedgerDraft) {
+  const used = new Set(l.categories.map((c) => c.name.trim().toLocaleLowerCase("pt-BR")));
+  const next = {
+    ...l,
+    categories: [
+      ...l.categories,
+      ...SUGGESTED_CATEGORIES.filter((c) => !used.has(c.name.toLocaleLowerCase("pt-BR"))).map((c) => ({
+        id: crypto.randomUUID(),
+        name: c.name,
+        types: [...c.types],
+        archived: false,
+      })),
+    ],
   };
   validateFinancialLedger(next);
   return next;

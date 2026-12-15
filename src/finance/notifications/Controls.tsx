@@ -21,7 +21,7 @@ export function NotificationWelcome({ preferences, onContinue }: {
 }) {
   const [disabled, setDisabled] = useState(preferences.disabled);
   return <div className="notification-options">
-    <p>Escolha quais compromissos você quer acompanhar. Você pode alterar suas preferências em Configurações.</p>
+    <p>O Finly organiza contas, cartões e lançamentos, e guarda tudo só neste aparelho. Para começar, escolha os lembretes que quer receber. Dá para mudar depois em Configurações.</p>
     {groups.map(group => <label key={group.label}>
       <input type="checkbox" checked={!group.members.every(type => disabled.includes(type))}
         onChange={event => setDisabled(previous => event.target.checked

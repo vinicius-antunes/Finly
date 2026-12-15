@@ -36,6 +36,7 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
+  onStart: { newEntry: () => void; importFile: () => void; restore: () => void };
   widgetData: WidgetData;
   editingDashboard: boolean;
   onCloseDashboard: () => void;
@@ -49,6 +50,7 @@ export function HomeOverview({
   onSettings,
   onInvoicePage,
   onRefunds,
+  onStart,
   widgetData,
   editingDashboard,
   onCloseDashboard,
@@ -280,6 +282,19 @@ export function HomeOverview({
   );
   return (
     <div className="home-overview executive-dashboard">
+      {empty && !editingDashboard && (
+        <MagicCard className="home-panel home-start">
+          <h2>Primeiros passos</h2>
+          <p className="muted">
+            Seus dados ficam só neste aparelho. Comece pelo jeito que preferir:
+          </p>
+          <div className="home-start-actions">
+            <Button onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
+            <Button variant="outline" onClick={onStart.importFile}>Importar planilha</Button>
+            <Button variant="outline" onClick={onStart.restore}>Restaurar backup</Button>
+          </div>
+        </MagicCard>
+      )}
       {editingDashboard || !isOriginal(dashboard, breakpoint) ? (
         <Suspense fallback={<p role="status">Carregando widgets…</p>}>
           <WidgetGrid dashboard={dashboard} onSave={setDashboard} onClose={onCloseDashboard}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import {
+  addSuggestedCategories,
   configureAccount,
   configureCategory,
   deleteCategory,
@@ -50,6 +51,8 @@ export function CatalogSettings({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusCardId]);
+  // Sem nenhuma conta, o cadastro de contas já abre expandido.
+  const [noAccountsAtStart] = useState(() => !state.entryLedger?.accounts.length);
   const [editingAccount, setEditingAccount] = useState<string>();
   const [editingCard, setEditingCard] = useState<string>();
   const [name, setName] = useState(""),
@@ -136,7 +139,7 @@ export function CatalogSettings({
       <h2>{creationOnly ? (section === "categories" ? "Nova categoria" : "Nova conta") : section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
       {!creationOnly && <p className="entry-hint">Edite os cadastros usados nos lançamentos.</p>}
       {section !== "categories" && <>
-      <details open={creationOnly || undefined}>
+      <details open={creationOnly || noAccountsAtStart || undefined}>
         <summary data-setting="accounts">Gerenciar contas</summary>
         <div className="entry-grid">
           {field("Nome da conta", name, setName, "text", accountNameField)}
@@ -309,6 +312,14 @@ export function CatalogSettings({
       </>}
       {section !== "finance" && <details open={section === "categories" || undefined}>
         <summary data-setting="categories">Gerenciar categorias</summary>
+        {!l.categories.length && (
+          <div className="entry-inline-actions">
+            <p className="entry-hint">Comece com categorias comuns e ajuste depois, ou crie as suas.</p>
+            <Button type="button" variant="outline" onClick={() => void apply(() => addSuggestedCategories(l))}>
+              Usar categorias sugeridas
+            </Button>
+          </div>
+        )}
         {field("Nova categoria", category, setCategory)}
         <Button
           type="button"

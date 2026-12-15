@@ -311,3 +311,4 @@
 .entry-confirm-overlay{z-index:90}
 .entry-confirm{position:fixed;z-index:91;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));padding:24px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);display:grid;gap:16px}
 .entry-confirm .finance-actions{flex-wrap:wrap}
+.entry-setup-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}

@@ -95,13 +95,16 @@ function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> 
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
 
+type Notice = string | { text: string; actionLabel: string; action: () => void };
+const noticeText = (notice: Notice) => typeof notice === "string" ? notice : notice.text;
 function SuccessToast({
-  notice,
+  notice: value,
   onClose,
 }: {
-  notice: string;
+  notice: Notice;
   onClose: () => void;
 }) {
+  const notice = noticeText(value);
   const [closing, setClosing] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -128,6 +131,12 @@ function SuccessToast({
           </>
         ) : (
           <p>{notice}</p>
+        )}
+        {typeof value !== "string" && (
+          <Button variant="link" size="sm" className="success-toast-action"
+            onClick={() => { value.action(); setClosing(true); }}>
+            {value.actionLabel}
+          </Button>
         )}
       </div>
       <Button
@@ -724,7 +733,7 @@ function FinanceWorkspace({
       ?.focus({ preventScroll: true });
   }, [screen]);
   const [recoveryRaw, setRecoveryRaw] = useState<string>();
-  const [notice, setNotice] = useState(initialNotice),
+  const [notice, setNotice] = useState<Notice>(initialNotice),
     [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
     try {
@@ -1140,7 +1149,7 @@ function FinanceWorkspace({
           )}
           {notice && (
             <SuccessToast
-              key={notice}
+              key={noticeText(notice)}
               notice={notice}
               onClose={() => setNotice("")}
             />
@@ -1158,6 +1167,15 @@ function FinanceWorkspace({
               }}
               onInvoicePage={() => setScreen("invoice")}
               onRefunds={() => setScreen("refunds")}
+              onStart={{
+                newEntry: () => newEntry("out"),
+                importFile: () => setIntelligentImport({ guide: false }),
+                restore: () => {
+                  setLegacyImport(undefined);
+                  setRecoveryRaw(undefined);
+                  setImporting(true);
+                },
+              }}
               editingDashboard={editingDashboard}
               onCloseDashboard={closeDashboard}
               reduceMotion={reduceMotion}
@@ -1778,13 +1796,18 @@ function FinanceWorkspace({
                 onSaved={(targetPeriod) => {
                   setComposerMinimized(false);
                   setComposer(undefined);
-                  setNotice(
-                    (composer.operationId && !composer.duplicate
-                      ? "Lançamento atualizado."
-                      : "Lançamento criado.") +
-                      " Se não aparecer, confira os filtros da lista.",
-                  );
-                  window.location.hash = routeHref("entries", targetPeriod);
+                  const text = composer.operationId && !composer.duplicate
+                    ? "Lançamento atualizado."
+                    : "Lançamento criado.";
+                  if (screen === "entries") {
+                    setNotice(text + " Se não aparecer, confira os filtros da lista.");
+                    window.location.hash = routeHref("entries", targetPeriod);
+                  } else
+                    setNotice({
+                      text,
+                      actionLabel: "Ver na lista",
+                      action: () => { window.location.hash = routeHref("entries", targetPeriod); },
+                    });
                 }}
               />
             ) : (
