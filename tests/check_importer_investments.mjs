@@ -1,4 +1,4 @@
-// 9B e 9C: revisão e gravação de aplicações e resgates no Importador. Dados sintéticos.
+// 9B, 9C e 9D: revisão e gravação de aplicações e resgates no Importador. Dados sintéticos.
 import assert from "node:assert/strict";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
@@ -120,11 +120,36 @@ let imported;
   console.log("PASS duplicidade: reimportação comprovada; aplicação lançada à mão aparece como semelhante.");
 }
 
-// 6. Desfazer com investimentos fica para a 9D e é recusado com motivo.
+// 6. Desfazer (9D): o investimento volta exatamente ao que era; registro posterior bloqueia.
 {
-  await assert.rejects(simulateReversal(imported, imported.importHistory.batches[0].id, "2026-12-26T12:00:00.000Z"),
-    /aplicações ou resgates ainda não está disponível/);
-  console.log("PASS desfazer: recusado com motivo até a 9D.");
+  const id = imported.importHistory.batches[0].id, when = "2026-12-26T12:00:00.000Z";
+  const undone = await simulateReversal(imported, id, when);
+  assert.deepEqual(undone.next.investments, state.investments);
+  assert.deepEqual(undone.next.entryLedger, state.entryLedger);
+  assert.equal(undone.impact.investments, 60000);
+  assert.deepEqual(undone.impact.accounts, [{ accountId: "a", cents: -60000 }]);
+  assert.equal(undone.next.importHistory.batches[0].reversedAt, when);
+  validate(undone.next);
+  console.log("PASS desfazer: CDB e conta voltam ao estado anterior; prévia mostra Investimentos +R$ 600,00.");
+
+  const later = applyInvestment(imported, { type: "post", id: "cdb", movement: { kind: "deposit", id: "depois", date: "2026-12-20", amountCents: 1000, accountId: "a" } });
+  await assert.rejects(simulateReversal(later, id, when), /depois desta importação/);
+  const statement = applyInvestment(imported, { type: "statement", id: "cdb", statement: { id: "st-2", date: "2026-12-20", balanceCents: 50000 } });
+  await assert.rejects(simulateReversal(statement, id, when), /depois desta importação/);
+  const reversed = applyInvestment(imported, { type: "reverse", id: "cdb", movementId: "est", reversesId: imported.investments.items[0].movements[1].id, date: "2026-12-20" });
+  await assert.rejects(simulateReversal(reversed, id, when), /depois desta importação/);
+  const edited = structuredClone(imported);
+  edited.investments.items[0].movements[1].amountCents = 30100;
+  await assert.rejects(simulateReversal(edited, id, when), /mudaram/);
+  console.log("PASS desfazer bloqueado: movimentação, saldo do extrato ou estorno posterior; movimentação alterada.");
+
+  // Depois de desfazer, o mesmo arquivo pode ser importado de novo.
+  const selection = file.candidates.slice(0, 1).map(candidate => ({ candidateId: candidate.id, reviewed: true,
+    fields: { nature: "investment", accountId: "a", investmentId: "cdb" } }));
+  const again = (await simulateImport(undone.next, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000095" })).preview;
+  assert.equal(again.rows[0].duplicate.status, "new");
+  assert.equal(again.canConfirm, true);
+  console.log("PASS reimportar depois de desfazer: linha nova e apta.");
 }
 
 // 7. Receita, despesa ou categoria numa linha de investimento são recusadas.
@@ -152,4 +177,4 @@ let imported;
   assert.throws(() => validateImportHistory(old), /inválid/);
   console.log("PASS histórico: movimentação de investimento só existe na versão 3.");
 }
-console.log("PASS revisão e gravação de aplicações e resgates (9B e 9C).");
+console.log("PASS revisão e gravação de aplicações e resgates (9B, 9C e 9D).");

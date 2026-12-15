@@ -74,8 +74,6 @@ export async function simulateReversal(base: State, id: string, at: string, sign
   if (!ledger || !batch?.proof) throw Error("Esta importação não tem evidências suficientes para desfazer.");
   if (batch.reversedAt) throw Error("Esta importação já foi desfeita.");
   if (!importTimestamp(at) || at < batch.at) throw Error("Confira o relógio do dispositivo antes de desfazer.");
-  if (batchTargets(batch).some(target => target.kind === "investmentMovement"))
-    throw Error("Desfazer uma importação com aplicações ou resgates ainda não está disponível.");
   if (await reversalFingerprint(ledger, batch, base.investments) !== batch.proof.hash) throw Error(changed);
   const created = batchTargets(batch).filter(target => !target.existing);
   const prefix = "imp:" + id + ":";
@@ -99,6 +97,19 @@ export async function simulateReversal(base: State, id: string, at: string, sign
   const removedSettlements = removed("settlement"), removedTransfers = removed("transfer");
   const removedPurchases = removed("purchase"), removedPayments = removed("invoicePayment"), removedClaims = removed("claim");
   const removedAgreements = removed("agreement");
+  const investmentTargets = created.filter(row => row.kind === "investmentMovement");
+  const removedMovements = new Set(investmentTargets.map(row => row.id));
+  const touched = new Set(investmentTargets.map(row => row.investment!));
+  const holdings = base.investments?.items ?? [];
+  // Removing is exact only while the imported movements are still the last ones and no statement counts them.
+  for (const item of holdings) if (touched.has(item.id)) {
+    const first = item.movements.findIndex(row => removedMovements.has(row.id));
+    if (first < 0) throw Error(changed);
+    if (item.movements.slice(first).some(row => !removedMovements.has(row.id)) ||
+        item.statements.some(row => row.movements > first))
+      throw Error("Há movimentações ou saldo do extrato registrados em " + item.name +
+        " depois desta importação. Remova esses registros antes de desfazer.");
+  }
   const nextLedger = {
     ...ledger,
     operations: ledger.operations.filter(row => !assignments.has(row.id)),
@@ -111,6 +122,8 @@ export async function simulateReversal(base: State, id: string, at: string, sign
     invoices: retainedInvoices,
   };
   const next: State = { ...base, revision: base.revision + 1, entryLedger: nextLedger,
+    ...(touched.size ? { investments: { ...base.investments!, items: holdings.map(item => touched.has(item.id)
+      ? { ...item, movements: item.movements.filter(row => !removedMovements.has(row.id)) } : item) } } : {}),
     importHistory: { version: history!.version === 3 ? 3 : 2, batches: history!.batches.map(row => row.id === id ? { ...row, reversedAt: at } : row) } };
   const { importHistory: _, ...financial } = next;
   if (references(financial, deleted)) throw Error(dependent);
@@ -126,6 +139,8 @@ export async function simulateReversal(base: State, id: string, at: string, sign
     invoices: ledger.invoices.filter(row => evidencedInvoices.has(row.id)),
     claims: ledger.claims.filter(row => removedClaims.has(row.id)),
     agreements: (ledger.agreements ?? []).filter(row => removedAgreements.has(row.id)),
+    investments: holdings.flatMap(item => item.movements.flatMap(movement => removedMovements.has(movement.id) && movement.kind !== "reversal"
+      ? [{ investmentId: item.id, movement }] : [])),
   };
   return { next, impact: compareImpact(base, next, affected, -1), operations: affected, count: created.length };
 }
