@@ -6,11 +6,12 @@ import { checkedSum } from "../../entry-system/finance.ts";
 import { periodOK } from "../../entry-system/schema.ts";
 import type { PreparedCandidate } from "./contracts.ts";
 import type { ImportTarget } from "./history.ts";
-import { activeCash, type ValidationCatalog } from "./validate.ts";
+import { activeCash, investmentKindOf, type ValidationCatalog } from "./validate.ts";
+import type { InvestmentPosting } from "../../investments/model.ts";
 
 const method = "Importador Finly";
 export type Additions = Pick<LedgerDraft, "operations" | "settlements" | "invoicePayments" | "transfers" | "purchases" | "invoices" | "claims"> &
-  { agreements: Agreement[] };
+  { agreements: Agreement[]; investments?: { investmentId: string; movement: InvestmentPosting }[] };
 type IndexedRow = PreparedCandidate & { id: string };
 
 const block = (input: PreparedCandidate, message: string) => {
@@ -24,7 +25,7 @@ const invoiceKey = (cardId: string, period: string) => JSON.stringify([cardId, p
 
 export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog: ValidationCatalog) {
   const additions: Additions = { operations: [], settlements: [], invoicePayments: [], transfers: [], purchases: [], invoices: [],
-    claims: [], agreements: [] };
+    claims: [], agreements: [], investments: [] };
   const existingInvoices = new Map(ledger.invoices.map(invoice => [invoice.id, invoice]));
   const byCard = new Map(ledger.invoices.map(invoice => [invoiceKey(invoice.cardId, invoice.period), invoice.id]));
   const patchedInvoices = new Map<string, Invoice>();
@@ -129,6 +130,15 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
     const { fields: f, candidate, selected, id, row } = input;
     if (row.status !== "ready" || used.has(candidate.id) || f.reimbursementOf) continue;
     try {
+      if (f.nature === "investment") {
+        const item = f.investmentId ? catalog.investments.get(f.investmentId) : undefined;
+        const kind = investmentKindOf(candidate, f);
+        if (!item || item.archived || !kind || !activeCash(catalog, f.accountId)) throw Error("Revise o investimento e a conta.");
+        additions.investments!.push({ investmentId: item.id, movement: { id, kind, accountId: f.accountId!,
+          date: f.settlementDate ?? f.operationDate!, amountCents: Math.abs(f.amountCents!), note: f.description!.trim() } });
+        attach(input, [{ kind: "investmentMovement", id, investment: item.id }]);
+        continue;
+      }
       if (f.nature === "card") {
         const part = candidate.fields.installment.value;
         if (f.purchase) {

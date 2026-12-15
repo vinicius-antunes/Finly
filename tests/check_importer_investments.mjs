@@ -1,4 +1,4 @@
-// 9B: revisão de aplicações e resgates no Importador. Dados sintéticos.
+// 9B e 9C: revisão e gravação de aplicações e resgates no Importador. Dados sintéticos.
 import assert from "node:assert/strict";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
@@ -8,7 +8,11 @@ import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
 import { prepareBulkDraft } from "../src/finance/importer/integration/bulk.ts";
 import { validationCatalog } from "../src/finance/importer/integration/validate.ts";
 import { applyInvestment } from "../src/finance/investments/commands.ts";
-import { empty } from "../src/finance/model.ts";
+import { empty, validate } from "../src/finance/model.ts";
+import { totalInvestments } from "../src/finance/investments/model.ts";
+import { prepareBackup } from "../src/finance/backup.ts";
+import { validateImportHistory } from "../src/finance/importer/integration/history.ts";
+import { simulateReversal } from "../src/finance/importer/integration/reversal.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
 
 const at = "2026-12-25T12:00:00.000Z";
@@ -73,22 +77,64 @@ async function issues(fieldsFor) {
   console.log("PASS bloqueio: data antiga, resgate grande e soma dos resgates do lote.");
 }
 
-// 4. Linhas certas ficam aguardando a gravação (9C) e não entram em receita ou despesa.
+// 4. Gravação (9C): aplicação e resgate entram no investimento; receita e despesa não mudam.
+const valid = async () => {
+  const selection = file.candidates.slice(0, 2).map(candidate => ({ candidateId: candidate.id, reviewed: true,
+    fields: { nature: "investment", accountId: "a", investmentId: "cdb" } }));
+  return simulateImport(state, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000092" });
+};
+let imported;
 {
-  const found = await issues(index => index < 2 ? { investmentId: "cdb" } : { investmentId: "cdb", investmentKind: "deposit" });
-  assert.match(found[0], /ainda não está disponível/);
-  assert.match(found[1], /ainda não está disponível/);
-  console.log("PASS 9B: linha válida fica fora do lote até a gravação existir.");
+  const { preview, next } = await valid();
+  assert.equal(preview.canConfirm, true, JSON.stringify(preview.rows.map(row => row.issues)));
+  const moves = next.investments.items.find(item => item.id === "cdb").movements.slice(1);
+  assert.deepEqual(moves.map(row => [row.kind, row.amountCents, row.date, row.accountId]),
+    [["deposit", 30000, "2026-12-12", "a"], ["withdrawal", 90000, "2026-12-13", "a"]]);
+  assert.equal(totalInvestments(next.investments) - totalInvestments(state.investments), -60000);
+  assert.equal(preview.impact.investments, -60000);
+  assert.deepEqual(preview.impact.accounts, [{ accountId: "a", cents: 60000 }]);
+  for (const period of preview.impact.periods) {
+    assert.equal(period.income, 0);
+    assert.equal(period.expenses, 0);
+  }
+  assert.equal(next.importHistory.version, 3);
+  assert.deepEqual(next.importHistory.batches[0].rows.flatMap(row => row.targets ?? []).map(t => [t.kind, t.investment]),
+    [["investmentMovement", "cdb"], ["investmentMovement", "cdb"]]);
+  validate(next);
+  const restored = await prepareBackup(JSON.stringify(next));
+  assert.deepEqual(restored.investments, next.investments);
+  imported = next;
+  console.log("PASS gravação: aplicação R$ 300,00 e resgate R$ 900,00 no CDB; conta +R$ 600,00; receita e despesa iguais; backup ok.");
 }
 
-// 5. Receita, despesa ou categoria numa linha de investimento são recusadas.
+// 5. Reimportar o mesmo arquivo acusa duplicidade; aplicação lançada à mão é semelhante.
+{
+  const selection = file.candidates.slice(0, 1).map(candidate => ({ candidateId: candidate.id, reviewed: true,
+    fields: { nature: "investment", accountId: "a", investmentId: "cdb" } }));
+  const again = (await simulateImport(imported, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000093" })).preview;
+  assert.equal(again.rows[0].duplicate.status, "proven");
+  const manual = applyInvestment(state, { type: "post", id: "cdb", movement: { kind: "deposit", id: "manual-1", date: "2026-12-12", amountCents: 30000, accountId: "a" } });
+  const similar = (await simulateImport(manual, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000094" })).preview;
+  assert.equal(similar.rows[0].duplicate.status, "possible");
+  assert.deepEqual(similar.rows[0].duplicate.ids, ["manual-1"]);
+  console.log("PASS duplicidade: reimportação comprovada; aplicação lançada à mão aparece como semelhante.");
+}
+
+// 6. Desfazer com investimentos fica para a 9D e é recusado com motivo.
+{
+  await assert.rejects(simulateReversal(imported, imported.importHistory.batches[0].id, "2026-12-26T12:00:00.000Z"),
+    /aplicações ou resgates ainda não está disponível/);
+  console.log("PASS desfazer: recusado com motivo até a 9D.");
+}
+
+// 7. Receita, despesa ou categoria numa linha de investimento são recusadas.
 {
   const found = await issues(index => index === 0 ? { nature: "expense", status: "settled", settlementDate: "2026-12-12" } : { investmentId: "cdb" });
   assert.match(found[0], /não é receita nem despesa/);
   console.log("PASS recusa: aplicação lançada como despesa.");
 }
 
-// 6. Edição coletiva: escolhe o investimento das linhas sem investimento; arquivado não é aplicado.
+// 8. Edição coletiva: escolhe o investimento das linhas sem investimento; arquivado não é aplicado.
 {
   const catalog = validationCatalog(ledger, state.investments);
   const draft = prepareBulkDraft(file.candidates, { investmentId: "cdb" }, new Map(), new Map(), catalog, new Map(), at.slice(0, 10));
@@ -100,4 +146,10 @@ async function issues(fieldsFor) {
   assert.equal(archived.incompatible, 5);
   console.log("PASS edição coletiva: Investimento aplicado em 5 linhas; arquivado recusado.");
 }
-console.log("PASS revisão de aplicações e resgates (9B).");
+{
+  const old = JSON.parse(JSON.stringify(imported.importHistory));
+  old.version = 2;
+  assert.throws(() => validateImportHistory(old), /inválid/);
+  console.log("PASS histórico: movimentação de investimento só existe na versão 3.");
+}
+console.log("PASS revisão e gravação de aplicações e resgates (9B e 9C).");

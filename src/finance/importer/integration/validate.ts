@@ -139,7 +139,6 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
       issue("A data é anterior à última movimentação ou ao último saldo deste investimento.", "operationDate");
     if (item && kind === "withdrawal" && Math.abs(f.amountCents ?? 0) > informedBalance(item).cents)
       issue("O resgate é maior que o saldo informado do investimento.", "amountCents");
-    if (f.status === "pending") issue("Aplicação ou resgate entra como já realizado.", "status");
   } else if (f.investmentId || f.investmentKind) issue("Investimento é usado apenas em aplicação ou resgate.");
   if (f.nature !== "transfer" && f.destinationId) issue("Conta de destino é usada apenas em transferências.");
   if (f.reimbursementOperationId && (f.nature !== "reimbursement" || f.status !== "settled"))

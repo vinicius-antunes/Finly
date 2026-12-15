@@ -3,6 +3,7 @@ import { metrics } from "../../model.ts";
 import { overviewDetails } from "../../overview.ts";
 import { accountVariation, invoiceBalance } from "../../entry-system/finance.ts";
 import type { Additions } from "./ledger.ts";
+import { totalInvestments } from "../../investments/model.ts";
 import type { Impact } from "./contracts.ts";
 
 export function compareImpact(before: State, after: State, additions: Additions, direction = 1): Impact {
@@ -15,6 +16,7 @@ export function compareImpact(before: State, after: State, additions: Additions,
     ...[...additions.settlements, ...additions.invoicePayments, ...additions.transfers].map(row => row.date.slice(0, 7)),
     ...[...changedInvoices].map(id => (nextInvoices.get(id) ?? oldInvoices.get(id))!.period),
   ]);
+  for (const item of additions.investments ?? []) periods.add(item.movement.date.slice(0, 7));
   const oldOperations = new Map(old.operations.map(op => [op.id, op]));
   for (const row of additions.settlements) {
     const operation = oldOperations.get(row.operationId);
@@ -40,7 +42,9 @@ export function compareImpact(before: State, after: State, additions: Additions,
   const affectedAccounts = new Set([
     ...[...additions.settlements, ...additions.invoicePayments].map(item => item.accountId),
     ...additions.transfers.flatMap(item => [item.fromAccountId, item.toAccountId]),
+    ...(additions.investments ?? []).map(item => item.movement.accountId),
   ]);
+
   return {
     periods: results,
     years: [...yearly].map(([year, total]) => ({ year, income: String(total.income), expenses: String(total.expenses),
@@ -55,5 +59,6 @@ export function compareImpact(before: State, after: State, additions: Additions,
     transfers: direction * additions.transfers.length,
     settlements: direction * additions.settlements.length,
     invoicePayments: direction * additions.invoicePayments.length,
+    ...(additions.investments?.length ? { investments: totalInvestments(after.investments) - totalInvestments(before.investments) } : {}),
   };
 }

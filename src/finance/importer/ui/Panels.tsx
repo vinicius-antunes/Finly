@@ -120,6 +120,7 @@ export function ImpactPanel({ preview, ledger }: { preview: Pick<ImportPreview, 
   const display = (value: string) => hidden ? MASKED_MONEY : exactMoney(value);
   return <section className="finance-stack importer-summary" aria-label="Impacto financeiro">
     <p>{impact.transfers} transferência(s) · {impact.invoicePayments} pagamento(s) de fatura · {impact.settlements} liquidação(ões)</p>
+    {impact.investments !== undefined && <p data-testid="impact-investments">Investimentos: {impact.investments > 0 ? "+" : ""}{money(impact.investments)} · não conta como receita nem despesa</p>}
     {!!impact.years.length && <div className="importer-table-scroll" tabIndex={0} role="region" aria-label="Impacto anual">
       <table className="importer-table"><thead><tr>
         {["Ano", "Receitas", "Despesas", "Caixa", "Faturas", "Reembolsos"].map(label => <th key={label} scope="col">{label}</th>)}

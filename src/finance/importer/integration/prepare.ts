@@ -9,6 +9,8 @@ import { duplicateFor, duplicateIndex, identify, reserveInPreview, type Identity
 import type { ImportBatch } from "./history.ts";
 import { compareImpact } from "./impact.ts";
 import { reversalFingerprint } from "./reversal.ts";
+import type { Investments } from "../../investments/model.ts";
+import type { Additions } from "./ledger.ts";
 import { buildAdditions } from "./ledger.ts";
 import { comparisonFields, investmentBatchProblems, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
 
@@ -87,10 +89,7 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
   const investmentProblems = investmentBatchProblems(rows.filter(input => input.row.status === "ready"), catalog);
   for (const input of rows) {
     const problem = investmentProblems.get(input.candidate.id);
-    // 9B: review is ready; recording in Investimentos arrives with 9C.
-    const pending = input.fields.nature === "investment" && input.row.status === "ready" && !problem
-      ? "A gravação em Investimentos ainda não está disponível. Deixe esta linha fora do lote por enquanto." : undefined;
-    if (problem || pending) { input.row.issues.push((problem ?? pending)!); input.row.status = "blocked"; }
+    if (problem) { input.row.issues.push(problem); input.row.status = "blocked"; }
   }
   const additions = buildAdditions(base.entryLedger, rows, catalog);
   const ready = rows.filter(input => input.row.status === "ready" && input.row.targets?.length);
@@ -118,12 +117,16 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
       batch.rows.push({ file, row: identity.row, ...(input ? { targets: input.row.targets, ...(identity.bank ? { bank: identity.bank } : {}),
         ...(dates ? { dates } : {}) } : {}) });
     }
+    const invested = additions.investments?.length;
     const next = {
       ...base, revision: base.revision + 1, entryLedger: postFinancialBatch(base.entryLedger, additions),
-      importHistory: { version: 2 as const, batches: [...base.importHistory?.batches ?? [], batch] },
+      ...(invested ? { investments: postInvestments(base.investments!, additions.investments!) } : {}),
+      // Version 3 is written only when the batch holds investment movements, so older backups stay readable as before.
+      importHistory: { version: invested || base.importHistory?.version === 3 ? 3 as const : 2 as const,
+        batches: [...base.importHistory?.batches ?? [], batch] },
     };
     const impact = compareImpact(base, next, additions);
-    batch.proof = { hash: await reversalFingerprint(next.entryLedger, batch),
+    batch.proof = { hash: await reversalFingerprint(next.entryLedger, batch, next.investments),
       periods: [...new Set([...impact.periods.map(row => row.period), ...ready.flatMap(row => row.fields.period ? [row.fields.period] : [])])].sort(),
       files: interpretation.files.length, ignored: interpretation.counts.ignored + interpretation.candidates.length - ready.length };
     validate(next);
@@ -140,4 +143,17 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
     preview.issues.push(issue.startsWith("Coleção inválida:") ? issue + ". Selecione menos registros." : issue);
     return { preview };
   }
+}
+
+/** Appends imported aplicações and resgates in date order. validate() rechecks order, accounts and balances. */
+function postInvestments(investments: Investments, rows: NonNullable<Additions["investments"]>): Investments {
+  const byId = new Map<string, typeof rows>();
+  for (const row of rows) byId.set(row.investmentId, [...byId.get(row.investmentId) ?? [], row]);
+  return { ...investments, items: investments.items.map(item => {
+    const added = byId.get(item.id);
+    if (!added) return item;
+    const movements = [...added].sort((a, b) => a.movement.date.localeCompare(b.movement.date) ||
+      (a.movement.kind === b.movement.kind ? 0 : a.movement.kind === "deposit" ? -1 : 1)).map(row => structuredClone(row.movement));
+    return { ...item, movements: [...item.movements, ...movements] };
+  }) };
 }

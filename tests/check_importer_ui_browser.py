@@ -1345,7 +1345,12 @@ def test_investment_review(browser, origin):
         expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_be_visible()
         investment.select_option("inv-sint")
         expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_have_count(0)
-    print("Investimentos na revisão: campo Investimento, aplicação pelo texto, sem Situação.", flush=True)
+        dialog.get_by_label("Conferi as informações desta linha").check()
+        button(dialog, "Salvar revisão").click()
+        prepare(dialog)
+        expect(dialog.get_by_test_id("impact-investments")).to_contain_text("Investimentos: +R$")
+        expect(dialog.get_by_test_id("impact-investments")).to_contain_text("300,00")
+    print("Investimentos na revisão: campo Investimento, aplicação pelo texto, sem Situação; prévia com Investimentos +R$ 300,00.", flush=True)
 
 
 def main():

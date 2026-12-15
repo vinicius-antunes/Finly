@@ -65,6 +65,8 @@ export type Impact = {
   transfers: number;
   settlements: number;
   invoicePayments: number;
+  /** Change in the informed balance of Investimentos, in cents. Never income or expense. */
+  investments?: number;
 };
 export type ImportPreview = {
   revision: number;
