@@ -1206,25 +1206,20 @@ def test_exception_review(browser, origin):
         ])
         read(dialog, {"name": "excecoes.csv", "mimeType": "text/csv", "buffer": text.encode()}, automatic=True)
         counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
-        expect(counts).to_have_text("1 apto(s) · 1 com ressalva(s) · 1 bloqueado(s)")
+        # Simplificação: categoria da planilha sem cadastro não segura a linha; ela entra sem categoria.
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)")
         rows = dialog.get_by_role("row")
         selected = rows.filter(has_text="Despesa apta").get_by_role("checkbox")
         caution = rows.filter(has_text="Despesa com ressalva").get_by_role("checkbox")
         foreign = rows.filter(has_text="Despesa em outra moeda").get_by_role("checkbox")
         expect(selected).to_be_checked()
-        expect(caution).not_to_be_checked()
+        expect(caution).to_be_checked()
         expect(foreign).not_to_be_checked()
+        expect(dialog.get_by_text("Categorias da planilha que não existem no Finly (opcional)")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         screenshot(page, "revisao-por-excecao-mobile")
         selected.focus()
         page.keyboard.press("Space")
-        expect(selected).not_to_be_checked()
-        page.once("dialog", lambda confirmation: confirmation.dismiss())
-        button(dialog, "Autorizar ressalvas sem categoria").tap()
-        expect(counts).to_have_text("1 apto(s) · 1 com ressalva(s) · 1 bloqueado(s)")
-        page.once("dialog", lambda confirmation: confirmation.accept())
-        button(dialog, "Autorizar ressalvas sem categoria").tap()
-        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 1 bloqueado(s)")
         expect(selected).not_to_be_checked()
         expect(caution).to_be_checked()
         expect(foreign).not_to_be_checked()
@@ -1239,7 +1234,7 @@ def test_exception_review(browser, origin):
             assert current["sequence"] == initial["sequence"] + 1
             added = current["state"]["entryLedger"]["operations"][len(ledger["operations"]):]
             assert [(row["description"], row["amountCents"]) for row in added] == [("Despesa com ressalva", 2345)]
-    print("Revisão por exceção, cancelamento da ressalva, exclusão manual e prévia parcial conferidos.", flush=True)
+    print("Revisão por exceção, categoria sem cadastro opcional, exclusão manual e prévia parcial conferidos.", flush=True)
 
 
 def test_manual_homologation_fixes(browser, origin):
@@ -1321,6 +1316,66 @@ def test_importer_needs_catalog(browser, origin):
     print("Motor desativado: acesso à preparação existente de cadastros, sem ativar nem preparar lote.", flush=True)
 
 
+def test_investment_review(browser, origin):
+    """Aplicação reconhecida; com dois investimentos, "Falta só escolher" pergunta qual, e a prévia mostra Investimentos."""
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("""() => {
+            const state = JSON.parse(localStorage.getItem("finly-v2"));
+            const item = (id, name) => ({ id, name, institution: "Banco sintético", product: "cdb", index: { kind: "cdi", percent: 100 },
+              startDate: "2026-11-01", liquidity: "diaria", tax: "ir-regressivo", archived: false, movements: [], statements: [] });
+            state.investments = { version: 1, items: [item("inv-sint", "CDB sintético"), item("inv-outro", "Outro CDB")] };
+            localStorage.setItem("finly-v2", JSON.stringify(state));
+        }""")
+        page.reload()
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        read(dialog, csv_payload("Conta sintética A", [("2026-11-21", "Aplicação CDB", "-300,00")]))
+        expect(dialog.get_by_role("row").filter(has_text="Aplicação CDB")).to_contain_text("Aplicação ou resgate")
+        edit(dialog, "Aplicação CDB")
+        expect(dialog.get_by_label("Investimento", exact=True)).to_be_visible()
+        expect(dialog.get_by_label("Aplicação ou resgate", exact=True)).to_have_value("deposit")
+        expect(dialog.get_by_label("Situação", exact=True)).to_have_count(0)
+        expect(dialog.get_by_text("Escolha o investimento desta aplicação ou resgate.", exact=True)).to_be_visible()
+        button(dialog, "Voltar à lista").click()
+        quick = dialog.get_by_role("region", name="Escolhas que faltam")
+        expect(quick).to_contain_text("Falta só escolher")
+        quick.get_by_label("Investimento das aplicações e resgates").select_option("inv-sint")
+        expect(quick).to_have_count(0)
+        prepare(dialog)
+        expect(dialog.get_by_test_id("impact-investments")).to_contain_text("Investimentos: +R$")
+        expect(dialog.get_by_test_id("impact-investments")).to_contain_text("300,00")
+    print("Investimentos: pergunta em Falta só escolher, sem Conferi por linha; prévia com Investimentos +R$ 300,00.", flush=True)
+
+def test_any_spreadsheet(browser, origin):
+    """Planilha sem coluna de tipo e com conta desconhecida: duas perguntas no próprio aviso e tudo fica apto."""
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        text = "\n".join(["Data;Descrição;Valor;Conta",
+                          "10/11/2026;Freela sintético;500,00;Conta Nova Sintética",
+                          "11/11/2026;Mercado sintético;-80,00;Conta Nova Sintética"])
+        read(dialog, {"name": "qualquer.csv", "mimeType": "text/csv", "buffer": text.encode()}, automatic=True)
+        quick = dialog.get_by_role("region", name="Escolhas que faltam")
+        expect(quick).to_contain_text("O que são as 1 linha(s) de entrada (ex.: Freela sintético)?")
+        quick.get_by_label("Tipo das linhas de entrada").select_option("income")
+        expect(quick).to_contain_text("Qual conta é “Conta Nova Sintética”? · 2 linha(s)")
+        accounts = quick.get_by_label("Conta para Conta Nova Sintética")
+        if LAB:
+            accounts.select_option(label="Criar conta “Conta Nova Sintética” no Finly")
+        else:
+            expect(accounts.locator("option", has_text="Criar conta")).to_have_count(0)
+            accounts.select_option(index=1)
+        expect(quick).to_have_count(0)
+        counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 0 bloqueado(s)")
+        expect(dialog.get_by_role("row").filter(has_text="Mercado sintético")).to_contain_text("Liquidada")
+        if LAB:
+            names = [row["name"] for row in head(page)["state"]["entryLedger"]["accounts"]]
+            assert "Conta Nova Sintética" in names, names
+    print("Qualquer planilha: tipo e conta perguntados no aviso" + (", conta criada ali mesmo" if LAB else "") + "; 2 aptos.", flush=True)
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -1332,6 +1387,7 @@ def main():
                 origin = "http://127.0.0.1:" + str(server.server_port)
                 if LAB:
                     test_manual_homologation_fixes(browser, origin)
+                    test_any_spreadsheet(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
@@ -1347,6 +1403,8 @@ def main():
                 else:
                     test_manual_homologation_fixes(browser, origin)
                     test_importer_needs_catalog(browser, origin)
+                    test_investment_review(browser, origin)
+                    test_any_spreadsheet(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)

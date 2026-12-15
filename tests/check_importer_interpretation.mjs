@@ -92,7 +92,7 @@ const mixed = await file("Misto.csv", [
 ].join("\n"));
 const mixedOutput = interpret([mixed], { catalog });
 assert.deepEqual(mixedOutput.candidates.slice(0, 9).map(c => c.fields.nature.value),
-  ["invoice-payment", "transfer", "unknown", "reversal", "reimbursement", "expense", "expense", "card", "card"]);
+  ["invoice-payment", "transfer", "expense", "reversal", "reimbursement", "expense", "expense", "card", "card"]);
 const [payment, transfer, pix, reversal, reimbursement, learned, custom, installment] = mixedOutput.candidates;
 assert.equal(payment.fields.settlementDate.value, "2023-12-31");
 assert.equal(payment.fields.status.value, "pending");
@@ -100,7 +100,9 @@ assert.equal(payment.fields.cardId.value, undefined);
 assert.match(payment.fields.cardId.reason, /mais de um cadastro/);
 assert.equal(transfer.fields.accountId.value, undefined);
 assert.equal(transfer.fields.destinationId.value, "dest");
-assert.ok(transfer.needsReview && pix.needsReview);
+// PIX é só o meio de pagamento: o sinal negativo diz que o dinheiro saiu.
+assert.ok(transfer.needsReview);
+assert.equal(pix.fields.nature.reason, "Valor negativo: saída.");
 assert.equal(reversal.fields.amountCents.value, -2995);
 assert.equal(reimbursement.fields.status.value, undefined);
 assert.equal(learned.fields.categoryId.value, "my-health");
@@ -113,7 +115,7 @@ assert.ok(mixedOutput.candidates.at(-1).needsReview);
 assert.equal(mixedOutput.regions.length, 2);
 assert.deepEqual(mixedOutput.years.map(group => group.year), ["2023", "2024", "2025", "2026", "2027", "2028"]);
 assert.equal(mixedOutput.totals["invoice-payment"].absoluteCents, "25000");
-assert.equal(mixedOutput.totals.expense.absoluteCents, "11235");
+assert.equal(mixedOutput.totals.expense.absoluteCents, "36235"); // inclui o PIX de saída
 
 const sections = interpret([await file("Seções.csv", [
   "Receitas", "Data;Descrição;Valor;Moeda", "2026-09-01;Repasse;10,00;BRL",
@@ -151,7 +153,9 @@ const chronological = utils.aoa_to_sheet([
 ]);
 const dates = interpret([await file("Datas.xlsx", encode(workbook([["2026", chronological]])))]);
 assert.equal(dates.candidates.length, 7);
-assert.equal(dates.candidates[0].fields.operationDate.value, undefined);
+// Dia e mês ambíguos seguem o padrão brasileiro (dia/mês); sem ano na célula, o ano da aba fica como provável.
+assert.equal(dates.candidates[0].fields.operationDate.value, "2026-02-01");
+assert.equal(dates.candidates[0].fields.operationDate.confidence, "probable");
 assert.equal(dates.candidates[0].fields.amountCents.value, undefined);
 assert.ok(dates.candidates[1].issues.some(s => s.includes("diverge")));
 assert.equal(dates.candidates[2].fields.period.value, "2026-01");

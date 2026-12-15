@@ -9,6 +9,7 @@ export const confidenceLabels: Record<Confidence, string> = {
 export const natureLabels: Record<Nature, string> = {
   unknown: "A definir", income: "Receita", expense: "Despesa", card: "Compra no cartão",
   transfer: "Transferência", "invoice-payment": "Pagamento de fatura", reimbursement: "Reembolso", reversal: "Estorno",
+  investment: "Aplicação ou resgate",
 };
 export const duplicateLabels: Record<Duplicate["status"], string> = {
   new: "Novo", possible: "Possível duplicidade", proven: "Duplicidade comprovada", conflict: "Conflito",

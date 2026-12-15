@@ -87,7 +87,10 @@ const id = n => found(n).id;
 assert.equal(unauth.changes.get(id("Pago sem data")), undefined);
 const authorized = calc(cases.candidates, { ...actions, authorizeSettlement: true });
 assert.equal(authorized.changes.get(id("Pago sem data")).after.fields.settlementDate, sourceDate);
-assert.equal(authorized.changes.get(id("Sem confirmação de pagamento")).after.fields.status, "settled");
+// Sem situação na origem e data passada: o Importador já entende como liquidada na data da operação.
+assert.equal(found("Sem confirmação de pagamento").fields.status.value, "settled");
+assert.equal(found("Sem confirmação de pagamento").fields.settlementDate.value, found("Sem confirmação de pagamento").fields.operationDate.value);
+assert.equal(authorized.changes.get(id("Sem confirmação de pagamento")), undefined);
 assert.equal(authorized.changes.get(id("Pendente explícito")), undefined);
 assert.equal(authorized.changes.get(id("Pago com data comprovada")), undefined);
 assert.deepEqual(authorized.changes.get(id("Compra")).after.fields, { cardId: "card", accountId: "credit" });
@@ -108,13 +111,14 @@ const evidence = await csv([
 const rules = { accountId: { source: "Conta externa", value: "a" }, categoryId: { source: "Rótulo externo", value: "custom" },
   currency: "BRL", review: true };
 const review = calc(evidence.candidates, rules);
-assert.equal(review.reviews.size, 3);
+// Simplificação: "03/04/2026" é lida como dia/mês (padrão brasileiro) e entra na revisão coletiva.
+assert.equal(review.reviews.size, 4);
 const preflight = await simulate(evidence, [...review.reviews.values()]);
 const result = finishBulkDraft(review, preflight.preview, new Map());
-assert.equal(result.reviewed, 1);
-assert.equal(result.individualReview, 3);
+assert.equal(result.reviewed, 2);
+assert.equal(result.individualReview, 2);
 assert.equal(result.changes[0].after.reviewed, true);
-assert.equal(result.changes.filter(item => item.after.reviewed).length, 1);
+assert.equal(result.changes.filter(item => item.after.reviewed).length, 2);
 assert.equal(JSON.stringify(state), start);
 const booked = await simulate(evidence, [result.changes[0].after]);
 assert.equal(booked.next.entryLedger.operations.length, 1);

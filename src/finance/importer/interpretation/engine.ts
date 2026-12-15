@@ -58,13 +58,17 @@ type RowContext = {
 function issueFields(candidate: Candidate, extra: string[]) {
   const f = candidate.fields;
   for (const item of [f.description, f.amountCents, f.currency, f.nature, f.operationDate, f.period]) {
+    // An unknown type is asked once, as a choice in "Falta só escolher"; no separate notice.
+    if (item === f.nature && (!item.value || item.value === "unknown")) continue;
     if (item.confidence !== "secure") extra.push(item.reason);
   }
   if (f.amountCents.value === 0) extra.push("Valor zerado precisa de revisão.");
   for (const [field, item] of [
     ["invoicePeriod", f.invoicePeriod], ["dueDate", f.dueDate], ["settlementDate", f.settlementDate],
     ["status", f.cardConfirmed ?? f.status], ["category", f.categoryId], ["account", f.accountId], ["destination", f.destinationId], ["card", f.cardId],
-  ] as const) if (rawText(candidate.original[field]) && item.confidence !== "secure") extra.push(item.reason);
+  ] as const) if (rawText(candidate.original[field]) && item.confidence !== "secure" &&
+    // A name without match leaves the field empty; the row impediment already asks for it, so no second notice.
+    !((field === "account" || field === "card" || field === "category") && item.value === undefined)) extra.push(item.reason);
   if (f.installment.sources.length && f.installment.confidence !== "secure") extra.push(f.installment.reason);
   if (candidate.hidden) extra.push("A origem contém aba, linha ou coluna oculta. Confira antes de incluir.");
   const unsupported = f.period.value !== undefined && !periodOK(f.period.value);
@@ -149,6 +153,10 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     original.status?.formula === undefined && original.settlementDate?.formula === undefined &&
     dateColumn && settlementDate.confidence === "secure" && dateOK(settlementDate.value) &&
     (nature.value === "income" || nature.value === "expense" || nature.value === "invoice-payment");
+  // No situation in the source and the date already passed: the movement happened on that date.
+  const settledByPast = !settledByDate && explicitStatus === undefined && !statusText && typeof original.status?.raw !== "boolean" &&
+    original.status?.formula === undefined && !rawText(original.settlementDate) && operationDate.confidence === "secure" &&
+    dateOK(operationDate.value) && operationDate.value <= catalog.today && (nature.value === "income" || nature.value === "expense");
   const cardState = /^(confirmad[ao]|lancad[ao]|contabilizad[ao]|confirmed|posted)$/.test(statusText) ? true :
     /^(previst[ao]|autorizad[ao]|authorized)$/.test(statusText) ? false : undefined;
   const cardConfirmed = nature.value === "card" ?
@@ -168,9 +176,11 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     description: described(original.description), amountCents: amount, currency, nature, operationDate,
     ...(posting ? { postingDate: day(posting) } : {}),
     ...(ctx.availability ? { availabilityDate: day(ctx.availability) } : {}),
-    period, invoicePeriod, dueDate: day(original.dueDate), settlementDate,
+    period, invoicePeriod, dueDate: day(original.dueDate),
+    settlementDate: settledByPast ? evidence(operationDate.value!, "Data já passou: liquidada na data da operação.", operationDate.sources) : settlementDate,
     status: nature.value === "card" && explicitStatus !== "cancelled" ?
       evidence<"pending" | "settled" | "cancelled">(undefined, "A situação da compra é distinta do pagamento da fatura.", [original.status]) : settledByDate ? evidence("settled", "A origem informa a data efetiva da liquidação.", settlementDate.sources) :
+      settledByPast ? evidence("settled", "Data já passou: liquidada na data da operação.", operationDate.sources) :
       evidence(explicitStatus, explicitStatus ? "Situação indicada explicitamente na origem." : "Situação de pagamento ausente ou ambígua.", [original.status]),
     ...(cardConfirmed ? { cardConfirmed } : {}),
     categoryId: category(original.category, original.description, nature.value, catalog),
@@ -364,7 +374,7 @@ export function interpret(results: readonly ImportResult[], options: Interpretat
   onProgress?: (progress: InterpretationProgress) => void, signal?: AbortSignal): Interpretation {
   const result: Interpretation = { files: [], regions: [], candidates: [], ignored: [], statements: [], periods: [], years: [], totals: {},
     counts: { rowsRead: 0, candidates: 0, ignored: 0, needsReview: 0, withoutPeriod: 0 } };
-  const catalog = catalogIndexes(options.catalog);
+  const catalog = catalogIndexes(options.catalog, options.today);
   for (const item of results) {
     signal?.throwIfAborted();
     const { file } = item;

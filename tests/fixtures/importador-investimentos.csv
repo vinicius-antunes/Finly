@@ -1,0 +1,4 @@
+data;competencia;descricao;tipo;valor;conta
+2026-12-12;2026-12;Aplicação CDB Teste;despesa;-300,00;Conta Teste
+2026-12-13;2026-12;Resgate CDB Teste;receita;100,00;Conta Teste
+2026-12-14;2026-12;Mercado teste;despesa;-45,90;Conta Teste

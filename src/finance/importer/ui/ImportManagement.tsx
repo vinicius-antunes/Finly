@@ -15,6 +15,7 @@ const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 const kinds: Record<ImportTarget["kind"], string> = {
   operation: "Lançamento", settlement: "Liquidação", transfer: "Transferência", purchase: "Compra parcelada",
   invoice: "Fatura", invoicePayment: "Pagamento de fatura", claim: "Vínculo de reembolso", agreement: "Reembolso a receber",
+  investmentMovement: "Aplicação ou resgate",
 };
 const periods = (batch: ImportBatch) => batch.proof?.periods ??
   [...new Set(batch.rows.flatMap(row => row.dates ? [row.dates.period] : []))].sort();

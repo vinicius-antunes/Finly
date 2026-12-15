@@ -3,7 +3,7 @@ import type { DateOrder, Field, Mapping, MappingOverride, Region, Separators, So
 import { evidence, key, orderClue, periodClue, rawText, separatorClue } from "./normalize.ts";
 
 const synonyms: Record<Field, string> = {
-  description: "descricao|historico|historico do lancamento|estabelecimento|compra|lancamento|memo|description|merchant|details|narrative|payee",
+  description: "descricao|historico|historico do lancamento|estabelecimento|compra|lancamento|memo|description|merchant|details|narrative|payee|title|titulo|item|detalhe|detalhes",
   operationDate: "data|dia|data da compra|data compra|data da operacao|data operacao|data da transacao|data transacao|date|transaction date|purchase date",
   period: "competencia|mes de referencia|competencia financeira|periodo|reference month|period",
   invoicePeriod: "mes da fatura|competencia da fatura|fatura|invoice month|statement month|billing period",

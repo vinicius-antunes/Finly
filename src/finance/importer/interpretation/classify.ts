@@ -51,7 +51,7 @@ function categoryRuleIndex(rules: NonNullable<Catalog["categoryRules"]>, valid: 
   return root;
 }
 
-export function catalogIndexes(catalog: Catalog = {}) {
+export function catalogIndexes(catalog: Catalog = {}, today = new Date().toISOString().slice(0, 10)) {
   const categories = new Map((catalog.categories ?? []).filter(item => !item.archived).map(c => [c.id, c]));
   return {
     accounts: index((catalog.accounts ?? []).filter(account => account.type !== "credit_card")),
@@ -62,6 +62,8 @@ export function catalogIndexes(catalog: Catalog = {}) {
     categories,
     categoryNames: index([...categories.values()].map(category => ({ ...category, aliases: category.previousNames }))),
     categoryRules: categoryRuleIndex(catalog.categoryRules ?? [], categories),
+    /** Dates up to this day already happened. */
+    today,
   };
 }
 export type CatalogIndexes = ReturnType<typeof catalogIndexes>;
@@ -94,7 +96,7 @@ export function category(source: Source | undefined, description: Source | undef
   const compatible = (id: string) => {
     const item = context.categories.get(id);
     return !!item && (nature === undefined || nature === "unknown" ||
-      (nature !== "reversal" && nature !== "invoice-payment" && item.types.includes(nature)));
+      (nature !== "reversal" && nature !== "invoice-payment" && nature !== "investment" && item.types.includes(nature)));
   };
   const named = context.categoryNames.exact.get(key(rawText(source)));
   const matching = [...named ?? []].filter(compatible);
@@ -130,6 +132,12 @@ export function category(source: Source | undefined, description: Source | undef
 export const investmentMovement = (text: string) => /\b(aplicacao|aplic|resgate|resg)\b/.test(text) &&
   /\b(cdb|lci|lca|rdb|tesouro|poupanca|investimentos?|renda fixa|automatic[ao])\b/.test(text);
 export const investmentReason = "Aplicação ou resgate de investimento não é receita nem despesa. Registre em Investimentos.";
+/** Text decides the direction; the sign is only a fallback (negative leaves the account). */
+export function investmentDirection(text: string, amountCents?: number): "deposit" | "withdrawal" | undefined {
+  if (/\b(resgate|resg)\b/.test(text)) return "withdrawal";
+  if (/\b(aplicacao|aplic)\b/.test(text)) return "deposit";
+  return amountCents ? amountCents < 0 ? "deposit" : "withdrawal" : undefined;
+}
 
 export function classify(description: Source | undefined, kind: Source | undefined, section: Source | undefined,
   amount: Evidence<number>, side: "debit" | "credit" | undefined, from?: Source, to?: Source, card?: Source,
@@ -144,7 +152,7 @@ export function classify(description: Source | undefined, kind: Source | undefin
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
   if (investmentMovement(all))
-    return evidence<Nature>("unknown", investmentReason, [kind, description], "insufficient");
+    return evidence<Nature>("investment", "A origem indica aplicação ou resgate de investimento.", [kind, description]);
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)
@@ -158,8 +166,8 @@ export function classify(description: Source | undefined, kind: Source | undefin
   if (statement === "credit-card" || !!rawText(card) || /\b(compra (?:no |com )?cartao|card purchase)\b/.test(all))
     return evidence<Nature>("card", "A origem associa a movimentação a um cartão.", [kind, description, card],
       statement || cardPurchase ? "secure" : "probable");
-  const byLabel = /^(receita|income|recebimento|salary|salario|deposit|dep|deposito)$/.test(label) ? "income"
-    : /^(despesa|expense|compra|purchase|fee|atm|check|debit)$/.test(label) ? "expense" : label === "credit" && statement === "bank" ? "income" : undefined;
+  const byLabel = /^(receitas?|income|recebimento|salary|salario|deposit|dep|deposito|entradas?|ganhos?|rendas?)$/.test(label) ? "income"
+    : /^(despesas?|expense|compra|purchase|fee|atm|check|debit|saidas?|gastos?|debito)$/.test(label) ? "expense" : label === "credit" && statement === "bank" ? "income" : undefined;
   const byColumn = side === "debit" ? "expense" : side === "credit" ? "income" : undefined;
   const bySection = /^(receitas?|income|entradas?)$/.test(context) ? "income"
     : /^(despesas?|expenses?|saidas?)$/.test(context) ? "expense" : undefined;
@@ -168,11 +176,13 @@ export function classify(description: Source | undefined, kind: Source | undefin
   if (byLabel || byColumn || bySection) return evidence<Nature>(byLabel ?? byColumn ?? bySection,
     byLabel ? "Tipo informado no arquivo." : byColumn ? "Valor identificado em coluna de débito ou crédito." : "Natureza identificada pelo título da seção.",
     [kind, section, ...amount.sources], byLabel ? "secure" : "probable");
-  if (/\bpix\b/.test(all))
+  // PIX is only the payment method: the sign still tells whether money came in or went out.
+  if (/\bpix\b/.test(all) && !amount.value)
     return evidence<Nature>("unknown", "PIX indica o meio de pagamento. Confira a natureza da movimentação.", [kind, description], "insufficient");
   if (/\b(salario|folha de pagamento)\b/.test(text)) return evidence<Nature>("income", "Descrição compatível com salário.", [description], "probable");
-  if (amount.value && (amount.value < 0 || statement === "bank"))
-    return evidence<Nature>(amount.value < 0 ? "expense" : "income", "Sugestão pelo sinal do valor. Confira a natureza.", amount.sources, "probable");
+  // A negative amount left the account. A positive one is income only in a bank statement or a PIX; elsewhere it may be a purchase.
+  if (amount.value && (amount.value < 0 || statement === "bank" || /\bpix\b/.test(all)))
+    return evidence<Nature>(amount.value < 0 ? "expense" : "income", amount.value < 0 ? "Valor negativo: saída." : "Valor positivo: entrada.", amount.sources);
   return evidence<Nature>("unknown", "A origem não esclarece a natureza da movimentação.", [kind, description], "insufficient");
 }
 

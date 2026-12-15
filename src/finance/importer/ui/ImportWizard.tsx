@@ -23,6 +23,7 @@ import { BulkEditor, bulkOpportunities, type BulkResult, type BulkScope } from "
 import { MappingEditor } from "./MappingEditor";
 import { ImpactPanel, InterpretationPanel, IssuesPanel } from "./Panels";
 import { ReviewRows } from "./ReviewRows";
+import { QuickFixes } from "./QuickFixes";
 import { currentFields, formatBytes, fileName, isBlockedDuplicate, sheetKey, sheetName } from "./presentation";
 import "./import-wizard.css";
 
@@ -141,7 +142,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   const liveIssues = useMemo(() => {
     const issues = new Map<string, string[]>();
     if (!ledger || !interpretation) return issues;
-    const catalog = validationCatalog(ledger);
+    const catalog = validationCatalog(ledger, state.investments);
     const today = new Date().toISOString().slice(0, 10);
     for (const candidate of interpretation.candidates) {
       const reviewed = exceptions?.rows.get(candidate.id);
@@ -175,7 +176,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (!automatic || phase !== "review" || !ledger || !interpretation || uncertain) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const catalog = validationCatalog(ledger);
+      const catalog = validationCatalog(ledger, state.investments);
       const at = new Date().toISOString();
       void (async () => {
         const applied = memory.length ?
@@ -380,7 +381,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   }
   function bulkIssueField(ids: string[], issue: string) {
     if (!ledger) return;
-    const catalog = validationCatalog(ledger);
+    const catalog = validationCatalog(ledger, state.investments);
     const today = new Date().toISOString().slice(0, 10);
     const rows = ids.flatMap(id => byId.get(id) ?? []);
     const options = bulkOpportunities(rows, edits, reports, catalog);
@@ -402,6 +403,25 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (options.invoiceFromCard && invoiceIssues.has(issue)) return "invoicePeriod";
     if (options.installments && issue === installmentIssue) return "purchase";
     if (options.reimbursements && issue === zeroIssue) return "reimbursement";
+    if (fields.has("investmentId") && options.investments && [...catalog.investments.values()].some(item => !item.archived)) return "investmentId";
+  }
+  /** An answer given in "Falta só escolher" counts as a manual choice for those rows. */
+  function applyQuick(ids: string[], patch: ConfirmedFields) {
+    const next = new Map(edits);
+    const fields = Object.keys(patch) as (keyof ConfirmedFields)[];
+    for (const id of ids) {
+      const previous = effectiveEdits.get(id) ?? { candidateId: id };
+      next.set(id, { ...previous, fields: { ...previous.fields, ...patch } });
+    }
+    setManual(current => {
+      const updated = new Map(current);
+      for (const id of ids) updated.set(id, new Set([...current.get(id) ?? [], ...fields]));
+      return updated;
+    });
+    setEdits(next);
+    setAnalysis(undefined);
+    if (!automatic) setSelection(new Set([...chosen, ...ids]));
+    resetPreview();
   }
   function openBulk(ids?: readonly string[], label = "", issueField?: keyof ConfirmedFields) {
     if (!ledger || busy || uncertain) return;
@@ -420,7 +440,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     setBulkPreview(undefined);
     void run("Conferindo a edição coletiva…", async controller => {
       const at = new Date().toISOString();
-      const draft = prepareBulkDraft(candidates, rules, edits, manual, validationCatalog(ledger), reports, at.slice(0, 10));
+      const draft = prepareBulkDraft(candidates, rules, edits, manual, validationCatalog(ledger, state.investments), reports, at.slice(0, 10));
       const alreadyReviewed = [...selection].flatMap(id => {
         const edit = edits.get(id);
         return edit?.reviewed ? [edit] : [];
@@ -626,7 +646,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           onCancel={() => { setFocusId(editCandidate.id); setEditing(undefined); }} /> : activeRegion ?
           <fieldset className="importer-fieldset" disabled={!!busy}><MappingEditor key={activeRegion.id} region={activeRegion} current={mappings.get(activeRegion.id)}
             sheet={activeSheet} institutions={institutions} originLookup={activeOrigin} onApply={applyMapping} onCancel={() => setEditingRegion(undefined)} /></fieldset> : <>
-          {bulk && ledger && <BulkEditor issueField={bulk.issueField} scope={bulk.scope} scopes={scopes} ledger={ledger} edits={edits} reports={reports}
+          {bulk && ledger && <BulkEditor issueField={bulk.issueField} scope={bulk.scope} scopes={scopes} ledger={ledger} investments={state.investments?.items} edits={edits} reports={reports}
             automatic={automatic} busy={!!busy} preview={bulkPreview?.result} rememberEnabled={canRemember} onPreview={reviewBulk} onChange={() => setBulkPreview(undefined)}
             onApply={applyBulk} onCancel={closeBulk} />}
           <div hidden={!!bulk}><div className="finance-stack">
@@ -648,6 +668,9 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           {automatic && [...chosen].some(id => selection.has(id) && !exceptions?.allowed.has(id)) &&
             <p className="muted">A seleção inclui linhas marcadas manualmente. Confira os impedimentos antes de preparar.</p>}
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
+          {ledger && <QuickFixes candidates={interpretation.candidates} state={state} ledger={ledger} investments={state.investments?.items ?? []}
+            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick}
+            onCreateAccount={authorityEnabled && !uncertain ? saveCatalog : undefined} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />
             Selecionar aptos automaticamente</label>}

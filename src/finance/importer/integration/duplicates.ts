@@ -76,6 +76,12 @@ export function duplicateIndex(state: State) {
     add(settlements, row.id, effective("transfer", row.amountCents, row.date, row.fromAccountId));
     add(settlements, row.id, effective("transfer", row.amountCents, row.date, row.toAccountId));
   }
+  // Aplicações and resgates already in Investimentos, except those undone by an estorno.
+  for (const item of state.investments?.items ?? []) {
+    const reversed = new Set(item.movements.flatMap(row => row.kind === "reversal" ? [row.reversesId] : []));
+    for (const row of item.movements) if (row.kind !== "reversal" && !reversed.has(row.id))
+      add(settlements, row.id, [...effective("investment", row.amountCents, row.date, row.accountId), item.id]);
+  }
   return { knownRows, bank, exact, legacy, settlements };
 }
 
@@ -104,6 +110,8 @@ export function duplicateFor(index: ReturnType<typeof duplicateIndex>, identity:
     live.push(...get(index.settlements, destinationId ? [...exactTransfer, destinationId] : exactTransfer));
   } else if (nature === "reversal" || nature === "invoice-payment") {
     live.push(...get(index.settlements, effective(nature, cents, settlementDate ?? operationDate, accountId)));
+  } else if (nature === "investment" && fields.investmentId) {
+    live.push(...get(index.settlements, [...effective(nature, cents, settlementDate ?? operationDate, accountId), fields.investmentId]));
   }
   return live.length ? { status: "possible", reason: "Há registros financeiros semelhantes. Confira se a movimentação é outra.", ids: [...new Set(live)] }
     : { status: "new" };
@@ -118,6 +126,7 @@ export function reserveInPreview(index: ReturnType<typeof duplicateIndex>, ident
     [...effective(nature, cents, settlementDate, accountId), "operation", fields.reimbursementOperationId]);
   if (nature === "transfer") add(index.settlements, id, [...effective(nature, cents, settlementDate ?? operationDate, accountId), destinationId]);
   else if (nature === "invoice-payment" || nature === "reversal") add(index.settlements, id, effective(nature, cents, settlementDate ?? operationDate, accountId));
+  else if (nature === "investment") add(index.settlements, id, [...effective(nature, cents, settlementDate ?? operationDate, accountId), fields.investmentId ?? null]);
   else add(index.exact, id, [...movement(nature, cents, description, nature === "card" ? invoicePeriod : period),
     operationDate ?? null, cardId ?? accountId ?? null, nature === "card" ? part ?? 1 : null]);
 }

@@ -29,6 +29,8 @@ export type BulkRules = Partial<Record<Association, AssociationRule | readonly A
   /** Record reimbursements written in the source as pending amounts owed by the named person. */
   reimbursementsFromSource?: boolean;
   authorizeReimbursements?: boolean;
+  /** Existing investment for aplicação and resgate rows that still have none. */
+  investmentId?: string;
   review?: boolean;
   remember?: boolean;
 };
@@ -39,7 +41,7 @@ export type BulkChange = {
   fields: (keyof ConfirmedFields)[];
 };
 export type AssociationCount = AssociationRule & { field: Association; affected: number };
-type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest" | "reimbursement", number>>;
+type FieldCounts = Partial<Record<"currency" | "status" | "settlementDate" | "cardConfirmed" | "invoicePeriod" | "purchase" | "interest" | "reimbursement" | "investment", number>>;
 export type BulkDraft = {
   /** Interest in grouped purchases: contracted total minus cash price. */
   interestCents?: number;
@@ -124,7 +126,7 @@ export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, re
   const { nature, status } = fields;
   const { currency, installment } = candidate.fields;
   // Card installments stay eligible: the ledger still requires every part of the purchase before recording.
-  return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card") &&
+  return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card" || nature === "investment") &&
     (!installment.sources.length || nature === "card") && status !== "cancelled" && (!currency.value || currency.value === "BRL") &&
     (!report || report.duplicate.status === "new") &&
     !candidate.ofxFields?.some(field => ["CORRECTFITID", "REVERSALFITID"].includes(field.path?.at(-1) ?? ""));
@@ -201,7 +203,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       if (locked?.has(name) || f[name] !== undefined || Object.hasOwn(previous.fields ?? {}, name)) continue;
       const rule = entries.get(associationSource(candidate, name));
       if (!rule) continue;
-      if (name === "accountId" && cash && rule.value && activeCash(catalog, rule.value)) {
+      if (name === "categoryId" && f.nature === "investment") continue;
+      if (name === "accountId" && (cash || f.nature === "investment") && rule.value && activeCash(catalog, rule.value)) {
         set("accountId", rule.value);
       } else if (name === "cardId" && f.nature === "card" && rule.value) {
         const card = catalog.cards.get(rule.value);
@@ -223,6 +226,12 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         else { incompatible = true; continue; }
       } else { incompatible = true; continue; }
       rule.affected++;
+    }
+
+    if (rules.investmentId && f.nature === "investment" && !f.investmentId && !locked?.has("investmentId")) {
+      const item = catalog.investments.get(rules.investmentId);
+      if (item && !item.archived) set("investmentId", item.id);
+      else incompatible = true;
     }
 
     if (rules.currency && !locked?.has("currency")) {
@@ -291,6 +300,7 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) {
       draft.changes.set(id, { id, before, after: next, fields });
+      if (fields.includes("investmentId")) fieldCounts.investment = (fieldCounts.investment ?? 0) + 1;
       for (const field of ["currency", "status", "settlementDate", "cardConfirmed", "invoicePeriod", "reimbursement"] as const)
         if (field === "invoicePeriod" ? fields.some(name => name === "period" || name === "invoicePeriod" || name === "dueDate") : fields.includes(field))
           fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;

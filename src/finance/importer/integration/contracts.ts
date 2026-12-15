@@ -28,6 +28,9 @@ export type ConfirmedFields = {
   reimbursement?: { personLabel: string; amountCents: number };
   /** A row without its own value that only carries a reimbursement of another candidate's purchase. */
   reimbursementOf?: string;
+  /** Existing investment that receives an aplicação or pays a resgate. */
+  investmentId?: string;
+  investmentKind?: "deposit" | "withdrawal";
 };
 export type ImportSelection = {
   candidateId: string;
@@ -62,6 +65,8 @@ export type Impact = {
   transfers: number;
   settlements: number;
   invoicePayments: number;
+  /** Change in the informed balance of Investimentos, in cents. Never income or expense. */
+  investments?: number;
 };
 export type ImportPreview = {
   revision: number;
