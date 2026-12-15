@@ -28,7 +28,7 @@ Arquivos principais: `interpretation/normalize.ts`, `interpretation/engine.ts`, 
 | `check_importer_ui_browser.py` (normal) | Estado sintético | Todos os fluxos, incluindo "Falta só escolher" | Aprovado | Executado e aprovado |
 | `check_importer_ui_browser.py` (lab, IndexedDB) | Build do lab em 127.0.0.1:4174 | Confirmação, desfazer e lote misto | Aprovado | Executado e aprovado |
 | Suíte crítica | Fixtures permanentes | Todas aprovadas | 78 de 79; o único reprovado era o teste do Importador, corrigido e aprovado depois | Executado e aprovado |
-| Roteiro no lab com a planilha da 9E | `tests/fixtures/importador-investimentos.csv` | Uma escolha de conta e confirmar | — | Dependente de homologação manual |
+| Roteiro no lab com a planilha da 9E | `tests/fixtures/importador-investimentos.csv` | Uma escolha de conta e confirmar | Aprovado pelo Vinicius em 15/12 | Executado e aprovado (manual) |
 
 ## Parte 2: qualquer planilha (15/12)
 
@@ -77,4 +77,8 @@ A seleção automática usava a proposta da revisão coletiva, que deixa de fora
 | `check_importer_ui_browser.py` normal | Estado sintético | Inclui `test_any_spreadsheet`: tipo e conta perguntados, 2 aptos | Aprovado | Executado e aprovado |
 | `check_importer_ui_browser.py` lab | Build do lab em 127.0.0.1:4174 | Inclui criar conta no aviso e confirmação | Aprovado | Executado e aprovado |
 | Suíte crítica | Fixtures permanentes | Todas aprovadas | 78/79; o reprovado era o teste do Importador (contagem de ressalvas), ajustado e aprovado em seguida | Executado e aprovado |
-| Teste no lab com planilha própria | Escolha dele | Escolher a conta e ver as linhas aptas | Não executado | Dependente de homologação manual |
+| Teste no lab com planilha própria | Escolha dele | Escolher a conta e ver as linhas aptas | Aprovado em 15/12, depois de recarregar o app (a primeira tentativa usava a versão antiga em cache) e cadastrar o CDB | Executado e aprovado (manual) |
+
+## Para depois
+
+Ideia do Vinicius, adiada por ele em 15/12: quando faltar um requisito (nenhum investimento cadastrado ou início do investimento depois da linha), o aviso oferece resolver ali mesmo, como já faz com "Criar conta".

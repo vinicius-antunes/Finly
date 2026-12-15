@@ -24,7 +24,7 @@ Endereço: `finly-lab-indexeddb.pages.dev`. Planilha sintética: `tests/fixtures
 | Suíte crítica depois da correção | Fixtures permanentes | Todas aprovadas | 79 de 79 | Executado e aprovado |
 | Planilha do roteiro (`check_importer_investments.mjs`) | `tests/fixtures/importador-investimentos.csv` | Investimentos +R$ 200,00 e despesa R$ 45,90, apta | Aprovado | Executado e aprovado |
 | `check_importer_investments.mjs` | CSV de 5 linhas, CDB com saldo | Revisão, gravação, duplicidade, desfazer e bloqueios | Aprovado | Executado e aprovado |
-| Roteiro manual acima | Planilha sintética | Tabela acima | — | Dependente de homologação manual |
+| Roteiro manual acima | Planilha sintética | Tabela acima | Homologado pelo Vinicius no lab em 15/12: impacto, confirmar (CDB com aplicação R$ 300, resgate R$ 100, saldo R$ 200), duplicidade e desfazer corretos | Executado e aprovado (manual) |
 
 ## Defeito encontrado e corrigido
 
