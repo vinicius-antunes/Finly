@@ -38,5 +38,6 @@ Use o Finly Lab (`finly-lab-indexeddb.pages.dev`) antes do PR. Depois do merge, 
 | `check_pwa_mobile_browser.py` | `entry-ledger`; iPhone 13 e Pixel 7 emulados no Chromium | Abre sem internet; aviso de atualização dentro da tela, sem rolagem lateral; "Atualizar" por toque troca de versão | Conferido 2 vezes | Executado e aprovado |
 | Correção nos testes de atualização | Servidor local | O servidor de teste responde `If-Modified-Since` com precisão de 1 s, e uma versão gravada no mesmo segundo parecia igual. Os testes agora adiantam o horário do arquivo (o Cloudflare usa ETag, sem esse problema) | Conferido | Executado e aprovado |
 | Instalação e offline no iPhone (Finly Lab) | Aparelho do Vinicius | Instala e abre sem internet | Aprovado por ele em 14/12 | Executado e aprovado |
-| Roteiro manual completo (passos 1 a 7) | Aparelhos do Vinicius | Tabela acima | Não executado | Dependente de homologação manual |
-| Safari de verdade (WebKit) | — | O ambiente de testes só tem Chromium; o iPhone foi emulado | Não executado | Dependente de homologação manual |
+| Roteiro manual no iPhone (passos 3, 5 e 6) | Aparelho do Vinicius, 15/12 | Restaurar backup, Diagnóstico e aviso de atualização funcionando | Tudo certo, segundo o Vinicius | Executado e aprovado (manual) |
+| Demais passos do roteiro (Android e PC) | — | Tabela acima | Não executado | Dependente de homologação manual |
+| Safari de verdade (WebKit) | iPhone do Vinicius | Instalar e abrir sem internet pelo Safari | Instalação (14/12) e passos 3, 5 e 6 (15/12) funcionaram | Executado e aprovado (manual) |
