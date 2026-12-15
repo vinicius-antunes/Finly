@@ -13,7 +13,7 @@ export function Movements({
 }: {
   goal: Goal;
   period: string;
-  save: (g: Goal) => Promise<void>;
+  save: (g: Goal, message?: string) => Promise<void>;
 }) {
   const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState("deposit"),
@@ -49,7 +49,17 @@ export function Movements({
                 p,
                 String(f.get("note")),
               );
-      await save(next);
+      const amount = displayMoney(value);
+      await save(
+        next,
+        kind === "correction"
+          ? "Movimentação corrigida."
+          : kind === "withdraw"
+            ? `Retirada de ${amount} registrada.`
+            : kind === "monthly"
+              ? `Contribuição mensal de ${amount} confirmada.`
+              : `Aporte de ${amount} registrado.`,
+      );
       setError("");
     } catch (e) {
       setError(String(e));
@@ -182,7 +192,7 @@ export function Movements({
                                     "Desfazer com lançamento de estorno, preservando o histórico?",
                                   )
                                 )
-                                  await save(undo(goal, m.id, today, period));
+                                  await save(undo(goal, m.id, today, period), "Movimentação desfeita com estorno.");
                               } catch (e) {
                                 setError(String(e));
                               }

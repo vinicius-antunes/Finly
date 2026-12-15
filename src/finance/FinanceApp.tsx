@@ -856,18 +856,21 @@ function FinanceWorkspace({
             : ""),
       )
     )
-      commit({
+      void commit({
         ...s,
         transactions: s.transactions.filter((e) => e.id !== x.id),
         receipts: (s.receipts ?? []).filter(
           (r) => r.target.kind !== "legacy" || r.target.id !== x.id,
         ),
+      }).then((saved) => {
+        if (saved) setNotice(`Lançamento excluído: ${x.description}.`);
       });
   }
   async function quickDelete(x: Entry) {
     if (!s.entryLedger || !confirm(`Excluir ${x.description}? Não dá para desfazer.`)) return;
     try {
-      await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) });
+      if (await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) }))
+        setNotice(`Lançamento excluído: ${x.description}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Exclusão recusada.");
     }
@@ -1275,11 +1278,13 @@ function FinanceWorkspace({
                     "Excluir todo o grupo, incluindo reembolsos vinculados?",
                   )
                 )
-                  commit({
+                  void commit({
                     ...s,
                     transactions: s.transactions.filter(
                       (x) => x.groupId !== id,
                     ),
+                  }).then((saved) => {
+                    if (saved) setNotice("Grupo de parcelas excluído.");
                   });
               }}
             />
@@ -1344,6 +1349,7 @@ function FinanceWorkspace({
               period={period}
               commit={commit}
               onOpenOperation={editOperation}
+              onNotice={setNotice}
             />
           )}
           {screen === "settings" && (
@@ -1766,14 +1772,17 @@ function FinanceWorkspace({
                   setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
-                    "Registro excluído com confirmação. Os demais vínculos foram preservados.",
+                    "Lançamento excluído. Os demais vínculos foram preservados.",
                   );
                 }}
                 onSaved={(targetPeriod) => {
                   setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
-                    "Lançamento salvo com sucesso. Se não aparecer, confira os filtros da lista.",
+                    (composer.operationId && !composer.duplicate
+                      ? "Lançamento atualizado."
+                      : "Lançamento criado.") +
+                      " Se não aparecer, confira os filtros da lista.",
                   );
                   window.location.hash = routeHref("entries", targetPeriod);
                 }}

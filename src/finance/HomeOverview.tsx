@@ -88,6 +88,7 @@ export function HomeOverview({
       .reduce((n, x) => n + x.amountCents, 0),
     s.invoiceStatuses[period],
   );
+  const empty = !s.transactions.length && !s.entryLedger?.operations.length;
   const attention = [
     ...(m.invoice > 0 && status !== "Paga"
       ? [{ text: "Fatura em aberto ou a confirmar", action: onInvoicePage }]
@@ -175,6 +176,11 @@ export function HomeOverview({
           </div>
           {!hidden && <ProgressBar
             aria-label="Comprometimento do orçamento"
+            variant={
+              !m.revenue ? "default"
+                : m.commitment > m.revenue ? "error"
+                : m.commitment >= m.revenue * 0.8 ? "warning" : "default"
+            }
             value={
               m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
             }
@@ -197,7 +203,7 @@ export function HomeOverview({
               ))}
             </ul>
           ) : (
-            <p className="muted">Tudo em dia</p>
+            <p className="muted">{empty ? "Nada para conferir ainda" : "Tudo em dia"}</p>
           )}
         </MagicCard>,
   };

@@ -1085,7 +1085,7 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .home-balance>.eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
 .home-balance>.eyebrow svg{width:20px;height:20px;color:var(--primary)}
 .home-balance>strong{font-size:clamp(30px,3.5vw,48px);letter-spacing:-1.8px;line-height:1.2;overflow-wrap:anywhere}
-.home-negative{color:var(--foreground)}
+.home-negative{color:var(--destructive)}
 .home-balance>.muted{font-size:12px;margin:0}
 .home-balance-bottom{display:flex;justify-content:space-between;gap:16px;align-items:center;border-top:1px solid var(--border);padding-top:16px;margin-top:8px;flex-wrap:wrap}
 .home-balance-bottom span,.home-balance-bottom strong{display:block;font-size:12px}

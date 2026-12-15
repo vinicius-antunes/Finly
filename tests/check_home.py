@@ -62,7 +62,7 @@ try:
   nav('Visão geral');page.get_by_role('button',name='Notificações',exact=False).click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape')
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")==original;assert not errors,errors
   # True empty installation: verify neutral states, with no transaction injection.
-  fresh=b.new_context(viewport={'width':390,'height':844});pg=after_notification_setup(fresh.new_page());pg.goto(url);pg.get_by_text('Tudo em dia',exact=True).wait_for();pg.screenshot(path=str(ART/'empty-mobile.png'),full_page=True);fresh.close()
+  fresh=b.new_context(viewport={'width':390,'height':844});pg=after_notification_setup(fresh.new_page());pg.goto(url);pg.get_by_text('Nada para conferir ainda',exact=True).wait_for();pg.screenshot(path=str(ART/'empty-mobile.png'),full_page=True);fresh.close()
   b.close()
  print('PASS: compact executive Home organization, v2 financial values, three themes/appearance settings, four viewports, invoice/refund actions, navigation/alerts, empty state, preserved legacy, full-page evidence')
 finally:

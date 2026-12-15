@@ -42,11 +42,13 @@ export function PlanningPage({
   period,
   commit,
   onOpenOperation,
+  onNotice,
 }: {
   state: State;
   period: string;
   commit: FinancialCommit;
   onOpenOperation: (id: string) => void;
+  onNotice?: (message: string) => void;
 }) {
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
@@ -93,7 +95,8 @@ export function PlanningPage({
       </p>
     );
   }
-  async function save(goal: Goal) {
+  async function save(goal: Goal, message?: string) {
+    const created = !goals.some((x) => x.id === goal.id);
     if (
       !await commit({
         ...state,
@@ -106,6 +109,14 @@ export function PlanningPage({
       })
     )
       throw Error("Não foi possível salvar. Dados preservados.");
+    onNotice?.(
+      message ??
+        (created
+          ? "Meta criada."
+          : form || editing
+            ? "Meta atualizada."
+            : "Planejamento atualizado."),
+    );
     setForm(false);
     setEditing(false);
     if (form || editing) setDestination(g ? "objetivo" : "metas");
