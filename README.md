@@ -62,6 +62,8 @@ O IndexedDB na produção vale só no projeto `finly-app` (`https://finly-app.pa
 
 **Limite da versão atual:** no `finly-main.pages.dev` os dados continuam no LocalStorage (até 4 MiB) e a confirmação de importações fica bloqueada. O endereço `finly-app.pages.dev` usa IndexedDB (até 32 MiB), confirma e desfaz importações e está em homologação. Para levar seus dados, exporte um backup no endereço antigo e restaure no novo. Há uma limitação de concorrência documentada: evite editar os mesmos dados em várias abas simultaneamente. Não há integração bancária automática, OCR, login ou sincronização em nuvem implementados.
 
+**Aplicativo instalável (PWA):** o Finly pode ser instalado no Android (Chrome → menu ⋮ → Instalar app), no computador (Chrome ou Edge → ícone de instalar na barra de endereço) e no iPhone (Safari → Compartilhar → Adicionar à Tela de Início). Depois da primeira visita, abre sem internet. Uma versão nova só entra quando você clica em **Atualizar** no aviso. No iPhone, o app instalado tem uma base separada da do Safari: restaure um backup nele. [Roteiro de validação](docs/evolution/FASE_05_ETAPA_E_VALIDACAO_PWA.md).
+
 Valores registrados, projeções e saldos bancários são conceitos distintos. O Finly não presume saldos de abertura nem duplica despesas ao registrar pagamentos de faturas ou transferências.
 
 ## Backup e privacidade

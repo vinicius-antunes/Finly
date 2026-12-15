@@ -1,5 +1,6 @@
 """Fase 5 · 5D: versão nova só entra no clique em "Atualizar"; outras abas pedem para recarregar; dados intactos."""
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +14,17 @@ from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def publish(path, text):
+    """Writes a new sw.js with a later mtime: the test server answers If-Modified-Since with 1 s precision."""
+    path.write_text(text)
+    later = path.stat().st_mtime + 10 + publish.count
+    publish.count += 10
+    os.utime(path, (later, later))
+
+
+publish.count = 0
 VERSION = """() => new Promise(resolve => {
     const channel = new MessageChannel();
     channel.port1.onmessage = event => resolve(event.data.version);
@@ -53,7 +65,7 @@ def main():
             stored = first.evaluate("localStorage.getItem('finly-v2')")
 
             # A new version is published while both tabs are open.
-            (site / "sw.js").write_text(worker.replace(old, "versao-nova-sintetica"))
+            publish(site / "sw.js", worker.replace(old, "versao-nova-sintetica"))
             first.evaluate("() => navigator.serviceWorker.getRegistration().then(r => r.update())")
             notice = first.get_by_role("status").filter(has_text="Nova versão disponível")
             expect(notice).to_be_visible(timeout=20000)
