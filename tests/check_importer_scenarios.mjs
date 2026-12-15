@@ -45,8 +45,9 @@ const pass = (name, detail) => { results.push(name); console.log("PASS", name, d
   const file = await csv([["2026-07-09", "Combustível", "-87,17", "Compra no cartão", "", "BRL", "", "", "Cartão principal", "", "", "", "", "Transporte"]]);
   const candidate = file.candidates[0];
   assert.equal(candidate.fields.nature.value, "card");
-  const undecided = await simulate(base, file);
-  assert.equal(undecided.next, undefined, "situação da compra sem evidência exige escolha explícita");
+  // Simplificação: compra passada sem situação escrita já aconteceu e entra confirmada.
+  const automatic = posted(await simulate(base, file));
+  assert.equal(automatic.entryLedger.operations[0].type, "card");
   for (const status of ["Pendente", "Pago"]) {
     const labelled = await csv([["2026-07-09", "Combustível " + status, "-87,17", "Compra no cartão", "", "BRL", status, "", "Cartão principal", "", "", "", "", "Transporte"]]);
     assert.equal((await simulate(base, labelled)).next, undefined, `"${status}" sozinho não decide a situação da compra`);
@@ -201,7 +202,11 @@ const pass = (name, detail) => { results.push(name); console.log("PASS", name, d
   const byName = Object.fromEntries(file.candidates.map((candidate, i) => [candidate.fields.description.value, result.preview.rows[i]]));
   for (const name of ["Sem data", "Sem valor", "Data impossível", "Conta inexistente", "Em dólar"])
     assert.equal(byName[name]?.status ?? "ignored", name in byName ? "blocked" : "ignored", name + ": " + JSON.stringify(byName[name]));
-  assert.notEqual(byName["Categoria de receita"]?.status, "ready", "categoria incompatível não pode ser aceita: " + JSON.stringify(byName["Categoria de receita"]));
+  // Simplificação: a categoria incompatível nunca é gravada; a linha entra sem categoria (o painel "Falta só escolher" oferece associar).
+  const incompatible = await csv([["2026-07-10", "Categoria de receita", "-10,00", "Despesa", "Conta Corrente Teste", "BRL", "Pendente", "", "", "", "", "", "", "Salário"]]);
+  const withoutCategory = posted(await simulate(base, incompatible)).entryLedger.operations[0];
+  assert.equal(withoutCategory.type, "expense");
+  assert.equal(withoutCategory.categoryId ?? null, null, "categoria incompatível não pode ser aceita");
   assert.equal(result.next, undefined);
   assert.equal(JSON.stringify(base), before);
   assert.equal(base.entryLedger.accounts.length, 3, "nenhuma conta criada automaticamente");

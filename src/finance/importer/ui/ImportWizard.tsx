@@ -668,8 +668,9 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           {automatic && [...chosen].some(id => selection.has(id) && !exceptions?.allowed.has(id)) &&
             <p className="muted">A seleção inclui linhas marcadas manualmente. Confira os impedimentos antes de preparar.</p>}
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
-          {ledger && <QuickFixes candidates={interpretation.candidates} ledger={ledger} investments={state.investments?.items ?? []}
-            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick} />}
+          {ledger && <QuickFixes candidates={interpretation.candidates} state={state} ledger={ledger} investments={state.investments?.items ?? []}
+            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick}
+            onCreateAccount={authorityEnabled && !uncertain ? saveCatalog : undefined} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />
             Selecionar aptos automaticamente</label>}

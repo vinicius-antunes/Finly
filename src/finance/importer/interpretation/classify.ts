@@ -166,8 +166,8 @@ export function classify(description: Source | undefined, kind: Source | undefin
   if (statement === "credit-card" || !!rawText(card) || /\b(compra (?:no |com )?cartao|card purchase)\b/.test(all))
     return evidence<Nature>("card", "A origem associa a movimentação a um cartão.", [kind, description, card],
       statement || cardPurchase ? "secure" : "probable");
-  const byLabel = /^(receita|income|recebimento|salary|salario|deposit|dep|deposito)$/.test(label) ? "income"
-    : /^(despesa|expense|compra|purchase|fee|atm|check|debit)$/.test(label) ? "expense" : label === "credit" && statement === "bank" ? "income" : undefined;
+  const byLabel = /^(receitas?|income|recebimento|salary|salario|deposit|dep|deposito|entradas?|ganhos?|rendas?)$/.test(label) ? "income"
+    : /^(despesas?|expense|compra|purchase|fee|atm|check|debit|saidas?|gastos?|debito)$/.test(label) ? "expense" : label === "credit" && statement === "bank" ? "income" : undefined;
   const byColumn = side === "debit" ? "expense" : side === "credit" ? "income" : undefined;
   const bySection = /^(receitas?|income|entradas?)$/.test(context) ? "income"
     : /^(despesas?|expenses?|saidas?)$/.test(context) ? "expense" : undefined;
@@ -176,11 +176,13 @@ export function classify(description: Source | undefined, kind: Source | undefin
   if (byLabel || byColumn || bySection) return evidence<Nature>(byLabel ?? byColumn ?? bySection,
     byLabel ? "Tipo informado no arquivo." : byColumn ? "Valor identificado em coluna de débito ou crédito." : "Natureza identificada pelo título da seção.",
     [kind, section, ...amount.sources], byLabel ? "secure" : "probable");
-  if (/\bpix\b/.test(all))
+  // PIX is only the payment method: the sign still tells whether money came in or went out.
+  if (/\bpix\b/.test(all) && !amount.value)
     return evidence<Nature>("unknown", "PIX indica o meio de pagamento. Confira a natureza da movimentação.", [kind, description], "insufficient");
   if (/\b(salario|folha de pagamento)\b/.test(text)) return evidence<Nature>("income", "Descrição compatível com salário.", [description], "probable");
-  if (amount.value && (amount.value < 0 || statement === "bank"))
-    return evidence<Nature>(amount.value < 0 ? "expense" : "income", "Sugestão pelo sinal do valor. Confira a natureza.", amount.sources, "probable");
+  // A negative amount left the account. A positive one is income only in a bank statement or a PIX; elsewhere it may be a purchase.
+  if (amount.value && (amount.value < 0 || statement === "bank" || /\bpix\b/.test(all)))
+    return evidence<Nature>(amount.value < 0 ? "expense" : "income", amount.value < 0 ? "Valor negativo: saída." : "Valor positivo: entrada.", amount.sources);
   return evidence<Nature>("unknown", "A origem não esclarece a natureza da movimentação.", [kind, description], "insufficient");
 }
 

@@ -128,11 +128,11 @@ export function dateValue(source: Source | undefined, options: DateOptions = {})
     else if (local && !(options.periodOnly && !local[4])) {
       const a = +local[1], b = +local[3], year = local[4] ? +local[4] : options.year;
       if (year === undefined) return fail("A data não informa o ano e a origem não oferece um ano consistente.");
+      // Brazilian files write day first. The table's own dates (a day above 12) or a mapping choice can still say otherwise.
       const order = a > 12 ? "dmy" : b > 12 ? "mdy" : options.order ??
-        (a !== b && options.month === b ? "dmy" : a !== b && options.month === a ? "mdy" : undefined);
-      if (!order && a !== b) return fail("A ordem de dia e mês é ambígua.");
+        (a !== b && options.month === a ? "mdy" : "dmy");
       date = civil(year, order === "mdy" ? a : b, order === "mdy" ? b : a);
-      inferred = !local[4] || (a !== b && a <= 12 && b <= 12);
+      inferred = !local[4];
     } else {
       const clue = periodClue(raw);
       if (clue?.year && clue.month && civil(clue.year, clue.month, 1))

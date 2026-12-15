@@ -58,6 +58,8 @@ type RowContext = {
 function issueFields(candidate: Candidate, extra: string[]) {
   const f = candidate.fields;
   for (const item of [f.description, f.amountCents, f.currency, f.nature, f.operationDate, f.period]) {
+    // An unknown type is asked once, as a choice in "Falta só escolher"; no separate notice.
+    if (item === f.nature && (!item.value || item.value === "unknown")) continue;
     if (item.confidence !== "secure") extra.push(item.reason);
   }
   if (f.amountCents.value === 0) extra.push("Valor zerado precisa de revisão.");

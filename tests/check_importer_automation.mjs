@@ -69,11 +69,12 @@ assert.equal(JSON.stringify(base), snapshot);
 
 if (process.env.FINLY_IMPORTER_AUTOMATION_BASELINE === "1") process.exit(0);
 
-assert.equal(reviewed.reviewed, 68);
-assert.equal(reviewed.individualReview, 46);
+// Simplificação: "03/04/2026" segue o padrão brasileiro (dia/mês), então as 7 "Data ambígua" também entram.
+assert.equal(reviewed.reviewed, 75);
+assert.equal(reviewed.individualReview, 39);
 const batch = await simulate(interpretation, [...changes.values()]);
 assert.equal(batch.preview.canConfirm, true);
-assert.equal(batch.preview.operations.operations.length, 68);
+assert.equal(batch.preview.operations.operations.length, 75);
 assert.equal(batch.preview.operations.settlements.length, 52);
 assert.equal(batch.preview.operations.invoicePayments.length, 0);
 assert.equal(batch.preview.operations.operations.filter(row => row.type === "card").length, 16);
@@ -149,17 +150,18 @@ const assess = (edits = new Map(), manual = new Map()) =>
   assessExceptions(interpretation, edits, manual, catalog, validate, at);
 const exceptions = await assess();
 const counts = result => [result.allowed.size, result.secondary.size, result.rows.size - result.allowed.size - result.secondary.size];
-assert.deepEqual(counts(exceptions), [68, 0, 46]);
+assert.deepEqual(counts(exceptions), [75, 0, 39]);
 assert.ok(candidates.filter(row => /^Registro semelhante/.test(row.fields.description.value)).every(row =>
   exceptions.rows.get(row.id).status === "blocked"));
 const approximate = candidates.filter(row => /^Associação aproximada/.test(row.fields.description.value));
 const supportedAccount = new Map(approximate.map(row => [row.id, { candidateId: row.id, fields: { accountId: "planalto" } }]));
 const cautions = await assess(supportedAccount);
-assert.deepEqual(counts(cautions), [68, 7, 39]);
+// Simplificação: categoria da planilha sem correspondência exata não impede mais; com a conta escolhida, as 7 entram sem categoria.
+assert.deepEqual(counts(cautions), [82, 0, 32]);
 const authorized = new Map([...supportedAccount].map(([id, edit]) => [id,
   { ...edit, fields: { ...edit.fields, categoryId: null } }]));
 const resolved = await assess(authorized);
-assert.deepEqual(counts(resolved), [75, 0, 39]);
+assert.deepEqual(counts(resolved), [82, 0, 32]);
 assert.equal((await simulate(interpretation, [...exceptions.allowed.values()])).preview.canConfirm, true);
 assert.equal(JSON.stringify(base), snapshot);
 
@@ -179,7 +181,7 @@ const reuse = (rules, data = { interpretation, file }, manualEdits = new Map()) 
 const reused = await reuse(saved);
 assert.equal(reused.edits.size, 7);
 assert.equal(reused.conflicts.size, 0);
-assert.deepEqual(counts(await assess(reused.edits)), [75, 0, 39]);
+assert.deepEqual(counts(await assess(reused.edits)), [82, 0, 32]);
 const switched = { ...saved[0], id: "outra-regra", defaults: { ...saved[0].defaults, accountId: "account-b" } };
 const conflicts = await reuse([...saved, switched]);
 assert.equal(conflicts.conflicts.size, 7);
@@ -253,12 +255,12 @@ assert.ok(conflictsInBatch.associationCounts.every(rule => rule.affected === 0))
 
 const batchEdits = new Map([...editedBefore, ...[...batched.changes].map(([id, change]) => [id, change.after])]);
 const revisedBatch = await assessExceptions(bulkInputs.interpretation, batchEdits, new Map(), catalog, validate, at);
-assert.deepEqual(counts(revisedBatch), [60, 0, 54]);
+assert.deepEqual(counts(revisedBatch), [67, 0, 47]);
 const paidInvoiceRows = bulkInputs.interpretation.candidates.slice(52, 68).filter((_, i) => i % 2 === 0);
 assert.ok(paidInvoiceRows.every(row => revisedBatch.rows.get(row.id).issues.some(issue => issue.includes("fatura tem pagamentos"))));
 const partial = await simulate(bulkInputs.interpretation, [...revisedBatch.allowed.values()]);
 assert.equal(partial.preview.canConfirm, true);
-assert.equal(partial.preview.operations.operations.length, 60);
+assert.equal(partial.preview.operations.operations.length, 67);
 assert.equal(partial.preview.operations.operations.find(row => row.description === "Despesa 0").accountId, "cash-b");
 assert.equal(partial.preview.operations.settlements.reduce((sum, row) => sum + row.amountCents, 0), 32 * 1234 + 20 * 3560);
 assert.equal(partial.preview.operations.invoicePayments.length, 0);
@@ -268,14 +270,19 @@ const rememberedBatch = await rulesFromBulk([...batched.changes.values()], new M
 const recoveredBatch = await reuse(rememberedBatch, bulkInputs, editedBefore);
 assert.equal(recoveredBatch.edits.size, 68);
 assert.equal(recoveredBatch.conflicts.size, 0);
-assert.deepEqual(counts(await assessExceptions(bulkInputs.interpretation, recoveredBatch.edits, new Map(), catalog, validate, at)), [60, 0, 54]);
+assert.deepEqual(counts(await assessExceptions(bulkInputs.interpretation, recoveredBatch.edits, new Map(), catalog, validate, at)), [67, 0, 47]);
 assert.deepEqual(recoveredBatch.edits.get(firstId), editedBefore.get(firstId));
+const withoutEdits = [...revisedBatch.allowed.values()].filter(row => !recoveredBatch.edits.has(row.candidateId))
+  .map(row => bulkInputs.interpretation.candidates.find(candidate => candidate.id === row.candidateId).fields.description.value);
+// As 7 linhas de data dia/mês já entram sem regra coletiva; as demais conferem com a memória.
+assert.deepEqual(withoutEdits, Array.from({ length: 7 }, (_, i) => `Data ambígua ${i}`));
 for (const row of revisedBatch.allowed.values()) {
+  if (!recoveredBatch.edits.has(row.candidateId)) continue;
   const fields = recoveredBatch.edits.get(row.candidateId).fields;
   assert.deepEqual(fields, row.fields);
 }
 assert.equal(JSON.stringify(base), snapshot);
-console.log("114 linhas: 67 alterações com 1 revisão preservada, 8 contagens por regra, 60 operações aptas e 54 fora da seleção, incluindo 8 compras de fatura com pagamentos.");
+console.log("114 linhas: 67 alterações com 1 revisão preservada, 8 contagens por regra, 67 operações aptas e 47 fora da seleção, incluindo 8 compras de fatura com pagamentos.");
 
 // Synthetic equivalent of the manual partial import and reimport of 114 rows.
 const manualReview = await load([

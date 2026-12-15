@@ -9,7 +9,7 @@ import type { ConfirmedFields, ImportSelection, PreparedCandidate } from "./cont
 
 export function reviewedFields(candidate: Candidate, selection: ImportSelection): ConfirmedFields {
   const { fields: f } = candidate;
-  return {
+  const merged: ConfirmedFields = {
     description: f.description.value, amountCents: f.amountCents.value, currency: f.currency.value,
     nature: f.nature.value, period: f.period.value, operationDate: f.operationDate.value,
     invoicePeriod: f.invoicePeriod.value, dueDate: f.dueDate.value, settlementDate: f.settlementDate.value,
@@ -19,6 +19,19 @@ export function reviewedFields(candidate: Candidate, selection: ImportSelection)
     categoryId: f.categoryId.confidence === "secure" ? f.categoryId.value : undefined,
     cardConfirmed: f.cardConfirmed?.value, status: f.status.value, ...selection.fields,
   };
+  // What already happened needs no question: a past income or expense without a situation was settled on its date,
+  // and a past card purchase was posted. A situation written in the file or chosen by the person always wins.
+  const past = dateOK(merged.operationDate) && merged.operationDate! <= new Date().toISOString().slice(0, 10);
+  if (past && merged.status === undefined && (merged.nature === "income" || merged.nature === "expense") &&
+      !Object.hasOwn(selection.fields ?? {}, "status")) {
+    merged.status = "settled";
+    merged.settlementDate ??= merged.operationDate;
+  }
+  // A card row whose file says something like "Pendente" or "Pago" stays a question: that word does not tell posted from authorized.
+  if (past && merged.nature === "card" && merged.cardConfirmed === undefined && !rawText(candidate.original.status) &&
+      !Object.hasOwn(selection.fields ?? {}, "cardConfirmed"))
+    merged.cardConfirmed = true;
+  return merged;
 }
 
 export function validationCatalog(ledger: LedgerDraft, investments?: Investments) {
@@ -98,7 +111,8 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     (dateOK(f.operationDate) && f.settlementDate < f.operationDate)))
     issue("Confira a data efetiva. Ela deve estar entre a operação e a data da revisão.", "settlementDate");
   const investment = f.nature === "investment";
-  if (f.status !== "settled" && f.status !== "pending" && f.nature !== "card" && !investment)
+  const typed = !!f.nature && f.nature !== "unknown";
+  if (typed && f.status !== "settled" && f.status !== "pending" && f.nature !== "card" && !investment)
     issue("Confirme se a movimentação está pendente ou liquidada.", "status");
   if (f.status === "cancelled") issue("Revise o cancelamento no registro de origem.", "status");
   if (f.status === "settled" && f.nature !== "card" && !investment && !f.settlementDate)
@@ -127,8 +141,8 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     if (!category || category.archived || !f.nature || f.nature === "unknown" || f.nature === "invoice-payment" ||
       f.nature === "reversal" || f.nature === "investment" || !category.types.includes(f.nature))
       issue("Escolha uma categoria ativa e compatível com a movimentação.", "categoryId");
-  } else if (f.categoryId !== null && candidate.original.category && !investment)
-    issue("Confira a categoria da origem ou indique que a linha ficará sem categoria.", "categoryId");
+  }
+  // A category name that does not exist in the Finly simply leaves the row without category; "Falta só escolher" offers to map it.
   if (f.nature !== "card" && f.nature !== "invoice-payment" && f.nature !== "reversal" &&
     (f.cardId || f.invoiceId || f.invoicePeriod)) issue("Revise os vínculos de cartão e fatura desta movimentação.");
   if (f.reimbursementOf && (f.amountCents !== 0 || !f.reimbursement))

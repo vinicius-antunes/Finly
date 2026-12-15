@@ -111,13 +111,14 @@ const evidence = await csv([
 const rules = { accountId: { source: "Conta externa", value: "a" }, categoryId: { source: "Rótulo externo", value: "custom" },
   currency: "BRL", review: true };
 const review = calc(evidence.candidates, rules);
-assert.equal(review.reviews.size, 3);
+// Simplificação: "03/04/2026" é lida como dia/mês (padrão brasileiro) e entra na revisão coletiva.
+assert.equal(review.reviews.size, 4);
 const preflight = await simulate(evidence, [...review.reviews.values()]);
 const result = finishBulkDraft(review, preflight.preview, new Map());
-assert.equal(result.reviewed, 1);
-assert.equal(result.individualReview, 3);
+assert.equal(result.reviewed, 2);
+assert.equal(result.individualReview, 2);
 assert.equal(result.changes[0].after.reviewed, true);
-assert.equal(result.changes.filter(item => item.after.reviewed).length, 1);
+assert.equal(result.changes.filter(item => item.after.reviewed).length, 2);
 assert.equal(JSON.stringify(state), start);
 const booked = await simulate(evidence, [result.changes[0].after]);
 assert.equal(booked.next.entryLedger.operations.length, 1);

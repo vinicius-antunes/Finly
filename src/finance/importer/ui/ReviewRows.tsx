@@ -5,6 +5,7 @@ import type { State } from "../../model";
 import { useDisplayMoney, usePrivacy } from "../../privacy";
 import type { ImportSelection, PreviewRow } from "../integration/contracts";
 import type { ExceptionRow } from "../integration/exceptions";
+import { investmentKindOf } from "../integration/validate";
 import type { Interpretation } from "../interpretation/contracts";
 import { confidenceLabels, currentFields, duplicateLabels, fileName, isBlockedDuplicate,
   natureLabels, searchKey, sheetKey, sheetName } from "./presentation";
@@ -152,7 +153,9 @@ export function ReviewRows({ interpretation, edits, selection, reports, exceptio
             <td>{names.card.get(fields.cardId ?? "") ?? names.account.get(fields.accountId ?? "") ?? "—"}</td>
             <td>{fields.period ?? "—"}</td>
             <td>{fields.nature === "card" && typeof fields.cardConfirmed === "boolean" ?
-              fields.cardConfirmed ? "Compra confirmada" : "Compra prevista" : fields.status ? situations[fields.status] : "Situação a definir"}
+              fields.cardConfirmed ? "Compra confirmada" : "Compra prevista" :
+              fields.nature === "investment" ? investmentKindOf(candidate, fields) === "withdrawal" ? "Resgate" : "Aplicação" :
+              fields.status ? situations[fields.status] : "Situação a definir"}
               <small>{statuses[statusOf(candidate.id, candidate.needsReview)]} · {confidenceLabels[candidate.confidence]}</small>
               {report && report.duplicate.status !== "new" && <small>{duplicateLabels[report.duplicate.status]}</small>}
             </td>

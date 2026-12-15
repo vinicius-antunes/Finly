@@ -29,3 +29,52 @@ Arquivos principais: `interpretation/normalize.ts`, `interpretation/engine.ts`, 
 | `check_importer_ui_browser.py` (lab, IndexedDB) | Build do lab em 127.0.0.1:4174 | Confirmação, desfazer e lote misto | Aprovado | Executado e aprovado |
 | Suíte crítica | Fixtures permanentes | Todas aprovadas | 78 de 79; o único reprovado era o teste do Importador, corrigido e aprovado depois | Executado e aprovado |
 | Roteiro no lab com a planilha da 9E | `tests/fixtures/importador-investimentos.csv` | Uma escolha de conta e confirmar | — | Dependente de homologação manual |
+
+## Parte 2: qualquer planilha (15/12)
+
+Pedido do Vinicius: a melhoria precisa valer para qualquer planilha já feita, não só para a dele. No lab ele escolheu a conta em "Falta só escolher" e as 3 linhas continuaram "Bloqueado".
+
+### Correção do bloqueio
+
+A seleção automática usava a proposta da revisão coletiva, que deixa de fora linhas editadas à mão e linhas de investimento. Depois de responder ao aviso, a linha virava "manual" e saía da seleção. Agora `integration/exceptions.ts` seleciona toda linha que não tem impedimento, editada ou não.
+
+### Menos perguntas
+
+| Situação na planilha | Agora |
+|---|---|
+| Data `03/04/2026` (dia e mês até 12) | Lida como dia/mês, padrão brasileiro. Com o ano escrito, é segura. |
+| Coluna "Título", "Item" ou "Detalhe" | Reconhecida como descrição. |
+| Tipo escrito "Entrada"/"Saída", "Receitas"/"Despesas", "Gastos" | Vira receita ou despesa. |
+| Sem coluna de tipo, valor negativo | Despesa ("Valor negativo: saída."). |
+| Sem coluna de tipo, valor positivo em extrato de banco ou PIX | Receita. Fora disso, pergunta (pode ser receita, estorno ou compra na fatura). |
+| Compra no cartão com data passada e sem situação escrita | Entra confirmada. Se a planilha diz "Pendente" ou "Pago", a pergunta continua, porque essas palavras não dizem se a compra foi lançada. |
+| Categoria da planilha que não existe no Finly | Não segura mais a linha: entra sem categoria. A associação fica opcional no fim do aviso. Categoria de outro tipo (ex.: "Salário" numa despesa) nunca é gravada. |
+
+### Perguntas no próprio aviso
+
+"Falta só escolher" agrupa tudo que sobrou:
+
+- "O que são as N linha(s) de entrada (ex.: Freela, Reembolso)?" com Receita, Despesa ou "Compra no cartão X".
+- "Qual conta é “X”?" com as contas do Finly e, no lab com IndexedDB, "Criar conta “X” no Finly". Não é preciso sair do Importador para cadastrar.
+- "Em qual investimento entram as aplicações e resgates?" quando há mais de um.
+- "Categorias da planilha que não existem no Finly (opcional)".
+
+### Medição em 5 formatos sintéticos (`tests/measure_importer_asks.mjs`)
+
+| Formato | Perguntas que restam |
+|---|---|
+| Finly antigo (data_compra, forma_pagamento, cartão, parcelas) | 1: conta |
+| Extrato simples (Data;Histórico;Valor) | 1: conta |
+| Conta e categoria de outro sistema | 2: conta e tipo de 1 linha positiva |
+| Fatura de cartão (data, título, valor) | 2: tipo ("Compra no cartão X") e conta |
+| Tipo escrito Entrada/Saída com conta conhecida | 0 |
+
+### Testes da parte 2
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+|---|---|---|---|---|
+| Todos os 47 testes `.mjs` | Fixtures permanentes | Aprovados | 47/47. Ajustados às regras novas: automation (data dia/mês entra, 75 revisões coletivas), bulk (4 revisões), scenarios (compra passada confirmada, categoria incompatível sem categoria), interpretation (PIX negativo é despesa) | Executado e aprovado |
+| `check_importer_ui_browser.py` normal | Estado sintético | Inclui `test_any_spreadsheet`: tipo e conta perguntados, 2 aptos | Aprovado | Executado e aprovado |
+| `check_importer_ui_browser.py` lab | Build do lab em 127.0.0.1:4174 | Inclui criar conta no aviso e confirmação | Aprovado | Executado e aprovado |
+| Suíte crítica | Fixtures permanentes | Todas aprovadas | 78/79; o reprovado era o teste do Importador (contagem de ressalvas), ajustado e aprovado em seguida | Executado e aprovado |
+| Teste no lab com planilha própria | Escolha dele | Escolher a conta e ver as linhas aptas | Não executado | Dependente de homologação manual |

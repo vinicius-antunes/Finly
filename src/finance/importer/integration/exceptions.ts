@@ -11,7 +11,14 @@ export async function assessExceptions(interpretation: Interpretation, edits: Re
   manual: ReadonlyMap<string, ReadonlySet<keyof ConfirmedFields>>, catalog: ValidationCatalog,
   prepare: (request: ImportRequest) => Promise<ImportPreview>, at: string, signal?: AbortSignal) {
   const today = at.slice(0, 10);
-  const proposals = prepareBulkDraft(interpretation.candidates, { review: true }, edits, manual, catalog, new Map(), today).reviews;
+  // Every row without an impediment goes to the batch: the impact screen is where the person reviews it.
+  const proposals = new Map<string, ImportSelection>();
+  for (const candidate of interpretation.candidates) {
+    const current = edits.get(candidate.id) ?? { candidateId: candidate.id };
+    if (current.reviewed) continue;
+    if (!rowProblems({ candidate, selected: current, fields: reviewedFields(candidate, current) }, catalog, today).length)
+      proposals.set(candidate.id, current);
+  }
   const cautions = new Map<string, ImportSelection>();
   for (const candidate of interpretation.candidates) {
     signal?.throwIfAborted();
