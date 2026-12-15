@@ -23,7 +23,8 @@ try:
   def entries(): page.goto(url+'/#/lancamentos?competencia=2026-11')
   def open_form(tab='Despesa'):
    page.get_by_role('button',name='Novo lançamento',exact=True).click()
-   d=page.get_by_role('dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
+   # O painel de mês fecha com animação de 0,12 s e também tem papel de diálogo: o formulário é localizado pela própria classe.
+   d=page.locator('[role=dialog].entry-dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
   def confirm_preview(d):
    d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').check()
    d.get_by_role('button',name='Confirmar e salvar',exact=True).click();d.wait_for(state='hidden')
