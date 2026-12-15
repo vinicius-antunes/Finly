@@ -6,7 +6,7 @@ import { checkedSum } from "../../entry-system/finance.ts";
 import { periodOK } from "../../entry-system/schema.ts";
 import type { PreparedCandidate } from "./contracts.ts";
 import type { ImportTarget } from "./history.ts";
-import { activeCash, investmentKindOf, type ValidationCatalog } from "./validate.ts";
+import { activeCash, investmentFor, investmentKindOf, type ValidationCatalog } from "./validate.ts";
 import type { InvestmentPosting } from "../../investments/model.ts";
 
 const method = "Importador Finly";
@@ -131,7 +131,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
     if (row.status !== "ready" || used.has(candidate.id) || f.reimbursementOf) continue;
     try {
       if (f.nature === "investment") {
-        const item = f.investmentId ? catalog.investments.get(f.investmentId) : undefined;
+        const item = investmentFor(f, catalog);
         const kind = investmentKindOf(candidate, f);
         if (!item || item.archived || !kind || !activeCash(catalog, f.accountId)) throw Error("Revise o investimento e a conta.");
         additions.investments!.push({ investmentId: item.id, movement: { id, kind, accountId: f.accountId!,

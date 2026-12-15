@@ -67,7 +67,7 @@ const withInvestment = [
   const file = interpret([result], { catalog });
   const natures = file.candidates.map(row => row.fields.nature.value);
   assert.deepEqual(natures, ["investment", "investment", "income", "expense"]);
-  for (const row of file.candidates.slice(0, 2)) assert.equal(row.fields.nature.confidence, "probable");
+  for (const row of file.candidates.slice(0, 2)) assert.equal(row.fields.nature.confidence, "secure");
 
   // Forçar "despesa" ou "receita" na revisão é recusado; a linha comum passa.
   const at = "2026-12-25T12:00:00.000Z";

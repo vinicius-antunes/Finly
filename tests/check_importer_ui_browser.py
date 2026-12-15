@@ -1322,14 +1322,14 @@ def test_importer_needs_catalog(browser, origin):
 
 
 def test_investment_review(browser, origin):
-    """9B: aplicação reconhecida pede o investimento; a direção vem do texto e o lote fica bloqueado até a 9C."""
+    """Aplicação reconhecida; com dois investimentos, "Falta só escolher" pergunta qual, e a prévia mostra Investimentos."""
     with synthetic_context(browser) as context:
         page = tab(context, origin)
         page.evaluate("""() => {
             const state = JSON.parse(localStorage.getItem("finly-v2"));
-            state.investments = { version: 1, items: [{ id: "inv-sint", name: "CDB sintético", institution: "Banco sintético",
-              product: "cdb", index: { kind: "cdi", percent: 100 }, startDate: "2026-11-01", liquidity: "diaria",
-              tax: "ir-regressivo", archived: false, movements: [], statements: [] }] };
+            const item = (id, name) => ({ id, name, institution: "Banco sintético", product: "cdb", index: { kind: "cdi", percent: 100 },
+              startDate: "2026-11-01", liquidity: "diaria", tax: "ir-regressivo", archived: false, movements: [], statements: [] });
+            state.investments = { version: 1, items: [item("inv-sint", "CDB sintético"), item("inv-outro", "Outro CDB")] };
             localStorage.setItem("finly-v2", JSON.stringify(state));
         }""")
         page.reload()
@@ -1338,20 +1338,19 @@ def test_investment_review(browser, origin):
         read(dialog, csv_payload("Conta sintética A", [("2026-11-21", "Aplicação CDB", "-300,00")]))
         expect(dialog.get_by_role("row").filter(has_text="Aplicação CDB")).to_contain_text("Aplicação ou resgate")
         edit(dialog, "Aplicação CDB")
-        investment = dialog.get_by_label("Investimento", exact=True)
-        expect(investment).to_be_visible()
+        expect(dialog.get_by_label("Investimento", exact=True)).to_be_visible()
         expect(dialog.get_by_label("Aplicação ou resgate", exact=True)).to_have_value("deposit")
         expect(dialog.get_by_label("Situação", exact=True)).to_have_count(0)
-        expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_be_visible()
-        investment.select_option("inv-sint")
-        expect(dialog.get_by_text("Escolha o investimento.", exact=True)).to_have_count(0)
-        dialog.get_by_label("Conferi as informações desta linha").check()
-        button(dialog, "Salvar revisão").click()
+        expect(dialog.get_by_text("Escolha o investimento desta aplicação ou resgate.", exact=True)).to_be_visible()
+        button(dialog, "Voltar à lista").click()
+        quick = dialog.get_by_role("region", name="Escolhas que faltam")
+        expect(quick).to_contain_text("Falta só escolher")
+        quick.get_by_label("Investimento das aplicações e resgates").select_option("inv-sint")
+        expect(quick).to_have_count(0)
         prepare(dialog)
         expect(dialog.get_by_test_id("impact-investments")).to_contain_text("Investimentos: +R$")
         expect(dialog.get_by_test_id("impact-investments")).to_contain_text("300,00")
-    print("Investimentos na revisão: campo Investimento, aplicação pelo texto, sem Situação; prévia com Investimentos +R$ 300,00.", flush=True)
-
+    print("Investimentos: pergunta em Falta só escolher, sem Conferi por linha; prévia com Investimentos +R$ 300,00.", flush=True)
 
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"

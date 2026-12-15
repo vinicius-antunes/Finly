@@ -53,7 +53,8 @@ export function IssuesPanel({ result, preview, liveIssues, exceptions, busy, onL
       else if (candidates.has(id)) entry.ids.add(id);
       issues.set(key, entry);
     }
-    for (const record of result.ignored) add(record.reason, false, record.count ?? 1);
+    // Header rows are expected in every spreadsheet: not a problem to show.
+    for (const record of result.ignored) if (record.reason !== "Cabeçalho da tabela.") add(record.reason, false, record.count ?? 1);
     for (const item of candidates.values()) {
       const status = exceptions?.get(item.id)?.status;
       if (!status || status === "blocked") for (const issue of item.issues) add(issue, false, 1, item.id);

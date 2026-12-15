@@ -56,7 +56,7 @@ export function bulkOpportunities(candidates: readonly Candidate[], edits: Reado
     const cash = fields.nature !== "card";
     for (const field of associationFields) {
       if (fields[field] === undefined && !Object.hasOwn(edit?.fields ?? {}, field) &&
-        (field === "categoryId" || (field === "accountId" ? cash : !cash)))
+        ((field === "categoryId" && fields.nature !== "investment") || (field === "accountId" ? cash : field === "cardId" && !cash)))
         sources[field].add(associationSource(candidate, field));
     }
     if (fields.nature && fields.categoryId === undefined) natures.add(fields.nature);

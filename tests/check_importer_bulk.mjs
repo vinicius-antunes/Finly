@@ -87,7 +87,10 @@ const id = n => found(n).id;
 assert.equal(unauth.changes.get(id("Pago sem data")), undefined);
 const authorized = calc(cases.candidates, { ...actions, authorizeSettlement: true });
 assert.equal(authorized.changes.get(id("Pago sem data")).after.fields.settlementDate, sourceDate);
-assert.equal(authorized.changes.get(id("Sem confirmação de pagamento")).after.fields.status, "settled");
+// Sem situação na origem e data passada: o Importador já entende como liquidada na data da operação.
+assert.equal(found("Sem confirmação de pagamento").fields.status.value, "settled");
+assert.equal(found("Sem confirmação de pagamento").fields.settlementDate.value, found("Sem confirmação de pagamento").fields.operationDate.value);
+assert.equal(authorized.changes.get(id("Sem confirmação de pagamento")), undefined);
 assert.equal(authorized.changes.get(id("Pendente explícito")), undefined);
 assert.equal(authorized.changes.get(id("Pago com data comprovada")), undefined);
 assert.deepEqual(authorized.changes.get(id("Compra")).after.fields, { cardId: "card", accountId: "credit" });

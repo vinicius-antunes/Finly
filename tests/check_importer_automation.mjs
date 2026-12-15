@@ -206,11 +206,12 @@ const cardBulk = prepareBulkDraft(cardCandidates, { cardId: { source: cardOrigin
   new Map(), new Map(), catalog, new Map(), at.slice(0, 10));
 const cardMemory = await rulesFromBulk([...cardBulk.changes.values()], new Map(cardCandidates.map(row => [row.id, row])),
   await bulkContexts(cardData.interpretation, [cardData.file]));
-assert.ok(cardMemory.some(rule => rule.currency === "BRL" && rule.defaults.cardId === "second-card"));
+// Moeda ausente já é BRL na leitura; a memória guarda só o cartão.
+assert.ok(cardMemory.some(rule => rule.defaults.cardId === "second-card"));
 const cardReused = await reuse(cardMemory, cardData, new Map([[cardCandidates[2].id,
   { candidateId: cardCandidates[2].id, fields: { accountId: "cash-a" } }]]));
 assert.deepEqual(cardReused.edits.get(cardCandidates[0].id).fields,
-  { cardId: "second-card", accountId: "card-account", currency: "BRL" });
+  { cardId: "second-card", accountId: "card-account" });
 assert.equal(cardReused.edits.has(cardCandidates[1].id), false);
 assert.deepEqual(cardReused.edits.get(cardCandidates[2].id).fields, { accountId: "cash-a" });
 const remembered = { ...template, lastUsed: 1, lastOrigin: contexts.get(region.id).origin };

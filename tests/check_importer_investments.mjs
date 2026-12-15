@@ -61,9 +61,17 @@ async function issues(fieldsFor) {
 // 2. Sem investimento ou com investimento arquivado: bloqueia.
 {
   const found = await issues(index => index === 0 ? {} : { investmentId: "velho" });
-  assert.match(found[0], /Escolha o investimento/);
+  assert.doesNotMatch(found[0], /investimento/, "com um só investimento ativo, ele é usado sozinho");
   assert.match(found[1], /arquivado/);
-  console.log("PASS bloqueio: sem investimento e investimento arquivado.");
+  const two = applyInvestment(state, create("outro", "Outro CDB"));
+  const selection = file.candidates.map(candidate => ({ candidateId: candidate.id, fields: { nature: "investment", accountId: "a" } }));
+  const asked = (await simulateImport(two, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000099" })).preview;
+  assert.match(asked.rows[0].issues.join(" "), /Escolha o investimento desta aplicação ou resgate/);
+  const none = structuredClone(state);
+  none.investments.items = [];
+  const empty = (await simulateImport(none, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000100" })).preview;
+  assert.match(empty.rows[0].issues.join(" "), /Cadastre o investimento/);
+  console.log("PASS investimento: único ativo preenchido sozinho; com dois pergunta; sem nenhum pede cadastro; arquivado bloqueia.");
 }
 
 // 3. Data antiga, resgate maior que o saldo e resgates somados no lote.

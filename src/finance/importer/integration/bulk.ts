@@ -126,7 +126,7 @@ export function isBulkEligible(candidate: Candidate, fields: ConfirmedFields, re
   const { nature, status } = fields;
   const { currency, installment } = candidate.fields;
   // Card installments stay eligible: the ledger still requires every part of the purchase before recording.
-  return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card") &&
+  return !candidate.hidden && (nature === "expense" || nature === "income" || nature === "card" || nature === "investment") &&
     (!installment.sources.length || nature === "card") && status !== "cancelled" && (!currency.value || currency.value === "BRL") &&
     (!report || report.duplicate.status === "new") &&
     !candidate.ofxFields?.some(field => ["CORRECTFITID", "REVERSALFITID"].includes(field.path?.at(-1) ?? ""));
@@ -181,17 +181,6 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const f = reviewedFields(candidate, previous);
     const cash = f.nature === "expense" || f.nature === "income";
     if (rules.review && !before?.reviewed) draft.reviewRequested++;
-    if (f.nature === "investment" && rules.investmentId && !candidate.hidden) {
-      const item = catalog.investments.get(rules.investmentId);
-      if (before?.reviewed || f.investmentId || manual.get(id)?.has("investmentId")) draft.preserved++;
-      else if (!item || item.archived) draft.incompatible++;
-      else {
-        const next = { ...previous, fields: { ...previous.fields, investmentId: item.id }, allowSimilar: undefined };
-        draft.changes.set(id, { id, before, after: next, fields: ["investmentId"] });
-        fieldCounts.investment = (fieldCounts.investment ?? 0) + 1;
-      }
-      continue;
-    }
     if (!isBulkEligible(candidate, f, reports.get(id))) {
       draft.incompatible++;
       continue;
@@ -214,7 +203,8 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
       if (locked?.has(name) || f[name] !== undefined || Object.hasOwn(previous.fields ?? {}, name)) continue;
       const rule = entries.get(associationSource(candidate, name));
       if (!rule) continue;
-      if (name === "accountId" && cash && rule.value && activeCash(catalog, rule.value)) {
+      if (name === "categoryId" && f.nature === "investment") continue;
+      if (name === "accountId" && (cash || f.nature === "investment") && rule.value && activeCash(catalog, rule.value)) {
         set("accountId", rule.value);
       } else if (name === "cardId" && f.nature === "card" && rule.value) {
         const card = catalog.cards.get(rule.value);
@@ -236,6 +226,12 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
         else { incompatible = true; continue; }
       } else { incompatible = true; continue; }
       rule.affected++;
+    }
+
+    if (rules.investmentId && f.nature === "investment" && !f.investmentId && !locked?.has("investmentId")) {
+      const item = catalog.investments.get(rules.investmentId);
+      if (item && !item.archived) set("investmentId", item.id);
+      else incompatible = true;
     }
 
     if (rules.currency && !locked?.has("currency")) {
@@ -304,6 +300,7 @@ export function prepareBulkDraft(candidates: readonly Candidate[], rules: BulkRu
     const next = fields.length ? { ...previous, fields: patch, allowSimilar: undefined, acceptInvoicePeriod: undefined } : previous;
     if (fields.length) {
       draft.changes.set(id, { id, before, after: next, fields });
+      if (fields.includes("investmentId")) fieldCounts.investment = (fieldCounts.investment ?? 0) + 1;
       for (const field of ["currency", "status", "settlementDate", "cardConfirmed", "invoicePeriod", "reimbursement"] as const)
         if (field === "invoicePeriod" ? fields.some(name => name === "period" || name === "invoicePeriod" || name === "dueDate") : fields.includes(field))
           fieldCounts[field] = (fieldCounts[field] ?? 0) + 1;

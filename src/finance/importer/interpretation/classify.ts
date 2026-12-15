@@ -51,7 +51,7 @@ function categoryRuleIndex(rules: NonNullable<Catalog["categoryRules"]>, valid: 
   return root;
 }
 
-export function catalogIndexes(catalog: Catalog = {}) {
+export function catalogIndexes(catalog: Catalog = {}, today = new Date().toISOString().slice(0, 10)) {
   const categories = new Map((catalog.categories ?? []).filter(item => !item.archived).map(c => [c.id, c]));
   return {
     accounts: index((catalog.accounts ?? []).filter(account => account.type !== "credit_card")),
@@ -62,6 +62,8 @@ export function catalogIndexes(catalog: Catalog = {}) {
     categories,
     categoryNames: index([...categories.values()].map(category => ({ ...category, aliases: category.previousNames }))),
     categoryRules: categoryRuleIndex(catalog.categoryRules ?? [], categories),
+    /** Dates up to this day already happened. */
+    today,
   };
 }
 export type CatalogIndexes = ReturnType<typeof catalogIndexes>;
@@ -150,7 +152,7 @@ export function classify(description: Source | undefined, kind: Source | undefin
       (statement === "credit-card" && label === "payment"))
     return evidence<Nature>("invoice-payment", "A origem indica pagamento de fatura.", [kind, description, card]);
   if (investmentMovement(all))
-    return evidence<Nature>("investment", "Aplicação ou resgate de investimento. Escolha o investimento.", [kind, description], "probable");
+    return evidence<Nature>("investment", "A origem indica aplicação ou resgate de investimento.", [kind, description]);
   if (/\b(transferencia|transfer|xfer|ted|doc bancario)\b/.test(all) || (rawText(from) && rawText(to)))
     return evidence<Nature>("transfer", "Possível transferência. Confira contas e titularidade.", [kind, description, from, to], "probable");
   if (statement === "credit-card" && (label === "credit" || label === "other") && (amount.value ?? 0) > 0)

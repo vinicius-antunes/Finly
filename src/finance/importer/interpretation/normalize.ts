@@ -22,8 +22,8 @@ export function currencyOf(amount: Source | undefined, explicit: Source | undefi
   if ([declared, token].some(value => value && !supported.test(value))) {
     return evidence<string>(declared || token, "A moeda informada precisa de revisão. O Finly usa BRL.", [explicit, amount], "insufficient");
   }
-  return evidence("BRL", declared || token ? "A origem informa BRL." : "A origem não informa moeda. Confirme BRL.", [explicit, amount],
-    declared || token ? "secure" : "probable");
+  // Without any other currency in the file, the amount is in reais: no question to ask.
+  return evidence("BRL", declared || token ? "A origem informa BRL." : "Moeda não informada: BRL.", [explicit, amount], "secure");
 }
 
 export function monetary(source?: Source, separator?: Separators, clues: Source[] = []): Evidence<number> {

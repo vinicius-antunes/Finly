@@ -23,6 +23,7 @@ import { BulkEditor, bulkOpportunities, type BulkResult, type BulkScope } from "
 import { MappingEditor } from "./MappingEditor";
 import { ImpactPanel, InterpretationPanel, IssuesPanel } from "./Panels";
 import { ReviewRows } from "./ReviewRows";
+import { QuickFixes } from "./QuickFixes";
 import { currentFields, formatBytes, fileName, isBlockedDuplicate, sheetKey, sheetName } from "./presentation";
 import "./import-wizard.css";
 
@@ -404,6 +405,24 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (options.reimbursements && issue === zeroIssue) return "reimbursement";
     if (fields.has("investmentId") && options.investments && [...catalog.investments.values()].some(item => !item.archived)) return "investmentId";
   }
+  /** An answer given in "Falta só escolher" counts as a manual choice for those rows. */
+  function applyQuick(ids: string[], patch: ConfirmedFields) {
+    const next = new Map(edits);
+    const fields = Object.keys(patch) as (keyof ConfirmedFields)[];
+    for (const id of ids) {
+      const previous = effectiveEdits.get(id) ?? { candidateId: id };
+      next.set(id, { ...previous, fields: { ...previous.fields, ...patch } });
+    }
+    setManual(current => {
+      const updated = new Map(current);
+      for (const id of ids) updated.set(id, new Set([...current.get(id) ?? [], ...fields]));
+      return updated;
+    });
+    setEdits(next);
+    setAnalysis(undefined);
+    if (!automatic) setSelection(new Set([...chosen, ...ids]));
+    resetPreview();
+  }
   function openBulk(ids?: readonly string[], label = "", issueField?: keyof ConfirmedFields) {
     if (!ledger || busy || uncertain) return;
     bulkTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -649,6 +668,8 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           {automatic && [...chosen].some(id => selection.has(id) && !exceptions?.allowed.has(id)) &&
             <p className="muted">A seleção inclui linhas marcadas manualmente. Confira os impedimentos antes de preparar.</p>}
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
+          {ledger && <QuickFixes candidates={interpretation.candidates} ledger={ledger} investments={state.investments?.items ?? []}
+            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />
             Selecionar aptos automaticamente</label>}

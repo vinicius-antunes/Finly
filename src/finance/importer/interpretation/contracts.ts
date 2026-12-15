@@ -50,7 +50,7 @@ export type Catalog = {
   categories?: readonly Pick<Category, "id" | "name" | "archived" | "types" | "previousNames">[];
   categoryRules?: readonly { contains: string; categoryId: string }[];
 };
-export type InterpretationOptions = { catalog?: Catalog; mappings?: readonly MappingOverride[] };
+export type InterpretationOptions = { catalog?: Catalog; mappings?: readonly MappingOverride[]; today?: string };
 export type Candidate = {
   id: string;
   source: Source;

@@ -12,7 +12,7 @@ import { reversalFingerprint } from "./reversal.ts";
 import type { Investments } from "../../investments/model.ts";
 import type { Additions } from "./ledger.ts";
 import { buildAdditions } from "./ledger.ts";
-import { comparisonFields, investmentBatchProblems, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
+import { comparisonFields, investmentBatchProblems, investmentFor, reviewedFields, validateCandidate, validationCatalog } from "./validate.ts";
 
 export type Session = { id: string; at: string };
 const message = (error: unknown) => error instanceof Error ? error.message : "Não foi possível preparar o lote financeiro.";
@@ -64,6 +64,7 @@ export async function simulateImport(base: State, request: ImportRequest, sessio
   for (const [offset, candidate] of ordered.entries()) {
     const identity = identities.get(candidate.id), selected = chosen.get(candidate.id);
     const fields = reviewedFields(candidate, selected ?? { candidateId: candidate.id });
+    if (fields.nature === "investment" && !fields.investmentId) fields.investmentId = investmentFor(fields, catalog)?.id;
     const matching = comparisonFields(fields, candidate, catalog);
     const duplicate = identity ? duplicateFor(index, identity, matching, candidate.fields.installment.value?.number) : { status: "new" as const };
     const row: PreviewRow = { candidateId: candidate.id, status: selected ? "ready" : "ignored", duplicate, issues: [] };

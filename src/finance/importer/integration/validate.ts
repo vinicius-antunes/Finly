@@ -46,6 +46,12 @@ export function comparisonFields(input: ConfirmedFields, candidate: Candidate, c
 export function investmentKindOf(candidate: Candidate, f: ConfirmedFields) {
   return f.investmentKind ?? investmentDirection(key(rawText(candidate.original.kind) + " " + rawText(candidate.original.description)), f.amountCents);
 }
+/** The chosen investment, or the only active one when there is a single choice. */
+export function investmentFor(f: ConfirmedFields, catalog: ValidationCatalog) {
+  if (f.investmentId) return catalog.investments.get(f.investmentId);
+  const active = [...catalog.investments.values()].filter(item => !item.archived);
+  return active.length === 1 ? active[0] : undefined;
+}
 const investmentDate = (f: ConfirmedFields) => f.settlementDate ?? f.operationDate;
 /** Last date already recorded in the investment: new movements cannot come before it. */
 export function investmentLastDate(item: Investments["items"][number]) {
@@ -66,8 +72,10 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
   catalog: ValidationCatalog, today: string) {
   const problems: { message: string; field?: keyof ConfirmedFields }[] = [];
   const issue = (message: string, field?: keyof ConfirmedFields) => problems.push({ message, field });
-  if ((candidate.needsReview || candidate.hidden || Object.keys(selected.fields ?? {}).length) && !selected.reviewed)
-    issue("Confirme as evidências ou corrija os campos da linha.");
+  // The impact screen is the review of the batch. Only hidden rows and values computed by formulas ask for a look of their own.
+  if (!selected.reviewed && candidate.hidden) issue("Esta linha estava oculta na planilha. Abra e confirme.");
+  else if (!selected.reviewed && Object.values(candidate.original).some(source => source?.formula !== undefined))
+    issue("Esta linha tem valor calculado por fórmula na planilha. Abra e confirme.");
   if (f.currency !== "BRL" || (candidate.fields.currency.value && candidate.fields.currency.value !== "BRL"))
     issue("O arquivo indica moeda incompatível. Inclua somente valores comprovados em reais.", "currency");
   if (typeof f.description !== "string" || !f.description.trim() || f.description.trim().length > 100)
@@ -130,9 +138,10 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     (f.nature !== "card" && f.nature !== "expense")))
     issue("Confira o valor e a pessoa do reembolso.", "reimbursement");
   if (investment) {
-    const item = f.investmentId ? catalog.investments.get(f.investmentId) : undefined;
+    const item = investmentFor(f, catalog);
     const kind = investmentKindOf(candidate, f);
-    if (!item) issue("Escolha o investimento.", "investmentId");
+    if (!item) issue(catalog.investments.size ? "Escolha o investimento desta aplicação ou resgate."
+      : "Cadastre o investimento em Investimentos antes de importar esta linha.", "investmentId");
     else if (item.archived) issue("Este investimento está arquivado. Escolha outro ou reative em Investimentos.", "investmentId");
     if (!kind) issue("Indique se é aplicação ou resgate.", "investmentKind");
     if (item && dateOK(investmentDate(f)) && investmentDate(f)! < investmentLastDate(item))
@@ -156,8 +165,10 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
 export function investmentBatchProblems(entries: readonly Omit<PreparedCandidate, "row">[], catalog: ValidationCatalog) {
   const problems = new Map<string, string>();
   const byInvestment = new Map<string, Omit<PreparedCandidate, "row">[]>();
-  for (const entry of entries) if (entry.fields.nature === "investment" && entry.fields.investmentId)
-    byInvestment.set(entry.fields.investmentId, [...byInvestment.get(entry.fields.investmentId) ?? [], entry]);
+  for (const entry of entries) {
+    const item = entry.fields.nature === "investment" ? investmentFor(entry.fields, catalog) : undefined;
+    if (item) byInvestment.set(item.id, [...byInvestment.get(item.id) ?? [], entry]);
+  }
   for (const [id, rows] of byInvestment) {
     const item = catalog.investments.get(id);
     if (!item) continue;
