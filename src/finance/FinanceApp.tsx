@@ -1,11 +1,10 @@
 import { authorityEnabled, profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
-import { PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
+import { PrivacyProvider } from "@/finance/privacy";
 import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
-import { MonthPicker } from "@/components/ui/month-picker";
 import { ReceiptManager } from "./receipts/ReceiptFields";
 import { allReceipts, entryTargets, type Target } from "./receipts/model";
 import { deleteOperation, restoreOperation } from "./entry-system/commands";
@@ -19,7 +18,6 @@ import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import type { EntryType } from "./entry-system/contracts";
 import "./entry-system/ui/entry.css";
-import { reimbursementTotals } from "./entry-system/reimbursements/totals";
 import { CreditActivity } from "./entry-system/credit/CreditActivity";
 import { NotificationList, NotificationWelcome } from "./notifications/Controls";
 import { useNotifications } from "./notifications/useNotifications";
@@ -27,13 +25,11 @@ import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, SlidersHorizontal } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
   selectEntries,
   toggleSituation,
-  entrySituation,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { useNavigation, destinations, routeHref } from "./navigation";
@@ -46,9 +42,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import {
   FinanceSidebar,
   type Screen,
@@ -59,9 +54,7 @@ import { APPEARANCE_KEY, AppMotion, savedAppearance, useSystemReducedMotion, typ
 import type { Setting } from "./settings/search";
 import { focusSetting } from "./settings/focus";
 import {
-  names,
   metrics,
-  generate,
   type State,
   type Entry,
   type Kind,
@@ -71,11 +64,14 @@ import { authorityRevision, authorityToken, confirmedSnapshot, financialAuthorit
 const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module => ({ default: module.AuthorityRoot })));
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const InvestmentsPage = lazy(() => import("./investments/InvestmentsPage"));
-const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
-const ImportManagement = lazy(() => import("./importer/ui/ImportManagement"));
-import { Field, Modal } from "./workspace/ui";
+import { Modal } from "./workspace/ui";
 import { EntryForm } from "./workspace/EntryForm";
-import { PendingRow } from "./workspace/PendingRow";
+import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
+import { WorkspaceTop } from "./workspace/WorkspaceTop";
+import { PageHeading } from "./workspace/PageHeading";
+import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
+import { RefundsSummary } from "./workspace/RefundsSummary";
+import { ImportDialogs } from "./workspace/ImportDialogs";
 import { SettingsPage } from "./settings/SettingsPage";
 export function FinanceRoot() {
   if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
@@ -157,8 +153,6 @@ function FinanceWorkspace({
   initial: State;
   initialNotice?: string;
 }) {
-  const displayMoney = useDisplayMoney();
-  const privacy = usePrivacy();
   const [s, setS] = useState(initial),
     [theme, setTheme] = useState<Theme>(savedTheme),
     [appearance, setAppearance] = useState(savedAppearance),
@@ -519,100 +513,10 @@ function FinanceWorkspace({
   const title = Object.fromEntries(
     destinations.map((d) => [d.id, d.label]),
   ) as Record<Screen, string>;
-  function rows(es: Entry[], emptyMessage = "Nenhum lançamento neste grupo.") {
-    if (!es.length) return <p className="ledger-empty">{emptyMessage}</p>;
+  function rows(es: Entry[], emptyMessage?: string) {
     return (
-      <div
-        className="table-scroll"
-        role="region"
-        aria-label="Lista de lançamentos"
-        tabIndex={0}
-      >
-        <table className="entries-table">
-          <thead>
-            <tr>
-              <th>Descrição / mês de referência</th>
-              <th>Tipo / responsável</th>
-              <th>Valor</th>
-              <th>Situação</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {es.map((x) => (
-              <tr key={x.id}>
-                <td>
-                  <strong>{x.description}</strong>
-                  <small>
-                    {x.period} · {x.category}{" "}
-                    {x.part ? `· ${x.part}/${x.parts}` : ""}
-                  </small>
-                  <small>{x.note}</small>
-                </td>
-                <td>
-                  {names[x.legacyKind]} ·{" "}
-                  {x.owner === "third"
-                    ? "Outra pessoa"
-                    : x.owner === "unknown"
-                      ? "A confirmar"
-                      : "Eu"}
-                </td>
-                <td>{displayMoney(x.amountCents)}</td>
-                <td>
-                  {x.ledgerManaged
-                    ? entrySituation(x).label
-                    : !x.confirmed
-                      ? "Previsão"
-                      : x.status === "received"
-                        ? "Pago / recebido"
-                        : "Registrado / pendente"}
-                </td>
-                <td>
-                  <div
-                    className="finance-actions"
-                    aria-label={"Ações de " + x.description}
-                  >
-                    <Button variant="outline" onClick={() => editEntry(x)}>
-                      Editar
-                    </Button>
-                    <Button variant="outline" onClick={() => remove(x)}>
-                      {x.ledgerManaged ? "Cancelar / regularizar" : "Excluir"}
-                    </Button>
-                    {x.legacyKind !== "credit" && (
-                      <Button variant="outline" onClick={() => toggle(x)}>
-                        {x.ledgerManaged
-                          ? "Gerenciar recebimentos"
-                          : x.status === "received"
-                            ? x.legacyKind === "out"
-                              ? "Marcar pendente"
-                              : "Desfazer recebimento"
-                            : x.legacyKind === "out"
-                              ? "Marcar pago"
-                              : "Marcar recebido"}
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!es.length && (
-          <div className="empty-state">
-            <p>
-              Nenhum registro nesta lista. Ajuste os filtros ou cadastre seu
-              primeiro lançamento.
-            </p>
-            <Button
-              onClick={() => {
-                newEntry(screen === "refunds" ? "reimbursement" : "credit");
-              }}
-            >
-              Adicionar lançamento
-            </Button>
-          </div>
-        )}
-      </div>
+      <LegacyEntryTable es={es} emptyMessage={emptyMessage} screen={screen}
+        onEdit={editEntry} onRemove={remove} onToggle={toggle} onNew={newEntry} />
     );
   }
   return (
@@ -621,104 +525,13 @@ function FinanceWorkspace({
       <RaysBackdrop theme={theme} enabled={appearance.lightRays} />
       <FinanceSidebar screen={screen} onNavigate={setScreen} period={period} />
       <div className="content">
-        <header className="workspace-top">
-          <SidebarTrigger className="finance-sidebar-trigger" />
-          <span className="breadcrumbs">
-            {screen === "overview" || screen === "entries" ? "Finly" : `FINLY / ${title[screen]}`}
-          </span>
-          <span className="home-local-status">
-            <i /> Armazenamento local
-          </span>
-          <Button
-            className="notification-bell"
-            data-privacy-toggle
-            variant="outline"
-            aria-label="Modo privacidade"
-            aria-pressed={privacy.hidden}
-            title={privacy.hidden ? "Revelar valores financeiros" : "Ocultar valores financeiros"}
-            onClick={privacy.toggle}
-          >
-            {privacy.hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          </Button>
-          <Button
-            className="notification-bell"
-            variant="outline"
-            aria-label="Notificações"
-            title="Notificações"
-            aria-haspopup="dialog"
-            aria-expanded={notifications}
-            onClick={() => setNotifications(true)}
-          >
-            <Bell aria-hidden="true" />
-            {notificationCenter.unread > 0 && (
-              <span className="notification-count" aria-label="não lidas">
-                {notificationCenter.unread}
-              </span>
-            )}
-          </Button>
-        </header>
+        <WorkspaceTop screen={screen} titles={title} notificationsOpen={notifications}
+          unread={notificationCenter.unread} onOpenNotifications={() => setNotifications(true)} />
         <main className={screen === "overview" ? "overview-page" : screen === "entries" ? "entries-page" : undefined}>
-          <div className="heading home-heading">
-            <div>
-              {screen !== "overview" && screen !== "entries" && (
-                <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
-              )}
-              <h1 tabIndex={-1}>
-                {screen === "planning" ? "Meus planejamentos" : title[screen]}
-              </h1>
-              {screen !== "overview" && screen !== "entries" && (
-                <p className="muted home-subtitle">
-                  {screen === "planning"
-                    ? "Organize suas metas e planeje suas próximas conquistas."
-                    : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
-                    : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
-                      : "Organize seus registros e referências financeiras."}
-                </p>
-              )}
-            </div>
-            <div className={"home-header-actions" + (screen === "entries" ? " importer-header-actions" : "")}>
-              <div className="finance-actions home-toolbar">
-                <Field label="Mês de referência">
-                  <MonthPicker
-                    type="month"
-                    required
-                    value={period}
-                    onChange={(e) => {
-                      if (e.target.value) setPeriod(e.target.value);
-                    }}
-                  />
-                </Field>
-              </div>
-              {screen !== "porquinho" && screen !== "investments" && (
-                <Button
-                  onClick={() =>
-                    newEntry(
-                      screen === "refunds"
-                        ? "reimbursement"
-                        : screen === "invoice"
-                          ? "credit"
-                          : "out",
-                    )
-                  }
-                >
-                  Novo lançamento
-                </Button>
-              )}
-              {screen === "entries" && <Button variant="outline" onClick={() => setIntelligentImport({ guide: false })}>Importar</Button>}
-              {screen === "overview" && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button ref={dashboardTrigger} className="dashboard-trigger" size="icon" variant="outline"
-                      aria-label="Personalizar dashboard" aria-pressed={editingDashboard}
-                      onClick={() => setEditingDashboard(value => !value)}>
-                      <SlidersHorizontal aria-hidden="true" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent sideOffset={6}>Personalizar dashboard</TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          </div>
+          <PageHeading screen={screen} titles={title} period={period} onPeriod={setPeriod}
+            onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}
+            dashboardTrigger={dashboardTrigger} editingDashboard={editingDashboard}
+            onToggleDashboard={() => setEditingDashboard(value => !value)} />
           {error && (
             <p role="alert" className="warning-banner">
               {error}
@@ -803,53 +616,7 @@ function FinanceWorkspace({
             />
           )}
           {screen === "invoice" && (
-            <>
-              {" "}
-              <section className="category-panel invoice-panel">
-                <h2>
-                  {s.settings.cardLabel} · fatura de {period}
-                </h2>
-                <div className="invoice-summary">
-                  <div>
-                    <span>Total da fatura</span>
-                    <strong className="invoice-total">
-                      {displayMoney(
-                        entries
-                          .filter((x) => x.legacyKind === "credit")
-                          .reduce((n, x) => n + x.amountCents, 0),
-                      )}
-                    </strong>
-                    <p>Vencimento estimado no dia {s.settings.dueDay}</p>
-                  </div>
-                  <div>
-                    <Field label="Status da fatura">
-                      <select
-                        value={s.invoiceStatuses[period] ?? "unknown"}
-                        onChange={(e) =>
-                          commit({
-                            ...s,
-                            invoiceStatuses: {
-                              ...s.invoiceStatuses,
-                              [period]: e.target.value,
-                            },
-                          })
-                        }
-                      >
-                        <option value="unknown">A confirmar</option>
-                        <option value="unpaid">Em aberto</option>
-                        <option value="paid">Paga</option>
-                      </select>
-                    </Field>
-                    <p>Marcar como paga preserva o total de despesas.</p>
-                  </div>
-                </div>
-                <h3>Lançamentos da fatura</h3>
-                {rows(
-                  entries.filter((x) => x.legacyKind === "credit"),
-                  "Nenhum lançamento de cartão neste mês.",
-                )}
-              </section>
-            </>
+            <InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />
           )}
           {screen === "settings" && settingsTab === "financeiro" && (
             <CreditActivity state={s} settings />
@@ -889,38 +656,7 @@ function FinanceWorkspace({
             />
           )}
           {screen === "refunds" && (
-            <>
-              {" "}
-              <section className="category-panel refund-summary">
-                <h2>Resumo de reembolsos</h2>
-                <dl className="credit-facts">
-                  <div>
-                    <dt>Total a receber</dt>
-                    <dd>{displayMoney(reimbursementTotals(s).pending)}</dd>
-                  </div>
-                  <div>
-                    <dt>Total recebido</dt>
-                    <dd>{displayMoney(reimbursementTotals(s).received)}</dd>
-                  </div>
-                </dl>
-                <h3>Pendentes</h3>
-                {rows(
-                  views.filter(
-                    (x) =>
-                      x.legacyKind === "reimbursement" &&
-                      x.status !== "received",
-                  ),
-                )}
-                <h3>Recebidos</h3>
-                {rows(
-                  views.filter(
-                    (x) =>
-                      x.legacyKind === "reimbursement" &&
-                      x.status === "received",
-                  ),
-                )}
-              </section>
-            </>
+            <RefundsSummary s={s} views={views} rows={rows} />
           )}{" "}
           {screen === "porquinho" && (
             <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>
@@ -980,48 +716,7 @@ function FinanceWorkspace({
             />
           )}{" "}
           {screen === "invoice" && s.pending.length > 0 && (
-            <section className="category-panel">
-              <h2>Pendências sem mês de referência (fora da fatura)</h2>
-              {s.pending.map((x) => (
-                <PendingRow
-                  key={x.id}
-                  x={x}
-                  period={period}
-                  assign={async (p) => {
-                    if (
-                      await confirmDialog({
-                        title: "Conferiu a fatura e verificou que não é duplicata?",
-                        confirmLabel: "Lançar na fatura",
-                      })
-                    ) {
-                      const row = generate({
-                        description: x.description,
-                        amountCents: x.amountCents,
-                        period: p,
-                        legacyKind: "credit",
-                        category: "Assinatura",
-                        owner: "self",
-                        status: "planned",
-                        confirmed: true,
-                        note: x.note ?? "",
-                      });
-                      commit({
-                        ...s,
-                        transactions: [...s.transactions, ...row],
-                        pending: s.pending.filter((a) => a.id !== x.id),
-                      });
-                    }
-                  }}
-                  discard={async () => {
-                    if (await confirmDialog({ title: "Descartar esta pendência?", confirmLabel: "Descartar", destructive: true }))
-                      commit({
-                        ...s,
-                        pending: s.pending.filter((a) => a.id !== x.id),
-                      });
-                  }}
-                />
-              ))}
-            </section>
+            <InvoicePending s={s} period={period} commit={commit} />
           )}
           {composer &&
             (s.entryLedger ? (
@@ -1165,29 +860,18 @@ function FinanceWorkspace({
               }}
             />
           )}
-          {intelligentImport && (
-            <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setIntelligentImport(undefined)}>
-              <p role="status">Carregando o assistente…</p>
-            </Modal>}>
-              <ImportWizard Modal={Modal} state={s} guide={intelligentImport.guide}
-                onPrepareCatalog={() => {
-                  setIntelligentImport(undefined);
-                  setScreen("settings");
-                  setTab("financeiro");
-                  setPreparingCatalog(true);
-                }}
-                onCatalogCommit={commit}
-                onClose={() => setIntelligentImport(undefined)}
-                onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
-                onImported={acceptImportReceipt} />
-            </Suspense>
-          )}
-          {importManagement && <Suspense fallback={<Modal title="Importador Inteligente" onClose={() => setImportManagement(undefined)}>
-            <p role="status">Carregando…</p>
-          </Modal>}>
-            <ImportManagement Modal={Modal} state={s} view={importManagement} onClose={() => setImportManagement(undefined)}
-              onReceipt={acceptImportReceipt} />
-          </Suspense>}
+          <ImportDialogs s={s} commit={commit} intelligentImport={intelligentImport}
+            importManagement={importManagement}
+            onCloseWizard={() => setIntelligentImport(undefined)}
+            onCloseManagement={() => setImportManagement(undefined)}
+            onPrepareCatalog={() => {
+              setIntelligentImport(undefined);
+              setScreen("settings");
+              setTab("financeiro");
+              setPreparingCatalog(true);
+            }}
+            onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
+            onReceipt={acceptImportReceipt} />
           {!notificationCenter.local.onboarded && (
             <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
               onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>
