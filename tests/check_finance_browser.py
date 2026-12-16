@@ -1,3 +1,4 @@
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from month_picker_helpers import select_month
 from entries_helpers import new_entry, advanced_entries
@@ -30,8 +31,8 @@ try:
    nav('Parcelas e recorrências')
    group = page.locator('.contract-card').filter(has=page.get_by_role('heading', name='Compra parcelada sintética', exact=True))
    group.locator('.contract-actions > summary').click()
-   page.once('dialog', lambda d: d.accept() if accept else d.dismiss())
    group.get_by_role('button',name='Excluir grupo',exact=True).click()
+   confirm_app(page, accept=accept)
   select_month(page.get_by_label('Mês de referência',exact=True), '2026-11')
   new_entry(page);dialog=page.get_by_role('dialog');dialog.get_by_label('Descrição',exact=True).fill('Compra parcelada sintética');dialog.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('25,00');dialog.get_by_label('Responsável',exact=True).select_option('third');dialog.get_by_label('Parcelas',exact=True).fill('3');dialog.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();dialog.wait_for(state='hidden')
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));assert len(state['transactions'])==7;assert sum(x['amountCents'] for x in state['transactions'] if x['legacyKind']=='credit')==7500
@@ -52,7 +53,7 @@ try:
   nav('Configurações');page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name='Graphite Green',exact=True).click();nav('Visão geral');page.screenshot(path=str(ART/'dashboard-desktop.png'),full_page=True)
   page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(ART/'dashboard-mobile.png'),full_page=True);nav('Configurações',True);page.get_by_role('heading',name='Referências financeiras').wait_for()
   page.set_viewport_size({'width':1440,'height':1000});delete_group(True);assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==1
-  nav('Lançamentos');advanced_entries(page);page.get_by_role('button',name='Limpar filtros').click();page.once('dialog',lambda d:d.accept());page.locator('.entry-row').locator('summary').click();page.get_by_role('button',name='Excluir lançamento',exact=True).click();assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==0
+  nav('Lançamentos');advanced_entries(page);page.get_by_role('button',name='Limpar filtros').click();page.locator('.entry-row').locator('summary').click();page.get_by_role('button',name='Excluir lançamento',exact=True).click();confirm_app(page);assert len(json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'])==0
   nav('Configurações');page.get_by_role('tab',name='Backup',exact=True).click();restore_backup(page,json.dumps(backup));assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions']==backup['transactions']
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")==original;assert not errors,errors
   preserved=page.evaluate("localStorage.getItem('finly-v2')");page.evaluate("()=>{Storage.prototype.setItem=function(){throw Error('quota')}}");new_entry(page);d=page.get_by_role('dialog');d.get_by_label('Descrição',exact=True).fill('Teste de quota');d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('1,00');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();d.get_by_role('alert').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==preserved

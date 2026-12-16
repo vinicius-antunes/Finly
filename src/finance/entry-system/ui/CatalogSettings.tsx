@@ -2,6 +2,7 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useState, useId, useRef, type Ref } from "react";
 import { MASKED_MONEY, usePrivacy } from "@/finance/privacy";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import {
@@ -425,9 +426,12 @@ export function CatalogSettings({
               variant="ghost"
               onClick={async () => {
                 if (
-                  confirm(
-                    "Excluir esta categoria? Categorias em uso serão protegidas.",
-                  )
+                  await confirmDialog({
+                    title: `Excluir a categoria ${c.name}?`,
+                    description: "Categorias em uso serão protegidas.",
+                    confirmLabel: "Excluir",
+                    destructive: true,
+                  })
                 )
                   apply(() => deleteCategory(l, c.id));
               }}

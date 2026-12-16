@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
 
@@ -59,8 +60,8 @@ def main():
             row = page.locator('.entry-row[data-entry-id="free"]')
             expect(row).to_be_visible()
             row.locator("summary").click()
-            page.once("dialog", lambda dialog: dialog.accept())
             row.get_by_role("button", name="Excluir lançamento", exact=True).click()
+            confirm_app(page, contains="Despesa avulsa")
             expect(row).to_have_count(0)
             expect(page.locator(".success-toast").filter(has_text="Lançamento excluído: Despesa avulsa.")).to_have_count(1)
 

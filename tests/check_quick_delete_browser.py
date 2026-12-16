@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
 
@@ -52,15 +53,14 @@ def main():
             page.keyboard.press("Escape")
 
             # Dismissed confirmation keeps the record.
-            page.once("dialog", lambda dialog: dialog.dismiss())
             menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            confirm_app(page, accept=False)
             expect(page.locator('.entry-row[data-entry-id="free"]')).to_be_visible()
             assert any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
 
             # Accepted confirmation deletes it at once, without opening the form.
-            messages = []
-            page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
             menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            messages = [confirm_app(page)]
             expect(page.locator('.entry-row[data-entry-id="free"]')).to_have_count(0)
             assert "Não dá para desfazer" in messages[0], messages
             assert not any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
@@ -85,8 +85,8 @@ def main():
             dialog = card.get_by_role("dialog")
             dialog.get_by_text("Excluir", exact=True).click()
             expect(dialog.get_by_text("Exclui a compra inteira (3 parcelas)", exact=False)).to_be_visible()
-            card.once("dialog", lambda d: d.accept())
             dialog.get_by_role("button", name="Excluir compra", exact=True).click()
+            confirm_app(card)
             expect(dialog).to_be_hidden()
             saved = state(card)["entryLedger"]
             assert saved["purchases"][0]["cancelled"] is True

@@ -4,6 +4,7 @@ import { confirmedSnapshot } from "../persistence/runtime";
 import { recordExport } from "../backup-advanced/local";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { State } from "../model";
 import { bytesLabel, allReceipts, type Target } from "./model";
 import {
@@ -188,9 +189,12 @@ export function StoragePanel({
           onClick={() =>
             void run(async () => {
               if (
-                !confirm(
-                  `Remover definitivamente ${health!.orphans.length} arquivos sem vínculo e encerrar ${health!.recovered.length} registros de recuperação? Arquivos com referências válidas, inclusive no ponto local, serão mantidos.`,
-                )
+                !(await confirmDialog({
+                  title: `Remover definitivamente ${health!.orphans.length} arquivos sem vínculo?`,
+                  description: `Também encerra ${health!.recovered.length} registros de recuperação. Arquivos com referências válidas, inclusive no ponto local, serão mantidos.`,
+                  confirmLabel: "Remover arquivos",
+                  destructive: true,
+                }))
               )
                 return;
               await cleanOrphans(currentSnapshot(state));

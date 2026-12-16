@@ -1,4 +1,5 @@
 """Production backup and monetary entry regressions, with synthetic fixture data."""
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -109,11 +110,11 @@ def main():
               });
               db.close(); return count;
             }""") == 1
-            other.once("dialog", lambda confirmation: confirmation.accept())
             other.get_by_role("button", name="Limpar dados v2").click()
+            confirm_app(other)
             other.get_by_role("button", name="Verificar integridade", exact=True).click()
-            other.once("dialog", lambda confirmation: confirmation.accept())
             other.get_by_role("button", name="Limpar arquivos órfãos", exact=True).click()
+            confirm_app(other)
             expect(other.get_by_text("Limpeza concluída. Arquivos do ponto de recuperação foram preservados.")).to_be_visible()
             other.get_by_text("Ponto de recuperação local", exact=True).click()
             other.get_by_role("button", name="Conferir ponto de recuperação").click()

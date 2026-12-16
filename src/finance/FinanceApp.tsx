@@ -18,6 +18,7 @@ import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
 import { AppSkeleton, PanelSkeleton } from "@/components/ui/app-skeleton";
 import { notify } from "@/components/ui/sonner";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { CatalogSettings } from "./entry-system/ui/CatalogSettings";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
@@ -788,26 +789,27 @@ function FinanceWorkspace({
       return false;
     }
   };
-  function remove(x: Entry) {
+  async function remove(x: Entry) {
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       editEntry(x);
       return;
     }
     if (
-      confirm(
-        "Excluir " +
-          x.description +
-          "? " +
+      await confirmDialog({
+        title: `Excluir ${x.description}?`,
+        description:
           allReceipts(s).filter(
             (r) => r.target.kind === "legacy" && r.target.id === x.id,
           ).length +
-          " vínculo(s) de comprovantes serão removidos; arquivos permanecem recuperáveis até limpeza confirmada. " +
+          " vínculo(s) de comprovantes serão removidos; arquivos permanecem recuperáveis até limpeza confirmada." +
           (x.groupId ||
           x.purchaseId ||
           s.transactions.some((e) => e.purchaseId === x.id)
             ? " Este registro tem vínculos. Somente ele será excluído; as demais parcelas e reembolsos serão mantidos."
             : ""),
-      )
+        confirmLabel: "Excluir",
+        destructive: true,
+      })
     )
       void commit({
         ...s,
@@ -820,7 +822,12 @@ function FinanceWorkspace({
       });
   }
   async function quickDelete(x: Entry) {
-    if (!s.entryLedger || !confirm(`Excluir ${x.description}? Não dá para desfazer.`)) return;
+    if (!s.entryLedger || !(await confirmDialog({
+      title: `Excluir ${x.description}?`,
+      description: "Não dá para desfazer.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    }))) return;
     try {
       if (await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) }))
         setNotice(`Lançamento excluído: ${x.description}.`);
@@ -1227,11 +1234,14 @@ function FinanceWorkspace({
                   mode: recurring ? "recurring" : "installments",
                 })
               }
-              onDeleteGroup={(id) => {
+              onDeleteGroup={async (id) => {
                 if (
-                  confirm(
-                    "Excluir todo o grupo, incluindo reembolsos vinculados?",
-                  )
+                  await confirmDialog({
+                    title: "Excluir todo o grupo?",
+                    description: "As parcelas e os reembolsos vinculados também serão excluídos.",
+                    confirmLabel: "Excluir grupo",
+                    destructive: true,
+                  })
                 )
                   void commit({
                     ...s,
@@ -1625,9 +1635,12 @@ function FinanceWorkspace({
                             data-setting="backup-clear"
                             onClick={async () => {
                               if (
-                                confirm(
-                                  `Exporte um backup antes. Limpar TODOS os dados v2? ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
-                                )
+                                await confirmDialog({
+                                  title: "Limpar TODOS os dados v2?",
+                                  description: `Exporte um backup antes. ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
+                                  confirmLabel: "Limpar dados",
+                                  destructive: true,
+                                })
                               )
                                 try {
                                   if (authorityEnabled) await commit(empty(), { recovery: protectAuthorityReplacement(s, "limpeza") });
@@ -1697,8 +1710,8 @@ function FinanceWorkspace({
                       });
                     }
                   }}
-                  discard={() => {
-                    if (confirm("Descartar esta pendência?"))
+                  discard={async () => {
+                    if (await confirmDialog({ title: "Descartar esta pendência?", confirmLabel: "Descartar", destructive: true }))
                       commit({
                         ...s,
                         pending: s.pending.filter((a) => a.id !== x.id),

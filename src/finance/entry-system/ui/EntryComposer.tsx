@@ -17,6 +17,7 @@ import { coordinatedSave, currentSnapshot } from "../../receipts/storage";
 import { EntryTabs } from "./EntryTabs";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { State } from "../../model";
 import type { EntryType } from "../contracts";
 import { EntryDialog } from "./EntryDialog";
@@ -946,10 +947,10 @@ export function EntryComposer({
                 const hasReceipts = allReceipts(state).some((r) => r.target.id === old.id);
                 const canDelete = !purchase && !hasReceipts && deletableOperation(l, old.id);
                 if (purchase?.cancelled || old.cancelled) return null;
-                const run = async (message: string, change: () => State["entryLedger"]) => {
+                const run = async (title: string, description: string, confirmLabel: string, change: () => State["entryLedger"]) => {
                   try {
                     const next = { ...state, entryLedger: change() };
-                    if (!confirm(message)) return;
+                    if (!(await confirmDialog({ title, description, confirmLabel, destructive: true }))) return;
                     if (!await onCommit(next))
                       throw Error("Não foi possível excluir. Revise os dados atuais.");
                     onDeleted();
@@ -971,7 +972,7 @@ export function EntryComposer({
                           . Ela sai das faturas e fica no histórico como cancelada.
                         </p>
                         <Button type="button" variant="outline" disabled={busy}
-                          onClick={() => void run(`Excluir a compra ${old.description}?`, () =>
+                          onClick={() => void run(`Excluir a compra ${old.description}?`, "Ela sai das faturas e fica no histórico como cancelada.", "Excluir compra", () =>
                             cancelPurchase(l, purchase.id, {
                               id: crypto.randomUUID(), date: todayDate(), reason: "Excluída pelo usuário", confirmed: true,
                             }))}>
@@ -982,7 +983,7 @@ export function EntryComposer({
                       <>
                         <p>Apaga este lançamento. Não dá para desfazer.</p>
                         <Button type="button" variant="outline" disabled={busy}
-                          onClick={() => void run(`Excluir ${old.description}? Não dá para desfazer.`, () =>
+                          onClick={() => void run(`Excluir ${old.description}?`, "Não dá para desfazer.", "Excluir lançamento", () =>
                             deleteOperation(l, old.id))}>
                           Excluir lançamento
                         </Button>
