@@ -1,10 +1,9 @@
 import { authorityEnabled, profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
-import { PrivateInput, PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
+import { PrivacyProvider, usePrivacy, useDisplayMoney } from "@/finance/privacy";
 import { AdvancedBackup } from "./backup-advanced/AdvancedBackup";
 import { protectAuthorityReplacement, protectReplacement, recordExport } from "./backup-advanced/local";
-import { MoneyInput } from "./entry-system/ui/fields";
 import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
@@ -32,33 +31,26 @@ import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, SlidersHorizontal, X } from "lucide-react";
+import { Eye, EyeOff, Bell, SlidersHorizontal } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
   selectEntries,
-  canonicalCategory,
-  categoryOptions,
   toggleSituation,
   entrySituation,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
-import { BACKUP_LIMIT, megabytes, prepareBackup } from "./backup";
+import { BACKUP_LIMIT, megabytes } from "./backup";
 import { setSkipImportGuide } from "./importer/ui/preferences";
 import { useNavigation, destinations, tabs, tabLabels, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
-  cloneElement,
   lazy,
   Suspense,
   useMemo,
-  useId,
-  type ReactElement,
   useEffect,
   useRef,
   useState,
-  type FormEvent,
-  type ReactNode,
 } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
@@ -77,7 +69,6 @@ import {
   empty,
   cents,
   names,
-  kinds,
   metrics,
   generate,
   csv,
@@ -94,111 +85,10 @@ const InvestmentsPage = lazy(() => import("./investments/InvestmentsPage"));
 const SettingsSearch = lazy(() => import("./settings/SettingsSearch"));
 const ImportWizard = lazy(() => import("./importer/ui/ImportWizard"));
 const ImportManagement = lazy(() => import("./importer/ui/ImportManagement"));
-function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
-  return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
-}
-
-function Field({
-  label,
-  children,
-  setting,
-}: {
-  label: string;
-  setting?: string;
-  children: ReactElement<{ id?: string }>;
-}) {
-  const id = useId();
-  return (
-    <div className="finance-field" data-setting={setting}>
-      <label htmlFor={id}>{label}</label>
-      {cloneElement(children, { id })}
-    </div>
-  );
-}
-function Modal({
-  title,
-  children,
-  onClose,
-  compact = false,
-  hideCancel = false,
-  className = "",
-}: {
-  compact?: boolean;
-  hideCancel?: boolean;
-  className?: string;
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null),
-    titleId = useId();
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    ref.current?.showModal();
-    return () => {
-      ref.current?.close();
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <dialog
-      className={`finance-dialog ${compact ? "notifications-panel" : ""} ${className}`}
-      onClick={(e) => {
-        if (compact && e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
-            onClose();
-        }
-      }}
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      aria-labelledby={titleId}
-      onKeyDown={(e) => {
-        if (e.key !== "Tab") return;
-        const nodes = Array.from(
-          e.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])',
-          ),
-        ).filter((n) => n.getClientRects().length);
-        const first = nodes[0],
-          last = nodes[nodes.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }}
-    >
-      <h2 id={titleId}>{title}</h2>
-      {compact && (
-        <Button
-          className="notifications-close"
-          variant="ghost"
-          aria-label="Fechar notificações"
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </Button>
-      )}
-      {children}
-      {!compact && !hideCancel && (
-        <Button variant="outline" onClick={onClose}>
-          Cancelar
-        </Button>
-      )}
-    </dialog>
-  );
-}
+import { Field, Modal, SettingInput } from "./workspace/ui";
+import { EntryForm } from "./workspace/EntryForm";
+import { PendingRow } from "./workspace/PendingRow";
+import { LegacyBackupOption } from "./workspace/LegacyBackupOption";
 export function FinanceRoot() {
   if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
   return <LegacyFinanceRoot />;
@@ -266,293 +156,6 @@ function LegacyFinanceRoot() {
         />
       )}
     </main>
-  );
-}
-function EntryForm({
-  entry,
-  initialKind,
-  duplicate = false,
-  compactLayout = false,
-  categories,
-  period,
-  onSave,
-  onClose,
-}: {
-  entry: Entry | null;
-  initialKind: Kind;
-  duplicate?: boolean;
-  compactLayout?: boolean;
-  categories: Entry[];
-  period: string;
-  onSave: (rows: Entry[]) => Promise<void>;
-  onClose: () => void;
-}) {
-  const displayMoney = useDisplayMoney();
-  const [kind, setKind] = useState<Kind>(entry?.legacyKind ?? initialKind),
-    [parts, setParts] = useState(1),
-    [repeat, setRepeat] = useState(1),
-    [amount, setAmount] = useState(
-      entry ? String(entry.amountCents / 100) : "",
-    ),
-    [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
-  const submitting = useRef(false);
-  const close = async () => {
-    if (!dirty || (await confirmDialog({ title: "Descartar as alterações não salvas?", confirmLabel: "Descartar", destructive: true }))) onClose();
-  };
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (submitting.current) return;
-    submitting.current = true;
-    try {
-      const f = new FormData(e.currentTarget),
-        description = String(f.get("description")).trim(),
-        amountCents = cents(amount);
-      if (!description || !amountCents)
-        throw Error("Descrição e valor positivo obrigatórios");
-      const input = {
-        description,
-        amountCents,
-        period: String(f.get("period")),
-        legacyKind: kind,
-        category:
-          entry && !duplicate && String(f.get("category")) === entry.category
-            ? entry.category
-            : canonicalCategory(String(f.get("category")), categories),
-        owner:
-          kind === "credit"
-            ? String(f.get("owner"))
-            : entry && !duplicate && entry.legacyKind === kind
-              ? entry.owner
-              : "self",
-        status:
-          kind === "credit"
-            ? entry?.legacyKind === "credit" && !duplicate
-              ? entry.status
-              : "planned"
-            : String(f.get("status")),
-        confirmed:
-          kind === "credit"
-            ? f.has("confirmed")
-            : entry && !duplicate && entry.legacyKind === kind
-              ? entry.confirmed
-              : true,
-        note: String(f.get("note")),
-      };
-      await onSave(
-        entry && !duplicate
-          ? [
-              {
-                ...entry,
-                ...input,
-                accountId:
-                  kind === entry.legacyKind
-                    ? entry.accountId
-                    : kind === "credit"
-                      ? "legacy-credit"
-                      : "legacy-cash",
-              },
-            ]
-          : generate(input, parts, repeat, f.has("refund")),
-      );
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Não foi possível salvar. Confira os dados.",
-      );
-    } finally {
-      submitting.current = false;
-    }
-  }
-  return (
-    <Modal
-      className={compactLayout ? "entries-legacy-editor" : undefined}
-      title={
-        duplicate
-          ? "Duplicar lançamento"
-          : entry
-            ? "Editar lançamento"
-            : "Novo lançamento"
-      }
-      onClose={close}
-    >
-      <p className="entry-hint">
-        Cadastro anterior: seus IDs, parcelas e dados originais serão
-        preservados. Este registro não será convertido para o novo sistema.
-      </p>
-      <form
-        className="finance-form"
-        onChangeCapture={() => setDirty(true)}
-        onSubmit={submit}
-      >
-        <Field label="Descrição">
-          <input
-            name="description"
-            required
-            maxLength={100}
-            defaultValue={entry?.description}
-          />
-        </Field>
-        <Field label="Tipo">
-          <select
-            name="kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as Kind)}
-          >
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {names[k]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label={
-            kind !== "credit"
-              ? "Valor (R$)"
-              : parts > 1 || (!duplicate && entry?.parts && entry.parts > 1)
-                ? "Valor por parcela (R$)"
-                : "Valor da compra (R$)"
-          }
-        >
-          <MoneyInput required value={amount} onChange={setAmount} />
-        </Field>
-        <Field label="Mês de referência">
-          <MonthPicker
-            required
-            name="period"
-            type="month"
-            defaultValue={entry?.period ?? period}
-          />
-        </Field>
-        <Field label="Categoria">
-          <input
-            name="category"
-            list="finance-categories"
-            defaultValue={entry?.category ?? "Compras"}
-          />
-        </Field>
-        <datalist id="finance-categories">
-          {categoryOptions(categories).map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
-        <p className="category-help">
-          Categoria: escolha uma sugestão ou digite uma categoria personalizada.
-        </p>
-        {kind === "credit" && (
-          <>
-            {" "}
-            <Field label="Responsável">
-              <select name="owner" defaultValue={entry?.owner ?? "self"}>
-                <option value="self">Eu</option>
-                <option value="third">Outra pessoa</option>
-                <option value="unknown">A confirmar</option>
-              </select>
-            </Field>
-          </>
-        )}
-        {kind !== "credit" && (
-          <>
-            {" "}
-            <Field label="Situação">
-              <select name="status" defaultValue={entry?.status ?? "planned"}>
-                {entry && !["planned", "received"].includes(entry.status) && (
-                  <option value={entry.status}>
-                    Pendente (situação importada)
-                  </option>
-                )}
-                <option value="planned">
-                  {kind === "out" ? "Pendente" : "A receber"}
-                </option>
-                <option value="received">
-                  {kind === "out"
-                    ? "Paga"
-                    : kind === "income"
-                      ? "Recebida"
-                      : "Recebido"}
-                </option>
-              </select>
-            </Field>
-          </>
-        )}{" "}
-        {kind === "credit" && (
-          <>
-            <label>
-              <input
-                name="confirmed"
-                type="checkbox"
-                defaultChecked={entry?.confirmed ?? true}
-              />{" "}
-              Compra confirmada
-            </label>
-            {(!entry || duplicate) && (
-              <>
-                <Field label="Parcelas">
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={parts}
-                    onChange={(e) => {
-                      setParts(Number(e.target.value));
-                      setRepeat(1);
-                    }}
-                  />
-                </Field>
-                <Field label="Ocorrências mensais (previsões após a primeira)">
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={repeat}
-                    onChange={(e) => {
-                      setRepeat(Number(e.target.value));
-                      setParts(1);
-                    }}
-                  />
-                </Field>
-                <label>
-                  <input
-                    name="refund"
-                    type="checkbox"
-                    defaultChecked={!duplicate}
-                  />{" "}
-                  Gerar reembolsos se responsável for outra pessoa
-                </label>
-                <p role="status">
-                  {parts} parcelas × valor informado. Total:{" "}
-                  {(() => {
-                    try {
-                      return displayMoney(cents(amount) * parts);
-                    } catch {
-                      return "—";
-                    }
-                  })()}
-                </p>
-              </>
-            )}
-          </>
-        )}
-        <Field label="Observação">
-          <textarea name="note" maxLength={400} defaultValue={entry?.note} />
-        </Field>
-        {entry && !duplicate && (
-          <p>A edição modifica somente este registro e preserva o ID/grupo.</p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {duplicate && (
-          <p>
-            A cópia será um lançamento independente. IDs e vínculos originais
-            não são copiados.
-          </p>
-        )}
-        <Button type="submit">
-          {entry && !duplicate ? "Salvar alterações" : "Salvar lançamento"}
-        </Button>
-      </form>
-    </Modal>
   );
 }
 export function FinanceApp(props: { initial: State; initialNotice?: string }) {
@@ -1948,69 +1551,4 @@ function FinanceWorkspace({
     </SidebarProvider>
     </AppMotion.Provider>
   );
-}
-function PendingRow({
-  x,
-  period,
-  assign,
-  discard,
-}: {
-  x: State["pending"][number];
-  period: string;
-  assign: (p: string) => void;
-  discard: () => void;
-}) {
-  const displayMoney = useDisplayMoney();
-  const [p, setP] = useState(period);
-  return (
-    <article className="finance-actions">
-      <p>
-        {x.description} · {displayMoney(x.amountCents)} · {x.chargedAt} · {x.note}
-      </p>
-      <MonthPicker
-        aria-label={"Mês de referência de " + x.description}
-        type="month"
-        value={p}
-        onChange={(e) => setP(e.target.value)}
-      />
-      <Button onClick={() => assign(p)}>Atribuir à fatura</Button>
-      <Button variant="outline" onClick={discard}>
-        Descartar
-      </Button>
-    </article>
-  );
-}
-
-function LegacyBackupOption({ onSelect }: { onSelect: (raw: string) => void }) {
-  const [raw, setRaw] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    try {
-      const original = localStorage.getItem("saldoclaro-v1");
-      if (
-        original &&
-        JSON.parse(original.replace(/^\uFEFF/, ""))?.version === 1
-      )
-        void prepareBackup(original)
-          .then(() => {
-            if (active) setRaw(original);
-          })
-          .catch(() => {});
-    } catch {}
-    return () => {
-      active = false;
-    };
-  }, []);
-  return raw ? (
-    <details className="backup-advanced">
-      <summary>Recuperação avançada</summary>
-      <p>
-        Há dados antigos compatíveis neste navegador. Eles não serão alterados
-        nem apagados.
-      </p>
-      <Button variant="outline" onClick={() => onSelect(raw)}>
-        Recuperar dados antigos deste navegador
-      </Button>
-    </details>
-  ) : null;
 }
