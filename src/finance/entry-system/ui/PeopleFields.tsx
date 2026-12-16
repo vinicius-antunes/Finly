@@ -1,4 +1,5 @@
 import { DatePicker } from "@/components/ui/date-picker";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Button } from "@/components/ui/button";
 import { FormField, MoneyInput, today } from "./fields";
@@ -48,16 +49,20 @@ export function PeopleFields({
                 <select
                   {...a}
                   value={p.mode}
-                  onChange={(e) => {
+                  onChange={async (e) => {
+                    const mode = e.target.value as PersonDraft["mode"];
                     if (
                       p.rows.length &&
-                      !confirm(
-                        "Alterar a modalidade e descartar o cronograma preenchido?",
-                      )
+                      !(await confirmDialog({
+                        title: "Alterar a modalidade?",
+                        description: "O cronograma preenchido será descartado.",
+                        confirmLabel: "Alterar",
+                        destructive: true,
+                      }))
                     )
                       return;
                     patch(i, {
-                      mode: e.target.value as PersonDraft["mode"],
+                      mode,
                       rows: [],
                     });
                   }}

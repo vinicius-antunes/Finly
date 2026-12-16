@@ -158,7 +158,7 @@ export function EntryComposer({
   }, [dirty]);
   const horizonCustomized = useRef(false);
   const categoryOverrides = useRef({ paymentMode: !!initialMode, frequency: false, salary: false });
-  function patch(v: Partial<EntryDraft>, suggestion = false) {
+  async function patch(v: Partial<EntryDraft>, suggestion = false) {
     if (!suggestion) {
       if (v.paymentMode !== undefined) categoryOverrides.current.paymentMode = true;
       if (v.frequency !== undefined) categoryOverrides.current.frequency = true;
@@ -175,9 +175,12 @@ export function EntryComposer({
       d.customInstallments.length
     ) {
       if (
-        !confirm(
-          "Alterar a modalidade e descartar os ajustes individuais das parcelas?",
-        )
+        !(await confirmDialog({
+          title: "Alterar a modalidade?",
+          description: "Os ajustes individuais das parcelas serão descartados.",
+          confirmLabel: "Alterar",
+          destructive: true,
+        }))
       )
         return;
       v = { ...v, customInstallments: [] };
@@ -397,7 +400,7 @@ export function EntryComposer({
       )}
     </FormField>
   );
-  function switchType(type: EntryType) {
+  async function switchType(type: EntryType) {
     if (type === d.type) return;
     if (
       (d.people.length ||
@@ -409,9 +412,11 @@ export function EntryComposer({
         d.paymentAmount ||
         d.status !== "pending" ||
         d.categoryId) &&
-      !confirm(
-        "Trocar o tipo e limpar os campos específicos incompatíveis? Descrição, valor, data e observação serão preservados.",
-      )
+      !(await confirmDialog({
+        title: "Trocar o tipo de lançamento?",
+        description: "Os campos específicos incompatíveis serão limpos. Descrição, valor, data e observação serão preservados.",
+        confirmLabel: "Trocar tipo",
+      }))
     )
       return;
     const base = initialDraft(state, type, d.period);
@@ -1015,11 +1020,11 @@ export function EntryComposer({
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           !catalog ||
                           !catalogDirty ||
-                          confirm("Descartar o cadastro ainda não salvo?")
+                          (await confirmDialog({ title: "Descartar o cadastro ainda não salvo?", confirmLabel: "Descartar", destructive: true }))
                         )
                           setCatalog(!catalog);
                       }}

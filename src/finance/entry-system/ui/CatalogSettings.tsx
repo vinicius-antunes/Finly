@@ -408,15 +408,18 @@ export function CatalogSettings({
                 const target = l.categories.find(
                   (x) => x.name === to && !x.archived,
                 );
+                if (!target) {
+                  if (to) setError("Selecione uma categoria ativa existente.");
+                  return;
+                }
                 if (
-                  target &&
-                  confirm(
-                    "Reclassificar os registros desta categoria? Os demais dados serão preservados.",
-                  )
+                  await confirmDialog({
+                    title: "Reclassificar os registros desta categoria?",
+                    description: "Os demais dados serão preservados.",
+                    confirmLabel: "Reclassificar",
+                  })
                 )
                   apply(() => reclassifyCategory(l, c.id, target.id, true));
-                else if (to)
-                  setError("Selecione uma categoria ativa existente.");
               }}
             >
               Reclassificar

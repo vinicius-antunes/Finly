@@ -297,8 +297,8 @@ function EntryForm({
     [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const submitting = useRef(false);
-  const close = () => {
-    if (!dirty || confirm("Descartar as alterações não salvas?")) onClose();
+  const close = async () => {
+    if (!dirty || (await confirmDialog({ title: "Descartar as alterações não salvas?", confirmLabel: "Descartar", destructive: true }))) onClose();
   };
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1686,11 +1686,12 @@ function FinanceWorkspace({
                   key={x.id}
                   x={x}
                   period={period}
-                  assign={(p) => {
+                  assign={async (p) => {
                     if (
-                      confirm(
-                        "Conferiu a fatura e verificou que não é duplicata?",
-                      )
+                      await confirmDialog({
+                        title: "Conferiu a fatura e verificou que não é duplicata?",
+                        confirmLabel: "Lançar na fatura",
+                      })
                     ) {
                       const row = generate({
                         description: x.description,

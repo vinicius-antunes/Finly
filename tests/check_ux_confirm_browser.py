@@ -17,6 +17,16 @@ from pages_headers import PagesHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Nenhuma confirmação nativa do navegador sobra no código do app (U6 parte 2).
+import re
+native = [
+    f"{f.relative_to(ROOT)}:{n}"
+    for f in (ROOT / "src").rglob("*.ts*")
+    for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+    if re.search(r"(?<![\w.])confirm\(", line) and "function confirm" not in line and "void confirm" not in line and not line.lstrip().startswith("//")
+]
+assert not native, native
+
 
 def png():
     data = io.BytesIO()

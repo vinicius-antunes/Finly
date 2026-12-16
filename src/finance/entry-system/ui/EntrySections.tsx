@@ -1,4 +1,5 @@
 import { money } from "../../model";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { monthOffset } from "../credit/dates";
@@ -81,16 +82,20 @@ export function InstallmentFields({
                   min={1}
                   max={120}
                   value={d.count}
-                  onChange={(e) => {
+                  onChange={async (e) => {
+                    const count = Number(e.target.value);
                     if (
                       d.customInstallments.length &&
-                      !confirm(
-                        "Alterar a quantidade e limpar os ajustes individuais?",
-                      )
+                      !(await confirmDialog({
+                        title: "Alterar a quantidade de parcelas?",
+                        description: "Os ajustes individuais das parcelas serão limpos.",
+                        confirmLabel: "Alterar",
+                        destructive: true,
+                      }))
                     )
                       return;
                     patch({
-                      count: Number(e.target.value),
+                      count,
                       customInstallments: [],
                     });
                   }}
@@ -143,14 +148,15 @@ export function InstallmentFields({
                 !d.customInstallments.length &&
                 (!quote || !/^20\d\d-\d\d$/.test(first))
               }
-              onChange={(e) => {
+              onChange={async (e) => {
+                const checked = e.target.checked;
                 if (
-                  !e.target.checked &&
-                  !confirm("Descartar os ajustes individuais das parcelas?")
+                  !checked &&
+                  !(await confirmDialog({ title: "Descartar os ajustes individuais das parcelas?", confirmLabel: "Descartar", destructive: true }))
                 )
                   return;
                 patch({
-                  customInstallments: e.target.checked
+                  customInstallments: checked
                     ? quote!.installments.map((value, i) => ({
                         amount: money(value),
                         period: monthOffset(first, i),

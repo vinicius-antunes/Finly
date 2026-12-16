@@ -1,4 +1,5 @@
 import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { goalAllocation, goalProgress } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
@@ -236,15 +237,15 @@ export function PlanningPage({
                         e.target.value !== "archived"
                       )
                         throw Error("Compra concluída mantém seu histórico");
+                      const status = e.target.value as Goal["status"];
                       if (
-                        confirm(
-                          "Alterar situação? Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
-                        )
+                        await confirmDialog({
+                          title: "Alterar situação?",
+                          description: "Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
+                          confirmLabel: "Alterar situação",
+                        })
                       )
-                        await save({
-                          ...g,
-                          status: e.target.value as Goal["status"],
-                        });
+                        await save({ ...g, status });
                     } catch (e) {
                       setError(String(e));
                     }

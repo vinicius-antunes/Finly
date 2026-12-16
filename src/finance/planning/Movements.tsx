@@ -1,4 +1,5 @@
 import { DatePicker } from "@/components/ui/date-picker";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { PrivateInput } from "@/finance/privacy";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -188,9 +189,11 @@ export function Movements({
                             onClick={async () => {
                               try {
                                 if (
-                                  confirm(
-                                    "Desfazer com lançamento de estorno, preservando o histórico?",
-                                  )
+                                  await confirmDialog({
+                                    title: "Desfazer esta movimentação?",
+                                    description: "Será criado um lançamento de estorno, preservando o histórico.",
+                                    confirmLabel: "Desfazer",
+                                  })
                                 )
                                   await save(undo(goal, m.id, today, period), "Movimentação desfeita com estorno.");
                               } catch (e) {

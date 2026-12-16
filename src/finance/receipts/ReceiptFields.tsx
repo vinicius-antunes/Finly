@@ -374,10 +374,10 @@ export function ReceiptManager({
         <Button
           variant="ghost"
           disabled={busy || validating}
-          onClick={() => {
+          onClick={async () => {
             if (
               !pending.length ||
-              confirm("Descartar os comprovantes ainda não salvos?")
+              (await confirmDialog({ title: "Descartar os comprovantes ainda não salvos?", confirmLabel: "Descartar", destructive: true }))
             )
               onClose();
           }}
