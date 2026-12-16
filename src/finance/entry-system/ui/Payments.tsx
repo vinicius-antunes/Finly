@@ -1,4 +1,5 @@
 import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import {
@@ -310,11 +311,15 @@ export function Payments({
             type="button"
             variant="ghost"
             disabled={busy || files.length > 0}
-            onClick={() => {
+            onClick={async () => {
               if (
-                confirm(
-                  "Cancelar a obrigação? Recebimentos ou pagamentos precisam ser regularizados antes.",
-                )
+                await confirmDialog({
+                  title: "Cancelar a obrigação?",
+                  description: "Recebimentos ou pagamentos precisam ser regularizados antes.",
+                  confirmLabel: "Cancelar obrigação",
+                  cancelLabel: "Voltar",
+                  destructive: true,
+                })
               )
                 apply(() =>
                   agreement
@@ -370,11 +375,14 @@ export function Payments({
                 type="button"
                 variant="ghost"
                 disabled={busy || files.length > 0}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
-                      "Estornar este registro? O original ficará no histórico.",
-                    )
+                    await confirmDialog({
+                      title: "Estornar este registro?",
+                      description: "O original ficará no histórico.",
+                      confirmLabel: "Estornar",
+                      destructive: true,
+                    })
                   )
                     apply(() => {
                       const reversal = {
@@ -438,8 +446,8 @@ export function InvoicePayments({
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
 
-  const close = () => {
-    if (!dirty || confirm("Descartar o pagamento ainda não registrado?"))
+  const close = async () => {
+    if (!dirty || (await confirmDialog({ title: "Descartar o pagamento ainda não registrado?", confirmLabel: "Descartar", destructive: true })))
       onClose();
   };
   return (

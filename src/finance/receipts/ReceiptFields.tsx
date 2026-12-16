@@ -2,6 +2,7 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useId, useRef, useState } from "react";
 import { Paperclip, FileText, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import {
   inspectFile,
   FILE_LIMIT,
@@ -254,9 +255,12 @@ export function SavedReceipts({
               aria-label={"Excluir comprovante " + r.name}
               onClick={async () => {
                 if (
-                  confirm(
-                    `Excluir o vínculo de ${r.name} com ${r.target.kind} ${r.target.id}? O binário compartilhado será preservado até uma limpeza confirmada, sem remover outros vínculos.`,
-                  )
+                  await confirmDialog({
+                    title: `Excluir o comprovante ${r.name}?`,
+                    description: `Remove o vínculo com ${r.target.kind} ${r.target.id}. O arquivo compartilhado será preservado até uma limpeza confirmada, sem remover outros vínculos.`,
+                    confirmLabel: "Excluir comprovante",
+                    destructive: true,
+                  })
                 ) {
                   if (
                     !await onCommit(
@@ -370,10 +374,10 @@ export function ReceiptManager({
         <Button
           variant="ghost"
           disabled={busy || validating}
-          onClick={() => {
+          onClick={async () => {
             if (
               !pending.length ||
-              confirm("Descartar os comprovantes ainda não salvos?")
+              (await confirmDialog({ title: "Descartar os comprovantes ainda não salvos?", confirmLabel: "Descartar", destructive: true }))
             )
               onClose();
           }}

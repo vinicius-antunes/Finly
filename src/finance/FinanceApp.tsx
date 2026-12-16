@@ -12,10 +12,13 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { StoragePanel } from "./receipts/StoragePanel";
 import { ReceiptManager } from "./receipts/ReceiptFields";
 import { allReceipts, entryTargets, type Target } from "./receipts/model";
-import { deleteOperation } from "./entry-system/commands";
+import { deleteOperation, restoreOperation } from "./entry-system/commands";
 import "./receipts/receipts.css";
 import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
+import { AppSkeleton, PanelSkeleton } from "@/components/ui/app-skeleton";
+import { notify } from "@/components/ui/sonner";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { CatalogSettings } from "./entry-system/ui/CatalogSettings";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
@@ -29,7 +32,7 @@ import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, CheckCircle2, SlidersHorizontal, X } from "lucide-react";
+import { Eye, EyeOff, Bell, SlidersHorizontal, X } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
@@ -95,51 +98,6 @@ function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> 
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
 
-function SuccessToast({
-  notice,
-  onClose,
-}: {
-  notice: string;
-  onClose: () => void;
-}) {
-  const [closing, setClosing] = useState(false);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const timer = window.setTimeout(() => setClosing(true), 5000);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (!closing) return;
-    const timer = window.setTimeout(() => closeRef.current(), 200);
-    return () => clearTimeout(timer);
-  }, [closing]);
-  return (
-    <div
-      className={"success-toast" + (closing ? " closing" : "")}
-      role="status"
-    >
-      <CheckCircle2 aria-hidden="true" />
-      <div>
-        {notice.startsWith("Backup importado") ? (
-          <>
-            <strong>Backup importado!</strong>
-            <p>{notice.match(/\d+ lançamentos restaurados/)?.[0]}</p>
-          </>
-        ) : (
-          <p>{notice}</p>
-        )}
-      </div>
-      <Button
-        variant="ghost"
-        aria-label="Fechar aviso"
-        onClick={() => setClosing(true)}
-      >
-        <X aria-hidden="true" />
-      </Button>
-    </div>
-  );
-}
 function Field({
   label,
   children,
@@ -242,7 +200,7 @@ function Modal({
   );
 }
 export function FinanceRoot() {
-  if (authorityEnabled) return <Suspense fallback={<main role="status">Conferindo armazenamento…</main>}><IndexedRoot App={FinanceApp} /></Suspense>;
+  if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
   return <LegacyFinanceRoot />;
 }
 
@@ -263,12 +221,7 @@ function LegacyFinanceRoot() {
     start();
   }, []);
   if (state) return <FinanceApp initial={state} initialNotice={notice} />;
-  if (!error)
-    return (
-      <main className="finance-recovery">
-        <p role="status">Carregando seus dados locais…</p>
-      </main>
-    );
+  if (!error) return <AppSkeleton />;
   return (
     <main className="finance-recovery">
       <h1>Não foi possível abrir seus dados</h1>
@@ -344,8 +297,8 @@ function EntryForm({
     [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
   const submitting = useRef(false);
-  const close = () => {
-    if (!dirty || confirm("Descartar as alterações não salvas?")) onClose();
+  const close = async () => {
+    if (!dirty || (await confirmDialog({ title: "Descartar as alterações não salvas?", confirmLabel: "Descartar", destructive: true }))) onClose();
   };
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -724,8 +677,9 @@ function FinanceWorkspace({
       ?.focus({ preventScroll: true });
   }, [screen]);
   const [recoveryRaw, setRecoveryRaw] = useState<string>();
-  const [notice, setNotice] = useState(initialNotice),
-    [legacyImport, setLegacyImport] = useState<string | undefined>();
+  const setNotice = notify;
+  useEffect(() => { if (initialNotice) notify(initialNotice); }, [initialNotice]);
+  const [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
     try {
       if (authorityEnabled) return authorityToken(initial);
@@ -835,39 +789,91 @@ function FinanceWorkspace({
       return false;
     }
   };
-  function remove(x: Entry) {
+  const latest = useRef({ s, commit });
+  latest.current = { s, commit };
+  async function remove(x: Entry) {
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       editEntry(x);
       return;
     }
     if (
-      confirm(
-        "Excluir " +
-          x.description +
-          "? " +
+      await confirmDialog({
+        title: `Excluir ${x.description}?`,
+        description:
           allReceipts(s).filter(
             (r) => r.target.kind === "legacy" && r.target.id === x.id,
           ).length +
-          " vínculo(s) de comprovantes serão removidos; arquivos permanecem recuperáveis até limpeza confirmada. " +
+          " vínculo(s) de comprovantes serão removidos; arquivos permanecem recuperáveis até limpeza confirmada." +
           (x.groupId ||
           x.purchaseId ||
           s.transactions.some((e) => e.purchaseId === x.id)
             ? " Este registro tem vínculos. Somente ele será excluído; as demais parcelas e reembolsos serão mantidos."
             : ""),
-      )
+        confirmLabel: "Excluir",
+        destructive: true,
+      })
     )
-      commit({
+    {
+      const index = s.transactions.findIndex((e) => e.id === x.id);
+      const removed = s.transactions[index];
+      const links = (s.receipts ?? []).filter(
+        (r) => r.target.kind === "legacy" && r.target.id === x.id,
+      );
+      void commit({
         ...s,
         transactions: s.transactions.filter((e) => e.id !== x.id),
         receipts: (s.receipts ?? []).filter(
           (r) => r.target.kind !== "legacy" || r.target.id !== x.id,
         ),
+      }).then((saved) => {
+        if (saved && removed)
+          setNotice({
+            text: `Lançamento excluído: ${x.description}.`,
+            actionLabel: "Desfazer",
+            action: () => void undoDelete(x.description, (current) => {
+              if (current.transactions.some((e) => e.id === removed.id))
+                throw Error("O lançamento já voltou para a lista.");
+              const transactions = [...current.transactions];
+              transactions.splice(Math.min(index, transactions.length), 0, removed);
+              const receipts = current.receipts ?? [];
+              return {
+                ...current,
+                transactions,
+                receipts: [...receipts, ...links.filter((r) => !receipts.some((x) => x.id === r.id))],
+              };
+            }),
+          });
       });
+    }
+  }
+  /** Desfazer de exclusão simples: regrava o item numa nova gravação, a partir da versão atual da base. */
+  async function undoDelete(description: string, restore: (current: State) => State) {
+    const { s: current, commit: save } = latest.current;
+    try {
+      if (await save(restore(current))) setNotice(`Lançamento restaurado: ${description}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível desfazer.");
+    }
   }
   async function quickDelete(x: Entry) {
-    if (!s.entryLedger || !confirm(`Excluir ${x.description}? Não dá para desfazer.`)) return;
+    if (!s.entryLedger || !(await confirmDialog({
+      title: `Excluir ${x.description}?`,
+      description: "Você poderá desfazer logo em seguida, pelo aviso.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    }))) return;
     try {
-      await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) });
+      const index = s.entryLedger.operations.findIndex((o) => o.id === x.id);
+      const removed = s.entryLedger.operations[index];
+      if (await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) }))
+        setNotice({
+          text: `Lançamento excluído: ${x.description}.`,
+          actionLabel: "Desfazer",
+          action: () => void undoDelete(x.description, (current) => {
+            if (!current.entryLedger) throw Error("Não foi possível desfazer.");
+            return { ...current, entryLedger: restoreOperation(current.entryLedger, removed, index) };
+          }),
+        });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Exclusão recusada.");
     }
@@ -1135,13 +1141,6 @@ function FinanceWorkspace({
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
           )}
-          {notice && (
-            <SuccessToast
-              key={notice}
-              notice={notice}
-              onClose={() => setNotice("")}
-            />
-          )}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
             <HomeOverview
@@ -1155,6 +1154,15 @@ function FinanceWorkspace({
               }}
               onInvoicePage={() => setScreen("invoice")}
               onRefunds={() => setScreen("refunds")}
+              onStart={{
+                newEntry: () => newEntry("out"),
+                importFile: () => setIntelligentImport({ guide: false }),
+                restore: () => {
+                  setLegacyImport(undefined);
+                  setRecoveryRaw(undefined);
+                  setImporting(true);
+                },
+              }}
               editingDashboard={editingDashboard}
               onCloseDashboard={closeDashboard}
               reduceMotion={reduceMotion}
@@ -1269,17 +1277,22 @@ function FinanceWorkspace({
                   mode: recurring ? "recurring" : "installments",
                 })
               }
-              onDeleteGroup={(id) => {
+              onDeleteGroup={async (id) => {
                 if (
-                  confirm(
-                    "Excluir todo o grupo, incluindo reembolsos vinculados?",
-                  )
+                  await confirmDialog({
+                    title: "Excluir todo o grupo?",
+                    description: "As parcelas e os reembolsos vinculados também serão excluídos.",
+                    confirmLabel: "Excluir grupo",
+                    destructive: true,
+                  })
                 )
-                  commit({
+                  void commit({
                     ...s,
                     transactions: s.transactions.filter(
                       (x) => x.groupId !== id,
                     ),
+                  }).then((saved) => {
+                    if (saved) setNotice("Grupo de parcelas excluído.");
                   });
               }}
             />
@@ -1319,7 +1332,7 @@ function FinanceWorkspace({
             </>
           )}{" "}
           {screen === "porquinho" && (
-            <Suspense fallback={<p role="status">Carregando Porquinho…</p>}>
+            <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>
               <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
                 onSaved={(next, serialized) => {
                   acceptConfirmed(next, serialized);
@@ -1329,7 +1342,7 @@ function FinanceWorkspace({
             </Suspense>
           )}
           {screen === "investments" && (
-            <Suspense fallback={<p role="status">Carregando Investimentos…</p>}>
+            <Suspense fallback={<PanelSkeleton label="Carregando Investimentos…" className="category-panel" />}>
               <InvestmentsPage state={s} snapshot={raw.current}
                 onSaved={(next, serialized) => {
                   acceptConfirmed(next, serialized);
@@ -1344,6 +1357,7 @@ function FinanceWorkspace({
               period={period}
               commit={commit}
               onOpenOperation={editOperation}
+              onNotice={setNotice}
             />
           )}
           {screen === "settings" && (
@@ -1664,9 +1678,12 @@ function FinanceWorkspace({
                             data-setting="backup-clear"
                             onClick={async () => {
                               if (
-                                confirm(
-                                  `Exporte um backup antes. Limpar TODOS os dados v2? ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
-                                )
+                                await confirmDialog({
+                                  title: "Limpar TODOS os dados v2?",
+                                  description: `Exporte um backup antes. ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
+                                  confirmLabel: "Limpar dados",
+                                  destructive: true,
+                                })
                               )
                                 try {
                                   if (authorityEnabled) await commit(empty(), { recovery: protectAuthorityReplacement(s, "limpeza") });
@@ -1712,11 +1729,12 @@ function FinanceWorkspace({
                   key={x.id}
                   x={x}
                   period={period}
-                  assign={(p) => {
+                  assign={async (p) => {
                     if (
-                      confirm(
-                        "Conferiu a fatura e verificou que não é duplicata?",
-                      )
+                      await confirmDialog({
+                        title: "Conferiu a fatura e verificou que não é duplicata?",
+                        confirmLabel: "Lançar na fatura",
+                      })
                     ) {
                       const row = generate({
                         description: x.description,
@@ -1736,8 +1754,8 @@ function FinanceWorkspace({
                       });
                     }
                   }}
-                  discard={() => {
-                    if (confirm("Descartar esta pendência?"))
+                  discard={async () => {
+                    if (await confirmDialog({ title: "Descartar esta pendência?", confirmLabel: "Descartar", destructive: true }))
                       commit({
                         ...s,
                         pending: s.pending.filter((a) => a.id !== x.id),
@@ -1766,16 +1784,24 @@ function FinanceWorkspace({
                   setComposerMinimized(false);
                   setComposer(undefined);
                   setNotice(
-                    "Registro excluído com confirmação. Os demais vínculos foram preservados.",
+                    "Lançamento excluído. Os demais vínculos foram preservados.",
                   );
                 }}
                 onSaved={(targetPeriod) => {
                   setComposerMinimized(false);
                   setComposer(undefined);
-                  setNotice(
-                    "Lançamento salvo com sucesso. Se não aparecer, confira os filtros da lista.",
-                  );
-                  window.location.hash = routeHref("entries", targetPeriod);
+                  const text = composer.operationId && !composer.duplicate
+                    ? "Lançamento atualizado."
+                    : "Lançamento criado.";
+                  if (screen === "entries") {
+                    setNotice(text + " Se não aparecer, confira os filtros da lista.");
+                    window.location.hash = routeHref("entries", targetPeriod);
+                  } else
+                    setNotice({
+                      text,
+                      actionLabel: "Ver na lista",
+                      action: () => { window.location.hash = routeHref("entries", targetPeriod); },
+                    });
                 }}
               />
             ) : (

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDisplayMoney, usePrivacy } from "../privacy";
@@ -21,7 +22,7 @@ export function NotificationWelcome({ preferences, onContinue }: {
 }) {
   const [disabled, setDisabled] = useState(preferences.disabled);
   return <div className="notification-options">
-    <p>Escolha quais compromissos você quer acompanhar. Você pode alterar suas preferências em Configurações.</p>
+    <p>O Finly organiza contas, cartões e lançamentos, e guarda tudo só neste aparelho. Para começar, escolha os lembretes que quer receber. Dá para mudar depois em Configurações.</p>
     {groups.map(group => <label key={group.label}>
       <input type="checkbox" checked={!group.members.every(type => disabled.includes(type))}
         onChange={event => setDisabled(previous => event.target.checked
@@ -81,8 +82,8 @@ export function NotificationSettings({ center }: { center: NotificationCenter })
       {!center.storageError && saved && <p role="status">Preferências salvas.</p>}
       <div className="finance-actions">
         <Button type="submit">Salvar preferências</Button>
-        <Button type="button" variant="outline" onClick={() => {
-          if (!confirm("Restaurar as preferências padrão de notificações?")) return;
+        <Button type="button" variant="outline" onClick={async () => {
+          if (!(await confirmDialog({ title: "Restaurar as preferências padrão de notificações?", confirmLabel: "Restaurar" }))) return;
           center.configure(defaults); setDraft(defaults);
           setInputs(Object.fromEntries(typeIds.map(type => [type, types[type][2].join(", ")])));
           setLimits(defaults.limits.join(", ")); setBackup(String(defaults.backupDays));

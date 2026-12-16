@@ -17,6 +17,7 @@ import { coordinatedSave, currentSnapshot } from "../../receipts/storage";
 import { EntryTabs } from "./EntryTabs";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { State } from "../../model";
 import type { EntryType } from "../contracts";
 import { EntryDialog } from "./EntryDialog";
@@ -118,6 +119,32 @@ export function EntryComposer({
     }
   }, [signature, operationId, duplicate]);
   const isEdit = !!old;
+  const catalogArea = useRef<HTMLDivElement>(null);
+  const activeCash = l.accounts.filter((a) => a.type !== "credit_card" && !a.archived);
+  const activeCards = l.cards.filter((c) => !c.archived);
+  const missingSetup = isEdit
+    ? ""
+    : d.type === "card"
+      ? activeCards.length ? "" : "Para salvar uma compra no cartão, cadastre primeiro um cartão."
+      : d.type === "transfer"
+        ? activeCash.length >= 2 ? "" : "Para transferir, cadastre pelo menos duas contas."
+        : activeCash.length ? "" : "Para salvar, cadastre primeiro a conta de onde o dinheiro sai ou entra."
+  ;
+  function openCatalog() {
+    setCatalog(true);
+    requestAnimationFrame(() => catalogArea.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+  // A conta ou o cartão recém-cadastrado entra sozinho quando é a única opção.
+  useEffect(() => {
+    if (isEdit) return;
+    const next: Partial<EntryDraft> = {};
+    if (!activeCash.some((a) => a.id === d.accountId) && activeCash.length === 1)
+      next.accountId = activeCash[0].id;
+    if (d.type === "card" && !activeCards.some((c) => c.id === d.cardId) && activeCards.length === 1)
+      next.cardId = activeCards[0].id;
+    if (Object.keys(next).length) setD((x) => ({ ...x, ...next }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [l.accounts, l.cards, d.type]);
   const paid =
     old && old.type !== "card" ? operationBalance(l, old.id) : undefined;
   useEffect(() => {
@@ -131,7 +158,7 @@ export function EntryComposer({
   }, [dirty]);
   const horizonCustomized = useRef(false);
   const categoryOverrides = useRef({ paymentMode: !!initialMode, frequency: false, salary: false });
-  function patch(v: Partial<EntryDraft>, suggestion = false) {
+  async function patch(v: Partial<EntryDraft>, suggestion = false) {
     if (!suggestion) {
       if (v.paymentMode !== undefined) categoryOverrides.current.paymentMode = true;
       if (v.frequency !== undefined) categoryOverrides.current.frequency = true;
@@ -148,9 +175,12 @@ export function EntryComposer({
       d.customInstallments.length
     ) {
       if (
-        !confirm(
-          "Alterar a modalidade e descartar os ajustes individuais das parcelas?",
-        )
+        !(await confirmDialog({
+          title: "Alterar a modalidade?",
+          description: "Os ajustes individuais das parcelas serão descartados.",
+          confirmLabel: "Alterar",
+          destructive: true,
+        }))
       )
         return;
       v = { ...v, customInstallments: [] };
@@ -370,7 +400,7 @@ export function EntryComposer({
       )}
     </FormField>
   );
-  function switchType(type: EntryType) {
+  async function switchType(type: EntryType) {
     if (type === d.type) return;
     if (
       (d.people.length ||
@@ -382,9 +412,11 @@ export function EntryComposer({
         d.paymentAmount ||
         d.status !== "pending" ||
         d.categoryId) &&
-      !confirm(
-        "Trocar o tipo e limpar os campos específicos incompatíveis? Descrição, valor, data e observação serão preservados.",
-      )
+      !(await confirmDialog({
+        title: "Trocar o tipo de lançamento?",
+        description: "Os campos específicos incompatíveis serão limpos. Descrição, valor, data e observação serão preservados.",
+        confirmLabel: "Trocar tipo",
+      }))
     )
       return;
     const base = initialDraft(state, type, d.period);
@@ -497,6 +529,14 @@ export function EntryComposer({
               A cópia recebe novos IDs, sem pagamentos, parcelas ou vínculos
               originais.
             </p>
+          )}
+          {missingSetup && !preview && (
+            <div className="info-banner entry-setup-banner" role="note">
+              <p>{missingSetup}</p>
+              <Button type="button" variant="outline" size="sm" onClick={openCatalog}>
+                Cadastrar agora
+              </Button>
+            </div>
           )}
           {preview ? (
             <EntryPreview
@@ -912,10 +952,10 @@ export function EntryComposer({
                 const hasReceipts = allReceipts(state).some((r) => r.target.id === old.id);
                 const canDelete = !purchase && !hasReceipts && deletableOperation(l, old.id);
                 if (purchase?.cancelled || old.cancelled) return null;
-                const run = async (message: string, change: () => State["entryLedger"]) => {
+                const run = async (title: string, description: string, confirmLabel: string, change: () => State["entryLedger"]) => {
                   try {
                     const next = { ...state, entryLedger: change() };
-                    if (!confirm(message)) return;
+                    if (!(await confirmDialog({ title, description, confirmLabel, destructive: true }))) return;
                     if (!await onCommit(next))
                       throw Error("Não foi possível excluir. Revise os dados atuais.");
                     onDeleted();
@@ -937,7 +977,7 @@ export function EntryComposer({
                           . Ela sai das faturas e fica no histórico como cancelada.
                         </p>
                         <Button type="button" variant="outline" disabled={busy}
-                          onClick={() => void run(`Excluir a compra ${old.description}?`, () =>
+                          onClick={() => void run(`Excluir a compra ${old.description}?`, "Ela sai das faturas e fica no histórico como cancelada.", "Excluir compra", () =>
                             cancelPurchase(l, purchase.id, {
                               id: crypto.randomUUID(), date: todayDate(), reason: "Excluída pelo usuário", confirmed: true,
                             }))}>
@@ -948,7 +988,7 @@ export function EntryComposer({
                       <>
                         <p>Apaga este lançamento. Não dá para desfazer.</p>
                         <Button type="button" variant="outline" disabled={busy}
-                          onClick={() => void run(`Excluir ${old.description}? Não dá para desfazer.`, () =>
+                          onClick={() => void run(`Excluir ${old.description}?`, "Não dá para desfazer.", "Excluir lançamento", () =>
                             deleteOperation(l, old.id))}>
                           Excluir lançamento
                         </Button>
@@ -980,11 +1020,11 @@ export function EntryComposer({
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           !catalog ||
                           !catalogDirty ||
-                          confirm("Descartar o cadastro ainda não salvo?")
+                          (await confirmDialog({ title: "Descartar o cadastro ainda não salvo?", confirmLabel: "Descartar", destructive: true }))
                         )
                           setCatalog(!catalog);
                       }}
@@ -995,11 +1035,13 @@ export function EntryComposer({
                     </Button>
                   </div>
                   {catalog && (
+                    <div ref={catalogArea}>
                     <CatalogSettings
                       state={state}
                       onCommit={onCommit}
                       onDirtyChange={setCatalogDirty}
                     />
+                    </div>
                   )}
                 </>
               )}

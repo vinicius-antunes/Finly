@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
 
@@ -52,19 +53,35 @@ def main():
             page.keyboard.press("Escape")
 
             # Dismissed confirmation keeps the record.
-            page.once("dialog", lambda dialog: dialog.dismiss())
             menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            confirm_app(page, accept=False)
             expect(page.locator('.entry-row[data-entry-id="free"]')).to_be_visible()
             assert any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
 
             # Accepted confirmation deletes it at once, without opening the form.
-            messages = []
-            page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
             menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            messages = [confirm_app(page)]
             expect(page.locator('.entry-row[data-entry-id="free"]')).to_have_count(0)
-            assert "Não dá para desfazer" in messages[0], messages
+            assert "desfazer" in messages[0], messages
             assert not any(o["id"] == "free" for o in state(page)["entryLedger"]["operations"])
             expect(page.get_by_role("dialog")).to_have_count(0)
+
+            # U7: "Desfazer" no aviso regrava o lançamento igual, na mesma posição, como nova gravação.
+            before = state(page)
+            toast = page.locator(".success-toast").filter(has_text="Lançamento excluído: Despesa avulsa.")
+            toast.get_by_role("button", name="Desfazer", exact=True).click()
+            expect(page.locator('.entry-row[data-entry-id="free"]')).to_be_visible()
+            expect(page.locator(".success-toast").filter(has_text="Lançamento restaurado: Despesa avulsa.")).to_be_visible()
+            after = state(page)
+            assert after["revision"] == before["revision"] + 1, (before["revision"], after["revision"])
+            assert after["entryLedger"]["operations"] == fixture["entryLedger"]["operations"]
+            # Desfazer de novo não duplica: o botão some com o aviso.
+            expect(toast).to_have_count(0)
+
+            # Exclui outra vez e deixa o aviso passar: segue excluído.
+            menu(page, "free").get_by_role("button", name="Excluir lançamento", exact=True).click()
+            confirm_app(page)
+            expect(page.locator('.entry-row[data-entry-id="free"]')).to_have_count(0)
 
             # Editing a card purchase explains that the purchase date stays.
             page.locator('.entry-row[data-entry-id="c"]').get_by_role("button", name="Editar").click()
@@ -85,8 +102,8 @@ def main():
             dialog = card.get_by_role("dialog")
             dialog.get_by_text("Excluir", exact=True).click()
             expect(dialog.get_by_text("Exclui a compra inteira (3 parcelas)", exact=False)).to_be_visible()
-            card.once("dialog", lambda d: d.accept())
             dialog.get_by_role("button", name="Excluir compra", exact=True).click()
+            confirm_app(card)
             expect(dialog).to_be_hidden()
             saved = state(card)["entryLedger"]
             assert saved["purchases"][0]["cancelled"] is True

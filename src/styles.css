@@ -1047,7 +1047,7 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .finance-field input,.finance-field select,.finance-field textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground)}
 .finance-field input[type=checkbox]{width:20px}
 .finance-dialog{position:fixed;inset:0;margin:auto;width:min(700px,95vw);max-height:90dvh;overflow:auto;padding:24px;background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius);z-index:60}
-.finance-dialog::backdrop{background:#0009}
+.finance-dialog::backdrop{background:var(--overlay)}
 .finance-dialog .finance-dialog{width:min(620px,90vw)}
 .finance-dialog>button{margin:10px}
 @media(max-width:600px){.finance-form{grid-template-columns:1fr;padding:12px}.finance-dialog{padding:16px}.theme-panel{flex-wrap:wrap}}
@@ -1085,7 +1085,7 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .home-balance>.eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
 .home-balance>.eyebrow svg{width:20px;height:20px;color:var(--primary)}
 .home-balance>strong{font-size:clamp(30px,3.5vw,48px);letter-spacing:-1.8px;line-height:1.2;overflow-wrap:anywhere}
-.home-negative{color:var(--foreground)}
+.home-negative{color:var(--destructive)}
 .home-balance>.muted{font-size:12px;margin:0}
 .home-balance-bottom{display:flex;justify-content:space-between;gap:16px;align-items:center;border-top:1px solid var(--border);padding-top:16px;margin-top:8px;flex-wrap:wrap}
 .home-balance-bottom span,.home-balance-bottom strong{display:block;font-size:12px}
@@ -1368,3 +1368,42 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
 }
 .widget-month-total { display: none; }
 .dashboard-trigger[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); }
+.home-start{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;margin-bottom:16px}
+.home-start>p{grid-column:1;margin:0}
+.home-start-actions{grid-column:2;grid-row:1/span 2;display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:1100px){.home-start{grid-template-columns:1fr}.home-start-actions{grid-column:1;grid-row:auto}}
+@media(max-width:640px){.home-start-actions>button{flex:1 1 100%}}
+.success-toast .success-toast-action{width:auto;height:auto;padding:0;margin-top:2px}
+.empty-state{display:grid;justify-items:start;gap:6px;padding:16px 0}
+.empty-state-title{margin:0;font-size:16px;font-weight:650}
+.empty-state-description{margin:0;color:var(--muted-foreground);font-size:14px;line-height:1.5}
+.empty-state-action{margin-top:6px}
+.monthly-spending .empty-state{min-height:var(--dashboard-chart-height,130px);align-content:center}
+.app-skeleton{position:fixed;inset:0;display:flex;gap:24px;background:var(--background);overflow:hidden}
+.app-skeleton-rail{display:grid;align-content:start;gap:16px;width:60px;padding:24px 12px;border-right:1px solid var(--border)}
+.app-skeleton-icon{width:36px;height:36px;border-radius:12px}
+.app-skeleton-main{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;padding:28px 48px 28px 24px;max-width:1440px}
+.app-skeleton-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:36px}
+.app-skeleton-title{width:min(220px,45%);height:36px}
+.app-skeleton-button{width:min(160px,40%);height:42px;border-radius:999px}
+.app-skeleton-line{height:14px;width:60%}
+.app-skeleton-line.short{width:30%}
+.app-skeleton-grid{display:grid;grid-template-columns:1.6fr 1fr 1.6fr;gap:16px}
+.app-skeleton-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.app-skeleton-card{height:150px;border-radius:var(--radius)}
+.app-skeleton-card.tall{height:220px}
+.panel-skeleton{display:grid;gap:12px;align-content:start}
+.panel-skeleton-body{height:var(--dashboard-chart-height,130px)}
+@media(max-width:768px){.app-skeleton-rail{display:none}.app-skeleton-main{padding:20px 16px}.app-skeleton-grid,.app-skeleton-grid.four{grid-template-columns:1fr}.app-skeleton-grid.four>:nth-child(n+2){display:none}}
+@media(prefers-reduced-motion:reduce){.app-skeleton [data-slot=skeleton],.panel-skeleton [data-slot=skeleton]{animation:none}}
+.planning-empty.empty-state{padding:16px}
+[data-sonner-toast] .success-toast{position:static;width:auto;max-width:none;animation:none}
+/* O item do Sonner ocupa só o tamanho do aviso, para não bloquear cliques ao lado dele. */
+[data-sonner-toaster] [data-sonner-toast]{width:max-content;max-width:var(--width)}
+[data-sonner-toaster]{--width:min(420px,calc(100vw - 32px))}
+.alert-dialog-overlay{position:fixed;inset:0;z-index:120;background:var(--overlay);backdrop-filter:blur(3px)}
+.alert-dialog{position:fixed;z-index:121;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));padding:24px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);box-shadow:var(--shadow-dialog);display:grid;gap:12px;pointer-events:auto}
+.alert-dialog h2{margin:0;font-size:18px;font-weight:650;line-height:1.35}
+.alert-dialog p{margin:0;color:var(--muted-foreground);font-size:14px;line-height:1.6}
+.alert-dialog-footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:8px}
+@media(max-width:600px){.alert-dialog-footer>*{flex:1 1 100%}}

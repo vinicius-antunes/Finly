@@ -4,6 +4,7 @@ import functools, http.server, threading, subprocess, json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from pages_headers import PagesHandler
+from confirm_helpers import confirm_app
 ROOT=Path(__file__).resolve().parents[1]; ART=ROOT/'docs/new-entry/phase-7-evidence';ART.mkdir(parents=True,exist_ok=True)
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(PagesHandler,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
@@ -39,7 +40,7 @@ try:
      if w in [1440,390] and tab=='Cartão':pg.screenshot(path=str(ART/f'{theme}-form-{w}.png'))
     pg.set_viewport_size({'width':1440,'height':900})
    for key in ['Tab','Shift+Tab']*12:pg.keyboard.press(key);assert d.evaluate('(e)=>e.contains(document.activeElement)')
-   d.get_by_role('tab',name='Despesa',exact=True).click();pg.keyboard.press('Escape');d.wait_for(state='hidden');expect(opener).to_be_focused();assert pg.evaluate("matchMedia('(prefers-reduced-motion:reduce)').matches");assert pg.evaluate("localStorage.getItem('saldoclaro-v1')")=='legado-intocado';assert json.loads(pg.evaluate("localStorage.getItem('finly-v2')"))==json.loads(raw);c.close()
+   d.get_by_role('tab',name='Despesa',exact=True).click();confirm_app(pg,contains='Trocar o tipo');pg.keyboard.press('Escape');d.wait_for(state='hidden');expect(opener).to_be_focused();assert pg.evaluate("matchMedia('(prefers-reduced-motion:reduce)').matches");assert pg.evaluate("localStorage.getItem('saldoclaro-v1')")=='legado-intocado';assert json.loads(pg.evaluate("localStorage.getItem('finly-v2')"))==json.loads(raw);c.close()
   # Touch navigation uses its drawer, without hover dependency.
   c=b.new_context(viewport={'width':360,'height':800},has_touch=True,is_mobile=True,reduced_motion='reduce');pg=after_notification_setup(c.new_page());pg.goto(url);pg.get_by_role('button',name='Alternar menu',exact=True).click();drawer=pg.get_by_role('dialog');expect(drawer).to_be_visible();pg.keyboard.press('Escape');drawer.wait_for(state='hidden');b.close()
  report={'engine':'axe-core '+json.loads((ROOT/'node_modules/axe-core/package.json').read_text())['version'],'runs':len(results),'violations':len(issues),'checks':results,'javascriptErrors':errors,'viewports':['1920x1080','1440x900','1366x768','1024','768','390','360']};(ART/'accessibility.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { authorityEnabled, ensureExperimentOrigin } from './experimental/profile';
 import { registerServiceWorker } from './pwa/register';
+import { savedTheme } from './theme/theme';
 import './styles.css';
 import './theme/typography.css';
 
@@ -18,6 +19,10 @@ async function start() {
     createRoot(container!).render(<main role="alert">{error instanceof Error ? error.message : "Perfil experimental indisponível."}</main>);
     return;
   }
+  // O laboratório não carrega theme-init.js; aplica o tema salvo antes do esqueleto de abertura.
+  const theme = savedTheme();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
   registerServiceWorker();
   createRoot(container!).render(
     <StrictMode>

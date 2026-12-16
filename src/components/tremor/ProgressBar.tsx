@@ -22,12 +22,12 @@ const progressBarVariants = tv({
         bar: "bg-gray-500 dark:bg-gray-500",
       },
       warning: {
-        background: "bg-yellow-200 dark:bg-yellow-500/30",
-        bar: "bg-yellow-500 dark:bg-yellow-500",
+        background: "bg-[var(--elevated)]",
+        bar: "bg-[var(--warning)]",
       },
       error: {
-        background: "bg-red-200 dark:bg-red-500/30",
-        bar: "bg-red-500 dark:bg-red-500",
+        background: "bg-[var(--elevated)]",
+        bar: "bg-[var(--destructive)]",
       },
       success: {
         background: "bg-emerald-200 dark:bg-emerald-500/30",

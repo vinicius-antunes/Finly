@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PanelSkeleton } from "@/components/ui/app-skeleton";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { type metrics, type State } from "./model";
@@ -36,6 +37,7 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
+  onStart: { newEntry: () => void; importFile: () => void; restore: () => void };
   widgetData: WidgetData;
   editingDashboard: boolean;
   onCloseDashboard: () => void;
@@ -49,6 +51,7 @@ export function HomeOverview({
   onSettings,
   onInvoicePage,
   onRefunds,
+  onStart,
   widgetData,
   editingDashboard,
   onCloseDashboard,
@@ -88,6 +91,7 @@ export function HomeOverview({
       .reduce((n, x) => n + x.amountCents, 0),
     s.invoiceStatuses[period],
   );
+  const empty = !s.transactions.length && !s.entryLedger?.operations.length;
   const attention = [
     ...(m.invoice > 0 && status !== "Paga"
       ? [{ text: "Fatura em aberto ou a confirmar", action: onInvoicePage }]
@@ -153,14 +157,7 @@ export function HomeOverview({
             Ajustar referências →
           </Button>
         </MagicCard>,
-    spending: <Suspense
-          fallback={
-            <section className="home-panel">
-              <h2>Gastos mensais</h2>
-              <p>Carregando gráfico…</p>
-            </section>
-          }
-        >
+    spending: <Suspense fallback={<PanelSkeleton label="Carregando gráfico…" />}>
           <Chart entries={chartEntries} period={period} />
         </Suspense>,
     budget: <MagicCard className="home-panel">
@@ -175,6 +172,11 @@ export function HomeOverview({
           </div>
           {!hidden && <ProgressBar
             aria-label="Comprometimento do orçamento"
+            variant={
+              !m.revenue ? "default"
+                : m.commitment > m.revenue ? "error"
+                : m.commitment >= m.revenue * 0.8 ? "warning" : "default"
+            }
             value={
               m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
             }
@@ -197,7 +199,7 @@ export function HomeOverview({
               ))}
             </ul>
           ) : (
-            <p className="muted">Tudo em dia</p>
+            <p className="muted">{empty ? "Nada para conferir ainda" : "Tudo em dia"}</p>
           )}
         </MagicCard>,
   };
@@ -274,8 +276,21 @@ export function HomeOverview({
   );
   return (
     <div className="home-overview executive-dashboard">
+      {empty && !editingDashboard && (
+        <MagicCard className="home-panel home-start">
+          <h2>Primeiros passos</h2>
+          <p className="muted">
+            Seus dados ficam só neste aparelho. Comece pelo jeito que preferir:
+          </p>
+          <div className="home-start-actions">
+            <Button onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
+            <Button variant="outline" onClick={onStart.importFile}>Importar planilha</Button>
+            <Button variant="outline" onClick={onStart.restore}>Restaurar backup</Button>
+          </div>
+        </MagicCard>
+      )}
       {editingDashboard || !isOriginal(dashboard, breakpoint) ? (
-        <Suspense fallback={<p role="status">Carregando widgets…</p>}>
+        <Suspense fallback={<PanelSkeleton label="Carregando widgets…" />}>
           <WidgetGrid dashboard={dashboard} onSave={setDashboard} onClose={onCloseDashboard}
             editing={editingDashboard} breakpoint={breakpoint} reduceMotion={reduceMotion}
             core={core} data={widgetData} standard={standard} />

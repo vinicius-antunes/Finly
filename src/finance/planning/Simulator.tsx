@@ -1,4 +1,5 @@
 import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { PrivateInput } from "@/finance/privacy";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -52,9 +53,11 @@ export function Simulator({
     try {
       if (!result) throw Error("Confira a simulação");
       if (
-        !confirm(
-          `Compra ${mode === "cash" ? "à vista" : mode === "down" ? "com entrada" : "parcelada"}: ${displayMoney(result.total)}. Usar ${displayMoney(v.down)} do cofrinho; restarão ${displayMoney(balance(goal) - v.down)}. ${create ? "Criar lançamentos conforme autorização marcada." : "Sem lançamentos: a projeção não incluirá esta compra."} Confirmar?`,
-        )
+        !(await confirmDialog({
+          title: `Confirmar compra ${mode === "cash" ? "à vista" : mode === "down" ? "com entrada" : "parcelada"} de ${displayMoney(result.total)}?`,
+          description: `Usar ${displayMoney(v.down)} do cofrinho; restarão ${displayMoney(balance(goal) - v.down)}. ${create ? "Criar lançamentos conforme autorização marcada." : "Sem lançamentos: a projeção não incluirá esta compra."}`,
+          confirmLabel: "Confirmar compra",
+        }))
       )
         return;
       await commit(

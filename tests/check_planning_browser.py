@@ -1,4 +1,5 @@
 """Planning/piggy banks using only synthetic money in real Chromium."""
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 import functools,http.server,json,threading,subprocess
 from pathlib import Path
@@ -31,10 +32,10 @@ try:
   def movement(kind,value):
    page.get_by_label('Operação',exact=True).select_option(kind);page.get_by_label('Valor do aporte ou retirada',exact=True).fill(f"{value},00");page.get_by_label('Confirmo que esta movimentação realmente ocorreu').check();page.get_by_role('button',name='Confirmar movimentação',exact=True).click()
   movement('monthly',150);assert len(state()['planning']['goals'][0]['movements'])==2;before=state();movement('monthly',150);assert state()==before;movement('withdraw',400);assert state()==before;movement('withdraw',50);assert sum(m['delta'] for m in state()['planning']['goals'][0]['movements'])==30000
-  page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='Desfazer',exact=True).last.click();assert sum(m['delta'] for m in state()['planning']['goals'][0]['movements'])==35000
+  page.get_by_role('button',name='Desfazer',exact=True).last.click();confirm_app(page,True,'Desfazer');assert sum(m['delta'] for m in state()['planning']['goals'][0]['movements'])==35000
   page.get_by_label('Modalidade',exact=True).select_option('cash');page.get_by_label('Preço total no cartão',exact=True).fill('300,00');before=state();page.get_by_label('Modalidade',exact=True).select_option('credit');page.get_by_label('Número de parcelas',exact=True).fill('3');page.get_by_label('Juros simples mensais (%)',exact=True).fill('1');page.get_by_label('Modalidade',exact=True).select_option('down');page.get_by_label('Entrada reservada',exact=True).fill('100,00');assert state()==before;assert page.get_by_role('table',name='Comparação das modalidades').locator('tbody tr').count()==3;page.screenshot(path=str(ART/'simulation-desktop.png'),full_page=True)
-  page.get_by_label('Autorizo separadamente criar os lançamentos financeiros desta compra').check();page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='Compra realizada',exact=True).click();assert len(state()['transactions'])==4;assert page.get_by_role('button',name='Compra realizada',exact=True).is_disabled();page.reload();page.get_by_role('heading',name='Meus planejamentos').wait_for();assert len(state()['planning']['goals'][0]['movements'])==5
-  page.get_by_role('button',name='Gerenciar cofrinho',exact=True).click();page.get_by_role('button',name='Adiar contribuição',exact=True).click();assert state()['planning']['goals'][1]['months']['2026-11']['status']=='deferred';page.once('dialog',lambda d:d.accept());page.get_by_label('Situação do objetivo',exact=True).select_option('paused');page.once('dialog',lambda d:d.accept());page.get_by_label('Situação do objetivo',exact=True).select_option('active');page.get_by_role('button',name='Voltar aos planejamentos').click()
+  page.get_by_label('Autorizo separadamente criar os lançamentos financeiros desta compra').check();page.get_by_role('button',name='Compra realizada',exact=True).click();confirm_app(page,True,'Confirmar compra');assert len(state()['transactions'])==4;assert page.get_by_role('button',name='Compra realizada',exact=True).is_disabled();page.reload();page.get_by_role('heading',name='Meus planejamentos').wait_for();assert len(state()['planning']['goals'][0]['movements'])==5
+  page.get_by_role('button',name='Gerenciar cofrinho',exact=True).click();page.get_by_role('button',name='Adiar contribuição',exact=True).click();assert state()['planning']['goals'][1]['months']['2026-11']['status']=='deferred';page.get_by_label('Situação do objetivo',exact=True).select_option('paused');confirm_app(page,True,'Alterar situação');page.get_by_label('Situação do objetivo',exact=True).select_option('active');confirm_app(page,True,'Alterar situação');page.get_by_role('button',name='Voltar aos planejamentos').click()
   goal=page.get_by_role('article').filter(has_text='Objetivo sintético B')
   expect(goal.get_by_role('progressbar',name='Progresso de Objetivo sintético B')).to_be_visible()
   goal.get_by_text('Mais ações',exact=True).click()
@@ -56,8 +57,8 @@ try:
   assert state()['planning']['goals'][1]=={**before['planning']['goals'][1],'name':'Objetivo sintético B editado'}
   before=state()
   for step,status in enumerate(['cancelled','archived'],start=1):
-   page.once('dialog',lambda d:d.accept())
    page.get_by_label('Situação do objetivo',exact=True).select_option(status)
+   confirm_app(page,True,'Alterar situação')
    assert state()=={**before,'revision':before['revision']+step,'planning':{**before['planning'],'goals':[before['planning']['goals'][0],{**before['planning']['goals'][1],'status':status}]}}
   page.get_by_role('button',name='Voltar aos planejamentos').click()
   expect(page.get_by_role('heading',name='Metas',exact=True)).to_be_focused()

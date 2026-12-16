@@ -1,3 +1,4 @@
+import { AppSkeleton } from "@/components/ui/app-skeleton";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,6 +141,7 @@ export function AuthorityRoot({ App }: { App: ComponentType<{ initial: State; in
 
   useEffect(() => { void run(finishStartup); }, []);
   if (state) return <App initial={state} initialNotice={notice} />;
+  if (busy && !draft && !error) return <AppSkeleton label="Conferindo o armazenamento…" />;
   return (
     <main className="finance-recovery">
       <h1>{experimental ? "Migração do laboratório para IndexedDB" : "Migração para IndexedDB"}</h1>

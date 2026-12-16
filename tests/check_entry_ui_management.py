@@ -1,3 +1,4 @@
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 from month_picker_helpers import select_month
@@ -23,7 +24,8 @@ try:
   def entries(): page.goto(url+'/#/lancamentos?competencia=2026-11')
   def open_form(tab='Despesa'):
    page.get_by_role('button',name='Novo lançamento',exact=True).click()
-   d=page.get_by_role('dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
+   # O painel de mês fecha com animação de 0,12 s e também tem papel de diálogo: o formulário é localizado pela própria classe.
+   d=page.locator('[role=dialog].entry-dialog');d.get_by_role('tab',name=tab,exact=True).click();return d
   def confirm_preview(d):
    d.get_by_label('Conferi os valores, vínculos e o impacto financeiro.').check()
    d.get_by_role('button',name='Confirmar e salvar',exact=True).click();d.wait_for(state='hidden')
@@ -85,11 +87,11 @@ try:
   d.get_by_role('button',name='Salvar lançamento',exact=True).click();d.wait_for(state='hidden')
   category=state()['entryLedger']['categories'][-1];assert next(o for o in state()['entryLedger']['operations'] if o['description']=='Despesa categorizada sintética')['categoryId']==category['id']
   page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Gerenciar pagamentos da fatura',exact=True).first.click();d=page.get_by_role('dialog')
-  refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40,00');page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');assert d.is_visible();select_date(d.get_by_label('Data efetiva',exact=True), '2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
+  refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40,00');page.keyboard.press('Escape');confirm_app(page,False,'Descartar');assert d.is_visible();select_date(d.get_by_label('Data efetiva',exact=True), '2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
   page.wait_for_function("JSON.parse(localStorage.getItem('finly-v2')).entryLedger.invoicePayments.length === 2")
   assert state()['entryLedger']['settlements']==refund_before
   assert state()['entryLedger']['invoicePayments'][-1]['amountCents']==4000
-  page.once('dialog',lambda a:a.accept());d.get_by_role('button',name='Estornar',exact=True).first.click()
+  d.get_by_role('button',name='Estornar',exact=True).first.click();confirm_app(page,True,'Estornar')
   page.wait_for_function("JSON.parse(localStorage.getItem('finly-v2')).entryLedger.invoicePayments.length === 3")
   payments=state()['entryLedger']['invoicePayments']
   assert payments[-1]['reversesId']==payments[0]['id']
@@ -99,7 +101,7 @@ try:
   recurring=page.locator('.entry-subcard').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True))
   recurring.get_by_text('Alterar recorrência e consultar ocorrências',exact=True).click()
   for action,date,status in [('Pausar','2026-11-15','paused'),('Retomar','2026-11-16','active'),('Cancelar recorrência','2026-11-17','cancelled')]:
-   select_date(recurring.get_by_label('Data da alteração da recorrência',exact=True), date);page.once('dialog',lambda a:a.accept());recurring.get_by_role('button',name=action,exact=True).click();assert next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['status']==status
+   select_date(recurring.get_by_label('Data da alteração da recorrência',exact=True), date);recurring.get_by_role('button',name=action,exact=True).click();confirm_app(page,True,'recorrência');assert next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['status']==status
   assert len(next(r for r in state()['entryLedger']['recurrences'] if r['id']=='synthetic-rec')['events'])==3
   # An external edit must not close or silently overwrite a legacy draft.
   other=after_notification_setup(ctx.new_page());other.goto(url)
@@ -111,8 +113,8 @@ try:
   expect(d.get_by_label('Descrição',exact=True)).to_have_value('Rascunho legado preservado')
   d.get_by_role('button',name='Salvar alterações',exact=True).click();expect(d.get_by_role('alert')).to_contain_text('alterado em outra aba')
   assert next(x for x in state()['transactions'] if x['id']=='legacy-ui-guard')['amountCents']==2000
-  page.once('dialog',lambda a:a.dismiss());page.keyboard.press('Escape');assert d.is_visible()
-  page.once('dialog',lambda a:a.accept());d.get_by_role('button',name='Cancelar',exact=True).click();d.wait_for(state='hidden');other.close()
+  page.keyboard.press('Escape');confirm_app(page,False,'Descartar');assert d.is_visible()
+  d.get_by_role('button',name='Cancelar',exact=True).click();confirm_app(page,True,'Descartar');d.wait_for(state='hidden');other.close()
   assert not errors,errors;b.close()
  print('PASS: installment scopes, audited edits, independent duplication, exact custom schedules/double-submit, quota preservation/retry, stale preview invalidation, real category/account creation without accidental submit, independent invoice payment/reversal and recurrence pause/resume/cancel')
 finally:

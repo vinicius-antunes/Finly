@@ -1,4 +1,5 @@
 import { DatePicker } from "@/components/ui/date-picker";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { PrivateInput } from "@/finance/privacy";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -13,7 +14,7 @@ export function Movements({
 }: {
   goal: Goal;
   period: string;
-  save: (g: Goal) => Promise<void>;
+  save: (g: Goal, message?: string) => Promise<void>;
 }) {
   const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState("deposit"),
@@ -49,7 +50,17 @@ export function Movements({
                 p,
                 String(f.get("note")),
               );
-      await save(next);
+      const amount = displayMoney(value);
+      await save(
+        next,
+        kind === "correction"
+          ? "Movimentação corrigida."
+          : kind === "withdraw"
+            ? `Retirada de ${amount} registrada.`
+            : kind === "monthly"
+              ? `Contribuição mensal de ${amount} confirmada.`
+              : `Aporte de ${amount} registrado.`,
+      );
       setError("");
     } catch (e) {
       setError(String(e));
@@ -178,11 +189,13 @@ export function Movements({
                             onClick={async () => {
                               try {
                                 if (
-                                  confirm(
-                                    "Desfazer com lançamento de estorno, preservando o histórico?",
-                                  )
+                                  await confirmDialog({
+                                    title: "Desfazer esta movimentação?",
+                                    description: "Será criado um lançamento de estorno, preservando o histórico.",
+                                    confirmLabel: "Desfazer",
+                                  })
                                 )
-                                  await save(undo(goal, m.id, today, period));
+                                  await save(undo(goal, m.id, today, period), "Movimentação desfeita com estorno.");
                               } catch (e) {
                                 setError(String(e));
                               }

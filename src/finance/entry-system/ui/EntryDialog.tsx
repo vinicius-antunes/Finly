@@ -1,5 +1,6 @@
 // Dialog composition follows the project's shadcn/ui + Radix primitives (MIT).
 import * as Dialog from "@radix-ui/react-dialog";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X, Minus, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,10 +40,10 @@ export function EntryDialog({
     else requestAnimationFrame(() => content.current?.querySelector<HTMLElement>("button, input, select, textarea")?.focus());
   }, [minimized, !!onMinimize]);
   dirtyRef.current = dirty;
-  const requestClose = () => {
+  const requestClose = async () => {
     if (!dirtyRef.current) onClose();
     else if (onMinimize) setConfirming(true);
-    else if (confirm("Descartar as alterações não salvas?")) onClose();
+    else if (await confirmDialog({ title: "Descartar as alterações não salvas?", confirmLabel: "Descartar", destructive: true })) onClose();
   };
   if (closeRequest) closeRequest.current = requestClose;
   return (

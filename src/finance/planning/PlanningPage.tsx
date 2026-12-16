@@ -1,8 +1,11 @@
 import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { goalAllocation, goalProgress } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
+import { Button } from "@/components/ui/button";
+import { Empty } from "@/components/ui/empty";
 import { type State } from "../model";
 import { balance, type Goal } from "./data";
 import { planningTotals, forecast } from "./rules";
@@ -42,11 +45,13 @@ export function PlanningPage({
   period,
   commit,
   onOpenOperation,
+  onNotice,
 }: {
   state: State;
   period: string;
   commit: FinancialCommit;
   onOpenOperation: (id: string) => void;
+  onNotice?: (message: string) => void;
 }) {
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
@@ -93,7 +98,8 @@ export function PlanningPage({
       </p>
     );
   }
-  async function save(goal: Goal) {
+  async function save(goal: Goal, message?: string) {
+    const created = !goals.some((x) => x.id === goal.id);
     if (
       !await commit({
         ...state,
@@ -106,6 +112,14 @@ export function PlanningPage({
       })
     )
       throw Error("Não foi possível salvar. Dados preservados.");
+    onNotice?.(
+      message ??
+        (created
+          ? "Meta criada."
+          : form || editing
+            ? "Meta atualizada."
+            : "Planejamento atualizado."),
+    );
     setForm(false);
     setEditing(false);
     if (form || editing) setDestination(g ? "objetivo" : "metas");
@@ -223,15 +237,15 @@ export function PlanningPage({
                         e.target.value !== "archived"
                       )
                         throw Error("Compra concluída mantém seu histórico");
+                      const status = e.target.value as Goal["status"];
                       if (
-                        confirm(
-                          "Alterar situação? Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
-                        )
+                        await confirmDialog({
+                          title: "Alterar situação?",
+                          description: "Os valores permanecem reservados. Para liberar, registre uma retirada explícita.",
+                          confirmLabel: "Alterar situação",
+                        })
                       )
-                        await save({
-                          ...g,
-                          status: e.target.value as Goal["status"],
-                        });
+                        await save({ ...g, status });
                     } catch (e) {
                       setError(String(e));
                     }
@@ -425,18 +439,22 @@ export function PlanningPage({
             })}
           </div>
           {!visibleGoals.length && (
-            <div className="planning-empty" role="status">
-              <strong>
-                {goals.length
-                  ? "Nenhum objetivo nesse filtro"
-                  : "Nenhum planejamento"}
-              </strong>
-              <p>
-                {goals.length
+            <Empty
+              className="planning-empty"
+              role="status"
+              heading="strong"
+              title={goals.length ? "Nenhum objetivo nesse filtro" : "Nenhum planejamento"}
+              description={
+                goals.length
                   ? "Escolha outra situação em Mostrar objetivos."
-                  : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."}
-              </p>
-            </div>
+                  : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."
+              }
+              action={!goals.length && (
+                <Button variant="outline" onClick={() => { setForm(true); setDestination("formulario"); }}>
+                  Criar primeira meta
+                </Button>
+              )}
+            />
           )}
         </>
       )}

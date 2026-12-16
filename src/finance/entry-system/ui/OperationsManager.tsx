@@ -1,4 +1,5 @@
 import type { FinancialCommit } from "@/finance/persistence/runtime";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useDisplayMoney } from "@/finance/privacy";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -97,11 +98,13 @@ export function OperationsManager({
                 {!t.confirmed && (
                   <Button
                     variant="outline"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        confirm(
-                          `Efetivar a transferência de ${displayMoney(t.amountCents)}? Não haverá receita nem despesa.`,
-                        )
+                        await confirmDialog({
+                          title: `Efetivar a transferência de ${displayMoney(t.amountCents)}?`,
+                          description: "Não haverá receita nem despesa.",
+                          confirmLabel: "Efetivar",
+                        })
                       )
                         apply(() => confirmTransfer(l, t.id));
                     }}
@@ -190,15 +193,19 @@ export function OperationsManager({
                     {!p.cancelled && (
                       <Button
                         variant="ghost"
-                        onClick={() => {
+                        onClick={async () => {
                           const reason = prompt(
                             "Motivo do cancelamento da compra",
                           );
                           if (
                             reason &&
-                            confirm(
-                              "Cancelar a compra? Pagamentos e acordos ativos deverão ser regularizados antes. A reserva do cofrinho não será devolvida automaticamente.",
-                            )
+                            (await confirmDialog({
+                              title: "Cancelar a compra?",
+                              description: "Pagamentos e acordos ativos deverão ser regularizados antes. A reserva do cofrinho não será devolvida automaticamente.",
+                              confirmLabel: "Cancelar compra",
+                              cancelLabel: "Voltar",
+                              destructive: true,
+                            }))
                           )
                             apply(() =>
                               cancelPurchase(l, p.id, {
@@ -269,13 +276,18 @@ function RecurrenceControls({
     [to, setTo] = useState(today().slice(0, 7)),
     [amount, setAmount] = useState(""),
     [scope, setScope] = useState("amount");
-  const event = (
+  const event = async (
     kind: "pause" | "resume" | "cancel" | "amount" | "override",
   ) => {
+    const verb = kind === "pause" ? "Pausar" : kind === "resume" ? "Retomar" : kind === "cancel" ? "Cancelar" : "Alterar valor de";
     if (
-      confirm(
-        `${kind === "pause" ? "Pausar" : kind === "resume" ? "Retomar" : kind === "cancel" ? "Cancelar" : "Alterar valor de"} esta recorrência a partir de ${date}? O histórico confirmado será preservado.`,
-      )
+      await confirmDialog({
+        title: `${verb} esta recorrência a partir de ${date}?`,
+        description: "O histórico confirmado será preservado.",
+        confirmLabel: kind === "cancel" ? "Cancelar recorrência" : verb === "Alterar valor de" ? "Alterar valor" : verb,
+        cancelLabel: "Voltar",
+        destructive: kind === "cancel",
+      })
     )
       onApply(() =>
         changeRecurrence(
@@ -365,11 +377,13 @@ function RecurrenceControls({
             </label>
             <Button
               variant="outline"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
-                    `Gerar previsões de ${date} até ${to}? Nenhum pagamento será confirmado.`,
-                  )
+                  await confirmDialog({
+                    title: `Gerar previsões de ${date} até ${to}?`,
+                    description: "Nenhum pagamento será confirmado.",
+                    confirmLabel: "Gerar previsões",
+                  })
                 )
                   onApply(() =>
                     generateOccurrences(

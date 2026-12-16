@@ -173,6 +173,20 @@ export function deleteOperation(l: LedgerDraft, id: string) {
     throw Error("Registro possui vínculos ou histórico; exclusão recusada");
   return commit({ ...l, operations: l.operations.filter((x) => x.id !== id) });
 }
+/** Desfazer de uma exclusão simples: devolve a operação como uma nova gravação, na mesma posição. */
+export function restoreOperation(l: LedgerDraft, o: Operation, index: number) {
+  if (l.operations.some((x) => x.id === o.id))
+    throw Error("O lançamento já voltou para a lista.");
+  if (o.accountId && !l.accounts.some((x) => x.id === o.accountId))
+    throw Error("A conta deste lançamento não existe mais; não dá para desfazer.");
+  if (o.cardId && !l.cards.some((x) => x.id === o.cardId))
+    throw Error("O cartão deste lançamento não existe mais; não dá para desfazer.");
+  if (o.categoryId && !l.categories.some((x) => x.id === o.categoryId))
+    throw Error("A categoria deste lançamento não existe mais; não dá para desfazer.");
+  const operations = [...l.operations];
+  operations.splice(Math.min(Math.max(index, 0), operations.length), 0, structuredClone(o));
+  return commit({ ...l, operations });
+}
 export function possibleDuplicates(l: LedgerDraft, o: Operation) {
   const norm = (s: string) =>
     s.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();

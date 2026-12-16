@@ -2,9 +2,11 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useState, useId, useRef, type Ref } from "react";
 import { MASKED_MONEY, usePrivacy } from "@/finance/privacy";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import {
+  addSuggestedCategories,
   configureAccount,
   configureCategory,
   deleteCategory,
@@ -50,6 +52,8 @@ export function CatalogSettings({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusCardId]);
+  // Sem nenhuma conta, o cadastro de contas já abre expandido.
+  const [noAccountsAtStart] = useState(() => !state.entryLedger?.accounts.length);
   const [editingAccount, setEditingAccount] = useState<string>();
   const [editingCard, setEditingCard] = useState<string>();
   const [name, setName] = useState(""),
@@ -136,7 +140,7 @@ export function CatalogSettings({
       <h2>{creationOnly ? (section === "categories" ? "Nova categoria" : "Nova conta") : section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
       {!creationOnly && <p className="entry-hint">Edite os cadastros usados nos lançamentos.</p>}
       {section !== "categories" && <>
-      <details open={creationOnly || undefined}>
+      <details open={creationOnly || noAccountsAtStart || undefined}>
         <summary data-setting="accounts">Gerenciar contas</summary>
         <div className="entry-grid">
           {field("Nome da conta", name, setName, "text", accountNameField)}
@@ -309,6 +313,14 @@ export function CatalogSettings({
       </>}
       {section !== "finance" && <details open={section === "categories" || undefined}>
         <summary data-setting="categories">Gerenciar categorias</summary>
+        {!l.categories.length && (
+          <div className="entry-inline-actions">
+            <p className="entry-hint">Comece com categorias comuns e ajuste depois, ou crie as suas.</p>
+            <Button type="button" variant="outline" onClick={() => void apply(() => addSuggestedCategories(l))}>
+              Usar categorias sugeridas
+            </Button>
+          </div>
+        )}
         {field("Nova categoria", category, setCategory)}
         <Button
           type="button"
@@ -396,15 +408,18 @@ export function CatalogSettings({
                 const target = l.categories.find(
                   (x) => x.name === to && !x.archived,
                 );
+                if (!target) {
+                  if (to) setError("Selecione uma categoria ativa existente.");
+                  return;
+                }
                 if (
-                  target &&
-                  confirm(
-                    "Reclassificar os registros desta categoria? Os demais dados serão preservados.",
-                  )
+                  await confirmDialog({
+                    title: "Reclassificar os registros desta categoria?",
+                    description: "Os demais dados serão preservados.",
+                    confirmLabel: "Reclassificar",
+                  })
                 )
                   apply(() => reclassifyCategory(l, c.id, target.id, true));
-                else if (to)
-                  setError("Selecione uma categoria ativa existente.");
               }}
             >
               Reclassificar
@@ -414,9 +429,12 @@ export function CatalogSettings({
               variant="ghost"
               onClick={async () => {
                 if (
-                  confirm(
-                    "Excluir esta categoria? Categorias em uso serão protegidas.",
-                  )
+                  await confirmDialog({
+                    title: `Excluir a categoria ${c.name}?`,
+                    description: "Categorias em uso serão protegidas.",
+                    confirmLabel: "Excluir",
+                    destructive: true,
+                  })
                 )
                   apply(() => deleteCategory(l, c.id));
               }}

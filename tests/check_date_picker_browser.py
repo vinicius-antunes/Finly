@@ -101,6 +101,9 @@ def main():
                 state = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
                 assert state["planning"]["goals"][-1]["deadline"] == "2028-02-29"
                 goal = page.get_by_role("article").filter(has_text="Meta sintética com data")
+                # O aviso "Meta criada." pausa com o mouse em cima (Sonner); fecha antes de clicar no que está atrás.
+                page.locator(".success-toast").filter(has_text="Meta criada.").get_by_role("button", name="Fechar aviso").click()
+                expect(page.locator(".success-toast")).to_have_count(0)
                 goal.get_by_role("button", name="Gerenciar cofrinho", exact=True).click()
                 movement = page.locator("form.planning-form")
                 movement.get_by_label("Valor do aporte ou retirada", exact=True).fill("12,34")
