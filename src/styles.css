@@ -1397,3 +1397,7 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
 @media(max-width:768px){.app-skeleton-rail{display:none}.app-skeleton-main{padding:20px 16px}.app-skeleton-grid,.app-skeleton-grid.four{grid-template-columns:1fr}.app-skeleton-grid.four>:nth-child(n+2){display:none}}
 @media(prefers-reduced-motion:reduce){.app-skeleton [data-slot=skeleton],.panel-skeleton [data-slot=skeleton]{animation:none}}
 .planning-empty.empty-state{padding:16px}
+[data-sonner-toast] .success-toast{position:static;width:auto;max-width:none;animation:none}
+/* O item do Sonner ocupa só o tamanho do aviso, para não bloquear cliques ao lado dele. */
+[data-sonner-toaster] [data-sonner-toast]{width:max-content;max-width:var(--width)}
+[data-sonner-toaster]{--width:min(420px,calc(100vw - 32px))}

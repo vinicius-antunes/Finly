@@ -62,7 +62,7 @@ def main():
             page.once("dialog", lambda dialog: dialog.accept())
             row.get_by_role("button", name="Excluir lançamento", exact=True).click()
             expect(row).to_have_count(0)
-            expect(page.locator(".success-toast")).to_contain_text("Lançamento excluído: Despesa avulsa.")
+            expect(page.locator(".success-toast").filter(has_text="Lançamento excluído: Despesa avulsa.")).to_have_count(1)
 
             # Meta criada e aporte confirmado mostram aviso.
             page.goto(url + "/#/planejamentos?competencia=2026-11")
@@ -71,15 +71,15 @@ def main():
             form.get_by_label("Nome do objetivo").fill("Meta sintética U1")
             form.get_by_label("Preço estimado", exact=True).fill("100,00")
             form.get_by_role("button", name="Salvar planejamento", exact=True).click()
-            expect(page.locator(".success-toast")).to_contain_text("Meta criada.")
+            expect(page.locator(".success-toast").filter(has_text="Meta criada.")).to_have_count(1)
             goal = page.get_by_role("article").filter(has_text="Meta sintética U1")
             goal.get_by_role("button", name="Gerenciar cofrinho", exact=True).click()
             movement = page.locator("form.planning-form")
             movement.get_by_label("Valor do aporte ou retirada", exact=True).fill("12,34")
             movement.get_by_label("Confirmo que esta movimentação realmente ocorreu").check()
             movement.get_by_role("button", name="Confirmar movimentação", exact=True).click()
-            expect(page.locator(".success-toast")).to_contain_text("Aporte de R$")
-            expect(page.locator(".success-toast")).to_contain_text("12,34 registrado.")
+            expect(page.locator(".success-toast").filter(has_text="Aporte de R$")).to_have_count(1)
+            expect(page.locator(".success-toast").filter(has_text="12,34 registrado.")).to_have_count(1)
             assert not errors, errors
             context.close()
 

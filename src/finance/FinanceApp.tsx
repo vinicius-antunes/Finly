@@ -17,6 +17,7 @@ import "./receipts/receipts.css";
 import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
 import { AppSkeleton, PanelSkeleton } from "@/components/ui/app-skeleton";
+import { notify } from "@/components/ui/sonner";
 import { CatalogSettings } from "./entry-system/ui/CatalogSettings";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
@@ -30,7 +31,7 @@ import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
-import { Eye, EyeOff, Bell, CheckCircle2, SlidersHorizontal, X } from "lucide-react";
+import { Eye, EyeOff, Bell, SlidersHorizontal, X } from "lucide-react";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
@@ -96,60 +97,6 @@ function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> 
   return privateValue ? <PrivateInput currency {...props} /> : <input {...props} />;
 }
 
-type Notice = string | { text: string; actionLabel: string; action: () => void };
-const noticeText = (notice: Notice) => typeof notice === "string" ? notice : notice.text;
-function SuccessToast({
-  notice: value,
-  onClose,
-}: {
-  notice: Notice;
-  onClose: () => void;
-}) {
-  const notice = noticeText(value);
-  const [closing, setClosing] = useState(false);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const timer = window.setTimeout(() => setClosing(true), 5000);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (!closing) return;
-    const timer = window.setTimeout(() => closeRef.current(), 200);
-    return () => clearTimeout(timer);
-  }, [closing]);
-  return (
-    <div
-      className={"success-toast" + (closing ? " closing" : "")}
-      role="status"
-    >
-      <CheckCircle2 aria-hidden="true" />
-      <div>
-        {notice.startsWith("Backup importado") ? (
-          <>
-            <strong>Backup importado!</strong>
-            <p>{notice.match(/\d+ lançamentos restaurados/)?.[0]}</p>
-          </>
-        ) : (
-          <p>{notice}</p>
-        )}
-        {typeof value !== "string" && (
-          <Button variant="link" size="sm" className="success-toast-action"
-            onClick={() => { value.action(); setClosing(true); }}>
-            {value.actionLabel}
-          </Button>
-        )}
-      </div>
-      <Button
-        variant="ghost"
-        aria-label="Fechar aviso"
-        onClick={() => setClosing(true)}
-      >
-        <X aria-hidden="true" />
-      </Button>
-    </div>
-  );
-}
 function Field({
   label,
   children,
@@ -729,8 +676,9 @@ function FinanceWorkspace({
       ?.focus({ preventScroll: true });
   }, [screen]);
   const [recoveryRaw, setRecoveryRaw] = useState<string>();
-  const [notice, setNotice] = useState<Notice>(initialNotice),
-    [legacyImport, setLegacyImport] = useState<string | undefined>();
+  const setNotice = notify;
+  useEffect(() => { if (initialNotice) notify(initialNotice); }, [initialNotice]);
+  const [legacyImport, setLegacyImport] = useState<string | undefined>();
   const [initialRaw] = useState(() => {
     try {
       if (authorityEnabled) return authorityToken(initial);
@@ -1142,13 +1090,6 @@ function FinanceWorkspace({
                 : "Outra aba gravou uma revisão mais recente. Confira seus campos antes de abrir a versão atual."}{" "}
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
-          )}
-          {notice && (
-            <SuccessToast
-              key={noticeText(notice)}
-              notice={notice}
-              onClose={() => setNotice("")}
-            />
           )}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
