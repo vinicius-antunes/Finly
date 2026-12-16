@@ -1,4 +1,4 @@
-import { authorityEnabled, profileStorage as localStorage, scopedName } from "../experimental/profile.ts";
+import { authorityEnabled, profileStorage as localStorage } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivacyProvider } from "@/finance/privacy";
@@ -6,20 +6,15 @@ import { Diagnostics } from "./diagnostics/Diagnostics";
 import "./remaining-screens.css";
 import { InstallmentsWorkspace } from "./InstallmentsWorkspace";
 import { ReceiptManager } from "./receipts/ReceiptFields";
-import { allReceipts, entryTargets, type Target } from "./receipts/model";
-import { deleteOperation, restoreOperation } from "./entry-system/commands";
+import { entryTargets, type Target } from "./receipts/model";
 import "./receipts/receipts.css";
-import { EntryComposer } from "./entry-system/ui/EntryComposer";
-import { Activation } from "./entry-system/ui/Activation";
 import { AppSkeleton, PanelSkeleton } from "@/components/ui/app-skeleton";
 import { notify } from "@/components/ui/sonner";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
-import type { EntryType } from "./entry-system/contracts";
 import "./entry-system/ui/entry.css";
 import { CreditActivity } from "./entry-system/credit/CreditActivity";
-import { NotificationList, NotificationWelcome } from "./notifications/Controls";
 import { useNotifications } from "./notifications/useNotifications";
 import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
@@ -28,8 +23,6 @@ import { PlanningPage } from "./planning/PlanningPage";
 import { EntriesWorkspace } from "./EntriesWorkspace";
 import {
   initialFilters,
-  selectEntries,
-  toggleSituation,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
 import { useNavigation, destinations, routeHref } from "./navigation";
@@ -59,13 +52,15 @@ import {
   type Entry,
   type Kind,
 } from "./model";
-import { load, save, download, initialize } from "./storage";
-import { authorityRevision, authorityToken, confirmedSnapshot, financialAuthority, saveConfirmed, type FinancialCommit } from "./persistence/runtime";
+import { download, initialize } from "./storage";
+import { useFinanceState } from "./workspace/useFinanceState";
+import { entryActions } from "./workspace/entryActions";
 const IndexedRoot = lazy(() => import("./persistence/AuthorityRoot").then(module => ({ default: module.AuthorityRoot })));
 const PorquinhoPage = lazy(() => import("./porquinho/PorquinhoPage"));
 const InvestmentsPage = lazy(() => import("./investments/InvestmentsPage"));
-import { Modal } from "./workspace/ui";
-import { EntryForm } from "./workspace/EntryForm";
+import { ComposerDialog, type ComposerRequest } from "./workspace/ComposerDialog";
+import { NotificationDialogs } from "./workspace/NotificationDialogs";
+import { LegacyEntryDialog } from "./workspace/LegacyEntryDialog";
 import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
 import { WorkspaceTop } from "./workspace/WorkspaceTop";
 import { PageHeading } from "./workspace/PageHeading";
@@ -153,8 +148,7 @@ function FinanceWorkspace({
   initial: State;
   initialNotice?: string;
 }) {
-  const [s, setS] = useState(initial),
-    [theme, setTheme] = useState<Theme>(savedTheme),
+  const [theme, setTheme] = useState<Theme>(savedTheme),
     [appearance, setAppearance] = useState(savedAppearance),
     [error, setError] = useState(""),
     [editing, setEditing] = useState<Entry | null | undefined>(undefined),
@@ -162,6 +156,8 @@ function FinanceWorkspace({
     [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
     [importManagement, setImportManagement] = useState<"history" | "preferences">(),
     [notifications, setNotifications] = useState(false);
+  const { s, raw, newerData, refreshRequired, acceptConfirmed, acceptImportReceipt, commit, undoDelete } =
+    useFinanceState(initial, setError);
   const {
     screen,
     period,
@@ -208,12 +204,7 @@ function FinanceWorkspace({
     }
   }
 
-  const [composer, setComposer] = useState<{
-    type: EntryType;
-    operationId?: string;
-    duplicate?: boolean;
-    mode?: "installments" | "recurring";
-  }>();
+  const [composer, setComposer] = useState<ComposerRequest>();
   const [composerMinimized, setComposerMinimized] = useState(false);
   const [preparingCatalog, setPreparingCatalog] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<Target>();
@@ -265,36 +256,6 @@ function FinanceWorkspace({
   const setNotice = notify;
   useEffect(() => { if (initialNotice) notify(initialNotice); }, [initialNotice]);
   const [legacyImport, setLegacyImport] = useState<string | undefined>();
-  const [initialRaw] = useState(() => {
-    try {
-      if (authorityEnabled) return authorityToken(initial);
-      return localStorage.getItem("finly-v2");
-    } catch {
-      return null;
-    }
-  });
-  const raw = useRef(initialRaw);
-  const [newerData, setNewerData] = useState(false);
-  const [refreshRequired, setRefreshRequired] = useState(false);
-  const viewedSequence = useRef(authorityEnabled ? authorityRevision(initial).sequence : 0);
-  const observedSequence = useRef(viewedSequence.current);
-  function acceptConfirmed(next: State, token: string) {
-    if (authorityEnabled) {
-      const revision = authorityRevision(next);
-      viewedSequence.current = revision.sequence;
-      setRefreshRequired(revision.refreshRequired === true);
-      setNewerData(observedSequence.current > viewedSequence.current);
-    }
-    raw.current = token;
-    setS(next);
-  }
-  async function acceptImportReceipt(receipt: Awaited<ReturnType<typeof saveConfirmed>>["receipt"]) {
-    const latest = await confirmedSnapshot();
-    if (!latest || latest.sequence < receipt.sequence ||
-      (latest.sequence === receipt.sequence && latest.token !== receipt.token)) return false;
-    acceptConfirmed(latest.state, latest.token);
-    return true;
-  }
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme =
@@ -302,179 +263,7 @@ function FinanceWorkspace({
     try { localStorage.setItem(PREF_KEY, theme); }
     catch { setError("Não foi possível salvar o tema"); }
   }, [theme]);
-  useEffect(() => {
-    if (authorityEnabled) {
-      let active = true;
-      let unsubscribe: (() => void) | undefined;
-      const refresh = () => {
-        void confirmedSnapshot().then(next => {
-          if (!active || !next) return;
-          observedSequence.current = Math.max(observedSequence.current, next.sequence);
-          if (observedSequence.current > viewedSequence.current) setNewerData(true);
-        }).catch(cause => { if (active) setError(String(cause)); });
-      };
-      void financialAuthority().then(store => { if (active) unsubscribe = store.subscribe(refresh); })
-        .catch(cause => { if (active) setError(String(cause)); });
-      const sourceChanged = (event: StorageEvent) => {
-        if (event.key === null || event.key === scopedName("finly-v2")) refresh();
-      };
-      const visible = () => { if (!document.hidden) refresh(); };
-      window.addEventListener("focus", refresh);
-      window.addEventListener("storage", sourceChanged);
-      document.addEventListener("visibilitychange", visible);
-      return () => {
-        active = false;
-        unsubscribe?.();
-        window.removeEventListener("focus", refresh);
-        window.removeEventListener("storage", sourceChanged);
-        document.removeEventListener("visibilitychange", visible);
-      };
-    }
-    function changed(e: StorageEvent) {
-      if (e.key === scopedName("finly-v2")) {
-        try {
-          const next = load();
-          if (!next) throw Error("Dados removidos em outra aba");
-          raw.current = e.newValue;
-          setS(next);
-        } catch (e) {
-          setError(String(e));
-        }
-      }
-    }
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, []);
-  const commit: FinancialCommit = async (next, options) => {
-    try {
-      if (authorityEnabled) {
-        const expected = authorityToken(s);
-        if (refreshRequired)
-          throw Error("A gravação foi confirmada. Abra a versão atual antes de gravar novamente.");
-        if (newerData || expected !== raw.current || (options?.expected && options.expected !== expected))
-          throw Error("Os dados mudaram. Revise a versão atual antes de gravar.");
-        const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, expected, options);
-        acceptConfirmed(saved.state, saved.token);
-        setError("");
-        return true;
-      }
-      if (
-        JSON.stringify(s) !== JSON.stringify(JSON.parse(raw.current ?? "null"))
-      )
-        throw Error(
-          "Os dados foram atualizados. Revise o estado atual antes de salvar.",
-        );
-      next = { ...next, revision: s.revision + 1 };
-      raw.current = save(next, raw.current);
-      setS(next);
-      setError("");
-      return true;
-    } catch (e) {
-      setError(String(e));
-      return false;
-    }
-  };
-  const latest = useRef({ s, commit });
-  latest.current = { s, commit };
-  async function remove(x: Entry) {
-    if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
-      editEntry(x);
-      return;
-    }
-    if (
-      await confirmDialog({
-        title: `Excluir ${x.description}?`,
-        description:
-          allReceipts(s).filter(
-            (r) => r.target.kind === "legacy" && r.target.id === x.id,
-          ).length +
-          " vínculo(s) de comprovantes serão removidos; arquivos permanecem recuperáveis até limpeza confirmada." +
-          (x.groupId ||
-          x.purchaseId ||
-          s.transactions.some((e) => e.purchaseId === x.id)
-            ? " Este registro tem vínculos. Somente ele será excluído; as demais parcelas e reembolsos serão mantidos."
-            : ""),
-        confirmLabel: "Excluir",
-        destructive: true,
-      })
-    )
-    {
-      const index = s.transactions.findIndex((e) => e.id === x.id);
-      const removed = s.transactions[index];
-      const links = (s.receipts ?? []).filter(
-        (r) => r.target.kind === "legacy" && r.target.id === x.id,
-      );
-      void commit({
-        ...s,
-        transactions: s.transactions.filter((e) => e.id !== x.id),
-        receipts: (s.receipts ?? []).filter(
-          (r) => r.target.kind !== "legacy" || r.target.id !== x.id,
-        ),
-      }).then((saved) => {
-        if (saved && removed)
-          setNotice({
-            text: `Lançamento excluído: ${x.description}.`,
-            actionLabel: "Desfazer",
-            action: () => void undoDelete(x.description, (current) => {
-              if (current.transactions.some((e) => e.id === removed.id))
-                throw Error("O lançamento já voltou para a lista.");
-              const transactions = [...current.transactions];
-              transactions.splice(Math.min(index, transactions.length), 0, removed);
-              const receipts = current.receipts ?? [];
-              return {
-                ...current,
-                transactions,
-                receipts: [...receipts, ...links.filter((r) => !receipts.some((x) => x.id === r.id))],
-              };
-            }),
-          });
-      });
-    }
-  }
-  /** Desfazer de exclusão simples: regrava o item numa nova gravação, a partir da versão atual da base. */
-  async function undoDelete(description: string, restore: (current: State) => State) {
-    const { s: current, commit: save } = latest.current;
-    try {
-      if (await save(restore(current))) setNotice(`Lançamento restaurado: ${description}.`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível desfazer.");
-    }
-  }
-  async function quickDelete(x: Entry) {
-    if (!s.entryLedger || !(await confirmDialog({
-      title: `Excluir ${x.description}?`,
-      description: "Você poderá desfazer logo em seguida, pelo aviso.",
-      confirmLabel: "Excluir",
-      destructive: true,
-    }))) return;
-    try {
-      const index = s.entryLedger.operations.findIndex((o) => o.id === x.id);
-      const removed = s.entryLedger.operations[index];
-      if (await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) }))
-        setNotice({
-          text: `Lançamento excluído: ${x.description}.`,
-          actionLabel: "Desfazer",
-          action: () => void undoDelete(x.description, (current) => {
-            if (!current.entryLedger) throw Error("Não foi possível desfazer.");
-            return { ...current, entryLedger: restoreOperation(current.entryLedger, removed, index) };
-          }),
-        });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Exclusão recusada.");
-    }
-  }
-  function toggle(x: Entry) {
-    if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
-      editEntry(x);
-      return;
-    }
-    commit({
-      ...s,
-      transactions: s.transactions.map((e) =>
-        e.id === x.id ? toggleSituation(e) : e,
-      ),
-    });
-  }
+  const { remove, quickDelete, toggle } = entryActions({ s, commit, editEntry, undoDelete, setError });
   const m = useMemo(() => metrics(s, period), [s, period]);
   const entries = useMemo(
     () => s.transactions.filter((x) => x.period === period),
@@ -718,121 +507,27 @@ function FinanceWorkspace({
           {screen === "invoice" && s.pending.length > 0 && (
             <InvoicePending s={s} period={period} commit={commit} />
           )}
-          {composer &&
-            (s.entryLedger ? (
-              <EntryComposer
-                compactLayout={screen === "entries"}
-                minimized={composerMinimized}
-                onMinimize={() => setComposerMinimized(true)}
-                onRestore={() => setComposerMinimized(false)}
-                state={s}
-                type={composer.type}
-                initialMode={composer.mode}
-                period={period}
-                operationId={composer.operationId}
-                duplicate={composer.duplicate}
-                onCommit={commit}
-                onClose={() => { setComposerMinimized(false); setComposer(undefined); }}
-                onDeleted={() => {
-                  setComposerMinimized(false);
-                  setComposer(undefined);
-                  setNotice(
-                    "Lançamento excluído. Os demais vínculos foram preservados.",
-                  );
-                }}
-                onSaved={(targetPeriod) => {
-                  setComposerMinimized(false);
-                  setComposer(undefined);
-                  const text = composer.operationId && !composer.duplicate
-                    ? "Lançamento atualizado."
-                    : "Lançamento criado.";
-                  if (screen === "entries") {
-                    setNotice(text + " Se não aparecer, confira os filtros da lista.");
-                    window.location.hash = routeHref("entries", targetPeriod);
-                  } else
-                    setNotice({
-                      text,
-                      actionLabel: "Ver na lista",
-                      action: () => { window.location.hash = routeHref("entries", targetPeriod); },
-                    });
-                }}
-              />
-            ) : (
-              <Activation
-                state={s}
-                onCommit={commit}
-                onClose={() => setComposer(undefined)}
-                onLegacy={() => {
-                  setComposer(undefined);
-                  setNewKind(
-                    composer.type === "expense"
-                      ? "out"
-                      : composer.type === "card"
-                        ? "credit"
-                        : composer.type === "transfer"
-                          ? "out"
-                          : composer.type,
-                  );
-                  setEditing(null);
-                }}
-              />
-            ))}
+          {composer && (
+            <ComposerDialog s={s} composer={composer} screen={screen} period={period} commit={commit}
+              minimized={composerMinimized} setMinimized={setComposerMinimized}
+              onClose={() => setComposer(undefined)}
+              onLegacy={(kind) => {
+                setNewKind(kind);
+                setEditing(null);
+              }} />
+          )}
           {editing !== undefined && (
-            <EntryForm
-              compactLayout={screen === "entries"}
-              entry={editing}
-              duplicate={duplicating}
-              categories={s.transactions}
-              initialKind={newKind}
-              period={period}
+            <LegacyEntryDialog s={s} editing={editing} duplicating={duplicating} newKind={newKind}
+              screen={screen} period={period} filters={filters} commit={commit}
               onClose={() => {
                 setEditing(undefined);
                 setDuplicating(false);
               }}
-              onSave={async (rows) => {
-                if (
-                  editing &&
-                  !duplicating &&
-                  JSON.stringify(editing) !==
-                    JSON.stringify(
-                      s.transactions.find((x) => x.id === editing.id),
-                    )
-                )
-                  throw Error(
-                    "Este lançamento foi alterado em outra aba. Seus campos foram preservados; feche e reabra para revisar os dados atuais.",
-                  );
-                const next =
-                  editing && !duplicating
-                    ? s.transactions.map((x) =>
-                        x.id === editing.id ? rows[0] : x,
-                      )
-                    : [...s.transactions, ...rows];
-                if (await commit({ ...s, transactions: next })) {
-                  let visible = true;
-                  try {
-                    visible = selectEntries(next, period, filters).some((x) =>
-                      rows.some((r) => r.id === x.id),
-                    );
-                  } catch {
-                    visible = false;
-                  }
-                  setNotice(
-                    (editing && !duplicating
-                      ? "Lançamento atualizado"
-                      : "Lançamento cadastrado") +
-                      (visible
-                        ? "."
-                        : ". Ele não aparece na lista devido aos filtros ativos."),
-                  );
-                  setEditing(undefined);
-                  if (!editing || duplicating) setScreen("entries");
-                  setDuplicating(false);
-                } else
-                  throw Error(
-                    "Não foi possível salvar. Confira o armazenamento ou atualize os dados de outra aba.",
-                  );
-              }}
-            />
+              onSaved={(openEntries) => {
+                setEditing(undefined);
+                if (openEntries) setScreen("entries");
+                setDuplicating(false);
+              }} />
           )}
           {receiptTarget && (
             <ReceiptManager
@@ -872,19 +567,10 @@ function FinanceWorkspace({
             }}
             onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
             onReceipt={acceptImportReceipt} />
-          {!notificationCenter.local.onboarded && (
-            <Modal title="Bem-vindo ao Finly" className="notification-welcome" hideCancel
-              onClose={() => notificationCenter.configure(notificationCenter.local.preferences)}>
-              <NotificationWelcome preferences={notificationCenter.local.preferences} onContinue={notificationCenter.configure} />
-            </Modal>
-          )}
-          {notifications && (
-            <Modal title="Notificações" compact onClose={() => setNotifications(false)}>
-              <NotificationList center={notificationCenter} onSource={openNotificationSource}
-                sourceExists={notificationSourceExists}
-                onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
-            </Modal>
-          )}
+          <NotificationDialogs center={notificationCenter} open={notifications}
+            onClose={() => setNotifications(false)} onSource={openNotificationSource}
+            sourceExists={notificationSourceExists}
+            onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
         </main>
       </div>
     </SidebarProvider>
