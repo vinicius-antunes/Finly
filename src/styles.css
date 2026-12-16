@@ -1047,7 +1047,7 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .finance-field input,.finance-field select,.finance-field textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground)}
 .finance-field input[type=checkbox]{width:20px}
 .finance-dialog{position:fixed;inset:0;margin:auto;width:min(700px,95vw);max-height:90dvh;overflow:auto;padding:24px;background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius);z-index:60}
-.finance-dialog::backdrop{background:#0009}
+.finance-dialog::backdrop{background:var(--overlay)}
 .finance-dialog .finance-dialog{width:min(620px,90vw)}
 .finance-dialog>button{margin:10px}
 @media(max-width:600px){.finance-form{grid-template-columns:1fr;padding:12px}.finance-dialog{padding:16px}.theme-panel{flex-wrap:wrap}}

@@ -18,6 +18,10 @@
   --destructive: oklch(0.6290 0.1902 23.0704);
   --destructive-foreground: oklch(1.0000 0 0);
   --warning: oklch(0.7300 0.1500 70);
+  --overlay: rgb(0 0 0 / 0.45);
+  --shadow-dialog: 0 28px 90px rgb(0 0 0 / 0.18);
+  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12);
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 0.16);
   --border: oklch(0.9300 0.0094 286.2156);
   --input: oklch(0.9401 0 0);
   --ring: oklch(0 0 0);
@@ -73,6 +77,10 @@ html[data-theme="graphite"],.theme-preview[data-theme="graphite"],html[data-them
   --destructive: oklch(0.7106 0.1661 22.2162);
   --destructive-foreground: oklch(1.0000 0 0);
   --warning: oklch(0.8100 0.1200 83);
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow-dialog: 0 28px 90px rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.27);
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 0.27);
   --border: oklch(0.3289 0.0092 268.3843);
   --input: oklch(0.3289 0.0092 268.3843);
   --ring: oklch(0.6132 0.2294 291.7437);

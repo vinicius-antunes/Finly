@@ -121,7 +121,7 @@
 @container widget (max-height: 255px) {
   .widget-invoice-purchases { display: none; }
 }
-.widget-dialog-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .52); z-index: 100; }
+.widget-dialog-overlay { position: fixed; inset: 0; background: var(--overlay); z-index: 100; }
 .widget-dialog {
   position: fixed;
   z-index: 101;
