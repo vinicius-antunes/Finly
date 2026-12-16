@@ -42,6 +42,9 @@ try:
   # Explicit exclusion, with linked-record warning and no bulk deletion.
   menu('synthetic-credit').get_by_role('button',name='Excluir lançamento',exact=True).click();confirm_app(page,accept=False,contains='vínculos');assert any(x['id']=='synthetic-credit' for x in state()['transactions'])
   menu(copy['id']).get_by_role('button',name='Excluir lançamento',exact=True).click();confirm_app(page);assert not any(x['id']==copy['id'] for x in state()['transactions'])
+  # U7: Desfazer no aviso devolve o lançamento antigo igual, depois exclui de novo.
+  page.locator('.success-toast').filter(has_text='Lançamento excluído').get_by_role('button',name='Desfazer',exact=True).click();page.locator('.success-toast').filter(has_text='Lançamento restaurado').wait_for();assert next(x for x in state()['transactions'] if x['id']==copy['id'])==copy
+  menu(copy['id']).get_by_role('button',name='Excluir lançamento',exact=True).click();confirm_app(page);assert not any(x['id']==copy['id'] for x in state()['transactions'])
   # Create each type through the single New menu; category suggestions remain optional.
   for label,kind in [('Nova despesa','out'),('Nova receita','income'),('Nova compra no cartão','credit'),('Novo reembolso','reimbursement')]:
    new_entry(page,kind);d=page.get_by_role('dialog');assert d.get_by_label('Tipo',exact=True).input_value()==kind;d.get_by_label('Descrição',exact=True).fill('Novo sintético '+kind);d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('10,00');d.get_by_label('Categoria',exact=True).fill('Categoria personalizada');d.get_by_role('button',name='Salvar lançamento',exact=True).click();assert any(x['description']=='Novo sintético '+kind and x['amountCents']==1000 for x in state()['transactions'])

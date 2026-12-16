@@ -12,7 +12,7 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { StoragePanel } from "./receipts/StoragePanel";
 import { ReceiptManager } from "./receipts/ReceiptFields";
 import { allReceipts, entryTargets, type Target } from "./receipts/model";
-import { deleteOperation } from "./entry-system/commands";
+import { deleteOperation, restoreOperation } from "./entry-system/commands";
 import "./receipts/receipts.css";
 import { EntryComposer } from "./entry-system/ui/EntryComposer";
 import { Activation } from "./entry-system/ui/Activation";
@@ -789,6 +789,8 @@ function FinanceWorkspace({
       return false;
     }
   };
+  const latest = useRef({ s, commit });
+  latest.current = { s, commit };
   async function remove(x: Entry) {
     if (s.entryLedger?.operations.some((o) => o.id === x.id)) {
       editEntry(x);
@@ -811,6 +813,12 @@ function FinanceWorkspace({
         destructive: true,
       })
     )
+    {
+      const index = s.transactions.findIndex((e) => e.id === x.id);
+      const removed = s.transactions[index];
+      const links = (s.receipts ?? []).filter(
+        (r) => r.target.kind === "legacy" && r.target.id === x.id,
+      );
       void commit({
         ...s,
         transactions: s.transactions.filter((e) => e.id !== x.id),
@@ -818,19 +826,54 @@ function FinanceWorkspace({
           (r) => r.target.kind !== "legacy" || r.target.id !== x.id,
         ),
       }).then((saved) => {
-        if (saved) setNotice(`Lançamento excluído: ${x.description}.`);
+        if (saved && removed)
+          setNotice({
+            text: `Lançamento excluído: ${x.description}.`,
+            actionLabel: "Desfazer",
+            action: () => void undoDelete(x.description, (current) => {
+              if (current.transactions.some((e) => e.id === removed.id))
+                throw Error("O lançamento já voltou para a lista.");
+              const transactions = [...current.transactions];
+              transactions.splice(Math.min(index, transactions.length), 0, removed);
+              const receipts = current.receipts ?? [];
+              return {
+                ...current,
+                transactions,
+                receipts: [...receipts, ...links.filter((r) => !receipts.some((x) => x.id === r.id))],
+              };
+            }),
+          });
       });
+    }
+  }
+  /** Desfazer de exclusão simples: regrava o item numa nova gravação, a partir da versão atual da base. */
+  async function undoDelete(description: string, restore: (current: State) => State) {
+    const { s: current, commit: save } = latest.current;
+    try {
+      if (await save(restore(current))) setNotice(`Lançamento restaurado: ${description}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível desfazer.");
+    }
   }
   async function quickDelete(x: Entry) {
     if (!s.entryLedger || !(await confirmDialog({
       title: `Excluir ${x.description}?`,
-      description: "Não dá para desfazer.",
+      description: "Você poderá desfazer logo em seguida, pelo aviso.",
       confirmLabel: "Excluir",
       destructive: true,
     }))) return;
     try {
+      const index = s.entryLedger.operations.findIndex((o) => o.id === x.id);
+      const removed = s.entryLedger.operations[index];
       if (await commit({ ...s, entryLedger: deleteOperation(s.entryLedger, x.id) }))
-        setNotice(`Lançamento excluído: ${x.description}.`);
+        setNotice({
+          text: `Lançamento excluído: ${x.description}.`,
+          actionLabel: "Desfazer",
+          action: () => void undoDelete(x.description, (current) => {
+            if (!current.entryLedger) throw Error("Não foi possível desfazer.");
+            return { ...current, entryLedger: restoreOperation(current.entryLedger, removed, index) };
+          }),
+        });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Exclusão recusada.");
     }
