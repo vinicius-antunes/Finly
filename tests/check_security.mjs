@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { prepareBackup } from "../src/finance/backup.ts";
 import { csv, empty } from "../src/finance/model.ts";
@@ -39,13 +38,11 @@ for (const row of [pending, { ...pending, chargedAt: "data desconhecida", note: 
 }
 
 const headers = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
-const legacy = readFileSync(new URL("../public/legacy/index.html", import.meta.url), "utf8");
-const [, legacyScript] = legacy.match(/<script>([\s\S]*?)<\/script>/);
-const digest = createHash("sha256").update(legacyScript).digest("base64");
 assert.match(headers, /frame-ancestors 'none'/);
 assert.match(headers, /connect-src https:\/\/api\.bcb\.gov\.br;/);
 assert.match(headers, /manifest-src 'self';/);
-assert.ok(headers.includes(`script-src 'self' 'sha256-${digest}';`), "O hash CSP deve corresponder ao script legado.");
+assert.match(headers, /script-src 'self';/, "Sem o legado publicado, nenhum script inline é liberado.");
+assert.doesNotMatch(headers, /sha256-|unsafe-eval/);
 // Backup adulterado: campos que o Finly não conhece são descartados ao restaurar.
 {
   const base = empty();
@@ -80,4 +77,4 @@ assert.ok(headers.includes(`script-src 'self' 'sha256-${digest}';`), "O hash CSP
   assert.equal(({}).polluted, undefined);
 }
 console.log("PASS: backup sem campos desconhecidos, planilha com nomes internos do JavaScript");
-console.log("PASS: neutralização CSV, contrato de pendências e política CSP com hash do script legado");
+console.log("PASS: neutralização CSV, contrato de pendências e política CSP sem script inline");

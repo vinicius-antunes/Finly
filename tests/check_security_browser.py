@@ -1,10 +1,7 @@
-"""Exercise legacy recovery and production browser policy with synthetic data."""
+"""Exercise the production browser policy with synthetic data."""
 from notification_test_helpers import after_notification_setup
-import csv
 from functools import partial
 from http.server import ThreadingHTTPServer
-from io import StringIO
-import json
 from pathlib import Path
 from threading import Thread
 
@@ -14,33 +11,6 @@ from pages_headers import PagesHandler
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKUP = "<b data-synthetic-marker>Texto sintético</b>"
-
-
-def legacy_fixture():
-    return {
-        "version": 1,
-        "settings": {},
-        "entries": [{
-            "id": "synthetic-entry",
-            "month": "2026-11",
-            "kind": "reimbursement",
-            "amount": 12,
-            "description": "  =1+1",
-            "part": MARKUP,
-            "parts": 2,
-        }],
-        "pending": [{"id": "synthetic-pending", "amount": 10, "chargedAt": {"invalid": True}}],
-        "invoiceStatuses": {},
-    }
-
-
-def download(page, selector):
-    with page.expect_download() as result:
-        page.locator(selector).click()
-    return Path(result.value.path()).read_bytes()
-
-
 def expect_policy_violations(page, *directives):
     # Run via DevTools evaluation. Playwright's wait_for_function may itself
     # require unsafe-eval in Chromium, which is prohibited by the tested CSP.
@@ -114,81 +84,22 @@ def run():
             assert page.evaluate("testRequest")
             expect_policy_violations(page, "script-src-elem", "connect-src")
             assert page.evaluate("window.inlineScriptRan !== true")
-            page.evaluate("document.body.append(Object.assign(document.createElement('iframe'), {src: '/legacy/'}))")
+            page.evaluate("document.body.append(Object.assign(document.createElement('iframe'), {src: '/'}))")
             expect_policy_violations(page, "frame-src")
-            expect(page.frame_locator("iframe").locator("#view-root")).to_have_count(0)
+            expect(page.frame_locator("iframe").locator("#root")).to_have_count(0)
 
-            # Recovery keeps the original corrupt bytes and exports them verbatim.
-            invalid = "{backup-corrompido"
-            page.evaluate("(raw) => localStorage.setItem('saldoclaro-v1', raw)", invalid)
-            page.goto(url + "/legacy/")
-            expect(page.locator("#toast")).to_contain_text("Dados legados indisponíveis")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == invalid
-            page.locator('[data-view="settings"]').first.click()
-            assert download(page, '[data-action="export-json"]').decode() == invalid
-            page.locator("#s-salary").fill("500")
-            page.locator("#settings-form button[type=submit]").click()
-            expect(page.locator("#toast")).to_contain_text("Exporte os dados legados brutos")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == invalid
+            # The old HTML app is not published: only the React app runs on this origin.
+            for path in ("/legacy/", "/legacy/index.html", "/legacy/assets/theme.js"):
+                assert page.request.get(url + path).status == 404, path
 
-            page.on("dialog", lambda dialog: dialog.accept())
-            def import_legacy(data, name="sintetico.json"):
-                page.locator("#import-file").set_input_files({
-                    "name": name, "mimeType": "application/json",
-                    "buffer": json.dumps(data).encode(),
-                })
-
-            backup = legacy_fixture()
-            import_legacy(backup, "sintetico.txt")
-            expect(page.locator("#toast")).to_contain_text("Selecione um arquivo JSON")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == invalid
-            import_legacy(backup)
-            expect(page.locator("#toast")).to_contain_text("Backup importado com sucesso")
-            saved = page.evaluate("localStorage.getItem('saldoclaro-v1')")
-            assert json.loads(saved) == backup
-
-            # The exact same value is rendered as text in both legacy views.
-            page.locator('[data-view="entries"]').first.click()
-            page.locator("#filter-period").select_option("all")
-            expect(page.locator("#view-root")).to_contain_text(MARKUP)
-            expect(page.locator("[data-synthetic-marker]")).to_have_count(0)
-            exported = download(page, '[data-action="export-csv"]').decode("utf-8-sig")
-            row, = list(csv.DictReader(StringIO(exported), delimiter=";"))
-            assert row["Descricao"] == "'  =1+1" and row["Valor"] == "12,00"
-            page.locator('[data-view="installments"]').first.click()
-            expect(page.locator("#view-root")).to_contain_text(MARKUP)
-            expect(page.locator("[data-synthetic-marker]")).to_have_count(0)
-
-            # Simulate the storage changing before the browser delivers a cross-tab event.
-            newer_raw = json.dumps({**backup, "noticeDismissed": True}, indent=2)
-            page.evaluate("(raw) => localStorage.setItem('saldoclaro-v1', raw)", newer_raw)
-            page.locator('[data-view="settings"]').first.click()
-            import_legacy({**backup, "entries": []})
-            expect(page.locator("#toast")).to_contain_text("mudou")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == newer_raw
-            page.reload()
-            expect(page.locator("#view-root")).to_contain_text("Mais clareza hoje.")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == newer_raw
-
-            # A failed write rolls back the in-memory state and never reports success.
-            page.evaluate("""() => {
-                const write = Storage.prototype.setItem;
-                Storage.prototype.setItem = function(key, value) {
-                    if (key === 'saldoclaro-v1') throw new DOMException('quota', 'QuotaExceededError');
-                    return write.call(this, key, value);
-                };
-            }""")
-            page.locator('[data-view="settings"]').first.click()
-            import_legacy({**backup, "entries": []})
-            expect(page.locator("#toast")).to_contain_text("Não foi possível salvar")
-            assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == newer_raw
-            raw_export = json.loads(download(page, '[data-action="export-json"]'))
-            assert raw_export["entries"] == backup["entries"]
-            assert page.evaluate("policyViolations") == []
+            # After the deliberate violations above, a fresh load of the app must not trigger any.
+            page.goto(url + "/?nova-carga#/visao-geral")
+            expect(page.locator("main h1")).to_have_text("Visão geral")
+            assert page.evaluate("policyViolations") == [], page.evaluate("policyViolations")
             assert not errors, errors
             context.close()
             browser.close()
-        print("PASS: CSP, rotas locais, recuperação legada bruta, HTML inerte, CSV, conflito de gravação e falha de quota")
+        print("PASS: CSP, cabeçalhos, rotas locais, cotação simulada e legado fora da publicação")
     finally:
         server.shutdown()
         server.server_close()

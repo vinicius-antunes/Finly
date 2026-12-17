@@ -44,7 +44,7 @@ def main():
             }""")
             assert len(cached["keys"]) == 1, cached["keys"]
             assert sorted(cached["urls"]) == sorted(files), set(files) ^ set(cached["urls"])
-            assert "/index.html" not in files and "/" in files and "/legacy/" in files
+            assert "/index.html" not in files and "/" in files and not any(f.startswith("/legacy/") for f in files)
             sw = page.request.get(url + "/sw.js")
             assert "connect-src 'self'" in sw.headers["content-security-policy"], sw.headers
             assert "api.bcb" not in sw.headers["content-security-policy"]
@@ -59,10 +59,6 @@ def main():
                 page.goto(url + f"/#/{route}?competencia=2026-11")
                 expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
             assert page.evaluate("localStorage.getItem('finly-v2')") == stored, "o service worker alterou os dados"
-            legacy = context.new_page()
-            legacy.goto(url + "/legacy/")
-            assert legacy.title(), "legado não abriu sem internet"
-            legacy.close()
 
             # A brand-new tab, still offline, also opens.
             fresh = after_notification_setup(context.new_page())
@@ -72,7 +68,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print(f"PASS PWA offline: {len(files)} arquivos no cache, Visão geral, Lançamentos, Investimentos, Configurações e legado sem internet; dados intactos.", flush=True)
+    print(f"PASS PWA offline: {len(files)} arquivos no cache, Visão geral, Lançamentos, Investimentos, Configurações sem internet; dados intactos.", flush=True)
 
 
 if __name__ == "__main__":
