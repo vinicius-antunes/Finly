@@ -36,7 +36,7 @@ const invoiceIssues = new Set([
 const zeroIssue = "Informe um valor diferente de zero em centavos inteiros seguros.";
 const installmentIssue = "Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.";
 type Phase = "guide" | "files" | "review" | "confirm" | "result";
-type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string }>;
+type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string; minimizeLabel?: string }>;
 
 export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, onClose, onImported, onEntries, onCatalogCommit }: {
   onPrepareCatalog: () => void;
@@ -600,7 +600,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   }))].sort();
   const notes = notice && <p role="status" className="muted">{notice}</p>;
   const failure = error && <p role="alert" className="warning-banner">{error}</p>;
-  return <Modal title={phase === "guide" ? "Antes de importar" : "Importador Inteligente"} onClose={close} hideCancel className="importer-dialog">
+  return <Modal title={phase === "guide" ? "Antes de importar" : "Importador Inteligente"} onClose={close} hideCancel className="importer-dialog" minimizeLabel="Importador Inteligente">
     <div className="finance-stack importer-flow">
       {phase === "guide" && <section className="finance-stack" aria-label="Orientações de importação">
         <p>Informações bem organizadas ajudam o Finly a reconhecer suas movimentações.</p>
