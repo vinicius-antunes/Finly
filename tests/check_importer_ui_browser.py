@@ -1376,6 +1376,31 @@ def test_any_spreadsheet(browser, origin):
             assert "Conta Nova Sintética" in names, names
     print("Qualquer planilha: tipo e conta perguntados no aviso" + (", conta criada ali mesmo" if LAB else "") + "; 2 aptos.", flush=True)
 
+def test_unnamed_account(browser, origin):
+    """Linhas sem conta na planilha: no laboratório, a pessoa dá o nome e a conta é criada no próprio aviso."""
+    with synthetic_context(browser) as context:
+        page = tab(context, origin)
+        page.evaluate("key => localStorage.setItem(key,'true')", GUIDE)
+        dialog = open_importer(page)
+        text = "\n".join(["Data;Descrição;Valor", "10/11/2026;Padaria sintética;-12,00", "11/11/2026;Feira sintética;-30,00"])
+        read(dialog, {"name": "sem-conta.csv", "mimeType": "text/csv", "buffer": text.encode()}, automatic=True)
+        quick = dialog.get_by_role("region", name="Escolhas que faltam")
+        expect(quick).to_contain_text("De qual conta são as linhas sem conta? · 2 linha(s)")
+        name = quick.get_by_label("Nome da nova conta")
+        if not LAB:
+            expect(name).to_have_count(0)
+            return
+        create = quick.get_by_role("button", name="Criar conta e usar")
+        expect(create).to_be_disabled()
+        name.fill("Conta Sem Nome Sintética")
+        create.click()
+        expect(quick).to_have_count(0)
+        counts = dialog.get_by_role("status").filter(has_text="com ressalva(s)")
+        expect(counts).to_have_text("2 apto(s) · 0 com ressalva(s) · 0 bloqueado(s)")
+        names = [row["name"] for row in head(page)["state"]["entryLedger"]["accounts"]]
+        assert "Conta Sem Nome Sintética" in names, names
+    print("Linhas sem conta: conta criada pelo nome no aviso; 2 aptos.", flush=True)
+
 def main():
     dest = Path(LAB) if LAB else ROOT / "dist"
     with ThreadingHTTPServer(("127.0.0.1", 4174 if LAB else 0), partial(PagesHandler, directory=dest)) as server:
@@ -1388,6 +1413,7 @@ def main():
                 if LAB:
                     test_manual_homologation_fixes(browser, origin)
                     test_any_spreadsheet(browser, origin)
+                    test_unnamed_account(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)
@@ -1405,6 +1431,7 @@ def main():
                     test_importer_needs_catalog(browser, origin)
                     test_investment_review(browser, origin)
                     test_any_spreadsheet(browser, origin)
+                    test_unnamed_account(browser, origin)
                     test_exception_review(browser, origin)
                     test_automation(browser, origin)
                     test_bulk_review(browser, origin)

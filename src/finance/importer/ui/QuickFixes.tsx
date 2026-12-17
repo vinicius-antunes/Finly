@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { MonthPicker } from "@/components/ui/month-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { configureAccount } from "../../entry-system/catalog";
@@ -36,6 +37,8 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
 }) {
   const { hidden } = usePrivacy();
   const [error, setError] = useState("");
+  // Rows with no account name in the file: the person names the new account here.
+  const [newAccount, setNewAccount] = useState("");
   const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>(), cardNames = new Map<string, string[]>();
   const closing = new Map<string, number>();
   const undated: { id: string; cardId?: string; candidate: Candidate }[] = [];
@@ -191,7 +194,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
         <option value="">Escolha a conta</option>
         {cash.map((item, i) => <option key={item.id} value={item.id}>{hidden ? "Conta " + (i + 1) : item.name}</option>)}
         {onCreateAccount && name !== noName && <option value={create + name}>{hidden ? "Criar conta nova" : "Criar conta “" + name + "” no Finly"}</option>}
-      </select></label>)}
+      </select>
+      {onCreateAccount && name === noName && <span className="finance-actions">
+        <Input aria-label="Nome da nova conta" placeholder={cash.length ? "Ou crie uma conta: nome" : "Nome da conta, ex.: Conta corrente"}
+          value={newAccount} maxLength={100} disabled={busy} onChange={event => setNewAccount(event.currentTarget.value)} />
+        <Button variant="outline" disabled={busy || !newAccount.trim()}
+          onClick={() => void chooseAccount(ids, create + newAccount.trim()).then(() => setNewAccount(""))}>Criar conta e usar</Button>
+      </span>}
+    </label>)}
     {investing.length > 0 && <label>
       Em qual investimento entram as aplicações e resgates? · {investing.length} linha(s)
       <select aria-label="Investimento das aplicações e resgates" value="" disabled={busy}
