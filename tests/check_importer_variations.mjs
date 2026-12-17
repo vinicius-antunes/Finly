@@ -139,4 +139,24 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   pass("valor na descrição diferente da coluna", "UBER R$ 12,50 com coluna 15,00 pede conferência");
 }
 
+// 8. Compras iguais de verdade: duas linhas idênticas ficam fora até a pessoa dizer que são compras diferentes.
+{
+  const file = await csv(["Data;Descrição;Valor;Conta", "03/11/2026;CAFÉ;-8,00;Conta Teste", "03/11/2026;CAFÉ;-8,00;Conta Teste", "04/11/2026;PÃO;-5,00;Conta Teste"]);
+  const base = empty();
+  base.settings.salary = 0;
+  base.entryLedger = structuredClone(ledger);
+  const at = "2026-12-20T12:00:00.000Z";
+  const pick = extra => file.candidates.map(c => ({ candidateId: c.id, fields: { nature: "expense", accountId: "conta" }, ...extra }));
+  const blocked = await simulateImport(base, { interpretation: file, at, selection: pick({}) }, { at, id: "00000000-0000-4000-8000-000000000081" });
+  const second = blocked.preview.rows.find(r => r.candidateId === file.candidates[1].id);
+  assert.equal(second.duplicate.status, "possible");
+  assert.deepEqual(second.relatedCandidateIds, [file.candidates[0].id], "a repetição aponta para a outra linha da planilha");
+  assert.equal(blocked.next, undefined);
+  const both = await simulateImport(base, { interpretation: file, at, selection: pick({ reviewed: true, allowSimilar: true }) },
+    { at, id: "00000000-0000-4000-8000-000000000082" });
+  assert.ok(both.next, JSON.stringify(both.preview.rows.filter(r => r.status !== "ready")));
+  assert.equal(both.next.entryLedger.operations.filter(op => op.description === "CAFÉ").length, 2);
+  pass("compras iguais de verdade", "duas linhas CAFÉ 8,00 entram com \"São compras diferentes\"");
+}
+
 console.log(`PASS ${results.length} variações de planilhas.`);

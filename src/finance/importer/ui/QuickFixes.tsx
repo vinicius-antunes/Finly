@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/components/ui/month-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { configureAccount } from "../../entry-system/catalog";
@@ -21,12 +22,15 @@ const noName = "sem nome na planilha";
 const create = "create:";
 
 /** The few choices only the person can make, asked in place, each answer applied to every row that needs it. */
-export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onApplyEach, onCreateAccount }: {
+export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onApplyEach, onCreateAccount,
+  twins = [], onAllowTwins }: {
   candidates: readonly Candidate[]; state: State; ledger: LedgerDraft; investments: readonly Investment[];
   edits: ReadonlyMap<string, ImportSelection>; issues: ReadonlyMap<string, string[]>; busy: boolean;
   onApply: (ids: string[], patch: ConfirmedFields) => void;
   /** One answer that fills each row differently, such as the invoice month of rows from different cards. */
   onApplyEach: (patches: ReadonlyMap<string, ConfirmedFields>) => void;
+  /** Rows equal to another row of the file; onAllowTwins imports them all as different purchases. */
+  twins?: readonly string[]; onAllowTwins?: (ids: readonly string[]) => void;
   /** Saves a new account in the Finly; absent where the base cannot be written. */
   onCreateAccount?: (next: State) => Promise<boolean>;
 }) {
@@ -74,7 +78,7 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const active = investments.filter(item => !item.archived);
   const categoryChoices = ledger.categories.filter(item => !item.archived);
   if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment &&
-    !cardNames.size && !undated.length && !yearless.length) return null;
+    !cardNames.size && !undated.length && !yearless.length && !twins.length) return null;
   const thisYear = new Date().getFullYear();
   // One question per table: each card table is its own invoice and may belong to a different month.
   const undatedTables = new Map<string, typeof undated>();
@@ -208,6 +212,10 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
           {categoryChoices.map((item, i) => <option key={item.id} value={item.id}>{hidden ? "Categoria " + (i + 1) : item.name}</option>)}
         </select></label>)}
     </details>}
+    {twins.length > 0 && onAllowTwins && <div className="finance-actions">
+      <span>{twins.length} linha(s) repetem outra da planilha (mesma data, descrição e valor){sample([...twins])}. Ficam fora, a não ser que sejam compras diferentes.</span>
+      <Button variant="outline" disabled={busy} onClick={() => onAllowTwins(twins)}>São compras diferentes: importar todas</Button>
+    </div>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

@@ -429,6 +429,26 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     if (!automatic) setSelection(new Set([...chosen, ...ids]));
     resetPreview();
   }
+  /** Rows equal to another row of this same file (date, description and value): kept out until the person says they are different purchases. */
+  const twins = useMemo(() => {
+    const ids = new Set<string>();
+    for (const row of reports.values()) {
+      const related = row.relatedCandidateIds ?? [];
+      if (row.duplicate.status !== "possible" || !related.length || related.length !== row.duplicate.ids?.length ||
+        effectiveEdits.get(row.candidateId)?.allowSimilar) continue;
+      ids.add(row.candidateId);
+      for (const id of related) ids.add(id);
+    }
+    return [...ids];
+  }, [reports, effectiveEdits]);
+  function allowTwins(ids: readonly string[]) {
+    const next = new Map(edits);
+    for (const id of ids) next.set(id, { ...effectiveEdits.get(id) ?? { candidateId: id }, reviewed: true, allowSimilar: true });
+    setEdits(next);
+    setAnalysis(undefined);
+    if (!automatic) setSelection(new Set([...chosen, ...ids]));
+    resetPreview();
+  }
   function openBulk(ids?: readonly string[], label = "", issueField?: keyof ConfirmedFields) {
     if (!ledger || busy || uncertain) return;
     bulkTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -681,6 +701,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
           {ledger && <QuickFixes candidates={interpretation.candidates} state={state} ledger={ledger} investments={state.investments?.items ?? []}
             edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick} onApplyEach={applyQuickEach}
+            twins={twins} onAllowTwins={allowTwins}
             onCreateAccount={authorityEnabled && !uncertain ? saveCatalog : undefined} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />
