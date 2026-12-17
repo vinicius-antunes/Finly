@@ -10,6 +10,7 @@ import { empty } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
 import { configureAccount } from "../src/finance/entry-system/catalog.ts";
 import { configureCard } from "../src/finance/entry-system/credit/dates.ts";
+import { invoiceBalance } from "../src/finance/entry-system/finance.ts";
 import { simulateReversal } from "../src/finance/importer/integration/reversal.ts";
 
 const at = "2026-12-20T12:00:00.000Z";
@@ -106,17 +107,23 @@ const [azul, verde] = file.regions.map(region => file.candidates.filter(candidat
     "parcela sozinha entra só com o valor desta fatura, sem recriar as outras");
   assert.equal(moveis.note, "Parcela 3 de 4 da compra original (só o valor desta fatura)");
   assert.equal(l.operations.find(op => op.cardId === "verde").operationDate, "2026-11-19");
-  const blocked = await simulateImport(base, { interpretation: file, at, selection: [...selection, {
+  // Com o crédito no lote, a fatura do Azul fica igual ao TOTAL da planilha (58.924 = 58.925 - 1).
+  const withCredit = await simulateImport(base, { interpretation: file, at, selection: [...selection, {
     candidateId: credit.id, reviewed: true, fields: { cardId: "azul", accountId: "acc-azul", ...undatedInvoiceFields(credit, ledger.cards[0], "2026-11") } }] },
     { at, id: "00000000-0000-4000-8000-000000000002" });
-  assert.equal(blocked.next, undefined);
-  assert.match(blocked.preview.rows.find(r => r.candidateId === credit.id).issues.join(" "), /Crédito ou estorno no cartão/);
+  assert.ok(withCredit.next, JSON.stringify(withCredit.preview.rows.filter(r => r.status !== "ready")));
+  const creditOp = withCredit.next.entryLedger.operations.find(op => op.credit);
+  assert.deepEqual([creditOp.amountCents, creditOp.period, creditOp.purchaseId], [1, "2026-11", undefined]);
+  const azulInvoice = withCredit.next.entryLedger.invoices.find(i => i.cardId === "azul" && i.period === "2026-11");
+  assert.equal(invoiceBalance(withCredit.next.entryLedger, azulInvoice.id).total, 58924);
+  const undone = (await simulateReversal(withCredit.next, withCredit.next.importHistory.batches[0].id, "2026-12-21T12:00:00.000Z")).next.entryLedger;
+  assert.deepEqual([undone.operations.length, undone.purchases.length], [0, 0], "desfazer remove também o crédito");
   const back = (await simulateReversal(out.next, out.next.importHistory.batches[0].id, "2026-12-21T12:00:00.000Z")).next.entryLedger;
   assert.deepEqual([back.operations.length, back.purchases.length], [0, 0]);
   const capped = undatedInvoiceFields(azul[0], ledger.cards[0], "2026-12", "2026-12-03");
   assert.equal(capped.operationDate, "2026-12-03", "compra listada não fica com data no futuro");
   assert.equal(undatedInvoiceFields(azul[0], ledger.cards[0], "2027-02", "2026-12-03").operationDate, "2027-02-05", "fatura toda no futuro usa o fim do ciclo");
-  pass("fatura sem datas", "8 compras em 11/2026, crédito bloqueado, desfazer limpa tudo");
+  pass("fatura sem datas", "8 compras em 11/2026; com o crédito a fatura bate com o TOTAL; desfazer limpa tudo");
 }
 
 // 6. Cartão criado no Importador só com o fechamento lido do título (sem vencimento): a compra entra na fatura escolhida.

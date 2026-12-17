@@ -405,15 +405,22 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
 /** In a table of card purchases, the rows with the opposite sign of most rows are credits (refunds, adjustments). */
 function creditsOnCard(candidates: Candidate[]) {
   const byRegion = new Map<string, Candidate[]>();
-  for (const candidate of candidates) if (candidate.regionId && candidate.fields.nature.value === "card" && candidate.fields.amountCents.value)
+  // "ESTORNO LOJA" in a card table reads as a bank reversal; on a card it is a credit on the invoice.
+  const cardReversal = (candidate: Candidate) => candidate.fields.nature.value === "reversal" &&
+    (!!candidate.fields.cardId.value || !!rawText(candidate.original.card));
+  for (const candidate of candidates) if (candidate.regionId && candidate.fields.amountCents.value &&
+    (candidate.fields.nature.value === "card" || cardReversal(candidate)))
     byRegion.set(candidate.regionId, [...byRegion.get(candidate.regionId) ?? [], candidate]);
   for (const rows of byRegion.values()) {
     const negative = rows.filter(candidate => candidate.fields.amountCents.value! < 0);
     const minority = negative.length * 2 < rows.length ? negative : negative.length * 2 > rows.length ?
       rows.filter(candidate => candidate.fields.amountCents.value! > 0) : rows;
     for (const candidate of minority) {
+      if (cardReversal(candidate))
+        candidate.fields.nature = evidence("card", "Estorno no cartão: crédito na fatura.", candidate.fields.nature.sources, "probable");
+      else if (candidate.fields.nature.value !== "card") continue;
       candidate.creditOnCard = true;
-      candidate.issues = [...new Set([...candidate.issues, "Valor com sinal contrário ao das compras da tabela: crédito, estorno ou ajuste."])];
+      candidate.issues = [...new Set([...candidate.issues, "Valor com sinal contrário ao das compras da tabela: entra como crédito na fatura (estorno ou ajuste)."])];
       candidate.needsReview = true;
       if (candidate.confidence === "secure") candidate.confidence = "probable";
     }

@@ -55,14 +55,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       const name = rawText(candidate.original.account).trim() || noName;
       accounts.set(name, [...accounts.get(name) ?? [], candidate.id]);
     }
-    if (problems.includes(cardIssue) && fields.nature === "card" && !candidate.creditOnCard) {
+    if (problems.includes(cardIssue) && fields.nature === "card") {
       const name = rawText(candidate.original.card).trim() || noName;
       cardNames.set(name, [...cardNames.get(name) ?? [], candidate.id]);
       // "VISA - FECHA DIA 06": the closing day written next to the name helps create the card.
       const day = /\bfecha(?:mento)?\b\D{0,8}(\d{1,2})\b/i.exec(String(candidate.original.card?.raw ?? ""))?.[1];
       if (day && +day >= 1 && +day <= 31) closing.set(name, +day);
     }
-    if (undatedCardRow(candidate, fields) && !candidate.creditOnCard) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
+    if (undatedCardRow(candidate, fields)) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
     if (candidate.yearless && fields.operationDate === undefined) yearless.push({ id: candidate.id, ...candidate.yearless });
     if (problems.includes(investmentIssue)) investing.push(candidate.id);
     if (problems.includes(noInvestmentIssue)) withoutInvestment++;

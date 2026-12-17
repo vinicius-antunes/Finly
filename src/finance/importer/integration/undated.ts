@@ -36,6 +36,6 @@ export function undatedInvoiceFields(candidate: Candidate, card: Card, invoice: 
     operationDate = first + "-01";
   }
   if (!operationDate) return undefined;
-  return { operationDate, period: invoice, invoicePeriod: invoice, ...((part?.count ?? 0) > 1 || (part?.number ?? 0) > 1 ? { standalonePart: true as const } : {}),
+  return { operationDate, period: invoice, invoicePeriod: invoice, ...(!candidate.creditOnCard && ((part?.count ?? 0) > 1 || (part?.number ?? 0) > 1) ? { standalonePart: true as const } : {}),
     ...(card.dueDay ? { dueDate: dateInMonth(invoice, card.dueDay) } : {}) };
 }

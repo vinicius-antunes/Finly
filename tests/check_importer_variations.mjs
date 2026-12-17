@@ -7,6 +7,7 @@ import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
 import { reviewedFields, rowProblems, validationCatalog } from "../src/finance/importer/integration/validate.ts";
 import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
+import { invoiceBalance } from "../src/finance/entry-system/finance.ts";
 import { undatedInvoiceFields } from "../src/finance/importer/integration/undated.ts";
 import { empty } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
@@ -167,6 +168,28 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   assert.deepEqual(file.candidates.map(c => c.fields.categoryId.value), ["tarifas", "tarifas", "tarifas", undefined]);
   assert.ok(file.candidates.slice(0, 3).every(c => c.fields.categoryId.confidence === "probable"));
   pass("tarifas do cartão", "IOF, anuidade e juros sugerem Tarifas");
+}
+
+// 10. Crédito e estorno numa fatura com datas: entra como crédito na fatura certa e abate o total.
+{
+  const file = await csv(["Data;Descrição;Valor;Cartão", "03/11/2026;LIVRARIA;80,00;Cartão Azul", "04/11/2026;MERCADO;120,00;Cartão Azul",
+    "05/11/2026;ESTORNO LIVRARIA;-30,00;Cartão Azul"]);
+  const credit = file.candidates.find(c => c.creditOnCard);
+  assert.equal(credit.fields.description.value, "ESTORNO LIVRARIA");
+  const base = empty();
+  base.settings.salary = 0;
+  base.entryLedger = structuredClone(ledger);
+  const at = "2026-12-20T12:00:00.000Z";
+  const selection = file.candidates.map(c => ({ candidateId: c.id, reviewed: true, fields: { nature: "card", cardId: "azul", accountId: "acc-azul", cardConfirmed: true } }));
+  const out = await simulateImport(base, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000101" });
+  assert.ok(out.next, JSON.stringify(out.preview.rows.filter(r => r.status !== "ready")));
+  const ops = out.next.entryLedger.operations;
+  const op = ops.find(o => o.credit);
+  assert.deepEqual([op.amountCents, op.period, op.purchaseId], [3000, "2026-11", undefined], "05/11 com fechamento dia 6 vai para a fatura de 11/2026");
+  const invoice = out.next.entryLedger.invoices.find(i => i.cardId === "azul" && i.period === "2026-11");
+  assert.equal(invoiceBalance(out.next.entryLedger, invoice.id).total, 17000);
+  assert.equal(out.preview.impact.periods.find(p => p.period === "2026-11").invoices, 17000, "o impacto mostra a fatura já abatida");
+  pass("crédito na fatura com datas", "ESTORNO LIVRARIA -30,00 abate a fatura de 11/2026 (170,00)");
 }
 
 // 11. Arquivo ODS (LibreOffice / planilha do Google baixada como ODS), com proteção contra repetição gigante.

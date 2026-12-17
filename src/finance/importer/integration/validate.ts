@@ -170,8 +170,8 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     issue("A linha referencia uma correção bancária. Revise a operação original antes de incluí-la.");
   if (candidate.ofxFields?.some(field => field.path?.at(-1) === "REVERSALFITID") && f.nature !== "reversal")
     issue("A origem referencia um estorno. Confira o vínculo com a movimentação original.");
-  if (f.nature === "card" && candidate.creditOnCard)
-    issue("Crédito ou estorno no cartão. O Finly ainda não lança crédito na fatura: deixe esta linha fora do lote.", "nature");
+  if (f.nature === "card" && candidate.creditOnCard && (f.purchase || f.standalonePart || f.reimbursement))
+    issue("Crédito na fatura entra sozinho: não vira parcela, compra agrupada nem reembolso.");
   if (f.standalonePart && (f.nature !== "card" || !(candidate.fields.installment.value?.count || candidate.fields.installment.value?.number) || f.purchase))
     issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");
   if (f.nature !== "card" && candidate.fields.installment.sources.length)

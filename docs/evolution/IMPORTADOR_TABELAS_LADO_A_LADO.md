@@ -55,10 +55,17 @@ Lista de variações aprovada pelo Vinicius, feita item a item na `codex/finly-e
 | 9. Tarifas do cartão | IOF, anuidade, juros e encargos sugerem a categoria Tarifas/Taxas/Encargos quando existe | b0a418a |
 | 11. Arquivo ODS | Lê .ods com a mesma proteção do XLSX; célula com valor repetida milhões de vezes é recusada | este commit |
 
-Item 10 (crédito e estorno na fatura) aguarda o ok do plano, porque muda o modelo do cartão.
+| 10. Crédito e estorno na fatura | Linha com sinal contrário numa tabela de cartão (ou "ESTORNO" com cartão) entra como crédito na fatura, abate o total e sai no desfazer | 10A 6422310, 10B 21cdb03, 10C este commit |
+
+### Crédito na fatura (item 10, aprovado em 17/12)
+
+- Modelo: lançamento de cartão com `credit: true`; o valor segue positivo e é subtraído da fatura (`cardAmount`). Abate total da fatura, limite usado, projeção do mês, gasto da categoria (quando tem categoria), calendário e Parcelas e recorrências.
+- Crédito maior que a fatura deixa "saldo a favor" (restante negativo, situação paga); nada vai sozinho para a próxima fatura. Pagamento novo não passa do que resta; pagamentos já feitos nunca passam das compras.
+- Crédito não vira parcela, compra agrupada, reembolso nem recebe pagamento associado. Em Lançamentos aparece como "Crédito no cartão", sem Editar: corrige excluindo (com desfazer).
+- Testes: `tests/check_card_credit.mjs`, `tests/check_card_credit_browser.py`, cenário 5 de `check_importer_side_by_side.mjs` (fatura do Azul bate com o TOTAL incluindo o crédito) e cenário 10 de `check_importer_variations.mjs`.
 
 ## Limitações conhecidas
 
-- Crédito/estorno no cartão ainda não é lançado (o ledger não tem crédito de fatura).
+- Crédito na fatura ainda não tem botão próprio em Novo lançamento (entra pelo Importador); a tela Cartões vem depois.
 - Parcela sozinha não projeta as parcelas futuras.
 - Ano de dia e mês sem ano é um só por importação.
