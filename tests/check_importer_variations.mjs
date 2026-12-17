@@ -129,4 +129,14 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   pass("parcela no meio da descrição", "PARC 03/04 LOJA, PARCELA 2 DE 5, Parcela 2 sem total entra só com o valor da fatura");
 }
 
+// 7. Valor escrito na descrição diferente da coluna de valor.
+{
+  const issue = "O valor escrito na descrição difere da coluna de valor. Confira qual está certo.";
+  const file = await csv(["Data;Descrição;Valor", "03/11/2026;LOJA 01/02 33,99;-33,99", "04/11/2026;UBER R$ 12,50;-15,00",
+    "05/11/2026;MERCADO 1.234,56;-1234,56", "06/11/2026;PADARIA 10/11;-9,00"]);
+  assert.deepEqual(file.candidates.map(c => c.issues.includes(issue)), [false, true, false, false]);
+  assert.ok(file.candidates[1].needsReview);
+  pass("valor na descrição diferente da coluna", "UBER R$ 12,50 com coluna 15,00 pede conferência");
+}
+
 console.log(`PASS ${results.length} variações de planilhas.`);

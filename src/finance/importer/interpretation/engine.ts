@@ -190,6 +190,9 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     installment: installment(original.part, original.parts, original.installment, original.description),
     institution: evidence(rawText(original.institution) || undefined, rawText(original.institution) ? "Instituição informada na origem." : "Instituição ausente.", [original.institution]),
   };
+  const written = writtenAmount(rawText(original.description));
+  if (written !== undefined && amount.value !== undefined && written !== Math.abs(amount.value))
+    issues.push("O valor escrito na descrição difere da coluna de valor. Confira qual está certo.");
   if (nature.value === "transfer" && fields.accountId.value && fields.accountId.value === fields.destinationId.value)
     issues.push("Origem e destino correspondem à mesma conta.");
   if (nature.value === "income" && (amount.value ?? 0) < 0)
@@ -218,6 +221,11 @@ function summary(text: string) {
     /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
 }
 
+/** "LOJA 01/02 33,99", "UBER R$ 12,50": a money amount written in the description, in cents. */
+function writtenAmount(text: string) {
+  const match = /(?:^|[\s(])(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,7},\d{2})(?=$|[\s)])/.exec(text);
+  return match ? Number(match[1].replace(/\./g, "").replace(",", "")) : undefined;
+}
 export const writtenDateIssue = "Data lida dentro da descrição. Confira.";
 function dateInText(text: string) {
   const full = /(?:^|\s)(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?=\s|$)/.exec(text)?.[1];
