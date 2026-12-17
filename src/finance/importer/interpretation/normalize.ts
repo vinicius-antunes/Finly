@@ -104,7 +104,7 @@ export function periodClue(text: string): PeriodClue | undefined {
   return { year: year ? +year : undefined, month };
 }
 export type ParsedDate = { day?: string; period?: string };
-type DateOptions = { order?: DateOrder; year?: number; month?: number; system?: 1900 | 1904; excel?: boolean; ofx?: boolean; periodOnly?: boolean };
+type DateOptions = { order?: DateOrder; year?: number; month?: number; dayOnly?: boolean; system?: 1900 | 1904; excel?: boolean; ofx?: boolean; periodOnly?: boolean };
 export function dateValue(source: Source | undefined, options: DateOptions = {}): Evidence<ParsedDate> {
   const raw = rawText(source);
   const fail = (reason: string) => evidence<ParsedDate>(undefined, reason, [source]);
@@ -123,10 +123,23 @@ export function dateValue(source: Source | undefined, options: DateOptions = {})
     if (token) date = civil(+token[1], +token[2], +token[3]);
   } else {
     const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(raw);
-    const local = /^(\d{1,2})([./-])(\d{1,2})(?:\2(\d{4}))?$/.exec(raw);
+    const local = /^(\d{1,2})([./-])(\d{1,2})(?:\2(\d{4}|\d{2}))?$/.exec(raw);
+    // "13 de out", "13/out/26", "13-outubro-2026": month written as a word.
+    const named = /^(\d{1,2})(?:\s+de\s+|\s*[./-]\s*|\s+)(\p{L}{3,9})\.?(?:(?:\s+de\s+|\s*[./-]\s*|\s+)(\d{4}|\d{2}))?$/u.exec(raw);
+    const namedMonth = named ? monthIndex.get(key(named[2])) : undefined;
+    const fullYear = (text?: string) => text === undefined ? undefined : text.length === 2 ? 2000 + +text : +text;
     if (iso) date = civil(+iso[1], +iso[2], +iso[3]);
-    else if (local && !(options.periodOnly && !local[4])) {
-      const a = +local[1], b = +local[3], year = local[4] ? +local[4] : options.year;
+    else if (named && namedMonth && !(options.periodOnly && !named[3])) {
+      const year = fullYear(named[3]) ?? options.year;
+      if (year === undefined) return fail("A data não informa o ano e a origem não oferece um ano consistente.");
+      date = civil(year, namedMonth, +named[1]);
+      inferred = !named[3];
+    } else if (/^\d{1,2}$/.test(raw) && options.dayOnly && options.year && options.month && !options.periodOnly) {
+      // A column with only the day ("5", "17"): the month and year come from the sheet name or a title.
+      date = civil(options.year, options.month, +raw);
+      inferred = true;
+    } else if (local && !(options.periodOnly && !local[4])) {
+      const a = +local[1], b = +local[3], year = fullYear(local[4]) ?? options.year;
       if (year === undefined) return fail("A data não informa o ano e a origem não oferece um ano consistente.");
       // Brazilian files write day first. The table's own dates (a day above 12) or a mapping choice can still say otherwise.
       const order = a > 12 ? "dmy" : b > 12 ? "mdy" : options.order ??

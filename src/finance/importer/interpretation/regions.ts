@@ -137,7 +137,7 @@ function findHeaders(file: ImportedFile, sheet: Sheet, row: Row, parent: Row | u
   return headers;
 }
 
-const dateShape = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{4})?)$/;
+const dateShape = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}(?:[./-](?:\d{4}|\d{2}))?|\d{1,2}(?:\s+de\s+|\s*[./-]\s*|\s+)(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\p{L}*\.?(?:(?:\s+de\s+|\s*[./-]\s*|\s+)(?:\d{4}|\d{2}))?)$/iu;
 const amountShape = /^(?:\()?\s*(?:R\$\s*)?[-−+]?\d[\d., ]*\)?$/i;
 function infer(file: ImportedFile, sheet: Sheet, rows: Row[]): Mapping {
   const samples = new Map<number, { date: number; amount: number; description: number; sources: Source[] }>();

@@ -91,7 +91,7 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
   const opts = (at?: Source) => ({
     order: plan?.order, year: yearConflict ? undefined : titleClue?.period.year ?? sheetClue?.period.year,
     month: monthConflict ? undefined : titleClue?.period.month ?? sheetClue?.period.month,
-    system: ctx.system, excel: !!at?.at && ctx.excelDates?.has(at.at.column), ofx: !!statement,
+    system: ctx.system, excel: !!at?.at && ctx.excelDates?.has(at.at.column), ofx: !!statement, dayOnly: !statement,
   });
   const parsed = dateValue(original.operationDate ?? posting, opts(original.operationDate));
   const rowOrder = orderClue(rawText(original.operationDate));

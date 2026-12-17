@@ -39,4 +39,15 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   pass("cabeçalhos abreviados", "Dt., Hist., Vlr (R$), Venc., Categ, Qtd parc, Valor R$, VENCIm");
 }
 
+// 2. Datas com mês por extenso, ano com dois dígitos e coluna só com o dia.
+{
+  const file = await csv(["Data;Descrição;Valor", "13 de out;Livro;30,00", "14/out/26;Café;8,50", "15-outubro-2026;Pão;5,00", "16/10/26;Leite;6,00"]);
+  const dates = file.candidates.map(c => c.fields.operationDate.value);
+  assert.deepEqual(dates, [undefined, "2026-10-14", "2026-10-15", "2026-10-16"], "sem ano e sem pista de ano não inventa");
+  const sheet = await xlsx([["Novembro 2026", [["Dia", "Descrição", "Valor"], [5, "Mercado", -120], ["17", "Farmácia", -30], ["2 de nov", "Feira", -15]]]]);
+  assert.deepEqual(sheet.candidates.map(c => c.fields.operationDate.value), ["2026-11-05", "2026-11-17", "2026-11-02"]);
+  assert.ok(sheet.candidates.every(c => c.fields.operationDate.confidence === "probable"), "dia completado pela aba pede conferência");
+  pass("datas em outros formatos", "13 de out, 14/out/26, 15-outubro-2026, 16/10/26 e dia 5 na aba Novembro 2026");
+}
+
 console.log(`PASS ${results.length} variações de planilhas.`);
