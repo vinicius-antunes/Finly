@@ -1,4 +1,4 @@
-"""Tela Cartões (etapas A e B): seleção de cartão, fatura com crédito e pagamento, limite,
+"""Tela Cartões (etapas A, B e C): seleção de cartão, fatura com crédito e pagamento, limite,
 próximas faturas, filtros, privacidade, endereço antigo #/fatura e base sem cartão. Dados sintéticos."""
 import json
 import subprocess
@@ -48,9 +48,11 @@ def main():
             executable = Path("/usr/bin/chromium")
             browser = p.chromium.launch(executable_path=str(executable) if executable.exists() else None)
 
-            def open_page(state, width=1440):
+            def open_page(state, width=1440, extra="", **options):
                 context = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo",
-                                              viewport={"width": width, "height": 1000})
+                                              viewport={"width": width, "height": 1000}, **options)
+                if extra:
+                    context.add_init_script(extra)
                 context.add_init_script(
                     f"if(!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2',{json.dumps(json.dumps(state))});")
                 page = after_notification_setup(context.new_page())
@@ -144,6 +146,36 @@ def main():
             assert page.evaluate("localStorage.getItem('finly-v2')") == saved
             assert not errors, errors
 
+            # Etapa C: efeito reflexivo só no cartão escolhido, em tela larga com mouse.
+            page, errors = open_page(fixture)
+            page.goto(url + "/#/cartoes?competencia=2026-12&cartao=second-card")
+            card = page.locator('.card-slot[aria-pressed="true"] .finly-card')
+            expect(card).to_have_attribute("data-reflective", "on")
+            expect(page.locator(".finly-card-plate")).to_have_count(1)
+            box = card.bounding_box()
+            page.mouse.move(box["x"] + box["width"] * 0.85, box["y"] + box["height"] * 0.2)
+            page.wait_for_function("() => Math.abs(parseFloat(document.querySelector('.finly-card[data-reflective]').style.getPropertyValue('--rc-rotate-y'))) > 1")
+            page.mouse.move(5, 5)
+            page.wait_for_function("() => Math.abs(parseFloat(document.querySelector('.finly-card[data-reflective]').style.getPropertyValue('--rc-rotate-y'))) < 0.05")
+            # Trocar de cartão leva o efeito junto; continua um só canvas.
+            page.get_by_role("group", name="Cartões").get_by_role("button", name="Cartão sintético", exact=True).click()
+            expect(page.locator(".finly-card-plate")).to_have_count(1)
+            expect(page.locator('.card-slot[aria-pressed="true"] .finly-card-plate')).to_have_count(1)
+            assert not errors, errors
+
+            # Sem efeito: reduzir movimento, sem WebGL2 e celular ficam com o cartão em CSS.
+            for label, page_errors in [
+                ("reduzir movimento", open_page(fixture, reduced_motion="reduce")),
+                ("sem WebGL2", open_page(fixture, extra="delete window.WebGL2RenderingContext;")),
+                ("celular", open_page(fixture, width=390, has_touch=True, is_mobile=True)),
+            ]:
+                page, errors = page_errors
+                page.goto(url + "/#/cartoes?competencia=2026-12&cartao=second-card")
+                expect(page.locator(".finly-card")).to_have_count(2)
+                page.wait_for_timeout(300)
+                assert page.locator(".finly-card-plate").count() == 0, label
+                assert not errors, (label, errors)
+
             # Base sem cartão: aviso com atalho para cadastrar.
             page, errors = open_page(empty, width=390)
             page.goto(url + "/#/cartoes?competencia=2026-12")
@@ -152,7 +184,7 @@ def main():
             page.get_by_role("heading", name="Configurações", exact=True).wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tela larga demais no celular"
             assert not errors, errors
-        print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, #/fatura e base vazia.")
+        print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, efeito reflexivo e reservas, #/fatura e base vazia.")
     finally:
         server.shutdown()
 

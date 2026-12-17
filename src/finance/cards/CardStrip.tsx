@@ -1,10 +1,31 @@
 // Tela Cartões (etapa B): faixa de cartões desenhados em CSS. O selecionado fica em
 // destaque; os outros aparecem menores. É também o visual de reserva do efeito da etapa C.
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAppReducedMotion } from "@/theme/appearance";
 import { useDisplayMoney } from "@/finance/privacy";
 import type { Card } from "../entry-system/contracts";
 import "./cards.css";
+
+const ReflectivePlate = lazy(() => import("@/components/visual/ReflectivePlate"));
+
+/** Efeito reflexivo (etapa C) só em tela larga, com mouse, sem economia de dados e sem reduzir movimento. */
+function useReflective(reduceMotion: boolean) {
+  const [capable, setCapable] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 601px) and (pointer: fine)");
+    const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+    const update = () => setCapable(wide.matches && !connection?.saveData && typeof WebGL2RenderingContext !== "undefined");
+    update();
+    wide.addEventListener("change", update);
+    connection?.addEventListener("change", update);
+    return () => {
+      wide.removeEventListener("change", update);
+      connection?.removeEventListener("change", update);
+    };
+  }, []);
+  return { on: capable && !failed && !reduceMotion, fail: () => setFailed(true) };
+}
 
 /** Tons do metal do cartão. O Finly não guarda cor de cartão: o tom sai do id, sempre o mesmo para o mesmo cartão. */
 const TINTS = ["#55677f", "#3c6f5c", "#7a4e66", "#4a5a96", "#7a6447", "#3f6c78"];
@@ -27,6 +48,7 @@ export function CardStrip({
 }) {
   const displayMoney = useDisplayMoney();
   const reduceMotion = useAppReducedMotion();
+  const reflective = useReflective(reduceMotion);
   const strip = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
   useEffect(() => {
@@ -72,6 +94,11 @@ export function CardStrip({
             onClick={() => onSelect(o.id)}
           >
             <span className="finly-card" style={{ "--card-tint": cardTint(o.id) } as React.CSSProperties} aria-hidden="true">
+              {reflective.on && o.id === selected && (
+                <Suspense fallback={null}>
+                  <ReflectivePlate key={o.id} tint={cardTint(o.id)} onFail={reflective.fail} />
+                </Suspense>
+              )}
               <span className="finly-card-face">
                 <span className="finly-card-top">
                   <span className={"finly-card-status" + (c?.archived ? " is-off" : low ? " is-low" : "")}>

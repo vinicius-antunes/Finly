@@ -101,3 +101,14 @@ html[data-theme="light"] .finly-card { box-shadow: 0 18px 32px -20px rgb(0 0 0 /
 .finly-card-limit > span { display: grid; }
 .finly-card-limit > span:last-child { text-align: right; }
 .finly-card-limit b { font-size: .92rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* Etapa C: efeito reflexivo no cartão escolhido (WebGL). O canvas pinta o metal;
+   o desenho em CSS some só enquanto o efeito está ativo e volta se ele falhar. */
+.card-slot[aria-pressed="true"] { perspective: 900px; }
+.finly-card-plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+.finly-card[data-reflective="on"] {
+  transform: rotateX(var(--rc-rotate-x, 0deg)) rotateY(var(--rc-rotate-y, 0deg));
+  will-change: transform;
+}
+.finly-card[data-reflective="on"]::before { display: none; }
+.finly-card[data-reflective="on"]::after { background: none; z-index: 1; }
