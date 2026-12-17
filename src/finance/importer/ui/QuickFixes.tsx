@@ -2,6 +2,7 @@ import { useState } from "react";
 import { MonthPicker } from "@/components/ui/month-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { configureAccount } from "../../entry-system/catalog";
+import { configureCard } from "../../entry-system/credit/dates";
 import type { Investment } from "../../investments/model";
 import type { State } from "../../model";
 import { usePrivacy } from "../../privacy";
@@ -32,6 +33,7 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const { hidden } = usePrivacy();
   const [error, setError] = useState("");
   const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>(), cardNames = new Map<string, string[]>();
+  const closing = new Map<string, number>();
   const undated: { id: string; cardId?: string; candidate: Candidate }[] = [];
   const untyped = { out: [] as string[], in: [] as string[] }, investing: string[] = [];
   let withoutInvestment = 0;
@@ -51,6 +53,9 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
     if (problems.includes(cardIssue) && fields.nature === "card" && !candidate.creditOnCard) {
       const name = rawText(candidate.original.card).trim() || noName;
       cardNames.set(name, [...cardNames.get(name) ?? [], candidate.id]);
+      // "VISA - FECHA DIA 06": the closing day written next to the name helps create the card.
+      const day = /\bfecha(?:mento)?\b\D{0,8}(\d{1,2})\b/i.exec(String(candidate.original.card?.raw ?? ""))?.[1];
+      if (day && +day >= 1 && +day <= 31) closing.set(name, +day);
     }
     if (undatedCardRow(candidate, fields) && !candidate.creditOnCard) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
     if (problems.includes(investmentIssue)) investing.push(candidate.id);
@@ -93,6 +98,23 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       setError(failure instanceof Error ? failure.message : "Não foi possível criar a conta. Nada foi alterado.");
     }
   }
+  async function chooseCard(ids: string[], value: string) {
+    const existing = cards.find(item => item.id === value);
+    if (existing) return onApply(ids, { cardId: existing.id, accountId: existing.accountId });
+    if (!value.startsWith(create) || !onCreateAccount || !state.entryLedger) return;
+    const name = value.slice(create.length);
+    const account = { id: crypto.randomUUID(), name, type: "credit_card" as const, archived: false };
+    const card = { id: crypto.randomUUID(), accountId: account.id, name, closingDay: closing.get(name) };
+    try {
+      const ledgerWithCard = configureCard(configureAccount(state.entryLedger, account), card);
+      if (!await onCreateAccount({ ...state, entryLedger: ledgerWithCard }))
+        throw Error("Não foi possível criar o cartão. Nada foi alterado.");
+      setError("");
+      onApply(ids, { cardId: card.id, accountId: account.id });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível criar o cartão. Nada foi alterado.");
+    }
+  }
   function chooseType(ids: string[], value: string) {
     if (value === "income" || value === "expense") onApply(ids, { nature: value });
     else if (value.startsWith("card:")) {
@@ -115,14 +137,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       </select></label>)}
     {[...cardNames].map(([name, ids], index) => <label key={"card:" + name}>
       {hidden ? "Cartão " + (index + 1) : name === noName ? "De qual cartão são as linhas sem cartão" : "Qual cartão é “" + name + "”"}? · {ids.length} linha(s)
-      <select aria-label={hidden ? "Cartão " + (index + 1) : "Cartão para " + name} value="" disabled={busy || !cards.length}
-        onChange={event => {
-          const card = cards.find(item => item.id === event.currentTarget.value);
-          if (card) onApply(ids, { cardId: card.id, accountId: card.accountId });
-        }}>
-        <option value="">{cards.length ? "Escolha o cartão" : "Cadastre o cartão em Contas e cartões"}</option>
+      <select aria-label={hidden ? "Cartão " + (index + 1) : "Cartão para " + name} value="" disabled={busy || (!cards.length && !onCreateAccount)}
+        onChange={event => event.currentTarget.value && void chooseCard(ids, event.currentTarget.value)}>
+        <option value="">{cards.length || onCreateAccount ? "Escolha o cartão" : "Cadastre o cartão em Contas e cartões"}</option>
         {cards.map((card, i) => <option key={card.id} value={card.id}>{hidden ? "Cartão " + (i + 1) : card.name}</option>)}
+        {onCreateAccount && name !== noName && <option value={create + name}>{hidden ? "Criar cartão novo" :
+          "Criar cartão “" + name + "” no Finly" + (closing.has(name) ? " (fecha dia " + closing.get(name) + ")" : "")}</option>}
       </select></label>)}
+    {cardNames.size > 0 && onCreateAccount && <span className="muted">Cartão criado aqui fica sem vencimento. Complete depois em Contas e cartões.</span>}
     {undated.length > 0 && <label>
       A planilha não tem datas. De qual mês é a fatura destas {undated.length} compra(s)?
       <MonthPicker aria-label="Mês da fatura das compras sem data" value="" disabled={busy || !undatedReady}

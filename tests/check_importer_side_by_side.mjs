@@ -8,6 +8,8 @@ import { reviewedFields } from "../src/finance/importer/integration/validate.ts"
 import { undatedCardRow, undatedInvoiceFields } from "../src/finance/importer/integration/undated.ts";
 import { empty } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
+import { configureAccount } from "../src/finance/entry-system/catalog.ts";
+import { configureCard } from "../src/finance/entry-system/credit/dates.ts";
 import { simulateReversal } from "../src/finance/importer/integration/reversal.ts";
 
 const at = "2026-12-20T12:00:00.000Z";
@@ -111,6 +113,25 @@ const [azul, verde] = file.regions.map(region => file.candidates.filter(candidat
   const back = (await simulateReversal(out.next, out.next.importHistory.batches[0].id, "2026-12-21T12:00:00.000Z")).next.entryLedger;
   assert.deepEqual([back.operations.length, back.purchases.length], [0, 0]);
   pass("fatura sem datas", "8 compras em 11/2026, crédito bloqueado, desfazer limpa tudo");
+}
+
+// 6. Cartão criado no Importador só com o fechamento lido do título (sem vencimento): a compra entra na fatura escolhida.
+{
+  const fresh = empty();
+  fresh.settings.salary = 0;
+  let draft = fresh.entryLedger = emptyLedgerDraft();
+  draft = configureCard(configureAccount(draft, { id: "acc-novo", name: "AZUL", type: "credit_card", archived: false }),
+    { id: "novo", accountId: "acc-novo", name: "AZUL", closingDay: 6 });
+  fresh.entryLedger = draft;
+  const card = draft.cards[0];
+  const selection = azul.filter(c => !c.creditOnCard).map(c => ({ candidateId: c.id, reviewed: true,
+    fields: { cardId: "novo", accountId: "acc-novo", ...undatedInvoiceFields(c, card, "2026-11") } }));
+  assert.equal(selection[0].fields.operationDate, "2026-11-01");
+  const out = await simulateImport(fresh, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000003" });
+  assert.ok(out.next, JSON.stringify(out.preview.rows.filter(r => r.status !== "ready")));
+  assert.ok(out.next.entryLedger.operations.every(op => op.period === "2026-11" && op.cardId === "novo"));
+  assert.equal(out.next.entryLedger.operations.reduce((s, op) => s + op.amountCents, 0), 58925);
+  pass("cartão criado sem vencimento", "4 compras em 11/2026 no cartão novo");
 }
 
 console.log(`PASS ${results.length} cenários de tabelas lado a lado sem data.`);
