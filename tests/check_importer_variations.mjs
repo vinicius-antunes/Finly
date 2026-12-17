@@ -50,4 +50,18 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   pass("datas em outros formatos", "13 de out, 14/out/26, 15-outubro-2026, 16/10/26 e dia 5 na aba Novembro 2026");
 }
 
+// 3. Data escrita dentro da descrição, sem coluna de data.
+{
+  const file = await csv(["Descrição;Valor", "13/10/2026 MERCADO;45,90", "COMPRA 14/10/26 PADARIA;12,00", "20/10 CX ELETRONICO;100,00", "01/04 LOJA;50,00", "SEM DATA;9,00"]);
+  const [mercado, padaria, caixa, loja, semData] = file.candidates;
+  assert.equal(mercado.fields.operationDate.value, "2026-10-13");
+  assert.equal(padaria.fields.operationDate.value, "2026-10-14");
+  assert.ok(caixa.original.operationDate, "dd/mm no início vira data");
+  assert.ok(!loja.original.operationDate, "01/04 LOJA continua parcela 1 de 4");
+  assert.deepEqual(loja.fields.installment.value, { number: 1, count: 4 });
+  assert.ok(!semData.original.operationDate);
+  for (const row of [mercado, padaria, caixa]) assert.ok(row.issues.includes("Data lida dentro da descrição. Confira.") && row.needsReview);
+  pass("data dentro da descrição", "13/10/2026 MERCADO, COMPRA 14/10/26, 20/10 CX; 01/04 LOJA segue parcela");
+}
+
 console.log(`PASS ${results.length} variações de planilhas.`);

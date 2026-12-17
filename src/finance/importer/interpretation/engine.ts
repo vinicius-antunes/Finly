@@ -213,6 +213,17 @@ function summary(text: string) {
     /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
 }
 
+export const writtenDateIssue = "Data lida dentro da descrição. Confira.";
+function dateInText(text: string) {
+  const full = /(?:^|\s)(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?=\s|$)/.exec(text)?.[1];
+  if (full) return full;
+  // "13/10 CX" is a date; "01/04 LOJA" reads as part 1 of 4, so a pair that could be an installment stays one.
+  const short = /^(\d{1,2})([./-])(\d{1,2})(?=\s+\p{L})/u.exec(text);
+  if (!short) return undefined;
+  const [day, month] = [+short[1], +short[3]];
+  const installment = short[2] === "/" && day >= 1 && month >= 2 && day <= month;
+  return !installment && day >= 1 && day <= 31 && month >= 1 && month <= 12 ? short[0] : undefined;
+}
 export const carriedReason = "Saldo de fatura anterior: não é compra nova.";
 /** "fatura passada", "saldo da fatura anterior": a balance carried from another invoice. Plain "saldo anterior" only inside a named card table. */
 function carriedBalance(text: string, named: boolean) {
@@ -323,6 +334,9 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         if (named) original[named.field] = named.source;
       }
       const description = rawText(original.description);
+      // No date column: a date written in the description ("13/10 CX", "COMPRA 13/10/2026") is the purchase date.
+      const written = !original.operationDate && !original.period ? dateInText(description) : undefined;
+      if (written && original.description) original.operationDate = { ...original.description, text: written };
       const position = sourceOf(file, sheet, row, segment[0]);
       const hasAmount = original.amount || original.debit || original.credit;
       const hasDate = original.operationDate || original.period;
@@ -350,6 +364,12 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         const hidden = r.hidden || hiddenRows.has(row.row) || Object.values(original).some(field => field.at && hiddenColumns.has(field.at.column));
         result.candidates.push(candidateFor(r.id + ":" + row.row, position, original,
           { plan, system, excelDates, sheetClue, titleClue, invoiceClue, section, hidden }, catalog));
+        if (written) {
+          const candidate = result.candidates.at(-1)!;
+          candidate.issues = [...new Set([...candidate.issues, writtenDateIssue])];
+          candidate.needsReview = true;
+          if (candidate.confidence === "secure") candidate.confidence = "probable";
+        }
       } else ignore("Linha auxiliar ou sem campos mínimos para sugerir uma movimentação.", position);
     }
     if (!segments.size) ignore(summary(rawText(anchor)) ? "Total, subtotal ou saldo de referência." : "Linha fora de uma tabela reconhecida.");
