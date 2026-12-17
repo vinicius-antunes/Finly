@@ -1,81 +1,82 @@
-# Finly — Controle financeiro pessoal
+# Finly
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/logo-design/kit-final/logotipos/horizontal-white.svg">
-  <img alt="Finly — assinatura Intervalo" src="docs/logo-design/kit-final/logotipos/horizontal-light.svg" width="168">
+  <img alt="Finly" src="docs/logo-design/kit-final/logotipos/horizontal-light.svg" width="168">
 </picture>
 
-Aplicação local-first para organizar receitas, despesas, cartões, parcelas, reembolsos e planejamentos. A branch `main` contém a versão estável, sem lançamentos fictícios pré-cadastrados.
+Controle financeiro pessoal que roda no seu navegador. Sem cadastro, sem servidor e sem enviar seus dados para lugar nenhum: tudo fica guardado no próprio aparelho.
 
-**[Abrir Finly](https://finly-main.pages.dev)**
+**[Abrir o Finly](https://finly-app.pages.dev)**
 
-## Instalação local
+![Visão geral do Finly no tema Dark Aurora](docs/readme/visao-geral.png)
 
-Requisitos: Git, Node.js 24 com npm e navegador moderno.
+<table>
+  <tr>
+    <td width="70%"><img alt="Lista de lançamentos do mês" src="docs/readme/lancamentos.png"></td>
+    <td width="30%"><img alt="Visão geral no celular" src="docs/readme/celular.png"></td>
+  </tr>
+</table>
 
-No PowerShell ou terminal do VS Code:
+<sub>Imagens com dados fictícios.</sub>
 
-```powershell
-git clone --single-branch --branch main https://github.com/vinicius-antunes/Finly.git Finly
+## O que dá para fazer
+
+- **Visão geral** com saldo projetado, fatura do cartão, despesas, entradas, reembolsos e gráfico dos últimos meses. Os blocos podem ser reorganizados.
+- **Lançamentos** de receitas, despesas, compras no cartão, transferências e recorrências, com busca, filtros e exportação em CSV.
+- **Cartões e faturas**: fechamento, vencimento, limite, parcelas e pagamento de fatura sem contar a despesa duas vezes.
+- **Reembolsos** de valores que outras pessoas devem a você, com recebimento parcial.
+- **Planejamentos e Porquinhos** para metas de economia, com projeção de rendimento pelo CDI.
+- **Investimentos** com cadastro, rendimento, simulador e resgates.
+- **Calendário financeiro**, central de notificações e modo privacidade para esconder valores.
+- **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
+- **Três temas**: Dark Aurora, Escuro e Claro.
+
+![Visão geral no tema Claro](docs/readme/claro.png)
+
+## Instalar como aplicativo
+
+O Finly é um PWA: pode ser instalado e funciona sem internet depois da primeira visita.
+
+- **Android:** abra o link no Chrome, toque no menu ⋮ e escolha **Instalar app**.
+- **iPhone:** abra no Safari, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**.
+- **Computador:** abra no Chrome ou no Edge e clique no ícone de instalar na barra de endereço.
+
+Quando sair uma versão nova, aparece um aviso com o botão **Atualizar**. No iPhone, o app instalado guarda os dados separado do Safari: se já usava pelo navegador, exporte um backup lá e restaure no app.
+
+## Seus dados
+
+- Ficam só no navegador do aparelho (IndexedDB). Não existe conta, login, nuvem ou integração com banco.
+- Cada navegador e cada aparelho tem a sua própria base. Limpar os dados do site apaga os registros.
+- Por isso, faça backup em **Configurações → Backup**. Dá para exportar em JSON, em ZIP (com comprovantes) ou em arquivo `.finly` protegido por senha. Sem a senha, o arquivo `.finly` não pode ser recuperado.
+- Evite editar os mesmos dados em duas abas ao mesmo tempo.
+
+Mais detalhes em [backup e recuperação](docs/evolution/FASE_02_ETAPA_01_BACKUP.md) e [segurança e privacidade](docs/SECURITY_PRIVACY.md).
+
+## Rodar no seu computador
+
+Precisa de Git e Node.js 24.
+
+```bash
+git clone https://github.com/vinicius-antunes/Finly.git
 cd Finly
-npm.cmd ci
-npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+npm ci
+npm run dev
 ```
 
-Abra http://127.0.0.1:5173. Para encerrar, pressione Ctrl+C. Em Linux, macOS ou Prompt de Comando, use `npm` no lugar de `npm.cmd`.
+Abra o endereço que aparecer no terminal (normalmente http://localhost:5173). No PowerShell do Windows, use `npm.cmd` no lugar de `npm`.
 
-Para atualizar uma instalação existente, preserve alterações locais, confira a branch e execute `git pull --ff-only` seguido de `npm.cmd ci`.
-
-### Build de produção
-
-```powershell
-npm.cmd run build
-npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
-```
-
-Abra http://127.0.0.1:4173. O build fica na pasta `dist/`. Use o mesmo endereço e perfil de navegador em acessos posteriores.
-
-## Publicação no Cloudflare Pages
-
-Conecte o repositório `vinicius-antunes/Finly` a um projeto Pages e configure:
-
-| Campo | Valor |
-| --- | --- |
-| Branch de produção | `main` |
-| Framework preset | Vite (ou None com os comandos abaixo) |
-| Root directory | raiz do repositório (em branco) |
-| Build command | `npm run build` |
-| Build output directory | `dist` |
-| Variável `NODE_VERSION` | `24` |
-
-Não configure `FINLY_EXPERIMENT_ORIGIN`, `FINLY_EXPERIMENT_INDEXEDDB` nem o modo experimental na produção.
-
-O IndexedDB na produção vale só no projeto `finly-app` (`https://finly-app.pages.dev`), com `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN=https://finly-app.pages.dev`. O build recusa essas variáveis em outro projeto ou junto com as variáveis do laboratório. O `finly-main.pages.dev` continua com LocalStorage. [Detalhes](docs/evolution/FASE_04_ETAPA_01G4B8B_INDEXEDDB_ESTAVEL.md) Confira branch, commit e ambiente em [build-info.json](https://finly-main.pages.dev/build-info.json).
-
-## Funcionalidades
-
-- Visão Geral personalizável com widgets, calendário financeiro, notificações e três temas.
-- Lançamentos, receitas, despesas, cartões, contas, categorias, parcelas, transferências e recorrências.
-- Reembolsos, Planejamentos, Porquinhos e projeções de rendimentos CDI.
-- Comprovantes locais, filtros, exportação CSV, modo privacidade e diagnóstico.
-- Importador Inteligente em **Lançamentos → Importar** ou **Configurações → Financeiro → Importador Inteligente**: leitura local de XLSX, XLS, CSV e OFX, classificação, revisão, deduplicação e prévia financeira.
-
-**Limite da versão atual:** no `finly-main.pages.dev` os dados continuam no LocalStorage (até 4 MiB) e a confirmação de importações fica bloqueada. O endereço `finly-app.pages.dev` usa IndexedDB (até 32 MiB), confirma e desfaz importações e está em homologação. Para levar seus dados, exporte um backup no endereço antigo e restaure no novo. Há uma limitação de concorrência documentada: evite editar os mesmos dados em várias abas simultaneamente. Não há integração bancária automática, OCR, login ou sincronização em nuvem implementados.
-
-**Aplicativo instalável (PWA):** o Finly pode ser instalado no Android (Chrome → menu ⋮ → Instalar app), no computador (Chrome ou Edge → ícone de instalar na barra de endereço) e no iPhone (Safari → Compartilhar → Adicionar à Tela de Início). Depois da primeira visita, abre sem internet. Uma versão nova só entra quando você clica em **Atualizar** no aviso. No iPhone, o app instalado tem uma base separada da do Safari: restaure um backup nele. [Roteiro de validação](docs/evolution/FASE_05_ETAPA_E_VALIDACAO_PWA.md).
-
-Valores registrados, projeções e saldos bancários são conceitos distintos. O Finly não presume saldos de abertura nem duplica despesas ao registrar pagamentos de faturas ou transferências.
-
-## Backup e privacidade
-
-Em **Configurações → Backup**, exporte JSON (sem binários), ZIP completo (com comprovantes e manifesto de integridade) ou backup criptografado `.finly` (com senha). Confira a prévia antes de restaurar. Sem a senha, não é possível recuperar o backup criptografado.
-
-Dados ficam no navegador, separados por origem e perfil. A criptografia por senha se aplica ao arquivo `.finly`, não aos dados no navegador. Limpar o armazenamento ou trocar de domínio, porta, navegador ou dispositivo pode causar perda de acesso aos registros. Guarde backups externos e privados antes de atualizar ou migrar. Nunca publique informações financeiras, extratos, credenciais ou backups no GitHub.
-
-Veja [backup e recuperação](docs/evolution/FASE_02_ETAPA_01_BACKUP.md), [segurança e privacidade](docs/SECURITY_PRIVACY.md) e [limitação de concorrência](docs/evolution/FASE_04_ETAPA_01C1_PROTECAO_TRANSACIONAL.md).
+Para gerar a versão de produção: `npm run build` (o resultado fica em `dist/`) e `npm run preview` para testar.
 
 ## Desenvolvimento
 
-O desenvolvimento, os testes sintéticos e os experimentos acontecem na branch [codex/finly-evolution](https://github.com/vinicius-antunes/Finly/tree/codex/finly-evolution). Consulte o [README técnico](README_TECNICO.md), o [roadmap](docs/evolution/ROADMAP.md), [AGENTS.md](AGENTS.md) e [fluxo de agentes](docs/AGENT_WORKFLOW.md). A main recebe entregas aprovadas via pull request; as verificações essenciais são preservadas para CI.
+- A branch `main` é a versão estável. O desenvolvimento acontece na [codex/finly-evolution](https://github.com/vinicius-antunes/Finly/tree/codex/finly-evolution) e chega à `main` por pull request.
+- Tecnologias: React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, Recharts e IndexedDB.
+- Testes: `npm run test:quick`, `npm run test:critical` e `npm run test:all` (precisam de Python 3 e Playwright).
+- Documentação: [README técnico](README_TECNICO.md) (inclui como publicar no Cloudflare Pages), [roadmap](docs/evolution/ROADMAP.md), [AGENTS.md](AGENTS.md) e [fluxo de agentes](docs/AGENT_WORKFLOW.md).
 
-A aplicação HTML v1.1.1 permanece como referência independente em `public/legacy/`. As dependências mantêm suas [licenças e atribuições](docs/licenses/); o projeto não concede licença própria de reutilização neste estágio.
+Nunca envie dados financeiros reais, extratos ou backups para o repositório, nem em issues.
+
+## Licença
+
+Código sob a [licença MIT](LICENSE). Bibliotecas e componentes de terceiros mantêm as próprias licenças, listadas em [docs/licenses](docs/licenses/).
