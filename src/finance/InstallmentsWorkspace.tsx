@@ -233,7 +233,7 @@ export function InstallmentsWorkspace({
                   displayMoney(
                     monthly
                       .filter((o) => o.type === "expense" || o.type === "card")
-                      .reduce((n, o) => n + o.amountCents, 0),
+                      .reduce((n, o) => n + (o.credit ? -o.amountCents : o.amountCents), 0),
                   ),
                 ],
                 ["Ocorrências previstas no mês", String(monthly.length)],

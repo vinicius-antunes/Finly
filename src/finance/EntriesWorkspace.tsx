@@ -174,7 +174,8 @@ export function EntriesWorkspace({
         >
           <Paperclip aria-hidden="true" />
         </Button>
-        <Button
+        {/* A credit on the invoice is corrected by deleting it and recording it again. */}
+        {!operations.get(x.id)?.credit && <Button
           variant="ghost"
           onClick={() => onEdit(x)}
           aria-label={"Editar " + x.description}
@@ -182,7 +183,7 @@ export function EntriesWorkspace({
         >
           <Pencil aria-hidden="true" />
           <span>Editar</span>
-        </Button>
+        </Button>}
         <details
           className="entry-menu"
           onToggle={(e) => {
@@ -262,7 +263,7 @@ export function EntriesWorkspace({
   function kindLabel(x: Entry) {
     return (
       <span className="entry-kind">
-        {names[x.legacyKind]}
+        {operations.get(x.id)?.credit ? "Crédito no cartão" : names[x.legacyKind]}
         {x.legacyKind === "credit" && (
           <small>{x.owner === "third" ? "Outra pessoa" : x.owner === "unknown" ? "A confirmar" : "Eu"}</small>
         )}
