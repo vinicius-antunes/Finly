@@ -207,6 +207,20 @@ export function validate(s: unknown): asserts s is State {
     ]);
   if (!Number.isSafeInteger(budget)) throw Error("Soma excede o limite seguro");
 }
+// Every field the Finly stores. A restored backup keeps only these, so an edited file cannot carry extra data along.
+const stateKeys: readonly (keyof State)[] = ["version", "revision", "transactions", "settings", "pending", "invoiceStatuses",
+  "notificationReads", "accounts", "importHistory", "experimentalProfile", "porquinhos", "investments", "receipts",
+  "entryLedger", "planning", "migration"];
+const settingsKeys: readonly (keyof State["settings"])[] = ["salary", "reserve", "cushion", "goal", "installmentCap", "dueDay",
+  "cardLabel", "includeExpectedRefunds"];
+const pick = <T extends object>(source: T, keys: readonly (keyof T)[]) =>
+  Object.fromEntries(keys.filter(key => Object.hasOwn(source, key)).map(key => [key, source[key]])) as T;
+
+/** Drops top-level and settings fields the Finly does not know. Call it on a state that already passed validate(). */
+export function knownState(s: State): State {
+  return { ...pick(s, stateKeys), settings: pick(s.settings, settingsKeys) };
+}
+
 export async function migrate(raw: string): Promise<State> {
   if (raw.length > STATE_LIMIT) throw Error(`Backup excede ${megabytes(STATE_LIMIT)} MB`);
   const v: unknown = JSON.parse(raw);
