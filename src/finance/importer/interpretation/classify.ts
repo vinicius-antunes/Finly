@@ -186,10 +186,27 @@ export function classify(description: Source | undefined, kind: Source | undefin
   return evidence<Nature>("unknown", "A origem não esclarece a natureza da movimentação.", [kind, description], "insufficient");
 }
 
+// Card statements write the part inside the description: "LOJA 03/04", "LOJA 7-8", "LOJA 02 02", "LOJA-1/2", "LOJA 01/04 FULANO".
+const installmentPatterns = [
+  /(?:\bparcela\s+|\bcompra\s+|\s+)(\d{1,3})\s*(?:\/|\bde\b)\s*(\d{1,3})\s*$/i,
+  /(?:^|[\s*-])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s+\d{1,6}[.,]\d{2})?\s*$/,
+  /(?:^|[\s*-])(\d{1,2})\s*\/\s*(\d{1,2})\s+\p{L}[\p{L} ]{0,30}$/u,
+  /\s(\d{1,2})(?:-|\s)(\d{1,2})(?:\s+\d{1,6}[.,]\d{2})?\s*$/,
+];
+function describedInstallment(text: string) {
+  for (const pattern of installmentPatterns) {
+    const match = pattern.exec(text);
+    // Without a slash, "LOJA 10 20" could be anything: only a plausible part of a plan counts.
+    if (match && (pattern === installmentPatterns[0] || (+match[1] >= 1 && +match[2] >= 2 && +match[1] <= +match[2] && +match[2] <= 48)))
+      return match;
+  }
+  return null;
+}
+
 export function installment(part: Source | undefined, parts: Source | undefined, combined: Source | undefined, description: Source | undefined) {
   const marked = rawText(combined);
   const explicit = /^(?:parcela\s+)?(\d{1,3})\s*(?:\/|\bde\b)\s*(\d{1,3})$/i.exec(marked);
-  const fallback = /(?:\bparcela\s+|\bcompra\s+|\s+)(\d{1,3})\s*(?:\/|\bde\b)\s*(\d{1,3})\s*$/i.exec(rawText(description));
+  const fallback = describedInstallment(rawText(description));
   const p = rawText(part), n = rawText(parts);
   const split = (value: string) => /^\d{1,3}$/.test(value) ? Number(value) : undefined;
   const label = explicit ?? fallback;

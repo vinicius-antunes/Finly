@@ -213,6 +213,20 @@ function summary(text: string) {
     /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
 }
 
+const cardCue = /\b(?:cartao|card|credito|visa|master|mastercard|elo|amex|hipercard|infinite|infinity|platinum|black|gold|fecha|fechamento)\b/;
+const schedule = /\s*[-–|:(]?\s*\b(?:fecha|fechamento|vence|vencimento|venc)\b.*$/i;
+/** A table title names its card or account: "VISA FREE - FECHA DIA 06" is the card "VISA FREE". */
+function tableName(title: Source, sideBySide: boolean, catalog: CatalogIndexes): { field: "card" | "account"; source: Source } | undefined {
+  const raw = rawText(title);
+  const name = raw.replace(schedule, "").replace(/[\s\-–|:]+$/, "").trim() || raw;
+  const source = { ...title, text: name };
+  const card = matchEntity(source, catalog.cards, "Cartão"), account = matchEntity(source, catalog.accounts, "Conta");
+  if (card.value || cardCue.test(key(raw))) return { field: "card", source };
+  if (account.value) return { field: "account", source };
+  // An unknown name only counts when tables sit side by side, one per card or account.
+  return sideBySide ? { field: "card", source } : undefined;
+}
+
 function lowerBound(rows: Row[], start: number) {
   let low = 0, high = rows.length;
   while (low < high) {
@@ -230,6 +244,8 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   const sheetClue = sheetPeriod && { period: sheetPeriod, source: sheetSource };
   let titleClue: Clue | undefined, invoiceClue: Clue | undefined, section: Source | undefined;
   const plans = planSheet(file, sheet, overrides, checkpoint);
+  const sideBySide = new Set(plans.filter(plan => plans.some(other => other !== plan &&
+    other.region.headerRows.at(-1) === plan.region.headerRows.at(-1))));
   const headers = new Map<number, Set<number>>();
   result.regions.push(...plans.map(plan => plan.region));
   for (const plan of plans) {
@@ -244,6 +260,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   }
   const hiddenRows = new Set(sheet.hiddenRows), hiddenColumns = new Set(sheet.hiddenColumns);
   const byColumn = new Map<number, RegionPlan>();
+  const closed = new Set<RegionPlan>();
   let pending = 0;
   for (const row of sheet.rows) {
     checkpoint();
@@ -293,6 +310,10 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         const cell = col?.value === undefined ? undefined : values.get(col.value);
         if (cell) original[field as Field] = sourceOf(file, sheet, row, cell);
       }
+      if (plan.region.title && !original.card && !original.account) {
+        const named = tableName(plan.region.title, sideBySide.has(plan), catalog);
+        if (named) original[named.field] = named.source;
+      }
       const description = rawText(original.description);
       const position = sourceOf(file, sheet, row, segment[0]);
       const hasAmount = original.amount || original.debit || original.credit;
@@ -300,13 +321,42 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
       if (summary(description || rawText(position)) || segment.some(cell =>
         cell.formula && /^\s*(?:SUM|SUBTOTAL|AGGREGATE|SUMIF|SUMIFS)\s*\(/i.test(cell.formula))) {
         ignore("Total, subtotal, saldo ou fórmula de resumo.", position);
-      } else if (hasAmount && (description || hasDate || rawText(original.kind)) || description && hasDate) {
+        // A named table side by side with others ends at its total; what comes below are loose notes.
+        if (r.title && !closed.has(plan)) {
+          closed.add(plan);
+          const declared = monetary(original.amount, plan.separator, plan.moneyEvidence).value;
+          const rows = result.candidates.filter(candidate => candidate.regionId === r.id);
+          if (declared !== undefined) (result.tableTotals ??= []).push({ regionId: r.id, title: rawText(r.title), declaredCents: declared,
+            sumCents: rows.reduce((sum, candidate) => sum + (candidate.fields.amountCents.value ?? 0), 0), rows: rows.length, source: position });
+        }
+      } else if (closed.has(plan)) {
+        ignore("Anotação abaixo do total da tabela.", position);
+      } else if (hasAmount && (description || hasDate || rawText(original.kind) || r.title) || description && hasDate) {
         const hidden = r.hidden || hiddenRows.has(row.row) || Object.values(original).some(field => field.at && hiddenColumns.has(field.at.column));
         result.candidates.push(candidateFor(r.id + ":" + row.row, position, original,
           { plan, system, excelDates, sheetClue, titleClue, invoiceClue, section, hidden }, catalog));
       } else ignore("Linha auxiliar ou sem campos mínimos para sugerir uma movimentação.", position);
     }
     if (!segments.size) ignore(summary(rawText(anchor)) ? "Total, subtotal ou saldo de referência." : "Linha fora de uma tabela reconhecida.");
+  }
+  creditsOnCard(result.candidates.filter(candidate => plans.some(plan => plan.region.id === candidate.regionId)));
+}
+
+/** In a table of card purchases, the rows with the opposite sign of most rows are credits (refunds, adjustments). */
+function creditsOnCard(candidates: Candidate[]) {
+  const byRegion = new Map<string, Candidate[]>();
+  for (const candidate of candidates) if (candidate.regionId && candidate.fields.nature.value === "card" && candidate.fields.amountCents.value)
+    byRegion.set(candidate.regionId, [...byRegion.get(candidate.regionId) ?? [], candidate]);
+  for (const rows of byRegion.values()) {
+    const negative = rows.filter(candidate => candidate.fields.amountCents.value! < 0);
+    const minority = negative.length * 2 < rows.length ? negative : negative.length * 2 > rows.length ?
+      rows.filter(candidate => candidate.fields.amountCents.value! > 0) : rows;
+    for (const candidate of minority) {
+      candidate.creditOnCard = true;
+      candidate.issues = [...new Set([...candidate.issues, "Valor com sinal contrário ao das compras da tabela: crédito, estorno ou ajuste."])];
+      candidate.needsReview = true;
+      if (candidate.confidence === "secure") candidate.confidence = "probable";
+    }
   }
 }
 

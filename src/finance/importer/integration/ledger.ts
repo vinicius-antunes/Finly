@@ -145,7 +145,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
           const group = groups.get(f.purchase.key) ?? [];
           group.push(input);
           groups.set(f.purchase.key, group);
-        } else if (candidate.fields.installment.sources.length && (!part || part.number !== 1 || part.count !== 1))
+        } else if (candidate.fields.installment.sources.length && !f.standalonePart && (!part || part.number !== 1 || part.count !== 1))
           throw Error("Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.");
         else addPurchase([input]);
         continue;

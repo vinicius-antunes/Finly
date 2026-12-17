@@ -31,6 +31,8 @@ export type ConfirmedFields = {
   /** Existing investment that receives an aplicação or pays a resgate. */
   investmentId?: string;
   investmentKind?: "deposit" | "withdrawal";
+  /** A part ("03/04") read from one invoice without the other parts: recorded only as the charge of that invoice. */
+  standalonePart?: true;
 };
 export type ImportSelection = {
   candidateId: string;

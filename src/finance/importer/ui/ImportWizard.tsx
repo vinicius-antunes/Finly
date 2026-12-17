@@ -407,15 +407,18 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   }
   /** An answer given in "Falta só escolher" counts as a manual choice for those rows. */
   function applyQuick(ids: string[], patch: ConfirmedFields) {
+    applyQuickEach(new Map(ids.map(id => [id, patch])));
+  }
+  function applyQuickEach(patches: ReadonlyMap<string, ConfirmedFields>) {
     const next = new Map(edits);
-    const fields = Object.keys(patch) as (keyof ConfirmedFields)[];
-    for (const id of ids) {
+    const ids = [...patches.keys()];
+    for (const [id, patch] of patches) {
       const previous = effectiveEdits.get(id) ?? { candidateId: id };
       next.set(id, { ...previous, fields: { ...previous.fields, ...patch } });
     }
     setManual(current => {
       const updated = new Map(current);
-      for (const id of ids) updated.set(id, new Set([...current.get(id) ?? [], ...fields]));
+      for (const [id, patch] of patches) updated.set(id, new Set([...current.get(id) ?? [], ...Object.keys(patch) as (keyof ConfirmedFields)[]]));
       return updated;
     });
     setEdits(next);
@@ -669,7 +672,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
             <p className="muted">A seleção inclui linhas marcadas manualmente. Confira os impedimentos antes de preparar.</p>}
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
           {ledger && <QuickFixes candidates={interpretation.candidates} state={state} ledger={ledger} investments={state.investments?.items ?? []}
-            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick}
+            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick} onApplyEach={applyQuickEach}
             onCreateAccount={authorityEnabled && !uncertain ? saveCatalog : undefined} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />

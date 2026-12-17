@@ -28,6 +28,14 @@ export function InterpretationPanel({ result, tabs, pending }: { result: Interpr
       }</li>)}</ul>
       {!!result.counts.withoutPeriod && <p>{result.counts.withoutPeriod} candidato(s) sem mês identificado.</p>}
     </details>}
+    {!!result.tableTotals?.length && <details open={result.tableTotals.some(item => item.declaredCents !== item.sumCents) || undefined}>
+      <summary>Totais da planilha · {result.tableTotals.filter(item => item.declaredCents === item.sumCents).length} de {result.tableTotals.length} conferem</summary>
+      <ul>{result.tableTotals.map((item, index) => <li key={item.regionId}>
+        <strong>{hidden ? "Tabela " + (index + 1) : item.title ?? "Tabela " + (index + 1)}</strong> · {item.rows} linha(s) · {
+          item.declaredCents === item.sumCents ? "a soma bate com o TOTAL" :
+            "a soma difere do TOTAL em " + (hidden ? MASKED_MONEY : exactMoney(String(item.sumCents - item.declaredCents)))}
+      </li>)}</ul>
+    </details>}
   </section>;
 }
 

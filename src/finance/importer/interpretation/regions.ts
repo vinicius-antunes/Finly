@@ -41,7 +41,11 @@ for (const [word, field] of aliases) {
   const known = compactAliases.get(short);
   compactAliases.set(short, known === undefined || known === field ? field : null); // null: ambiguous, never guessed
 }
-const alias = (label: string) => aliases.get(label) ?? compactAliases.get(compact(label)) ?? undefined;
+const exact = (label: string) => aliases.get(label) ?? compactAliases.get(compact(label)) ?? undefined;
+// Plural headers ("valores", "historicos", "datas") mean the same column as the singular label.
+const singular = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/(?:es|s)$/, "") : word).join(" ");
+const singularLoose = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/s$/, "") : word).join(" ");
+const alias = (label: string) => exact(label) ?? exact(singularLoose(label)) ?? exact(singular(label));
 const moneyFields = ["amount", "debit", "credit"] as const;
 type Row = Sheet["rows"][number];
 
@@ -153,7 +157,7 @@ export function planSheet(file: ImportedFile, sheet: Sheet, overrides: readonly 
   const mapped = new Map<string, MappingOverride>();
   for (const override of overrides) mapped.set(override.headerRow + ":" + (override.firstColumn ?? "*"), override);
   const active: RegionPlan[] = [];
-  function start(row: number, first: number, last: number, suggested: Mapping, headerRows: number[]) {
+  function start(row: number, first: number, last: number, suggested: Mapping, headerRows: number[], title?: Source) {
     const override = mapped.get(row + ":" + first) ?? mapped.get(row + ":*");
     const mapping: Mapping = override?.columns ? {} : suggested;
     for (const [field, column] of Object.entries(override?.columns ?? {})) {
@@ -165,13 +169,26 @@ export function planSheet(file: ImportedFile, sheet: Sheet, overrides: readonly 
       id: [file.index, sheet.index, row, first].join(":"), file, sheet: { index: sheet.index, name: sheet.name },
       start: { row: row + 1, column: Math.min(first, ...selected) },
       end: { row: sheet.rows.at(-1)?.row ?? row, column: Math.max(last, ...selected) },
-      headerRows, hidden: sheet.visibility !== "visible", mapping,
+      headerRows, hidden: sheet.visibility !== "visible", mapping, ...(title ? { title } : {}),
     };
     const plan = { region, order: override?.dateOrder, separator: override?.decimalSeparator };
     plans.push(plan);
     active.push(plan);
   }
   let parent: Row | undefined;
+  const above: Row[] = [];
+  // Side-by-side tables often carry their own name right above the header: "LATAM INFINITY", "VISA - FECHA DIA 06".
+  function titleOf(first: number, last: number, headerRows: number[]): Source | undefined {
+    for (const candidate of above) {
+      if (headerRows.includes(candidate.row)) continue;
+      const cells = candidate.cells.filter(cell => meaningful(cell) && cell.column >= first && cell.column <= last);
+      if (!cells.length) continue;
+      const text = cells.map(cell => typeof cell.value === "string" && cell.formula === undefined ? cell.value.trim() : "");
+      if (cells.length > 2 || text.some(value => !value || value.length > 64 || alias(key(value)) || periodClue(value))) return undefined;
+      return { ...sourceOf(file, sheet, candidate, cells[0]), text: text.join(" ") };
+    }
+    return undefined;
+  }
   for (const row of sheet.rows) {
     checkpoint();
     const found = findHeaders(file, sheet, row, parent?.row === row.row - 1 ? parent : undefined,
@@ -190,10 +207,13 @@ export function planSheet(file: ImportedFile, sheet: Sheet, overrides: readonly 
             active.splice(i, 1);
           }
         }
-        start(row.row, first, last, mapping, hasParent && parent ? [parent.row, row.row] : [row.row]);
+        const headerRows = hasParent && parent ? [parent.row, row.row] : [row.row];
+        start(row.row, first, last, mapping, headerRows, titleOf(first, last, headerRows));
       }
     }
     parent = row;
+    if (row.cells.some(meaningful)) above.unshift(row);
+    if (above.length > 3) above.pop();
   }
   if (!plans.length) {
     const sample = sheet.rows.slice(0, 32);
