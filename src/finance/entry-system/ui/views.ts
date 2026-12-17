@@ -1,5 +1,5 @@
 import type { State, Entry } from "../../model.ts";
-import { settlementTotals } from "../finance.ts";
+import { cardAmount, settlementTotals } from "../finance.ts";
 /** UI-only adapter; these rows are never written into legacy transactions. */
 export function entryViews(s: State): Entry[] {
   const l = s.entryLedger,
@@ -27,7 +27,8 @@ export function entryViews(s: State): Entry[] {
     ...(s.entryLedger?.operations ?? []).map((o) => ({
       id: o.id,
       description: o.description,
-      amountCents: o.amountCents,
+      // A credit on the invoice reads as a negative card amount, so every total subtracts it.
+      amountCents: cardAmount(o),
       period: o.period,
       legacyKind:
         o.type === "expense"
@@ -49,6 +50,7 @@ export function entryViews(s: State): Entry[] {
             : "planned",
       confirmed: o.confirmed ?? true,
       note: [
+        o.credit ? "Crédito na fatura" : "",
         o.note ?? notes.get(o.id) ?? "",
         claims.get(o.id)?.personLabel ?? "",
       ]

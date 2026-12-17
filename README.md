@@ -29,7 +29,7 @@ Controle financeiro pessoal que roda no seu navegador. Sem cadastro, sem servido
 - **Planejamentos e Porquinhos** para metas de economia, com projeção de rendimento pelo CDI.
 - **Investimentos** com cadastro, rendimento, simulador e resgates.
 - **Calendário financeiro**, central de notificações e modo privacidade para esconder valores.
-- **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
+- **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, ODS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
 
 ## Instalar como aplicativo
 

@@ -68,8 +68,38 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
   // A lone part keeps its place in the original plan visible, since the purchase holds only this invoice's charge.
   const standaloneNote = (candidate: IndexedRow["candidate"]) => {
     const part = candidate.fields.installment.value;
-    return "Parcela " + part?.number + " de " + part?.count + " da compra original (só o valor desta fatura)";
+    return "Parcela " + part?.number + (part?.count ? " de " + part.count : " (total de parcelas não informado na planilha)") +
+      " da compra original (só o valor desta fatura)";
   };
+  /** A credit or refund on the card: one operation that subtracts from its invoice, with no purchase behind it. */
+  function addCredit(input: IndexedRow) {
+    const f = input.fields;
+    const card = catalog.cards.get(f.cardId!)!;
+    const amount = Math.abs(f.amountCents!);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw Error("Informe o valor do crédito.");
+    let period = f.invoicePeriod;
+    if (!period && card.closingDay && card.dueDay && card.onClosingDay) period = firstInvoice(card, f.operationDate!).period;
+    if (!period || !periodOK(period)) throw Error("Informe a competência da fatura ou configure o cartão.");
+    if (period < f.operationDate!.slice(0, 7)) throw Error(invoiceBeforePurchase);
+    const key = invoiceKey(card.id, period);
+    const invoiceId = byCard.get(key) ?? "invoice:" + card.id + ":" + period;
+    if (protectedInvoices.has(invoiceId)) throw Error("A fatura tem pagamentos vinculados. Use a revisão de fatura existente.");
+    const operation: Operation = {
+      id: input.id, type: "card", credit: true, description: f.description!.trim(), operationDate: f.operationDate, period,
+      dueDate: f.dueDate ?? (card.dueDay ? dateInMonth(period, card.dueDay) : undefined), amountCents: amount, cardId: card.id,
+      accountId: card.accountId, confirmed: true, ...(f.categoryId ? { categoryId: f.categoryId } : {}), cancelled: false,
+    };
+    if (operation.dueDate === undefined) delete operation.dueDate;
+    additions.operations.push(operation);
+    const existing = existingInvoices.get(invoiceId);
+    const invoice = patchedInvoices.get(invoiceId) ??
+      (existing ? { ...existing, installmentIds: [...existing.installmentIds] } : { id: invoiceId, cardId: card.id, period, installmentIds: [] });
+    const shared = patchedInvoices.has(invoiceId);
+    invoice.installmentIds.push(operation.id);
+    patchedInvoices.set(invoiceId, invoice);
+    byCard.set(key, invoiceId);
+    attach(input, [{ kind: "operation", id: operation.id }, { kind: "invoice", id: invoiceId, ...(existing || shared ? { existing: true } : {}) }]);
+  }
   function addPurchase(group: IndexedRow[]) {
     const first = group[0], f = first.fields;
     const card = catalog.cards.get(f.cardId!)!;
@@ -143,6 +173,10 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
         additions.investments!.push({ investmentId: item.id, movement: { id, kind, accountId: f.accountId!,
           date: f.settlementDate ?? f.operationDate!, amountCents: Math.abs(f.amountCents!), note: f.description!.trim() } });
         attach(input, [{ kind: "investmentMovement", id, investment: item.id }]);
+        continue;
+      }
+      if (f.nature === "card" && candidate.creditOnCard) {
+        addCredit(input);
         continue;
       }
       if (f.nature === "card") {

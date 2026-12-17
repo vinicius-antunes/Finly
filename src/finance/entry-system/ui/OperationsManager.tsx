@@ -148,13 +148,13 @@ export function OperationsManager({
                   return (
                     <article className="catalog-row" key={id}>
                       <span>
-                        {o.description} · {displayMoney(o.amountCents)} ·{" "}
-                        {o.confirmed ? "Confirmada" : "Prevista"}
+                        {o.description} · {o.credit ? "Crédito na fatura · " + displayMoney(-o.amountCents) : displayMoney(o.amountCents) + " · " +
+                          (o.confirmed ? "Confirmada" : "Prevista")}
                         {o.cancelled ? " · Cancelada" : ""}
                       </span>
-                      <Button variant="ghost" onClick={() => onEdit(id)}>
+                      {!o.credit && <Button variant="ghost" onClick={() => onEdit(id)}>
                         Editar compra
-                      </Button>
+                      </Button>}
                     </article>
                   );
                 })}

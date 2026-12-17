@@ -2,7 +2,7 @@ import { validate, empty, type State, type Entry } from "../model.ts";
 import type { LedgerDraft } from "./contracts.ts";
 import { emptyLedgerDraft } from "./contracts.ts";
 import { confirmEntryMigration, type MigrationPreview } from "./migration.ts";
-import { validateFinancialLedger, settlementTotals } from "./finance.ts";
+import { cardAmount, validateFinancialLedger, settlementTotals } from "./finance.ts";
 import { save } from "../storage.ts";
 /** Conservative full-state check, independent of totals, period and filters. */
 export function isEmptyEntryInstallation(
@@ -80,7 +80,7 @@ export function ledgerChartEntries(s: State): Entry[] {
       .map((o) => ({
         id: o.id,
         description: o.description,
-        amountCents: o.amountCents,
+        amountCents: cardAmount(o),
         period: o.period,
         legacyKind:
           o.type === "expense"

@@ -121,7 +121,7 @@ export function financialEvents(state: State, today: string, cardRange?: DateRan
       const details = invoice.installmentIds.flatMap(id => {
         const operation = operations.get(id);
         return operation && !operation.cancelled ? [{
-          title: operation.description, amountCents: operation.amountCents,
+          title: operation.description, amountCents: operation.credit ? -operation.amountCents : operation.amountCents,
           type: operation.recurrenceId ? "subscription" as const : "installment" as const,
         }] : [];
       });

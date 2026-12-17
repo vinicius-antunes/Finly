@@ -12,7 +12,7 @@ function rangeOf(range: ExcelRange): Range {
   return { start: { row: range.s.r + 1, column: range.s.c + 1 }, end: { row: range.e.r + 1, column: range.e.c + 1 } };
 }
 
-function presentCells(sheet: WorkSheet, index: number, format: "xlsx" | "xls", budget: ReadBudget): Sheet["rows"] {
+function presentCells(sheet: WorkSheet, index: number, format: "xlsx" | "xls" | "ods", budget: ReadBudget): Sheet["rows"] {
   const rows = new Map<number, Cell[]>();
   for (const key of Object.keys(sheet)) {
     if (!/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(key)) continue;
@@ -44,9 +44,9 @@ function presentCells(sheet: WorkSheet, index: number, format: "xlsx" | "xls", b
     .map(([row, cells]) => ({ row, cells: cells.sort((a, b) => a.column - b.column) }));
 }
 
-export function readExcel(bytes: Uint8Array, format: "xlsx" | "xls", budget: ReadBudget): ImportedContent {
+export function readExcel(bytes: Uint8Array, format: "xlsx" | "xls" | "ods", budget: ReadBudget): ImportedContent {
   if (format === "xls") checkXlsContainer(bytes);
-  const book = read(format === "xlsx" ? checkedWorkbookZip(bytes) : bytes, {
+  const book = read(format === "xls" ? bytes : checkedWorkbookZip(bytes, format), {
     type: "array", cellDates: false, cellFormula: true, cellNF: true, cellText: false,
     cellHTML: false, cellStyles: true, sheetStubs: true, dense: false, WTF: true,
   });

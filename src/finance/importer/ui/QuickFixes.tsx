@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { MonthPicker } from "@/components/ui/month-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { configureAccount } from "../../entry-system/catalog";
@@ -21,20 +23,26 @@ const noName = "sem nome na planilha";
 const create = "create:";
 
 /** The few choices only the person can make, asked in place, each answer applied to every row that needs it. */
-export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onApplyEach, onCreateAccount }: {
+export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onApplyEach, onCreateAccount,
+  twins = [], onAllowTwins }: {
   candidates: readonly Candidate[]; state: State; ledger: LedgerDraft; investments: readonly Investment[];
   edits: ReadonlyMap<string, ImportSelection>; issues: ReadonlyMap<string, string[]>; busy: boolean;
   onApply: (ids: string[], patch: ConfirmedFields) => void;
   /** One answer that fills each row differently, such as the invoice month of rows from different cards. */
   onApplyEach: (patches: ReadonlyMap<string, ConfirmedFields>) => void;
+  /** Rows equal to another row of the file; onAllowTwins imports them all as different purchases. */
+  twins?: readonly string[]; onAllowTwins?: (ids: readonly string[]) => void;
   /** Saves a new account in the Finly; absent where the base cannot be written. */
   onCreateAccount?: (next: State) => Promise<boolean>;
 }) {
   const { hidden } = usePrivacy();
   const [error, setError] = useState("");
+  // Rows with no account name in the file: the person names the new account here.
+  const [newAccount, setNewAccount] = useState("");
   const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>(), cardNames = new Map<string, string[]>();
   const closing = new Map<string, number>();
   const undated: { id: string; cardId?: string; candidate: Candidate }[] = [];
+  const yearless: { id: string; month: number; day: number }[] = [];
   const untyped = { out: [] as string[], in: [] as string[] }, investing: string[] = [];
   let withoutInvestment = 0;
   const examples = new Map<string, string>();
@@ -50,14 +58,15 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       const name = rawText(candidate.original.account).trim() || noName;
       accounts.set(name, [...accounts.get(name) ?? [], candidate.id]);
     }
-    if (problems.includes(cardIssue) && fields.nature === "card" && !candidate.creditOnCard) {
+    if (problems.includes(cardIssue) && fields.nature === "card") {
       const name = rawText(candidate.original.card).trim() || noName;
       cardNames.set(name, [...cardNames.get(name) ?? [], candidate.id]);
       // "VISA - FECHA DIA 06": the closing day written next to the name helps create the card.
       const day = /\bfecha(?:mento)?\b\D{0,8}(\d{1,2})\b/i.exec(String(candidate.original.card?.raw ?? ""))?.[1];
       if (day && +day >= 1 && +day <= 31) closing.set(name, +day);
     }
-    if (undatedCardRow(candidate, fields) && !candidate.creditOnCard) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
+    if (undatedCardRow(candidate, fields)) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
+    if (candidate.yearless && fields.operationDate === undefined) yearless.push({ id: candidate.id, ...candidate.yearless });
     if (problems.includes(investmentIssue)) investing.push(candidate.id);
     if (problems.includes(noInvestmentIssue)) withoutInvestment++;
     // Optional: a category written in the file that the Finly does not have. Without an answer the row has no category.
@@ -72,7 +81,8 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const active = investments.filter(item => !item.archived);
   const categoryChoices = ledger.categories.filter(item => !item.archived);
   if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment &&
-    !cardNames.size && !undated.length) return null;
+    !cardNames.size && !undated.length && !yearless.length && !twins.length) return null;
+  const thisYear = new Date().getFullYear();
   // One question per table: each card table is its own invoice and may belong to a different month.
   const undatedTables = new Map<string, typeof undated>();
   for (const row of undated) {
@@ -87,6 +97,17 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       const card = cards.find(item => item.id === row.cardId);
       const patch = card && undatedInvoiceFields(row.candidate, card, month, new Date().toISOString().slice(0, 10));
       if (patch) patches.set(row.id, patch);
+    }
+    if (patches.size) onApplyEach(patches);
+  }
+
+  /** The file says day and month only: one year for all those rows; a 29/02 outside a leap year stays for Revisar. */
+  function chooseYear(year: number) {
+    const patches = new Map<string, ConfirmedFields>();
+    for (const row of yearless) {
+      const period = year + "-" + String(row.month).padStart(2, "0");
+      const operationDate = period + "-" + String(row.day).padStart(2, "0");
+      if (new Date(operationDate + "T00:00:00Z").getUTCDate() === row.day) patches.set(row.id, { operationDate, period });
     }
     if (patches.size) onApplyEach(patches);
   }
@@ -141,6 +162,13 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
         <option value={side === "out" ? "income" : "expense"}>{side === "out" ? "Receita" : "Despesa"}</option>
         {cards.map((card, i) => <option key={card.id} value={"card:" + card.id}>Compra no cartão {hidden ? i + 1 : card.name}</option>)}
       </select></label>)}
+    {yearless.length > 0 && <label>
+      De que ano são as {yearless.length} linha(s) com dia e mês sem ano{sample(yearless.map(row => row.id))}?
+      <select aria-label="Ano das linhas sem ano" value="" disabled={busy}
+        onChange={event => event.currentTarget.value && chooseYear(+event.currentTarget.value)}>
+        <option value="">Escolha o ano</option>
+        {[thisYear, thisYear - 1, thisYear - 2, thisYear + 1].map(year => <option key={year} value={year}>{year}</option>)}
+      </select></label>}
     {[...cardNames].map(([name, ids], index) => <label key={"card:" + name}>
       {hidden ? "Cartão " + (index + 1) : name === noName ? "De qual cartão são as linhas sem cartão" : "Qual cartão é “" + name + "”"}? · {ids.length} linha(s)
       <select aria-label={hidden ? "Cartão " + (index + 1) : "Cartão para " + name} value="" disabled={busy || (!cards.length && !onCreateAccount)}
@@ -166,7 +194,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
         <option value="">Escolha a conta</option>
         {cash.map((item, i) => <option key={item.id} value={item.id}>{hidden ? "Conta " + (i + 1) : item.name}</option>)}
         {onCreateAccount && name !== noName && <option value={create + name}>{hidden ? "Criar conta nova" : "Criar conta “" + name + "” no Finly"}</option>}
-      </select></label>)}
+      </select>
+      {onCreateAccount && name === noName && <span className="finance-actions">
+        <Input aria-label="Nome da nova conta" placeholder={cash.length ? "Ou crie uma conta: nome" : "Nome da conta, ex.: Conta corrente"}
+          value={newAccount} maxLength={100} disabled={busy} onChange={event => setNewAccount(event.currentTarget.value)} />
+        <Button variant="outline" disabled={busy || !newAccount.trim()}
+          onClick={() => void chooseAccount(ids, create + newAccount.trim()).then(() => setNewAccount(""))}>Criar conta e usar</Button>
+      </span>}
+    </label>)}
     {investing.length > 0 && <label>
       Em qual investimento entram as aplicações e resgates? · {investing.length} linha(s)
       <select aria-label="Investimento das aplicações e resgates" value="" disabled={busy}
@@ -187,6 +222,10 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
           {categoryChoices.map((item, i) => <option key={item.id} value={item.id}>{hidden ? "Categoria " + (i + 1) : item.name}</option>)}
         </select></label>)}
     </details>}
+    {twins.length > 0 && onAllowTwins && <div className="finance-actions">
+      <span>{twins.length} linha(s) repetem outra da planilha (mesma data, descrição e valor){sample([...twins])}. Ficam fora, a não ser que sejam compras diferentes.</span>
+      <Button variant="outline" disabled={busy} onClick={() => onAllowTwins(twins)}>São compras diferentes: importar todas</Button>
+    </div>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

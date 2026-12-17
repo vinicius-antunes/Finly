@@ -8,6 +8,7 @@ import type {
   Transfer,
   Correction,
 } from "./contracts.ts";
+import { syncInvoices } from "./credit/purchases.ts";
 import { validateFinancialLedger, invoiceAllocations, invoiceBalance, checkedSum } from "./finance.ts";
 function append<T extends { id: string }>(rows: T[], item: T) {
   const old = rows.find((x) => x.id === item.id);
@@ -34,6 +35,10 @@ export function recordSettlement(l: LedgerDraft, p: Settlement) {
 export function recordInvoicePayment(l: LedgerDraft, p: InvoicePayment) {
   if (!p.reversesId && l.accounts.find((x) => x.id === p.accountId)?.archived)
     throw Error("Conta arquivada");
+  // With credits on the invoice, what is left to pay can be less than the purchases.
+  if (!p.reversesId && !l.invoicePayments.some((x) => x.id === p.id) && l.invoices.some((x) => x.id === p.invoiceId) &&
+    p.amountCents > invoiceBalance(l, p.invoiceId).remaining)
+    throw Error("Pagamento de fatura excede obrigação");
   return commit({ ...l, invoicePayments: append(l.invoicePayments, p) });
 }
 /** Post one payment per invoice, with all selected amounts committed together. */
@@ -161,7 +166,8 @@ export function deletableOperation(l: LedgerDraft, id: string) {
   return !!o && !o.purchaseId && !o.recurrenceId &&
     !l.settlements.some((x) => x.operationId === id) &&
     !l.corrections.some((x) => x.operationId === id) &&
-    !l.invoices.some((x) => x.installmentIds.includes(id)) &&
+    // A credit on the invoice only lives in its invoice: removing it gives the amount back to what is owed.
+    (!!o.credit || !l.invoices.some((x) => x.installmentIds.includes(id))) &&
     !l.claims.some((x) => x.operationId === id) &&
     !l.attachments.some((x) => x.operationId === id) &&
     !(l.agreements ?? []).some((x) => x.operationIds.includes(id));
@@ -171,7 +177,8 @@ export function deleteOperation(l: LedgerDraft, id: string) {
     throw Error("Operação inexistente");
   if (!deletableOperation(l, id))
     throw Error("Registro possui vínculos ou histórico; exclusão recusada");
-  return commit({ ...l, operations: l.operations.filter((x) => x.id !== id) });
+  return commit({ ...l, operations: l.operations.filter((x) => x.id !== id),
+    invoices: l.invoices.map((x) => x.installmentIds.includes(id) ? { ...x, installmentIds: x.installmentIds.filter((item) => item !== id) } : x) });
 }
 /** Desfazer de uma exclusão simples: devolve a operação como uma nova gravação, na mesma posição. */
 export function restoreOperation(l: LedgerDraft, o: Operation, index: number) {
@@ -185,7 +192,7 @@ export function restoreOperation(l: LedgerDraft, o: Operation, index: number) {
     throw Error("A categoria deste lançamento não existe mais; não dá para desfazer.");
   const operations = [...l.operations];
   operations.splice(Math.min(Math.max(index, 0), operations.length), 0, structuredClone(o));
-  return commit({ ...l, operations });
+  return commit(o.credit ? syncInvoices({ ...l, operations }) : { ...l, operations });
 }
 export function possibleDuplicates(l: LedgerDraft, o: Operation) {
   const norm = (s: string) =>

@@ -9,8 +9,8 @@ export function identifyFormat(name: string, bytes: Uint8Array): ImportFormat {
   const extension = dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
   const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
   const compound = ole.every((byte, index) => bytes[index] === byte);
-  if (extension === "xlsx" || extension === "xls") {
-    if (extension === "xlsx" ? !zip : !compound) throw new ImportError("signature-mismatch");
+  if (extension === "xlsx" || extension === "xls" || extension === "ods") {
+    if (extension === "xls" ? !compound : !zip) throw new ImportError("signature-mismatch");
     return extension;
   }
   if (extension !== "csv" && extension !== "ofx") throw new ImportError("unsupported-format");

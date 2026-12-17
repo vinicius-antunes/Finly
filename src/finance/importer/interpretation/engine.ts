@@ -91,7 +91,7 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
   const opts = (at?: Source) => ({
     order: plan?.order, year: yearConflict ? undefined : titleClue?.period.year ?? sheetClue?.period.year,
     month: monthConflict ? undefined : titleClue?.period.month ?? sheetClue?.period.month,
-    system: ctx.system, excel: !!at?.at && ctx.excelDates?.has(at.at.column), ofx: !!statement,
+    system: ctx.system, excel: !!at?.at && ctx.excelDates?.has(at.at.column), ofx: !!statement, dayOnly: !statement,
   });
   const parsed = dateValue(original.operationDate ?? posting, opts(original.operationDate));
   const rowOrder = orderClue(rawText(original.operationDate));
@@ -190,6 +190,9 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
     installment: installment(original.part, original.parts, original.installment, original.description),
     institution: evidence(rawText(original.institution) || undefined, rawText(original.institution) ? "Instituição informada na origem." : "Instituição ausente.", [original.institution]),
   };
+  const written = writtenAmount(rawText(original.description));
+  if (written !== undefined && amount.value !== undefined && written !== Math.abs(amount.value))
+    issues.push("O valor escrito na descrição difere da coluna de valor. Confira qual está certo.");
   if (nature.value === "transfer" && fields.accountId.value && fields.accountId.value === fields.destinationId.value)
     issues.push("Origem e destino correspondem à mesma conta.");
   if (nature.value === "income" && (amount.value ?? 0) < 0)
@@ -204,6 +207,11 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
   const candidate: Candidate = { id, source, regionId: plan?.region.id, fields, original,
     externalIds: ctx.ids ?? (original.externalId ? [original.externalId] : []), ofxFields: ctx.ofxFields, issues: [],
     hidden: ctx.hidden, confidence: "secure", needsReview: false };
+  if (!operationDate.value && original.operationDate && !statement) {
+    // Any leap year reads the day and month; the real year comes from the person.
+    const guess = dateValue(original.operationDate, { ...opts(original.operationDate), year: 2000 }).value?.day;
+    if (guess) candidate.yearless = { month: +guess.slice(5, 7), day: +guess.slice(8, 10) };
+  }
   issueFields(candidate, issues);
   return candidate;
 }
@@ -213,8 +221,41 @@ function summary(text: string) {
     /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
 }
 
+/** "LOJA 01/02 33,99", "UBER R$ 12,50": a money amount written in the description, in cents. */
+function writtenAmount(text: string) {
+  const match = /(?:^|[\s(])(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,7},\d{2})(?=$|[\s)])/.exec(text);
+  return match ? Number(match[1].replace(/\./g, "").replace(",", "")) : undefined;
+}
+export const writtenDateIssue = "Data lida dentro da descrição. Confira.";
+function dateInText(text: string) {
+  const full = /(?:^|\s)(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?=\s|$)/.exec(text)?.[1];
+  if (full) return full;
+  // "13/10 CX" is a date; "01/04 LOJA" reads as part 1 of 4, so a pair that could be an installment stays one.
+  const short = /^(\d{1,2})([./-])(\d{1,2})(?=\s+\p{L})/u.exec(text);
+  if (!short) return undefined;
+  const [day, month] = [+short[1], +short[3]];
+  const installment = short[2] === "/" && day >= 1 && month >= 2 && day <= month;
+  return !installment && day >= 1 && day <= 31 && month >= 1 && month <= 12 ? short[0] : undefined;
+}
+export const carriedReason = "Saldo de fatura anterior: não é compra nova.";
+/** "fatura passada", "saldo da fatura anterior": a balance carried from another invoice. Plain "saldo anterior" only inside a named card table. */
+function carriedBalance(text: string, named: boolean) {
+  const label = key(text);
+  return /^(?:fatura (?:passada|anterior)|saldo (?:da |de )?fatura (?:passada|anterior)|saldo remanescente|(?:resto|restante) da fatura)\b/.test(label) ||
+    (named && /^saldo anterior\b/.test(label));
+}
 const cardCue = /\b(?:cartao|card|credito|visa|master|mastercard|elo|amex|hipercard|infinite|infinity|platinum|black|gold|fecha|fechamento)\b/;
 const schedule = /\s*[-–|:(]?\s*\b(?:fecha|fechamento|vence|vencimento|venc)\b.*$/i;
+const bankCue = /\b(?:conta|banco|nubank|itau|inter|bradesco|santander|caixa|bb|c6|picpay|mercado pago|sicredi|sicoob|carteira|dinheiro|poupanca)\b/;
+const genericSheet = /^(?:plan(?:ilha)?|sheet|folha|pagina|tabela|aba|dados|gastos|despesas|lancamentos|movimentacoes|extrato|csv)\s*\d*$/;
+/** A sheet called "Cartão Azul" or "Nubank", without a card or account column, names the card or account of its rows. */
+function sheetName(sheet: Source, catalog: CatalogIndexes) {
+  const label = key(rawText(sheet));
+  if (!label || genericSheet.test(label) || periodClue(rawText(sheet))) return undefined;
+  const named = tableName(sheet, false, catalog);
+  if (named) return named;
+  return bankCue.test(label) ? { field: "account" as const, source: { ...sheet, text: rawText(sheet).trim() } } : undefined;
+}
 /** A table title names its card or account: "VISA FREE - FECHA DIA 06" is the card "VISA FREE". */
 function tableName(title: Source, sideBySide: boolean, catalog: CatalogIndexes): { field: "card" | "account"; source: Source } | undefined {
   const raw = rawText(title);
@@ -242,6 +283,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   const sheetSource = sourceOf(file, sheet);
   const sheetPeriod = periodClue(sheet.name);
   const sheetClue = sheetPeriod && { period: sheetPeriod, source: sheetSource };
+  const sheetOwner = sheetName(sheetSource, catalog);
   let titleClue: Clue | undefined, invoiceClue: Clue | undefined, section: Source | undefined;
   const plans = planSheet(file, sheet, overrides, checkpoint);
   const sideBySide = new Set(plans.filter(plan => plans.some(other => other !== plan &&
@@ -261,6 +303,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   const hiddenRows = new Set(sheet.hiddenRows), hiddenColumns = new Set(sheet.hiddenColumns);
   const byColumn = new Map<number, RegionPlan>();
   const closed = new Set<RegionPlan>();
+  const carried = new Map<string, number>();
   let pending = 0;
   for (const row of sheet.rows) {
     checkpoint();
@@ -314,11 +357,20 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         const named = tableName(plan.region.title, sideBySide.has(plan), catalog);
         if (named) original[named.field] = named.source;
       }
+      if (sheetOwner && !original.card && !original.account) original[sheetOwner.field] = sheetOwner.source;
       const description = rawText(original.description);
+      // No date column: a date written in the description ("13/10 CX", "COMPRA 13/10/2026") is the purchase date.
+      const written = !original.operationDate && !original.period ? dateInText(description) : undefined;
+      if (written && original.description) original.operationDate = { ...original.description, text: written };
       const position = sourceOf(file, sheet, row, segment[0]);
       const hasAmount = original.amount || original.debit || original.credit;
       const hasDate = original.operationDate || original.period;
-      if (summary(description || rawText(position)) || segment.some(cell =>
+      if (carriedBalance(description, !!r.title) && hasAmount) {
+        // Balance brought from another invoice: already owed, not a new purchase. The table total still counts it.
+        ignore(carriedReason, position);
+        const value = monetary(original.amount ?? original.debit ?? original.credit, plan.separator, plan.moneyEvidence).value;
+        if (value !== undefined) carried.set(r.id, (carried.get(r.id) ?? 0) + value);
+      } else if (summary(description || rawText(position)) || segment.some(cell =>
         cell.formula && /^\s*(?:SUM|SUBTOTAL|AGGREGATE|SUMIF|SUMIFS)\s*\(/i.test(cell.formula))) {
         ignore("Total, subtotal, saldo ou fórmula de resumo.", position);
         // A named table side by side with others ends at its total; what comes below are loose notes.
@@ -326,8 +378,10 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
           closed.add(plan);
           const declared = monetary(original.amount, plan.separator, plan.moneyEvidence).value;
           const rows = result.candidates.filter(candidate => candidate.regionId === r.id);
+          const carriedCents = carried.get(r.id) ?? 0;
           if (declared !== undefined) (result.tableTotals ??= []).push({ regionId: r.id, title: rawText(r.title), declaredCents: declared,
-            sumCents: rows.reduce((sum, candidate) => sum + (candidate.fields.amountCents.value ?? 0), 0), rows: rows.length, source: position });
+            sumCents: rows.reduce((sum, candidate) => sum + (candidate.fields.amountCents.value ?? 0), carriedCents), rows: rows.length,
+            ...(carriedCents ? { carriedCents } : {}), source: position });
         }
       } else if (closed.has(plan)) {
         ignore("Anotação abaixo do total da tabela.", position);
@@ -335,6 +389,12 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         const hidden = r.hidden || hiddenRows.has(row.row) || Object.values(original).some(field => field.at && hiddenColumns.has(field.at.column));
         result.candidates.push(candidateFor(r.id + ":" + row.row, position, original,
           { plan, system, excelDates, sheetClue, titleClue, invoiceClue, section, hidden }, catalog));
+        if (written) {
+          const candidate = result.candidates.at(-1)!;
+          candidate.issues = [...new Set([...candidate.issues, writtenDateIssue])];
+          candidate.needsReview = true;
+          if (candidate.confidence === "secure") candidate.confidence = "probable";
+        }
       } else ignore("Linha auxiliar ou sem campos mínimos para sugerir uma movimentação.", position);
     }
     if (!segments.size) ignore(summary(rawText(anchor)) ? "Total, subtotal ou saldo de referência." : "Linha fora de uma tabela reconhecida.");
@@ -345,15 +405,22 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
 /** In a table of card purchases, the rows with the opposite sign of most rows are credits (refunds, adjustments). */
 function creditsOnCard(candidates: Candidate[]) {
   const byRegion = new Map<string, Candidate[]>();
-  for (const candidate of candidates) if (candidate.regionId && candidate.fields.nature.value === "card" && candidate.fields.amountCents.value)
+  // "ESTORNO LOJA" in a card table reads as a bank reversal; on a card it is a credit on the invoice.
+  const cardReversal = (candidate: Candidate) => candidate.fields.nature.value === "reversal" &&
+    (!!candidate.fields.cardId.value || !!rawText(candidate.original.card));
+  for (const candidate of candidates) if (candidate.regionId && candidate.fields.amountCents.value &&
+    (candidate.fields.nature.value === "card" || cardReversal(candidate)))
     byRegion.set(candidate.regionId, [...byRegion.get(candidate.regionId) ?? [], candidate]);
   for (const rows of byRegion.values()) {
     const negative = rows.filter(candidate => candidate.fields.amountCents.value! < 0);
     const minority = negative.length * 2 < rows.length ? negative : negative.length * 2 > rows.length ?
       rows.filter(candidate => candidate.fields.amountCents.value! > 0) : rows;
     for (const candidate of minority) {
+      if (cardReversal(candidate))
+        candidate.fields.nature = evidence("card", "Estorno no cartão: crédito na fatura.", candidate.fields.nature.sources, "probable");
+      else if (candidate.fields.nature.value !== "card") continue;
       candidate.creditOnCard = true;
-      candidate.issues = [...new Set([...candidate.issues, "Valor com sinal contrário ao das compras da tabela: crédito, estorno ou ajuste."])];
+      candidate.issues = [...new Set([...candidate.issues, "Valor com sinal contrário ao das compras da tabela: entra como crédito na fatura (estorno ou ajuste)."])];
       candidate.needsReview = true;
       if (candidate.confidence === "secure") candidate.confidence = "probable";
     }

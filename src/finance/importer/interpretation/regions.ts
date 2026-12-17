@@ -22,7 +22,7 @@ const synonyms: Record<Field, string> = {
   card: "cartao|cartao de credito|card|credit card",
   installment: "parcela|parcelamento|installment|instalment|installments",
   part: "numero da parcela|parcela atual|installment number",
-  parts: "total de parcelas|numero de parcelas|quantidade de parcelas|qtd parcelas|qtde parcelas|installment count",
+  parts: "total de parcelas|numero de parcelas|quantidade de parcelas|qtd parcelas|qtde parcelas|qtd parc|qtde parc|quantidade parcela|installment count",
   status: "status|situacao|situacao financeira|situacao do pagamento|situacao da compra|status da compra|pago|paid|pendente|payment status|transaction status|purchase status",
   interestRate: "juros pct|juros percentual|juros ao mes|juros mensal|taxa de juros|taxa juros|taxa de juros ao mes|percentual de juros|interest rate|monthly interest",
   originalAmount: "valor a vista|valor original|valor sem juros|preco a vista|valor da compra a vista|original amount|cash price",
@@ -45,7 +45,24 @@ const exact = (label: string) => aliases.get(label) ?? compactAliases.get(compac
 // Plural headers ("valores", "historicos", "datas") mean the same column as the singular label.
 const singular = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/(?:es|s)$/, "") : word).join(" ");
 const singularLoose = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/s$/, "") : word).join(" ");
-const alias = (label: string) => exact(label) ?? exact(singularLoose(label)) ?? exact(singular(label));
+// Abbreviations common in hand-made spreadsheets: "Vlr", "Dt. compra", "Hist.", "Venc.", "Valor (R$)".
+const abbreviations: Record<string, string> = {
+  vlr: "valor", vl: "valor", dt: "data", desc: "descricao", descr: "descricao", hist: "historico", venc: "vencimento",
+  vcto: "vencimento", vencto: "vencimento", parc: "parcela", parcs: "parcelas", cat: "categoria", lanc: "lancamento",
+  estab: "estabelecimento", pgto: "pagamento", pagto: "pagamento", ref: "referencia", comp: "competencia", qtd: "quantidade",
+  qtde: "quantidade", obs: "observacao", nr: "numero", num: "numero",
+};
+const currency = /\s+(?:r|rs|brl|em reais|reais)$/;
+const expand = (label: string) => label.replace(currency, "").split(" ").map(word => abbreviations[word] ?? word).join(" ");
+const single = [...aliases.keys()].filter(word => !word.includes(" "));
+// A truncated single word ("VENCIm", "categ") counts only when it starts exactly one known label.
+function prefix(label: string) {
+  if (label.includes(" ") || label.length < 5) return undefined;
+  const fields = new Set(single.filter(word => word.startsWith(label)).map(word => aliases.get(word)));
+  return fields.size === 1 ? [...fields][0] : undefined;
+}
+const variants = (label: string) => exact(label) ?? exact(singularLoose(label)) ?? exact(singular(label));
+const alias = (label: string) => variants(label) ?? (expand(label) !== label ? variants(expand(label)) : undefined) ?? prefix(label);
 const moneyFields = ["amount", "debit", "credit"] as const;
 type Row = Sheet["rows"][number];
 
@@ -120,7 +137,7 @@ function findHeaders(file: ImportedFile, sheet: Sheet, row: Row, parent: Row | u
   return headers;
 }
 
-const dateShape = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{4})?)$/;
+const dateShape = /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}(?:[./-](?:\d{4}|\d{2}))?|\d{1,2}(?:\s+de\s+|\s*[./-]\s*|\s+)(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\p{L}*\.?(?:(?:\s+de\s+|\s*[./-]\s*|\s+)(?:\d{4}|\d{2}))?)$/iu;
 const amountShape = /^(?:\()?\s*(?:R\$\s*)?[-−+]?\d[\d., ]*\)?$/i;
 function infer(file: ImportedFile, sheet: Sheet, rows: Row[]): Mapping {
   const samples = new Map<number, { date: number; amount: number; description: number; sources: Source[] }>();
