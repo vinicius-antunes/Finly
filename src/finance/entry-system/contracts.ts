@@ -46,6 +46,8 @@ export type Operation = {
   confirmed?: boolean;
   installmentNumber?: number;
   installmentCount?: number;
+  /** Card only: a credit or refund on the invoice. The amount stays positive and is subtracted from the invoice. */
+  credit?: true;
   cancelledByRecurrence?: string;
   cancelled: boolean;
 };

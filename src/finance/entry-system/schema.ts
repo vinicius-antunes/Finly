@@ -91,6 +91,9 @@ export function validateLedgerDraft(
     require(c.archived === undefined ||
       flag(c.archived), "Situação de cartão inválida");
   for (const o of rows("operations")) {
+    require(o.credit === undefined || (o.credit === true && o.type === "card" && o.purchaseId === undefined &&
+      o.installmentNumber === undefined && o.installmentCount === undefined && o.recurrenceId === undefined),
+      "Crédito na fatura inválido");
     require(o.note === undefined || (typeof o.note === "string" && o.note.length <= 500), "Observação inválida");
     require(o.cancelledByRecurrence === undefined ||
       (text(o.cancelledByRecurrence) &&
@@ -292,6 +295,8 @@ export function validateLedgerDraft(
         require(object(entry), "Associação de parcelas inválida");
         const allocation = entry as Obj;
         ref("operations", allocation.operationId);
+        require(maps.get("operations")!.get(String(allocation.operationId))!.credit === undefined,
+          "Crédito na fatura não recebe pagamento");
         require(money(allocation.amountCents) && Number(allocation.amountCents) > 0 &&
           !ids.has(String(allocation.operationId)) &&
           (maps.get("invoices")!.get(String(payment.invoiceId))!.installmentIds as unknown[]).includes(allocation.operationId),

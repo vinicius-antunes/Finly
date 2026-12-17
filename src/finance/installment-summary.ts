@@ -13,7 +13,7 @@ export function installmentPayment(s: State, o: Operation) {
   );
   if (!inv) return { paid: 0, remaining: o.amountCents, known: false };
   const b = invoiceBalance(s.entryLedger!, inv.id);
-  if (b.remaining === 0) return { paid: o.amountCents, remaining: 0, known: true };
+  if (b.remaining <= 0) return { paid: o.amountCents, remaining: 0, known: true };
   const { byOperation, unallocated } = invoiceAllocations(s.entryLedger!, inv.id);
   const paid = byOperation.get(o.id) ?? 0;
   return { paid, remaining: o.amountCents - paid, known: !unallocated || paid === o.amountCents };
@@ -42,7 +42,7 @@ export function pendingInstallments(s: State, ids: Set<string>) {
           .filter((o) => !o.cancelled)
           .reduce((n, o) => n + o.amountCents - (byOperation.get(o.id) ?? 0), 0);
       minimum += Math.max(0, subset - unallocated);
-      maximum += Math.min(subset, b.remaining);
+      maximum += Math.max(0, Math.min(subset, b.remaining));
     } else {
       const r = installmentPayment(s, o).remaining;
       minimum += r;

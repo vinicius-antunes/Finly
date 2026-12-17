@@ -1,7 +1,7 @@
 import { porquinhoAccountDelta, type Porquinhos } from "../porquinho/model.ts";
 import { investmentAccountDelta, type Investments } from "../investments/model.ts";
 import { validateAgreements } from "./reimbursements/validation.ts";
-import type { LedgerDraft, Settlement, InvoicePayment } from "./contracts.ts";
+import type { LedgerDraft, Settlement, InvoicePayment, Operation } from "./contracts.ts";
 import { validateLedgerDraft } from "./schema.ts";
 export function checkedSum(values: number[]) {
   const n = values.reduce((a, b) => a + b, 0);
@@ -30,27 +30,33 @@ export function settlementTotals(l: LedgerDraft) {
 export function settled(l: LedgerDraft, id: string) {
   return net(l.settlements.filter((x) => x.operationId === id));
 }
+/** What a card operation adds to its invoice: a purchase adds, a credit or refund subtracts. */
+export function cardAmount(o: Pick<Operation, "amountCents" | "credit">) {
+  return o.credit ? -o.amountCents : o.amountCents;
+}
 export function invoiceBalance(l: LedgerDraft, id: string) {
   const inv = l.invoices.find((x) => x.id === id);
   if (!inv) throw Error("Fatura inexistente");
-  const total = checkedSum(
-      inv.installmentIds
-        .map((id) => l.operations.find((x) => x.id === id)!)
-        .filter((x) => !x.cancelled)
-        .map((x) => x.amountCents),
-    ),
+  const live = inv.installmentIds
+    .map((id) => l.operations.find((x) => x.id === id)!)
+    .filter((x) => !x.cancelled);
+  const total = checkedSum(live.map((x) => cardAmount(x))),
+    charges = checkedSum(live.filter((x) => !x.credit).map((x) => x.amountCents)),
     paid = net(l.invoicePayments.filter((x) => x.invoiceId === id));
+  // Credits larger than the purchases leave a balance in favour: nothing moves to the next invoice by itself.
   return {
     total,
+    /** Purchases only, before credits: payments never go past this. */
+    charges,
     paid,
     remaining: total - paid,
-    status: paid === 0 ? "open" : paid === total ? "paid" : "partial",
+    status: total - paid <= 0 && (paid > 0 || total < 0) ? "paid" : paid === 0 ? "open" : "partial",
   };
 }
 /** Open amounts across registered invoices, for the card limit estimate. */
 export function cardCommitted(l: LedgerDraft, cardId: string) {
   return checkedSum(l.invoices.filter(invoice => invoice.cardId === cardId)
-    .map(invoice => invoiceBalance(l, invoice.id).remaining));
+    .map(invoice => Math.max(0, invoiceBalance(l, invoice.id).remaining)));
 }
 export function invoiceAllocations(l: LedgerDraft, id: string) {
   const payments = l.invoicePayments.filter((payment) => payment.invoiceId === id);
@@ -96,7 +102,8 @@ export function validateFinancialLedger(
     if (ids.has(key)) throw Error("Fatura duplicada por cartão/mês de referência");
     ids.add(key);
     const b = invoiceBalance(l, inv.id);
-    if (b.paid < 0 || b.remaining < 0)
+    // A credit that arrives after the payment leaves a balance in favour; a payment above the purchases does not.
+    if (b.paid < 0 || b.paid > b.charges)
       throw Error("Pagamento de fatura excede obrigação");
   }
   for (const rows of [l.settlements, l.invoicePayments]) {
@@ -197,7 +204,7 @@ export function ledgerProjection(l: LedgerDraft, period: string) {
   const totals = settlementTotals(l);
   const ops = l.operations.filter((x) => x.period === period && !x.cancelled);
   const sum = (type: string) =>
-    checkedSum(ops.filter((x) => x.type === type).map((x) => x.amountCents));
+    checkedSum(ops.filter((x) => x.type === type).map((x) => cardAmount(x)));
   const income = checkedSum(
       ops
         .filter((x) => x.type === "income" && !x.salary)
@@ -222,7 +229,7 @@ export function ledgerProjection(l: LedgerDraft, period: string) {
     pending: sum("reimbursement") - received,
     unconfirmed: checkedSum(
       ops
-        .filter((x) => x.type === "card" && !x.confirmed)
+        .filter((x) => x.type === "card" && !x.confirmed && !x.credit)
         .map((x) => x.amountCents),
     ),
   };
@@ -284,7 +291,7 @@ export function combinedInvoiceStatus(
   const unassigned = ops.some(
     (o) => !invoices.some((i) => i.installmentIds.includes(o.id)),
   );
-  if (!legacyOpen && !unassigned && balances.every((x) => x.remaining === 0))
+  if (!legacyOpen && !unassigned && balances.every((x) => x.remaining <= 0))
     return "Paga";
   return balances.some((x) => x.paid > 0) ? "Parcialmente paga" : "Em aberto";
 }
