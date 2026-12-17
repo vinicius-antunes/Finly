@@ -17,7 +17,7 @@ assert.doesNotMatch(src, /localStorage\.setItem\s*\(\s*['"]saldoclaro-v1['"]/);
 assert.doesNotMatch(src, /localStorage\.removeItem\s*\(\s*['"]saldoclaro-v1['"]/);
 assert.match(content('src/finance/storage.ts'), /localStorage.setItem\(V2_KEY/);
 assert.match(content('src/finance/model.ts'), /amountCents/);
-assert.ok(existsSync(join(root,'MIGRACAO_REACT.md')));
+assert.ok(existsSync(join(root,'docs/MIGRACAO_REACT.md')));
 console.log('OK: scaffold React, fallback legado protegido e modelo financeiro v2 separado.');
 
 assert.ok(existsSync(join(root, 'package-lock.json')), 'Lockfile necessário para npm ci');

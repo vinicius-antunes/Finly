@@ -30,9 +30,6 @@ Controle financeiro pessoal que roda no seu navegador. Sem cadastro, sem servido
 - **Investimentos** com cadastro, rendimento, simulador e resgates.
 - **Calendário financeiro**, central de notificações e modo privacidade para esconder valores.
 - **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
-- **Três temas**: Dark Aurora, Escuro e Claro.
-
-![Visão geral no tema Claro](docs/readme/claro.png)
 
 ## Instalar como aplicativo
 

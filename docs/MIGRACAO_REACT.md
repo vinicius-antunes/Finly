@@ -1,5 +1,7 @@
 # Finly-React — migração incremental (fase 1)
 
+> Documento histórico da fase 1 da migração. A branch `Finly-React` e o projeto Pages citado aqui não existem mais; o desenvolvimento acontece na `codex/finly-evolution`.
+
 > **Entrada atual:** o Finly React abre diretamente na Home. Um v2 vazio é criado somente se a chave estiver ausente; dados existentes são preservados. Importação é opcional em Ajustes. [Inicialização, recuperação e testes](docs/DIRECT_HOME_STARTUP.md). Instruções anteriores de ativação descrevem o fluxo histórico, já substituído.
 
 
