@@ -172,7 +172,7 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     issue("A origem referencia um estorno. Confira o vínculo com a movimentação original.");
   if (f.nature === "card" && candidate.creditOnCard)
     issue("Crédito ou estorno no cartão. O Finly ainda não lança crédito na fatura: deixe esta linha fora do lote.", "nature");
-  if (f.standalonePart && (f.nature !== "card" || !candidate.fields.installment.value?.count || f.purchase))
+  if (f.standalonePart && (f.nature !== "card" || !(candidate.fields.installment.value?.count || candidate.fields.installment.value?.number) || f.purchase))
     issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");
   if (f.nature !== "card" && candidate.fields.installment.sources.length)
     issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");

@@ -68,7 +68,8 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
   // A lone part keeps its place in the original plan visible, since the purchase holds only this invoice's charge.
   const standaloneNote = (candidate: IndexedRow["candidate"]) => {
     const part = candidate.fields.installment.value;
-    return "Parcela " + part?.number + " de " + part?.count + " da compra original (só o valor desta fatura)";
+    return "Parcela " + part?.number + (part?.count ? " de " + part.count : " (total de parcelas não informado na planilha)") +
+      " da compra original (só o valor desta fatura)";
   };
   function addPurchase(group: IndexedRow[]) {
     const first = group[0], f = first.fields;

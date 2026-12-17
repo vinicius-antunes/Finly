@@ -5,6 +5,9 @@ import { rawText } from "../src/finance/importer/interpretation/normalize.ts";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
 import { reviewedFields, rowProblems, validationCatalog } from "../src/finance/importer/integration/validate.ts";
+import { simulateImport } from "../src/finance/importer/integration/prepare.ts";
+import { undatedInvoiceFields } from "../src/finance/importer/integration/undated.ts";
+import { empty } from "../src/finance/model.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
 
 const ledger = emptyLedgerDraft();
@@ -101,6 +104,29 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   assert.equal(feira.original.card, undefined);
   assert.equal(hotel.fields.accountId.value, "conta", "coluna Conta vale mais que a aba");
   pass("nome da aba como cartão ou conta", "Cartão Azul, Nubank; Plan3 e Viagem ignorados");
+}
+
+// 6. Parcela no meio da descrição e "Parcela 2" sem total, numa fatura sem datas.
+{
+  const file = await xlsx([["Cartão Azul", [["Descrição", "Valor"], ["PARC 03/04 LOJA X", 100], ["ACADEMIA Parcela 2", 50],
+    ["LOJA PARCELA 2 DE 5 Y", 30], ["MERCADO", 20], ["PARC. 1 PADARIA", 10]]]]);
+  const parts = file.candidates.map(c => c.fields.installment.value);
+  assert.deepEqual(parts, [{ number: 3, count: 4 }, { number: 2, count: undefined }, { number: 2, count: 5 }, undefined, undefined]);
+  const base = empty();
+  base.settings.salary = 0;
+  base.entryLedger = structuredClone(ledger);
+  const card = ledger.cards[0], at = "2026-12-20T12:00:00.000Z";
+  const selection = file.candidates.map(c => ({ candidateId: c.id, reviewed: true,
+    fields: { cardId: card.id, accountId: card.accountId, ...undatedInvoiceFields(c, card, "2026-11") } }));
+  const out = await simulateImport(base, { interpretation: file, at, selection }, { at, id: "00000000-0000-4000-8000-000000000061" });
+  assert.ok(out.next, JSON.stringify(out.preview.rows.filter(r => r.status !== "ready")));
+  const notes = out.next.entryLedger.operations.map(op => [op.description, op.amountCents, op.note ?? ""]);
+  assert.deepEqual(notes, [
+    ["PARC 03/04 LOJA X", 10000, "Parcela 3 de 4 da compra original (só o valor desta fatura)"],
+    ["ACADEMIA Parcela 2", 5000, "Parcela 2 (total de parcelas não informado na planilha) da compra original (só o valor desta fatura)"],
+    ["LOJA PARCELA 2 DE 5 Y", 3000, "Parcela 2 de 5 da compra original (só o valor desta fatura)"],
+    ["MERCADO", 2000, ""], ["PARC. 1 PADARIA", 1000, ""]]);
+  pass("parcela no meio da descrição", "PARC 03/04 LOJA, PARCELA 2 DE 5, Parcela 2 sem total entra só com o valor da fatura");
 }
 
 console.log(`PASS ${results.length} variações de planilhas.`);

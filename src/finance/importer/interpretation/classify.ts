@@ -186,9 +186,14 @@ export function classify(description: Source | undefined, kind: Source | undefin
   return evidence<Nature>("unknown", "A origem não esclarece a natureza da movimentação.", [kind, description], "insufficient");
 }
 
-// Card statements write the part inside the description: "LOJA 03/04", "LOJA 7-8", "LOJA 02 02", "LOJA-1/2", "LOJA 01/04 FULANO".
+// Card statements write the part inside the description: "LOJA 03/04", "LOJA 7-8", "LOJA 02 02", "LOJA-1/2", "LOJA 01/04 FULANO",
+// "PARC 03/04 LOJA", "LOJA PARCELA 2 DE 5 X".
+const labeledInstallment = /\bparc(?:ela)?s?\.?\s*(\d{1,3})\s*(?:\/|\bde\b)\s*(\d{1,3})\b/i;
+// "Parcela 2" with no total: the part is known, the plan is not.
+const partOnly = /\bparc(?:ela)?\.?\s*(\d{1,3})\b(?!\s*(?:\/|de\b|-)\s*\d)/i;
 const installmentPatterns = [
   /(?:\bparcela\s+|\bcompra\s+|\s+)(\d{1,3})\s*(?:\/|\bde\b)\s*(\d{1,3})\s*$/i,
+  labeledInstallment,
   /(?:^|[\s*-])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s+\d{1,6}[.,]\d{2})?\s*$/,
   /(?:^|[\s*-])(\d{1,2})\s*\/\s*(\d{1,2})\s+\p{L}[\p{L} ]{0,30}$/u,
   /\s(\d{1,2})(?:-|\s)(\d{1,2})(?:\s+\d{1,6}[.,]\d{2})?\s*$/,
@@ -197,10 +202,11 @@ function describedInstallment(text: string) {
   for (const pattern of installmentPatterns) {
     const match = pattern.exec(text);
     // Without a slash, "LOJA 10 20" could be anything: only a plausible part of a plan counts.
-    if (match && (pattern === installmentPatterns[0] || (+match[1] >= 1 && +match[2] >= 2 && +match[1] <= +match[2] && +match[2] <= 48)))
+    if (match && (pattern === installmentPatterns[0] || pattern === labeledInstallment || (+match[1] >= 1 && +match[2] >= 2 && +match[1] <= +match[2] && +match[2] <= 48)))
       return match;
   }
-  return null;
+  const part = partOnly.exec(text);
+  return part && +part[1] >= 2 ? [part[0], part[1], undefined] as unknown as RegExpExecArray : null;
 }
 
 export function installment(part: Source | undefined, parts: Source | undefined, combined: Source | undefined, description: Source | undefined) {
@@ -211,12 +217,12 @@ export function installment(part: Source | undefined, parts: Source | undefined,
   const split = (value: string) => /^\d{1,3}$/.test(value) ? Number(value) : undefined;
   const label = explicit ?? fallback;
   const number = split(p || (!marked || explicit ? "" : marked)) ?? (label ? Number(label[1]) : undefined);
-  const count = split(n) ?? (label ? Number(label[2]) : undefined);
+  const count = split(n) ?? (label?.[2] ? Number(label[2]) : undefined);
   const sources = [part, parts, combined, fallback ? description : undefined];
   if (!p && !n && !marked && !fallback) return evidence<CandidateInstallment>(undefined, "A origem não informa parcelamento.");
   if (number === 0 || count === 0 || (number !== undefined && count !== undefined && number > count) ||
     (p && split(p) === undefined) || (n && split(n) === undefined) ||
-    (label && ((p && Number(p) !== Number(label[1])) || (n && Number(n) !== Number(label[2])))))
+    (label && ((p && Number(p) !== Number(label[1])) || (n && label[2] && Number(n) !== Number(label[2])))))
     return evidence<CandidateInstallment>(undefined, "O número e o total de parcelas são inválidos ou conflitantes.", sources);
   // "1 de 1" (or a total of 1) is a single payment, not an installment plan. No installment rule applies to it.
   if (count === 1 && (number === undefined || number === 1))
