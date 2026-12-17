@@ -32,7 +32,9 @@ export function Modal({
   hideCancel = false,
   className = "",
   minimizeLabel,
+  minimizeRequest,
 }: {
+  minimizeRequest?: React.RefObject<(() => void) | null>;
   /** Shows a minimize button: the window becomes a floating bubble and keeps its work until restored. */
   minimizeLabel?: string;
   compact?: boolean;
@@ -51,6 +53,7 @@ export function Modal({
     setMinimized(true);
     requestAnimationFrame(() => bubble.current?.focus({ preventScroll: true }));
   }
+  if (minimizeRequest) minimizeRequest.current = minimizeLabel ? minimize : null;
   function restore() {
     setMinimized(false);
     ref.current?.showModal();

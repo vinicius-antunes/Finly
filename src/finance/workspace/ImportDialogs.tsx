@@ -26,7 +26,7 @@ export function ImportDialogs({
   importManagement?: "history" | "preferences";
   onCloseWizard: () => void;
   onCloseManagement: () => void;
-  onPrepareCatalog: () => void;
+  onPrepareCatalog: (keepOpen?: boolean) => void;
   onEntries: () => void;
   onReceipt: (receipt: Receipt) => Promise<boolean>;
 }) {
