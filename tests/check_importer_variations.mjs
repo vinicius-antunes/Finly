@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { utils, write } from "@e965/xlsx";
 import { rawText } from "../src/finance/importer/interpretation/normalize.ts";
+import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
 import { reviewedFields, rowProblems, validationCatalog } from "../src/finance/importer/integration/validate.ts";
@@ -166,6 +167,35 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   assert.deepEqual(file.candidates.map(c => c.fields.categoryId.value), ["tarifas", "tarifas", "tarifas", undefined]);
   assert.ok(file.candidates.slice(0, 3).every(c => c.fields.categoryId.confidence === "probable"));
   pass("tarifas do cartão", "IOF, anuidade e juros sugerem Tarifas");
+}
+
+// 11. Arquivo ODS (LibreOffice / planilha do Google baixada como ODS), com proteção contra repetição gigante.
+{
+  const book = utils.book_new();
+  const sheet = utils.aoa_to_sheet([["Data", "Descrição", "Valor", "Conta"], [new Date(Date.UTC(2026, 10, 3)), "Mercado", -45.9, "Conta Teste"],
+    ["04/11/2026", "Salário", 3000, "Conta Teste"]], { cellDates: true });
+  utils.book_append_sheet(book, sheet, "Novembro 2026");
+  const bytes = new Uint8Array(write(book, { type: "array", bookType: "ods" }));
+  const read = async (content, name = "planilha.ods") => (await readContent({ name, index: ++index, size: content.length }, content)).result;
+  const result = await read(bytes);
+  assert.equal(result.status, "read", JSON.stringify(result));
+  const file = interpret([result], { catalog, today: "2026-12-20" });
+  assert.deepEqual(file.candidates.map(c => [c.fields.operationDate.value, c.fields.amountCents.value, c.fields.accountId.value]),
+    [["2026-11-03", -4590, "conta"], ["2026-11-04", 300000, "conta"]]);
+  // Uma célula com valor repetida milhões de vezes é recusada antes de ser expandida.
+  const parts = unzipSync(bytes);
+  parts["content.xml"] = strToU8(strFromU8(parts["content.xml"]).replace("</table:table>",
+    '<table:table-row table:number-rows-repeated="1000000"><table:table-cell office:value-type="float" office:value="1" table:number-columns-repeated="1000"><text:p>1</text:p></table:table-cell></table:table-row></table:table>'));
+  const bomb = await read(zipSync(parts));
+  assert.equal(bomb.status, "failed");
+  assert.equal(bomb.code, "structure-limit");
+  // Linhas vazias repetidas (comum no LibreOffice) continuam aceitas.
+  parts["content.xml"] = strToU8(strFromU8(unzipSync(bytes)["content.xml"]).replace("</table:table>",
+    '<table:table-row table:number-rows-repeated="1048000"><table:table-cell table:number-columns-repeated="1000"/></table:table-row></table:table>'));
+  assert.equal((await read(zipSync(parts))).status, "read");
+  const fake = await read(new TextEncoder().encode("Data;Valor"), "falso.ods");
+  assert.equal(fake.code, "signature-mismatch");
+  pass("arquivo ODS", "datas, valores e contas lidos; repetição gigante recusada");
 }
 
 console.log(`PASS ${results.length} variações de planilhas.`);

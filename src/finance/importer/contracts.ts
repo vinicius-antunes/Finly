@@ -1,4 +1,4 @@
-export type ImportFormat = "xlsx" | "xls" | "csv" | "ofx";
+export type ImportFormat = "xlsx" | "xls" | "ods" | "csv" | "ofx";
 export type Encoding = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252";
 export type ImportedFile = { index: number; name: string; size: number; sha256?: string };
 export type Point = { row: number; column: number };
@@ -34,7 +34,7 @@ export type OfxStatement = {
   balances: OfxField[];
 };
 export type ImportedContent =
-  | { format: "xlsx" | "xls"; dateSystem: 1900 | 1904; sheets: Sheet[] }
+  | { format: "xlsx" | "xls" | "ods"; dateSystem: 1900 | 1904; sheets: Sheet[] }
   | { format: "csv"; encoding: Encoding; delimiter: "," | ";" | "\t"; sheets: Sheet[] }
   | { format: "ofx"; encoding: Encoding; syntax: "sgml" | "xml"; fields: OfxField[]; statements: OfxStatement[] };
 

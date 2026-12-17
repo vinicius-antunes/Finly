@@ -79,8 +79,28 @@ function checkSheet(xml: string, countCell: () => void) {
   return segments.join("");
 }
 
+/**
+ * OpenDocument repeats a cell or row with a count instead of writing it again. Empty repeats are harmless, but
+ * repeated content multiplies: every cell with a value counts as many times as it is repeated.
+ */
+function checkOdsContent(xml: string, countCell: (times: number) => void) {
+  let tables = 0;
+  for (const _table of xml.matchAll(/<table:table(?=[\s>])/g)) if (++tables > limits.sheets) throw new ImportError("structure-limit");
+  const repeated = (tag: string, name: string) => {
+    const value = new RegExp("\\b" + name + "\\s*=\\s*[\"'](\\d+)[\"']").exec(tag)?.[1];
+    return value === undefined ? 1 : Number(value);
+  };
+  for (const row of xml.matchAll(/<table:table-row(?=[\s>/])([^<>]*?)(\/>|>([\s\S]*?)<\/table:table-row>)/g)) {
+    const rows = repeated(row[1], "table:number-rows-repeated");
+    let cells = 0;
+    for (const cell of (row[3] ?? "").matchAll(/<table:(?:covered-)?table-cell(?=[\s>/])([^<>]*?)(\/?)>/g))
+      if (!cell[2] || /office:value-type/.test(cell[1])) cells += repeated(cell[1], "table:number-columns-repeated");
+    if (cells) countCell(rows * cells);
+  }
+}
+
 /** Rebuild from verified parts so the workbook reader never inflates untrusted entries. */
-export function checkedWorkbookZip(bytes: Uint8Array) {
+export function checkedWorkbookZip(bytes: Uint8Array, kind: "xlsx" | "ods" = "xlsx") {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (at: number) => header.getUint16(at, true);
   const u32 = (at: number) => header.getUint32(at, true);
@@ -131,7 +151,11 @@ export function checkedWorkbookZip(bytes: Uint8Array) {
         : (part[0] === 0xfe && part[1] === 0xff) || (part[0] === 0 && part[1] === 0x3c) ? "utf-16be" : undefined;
       const xml = (wide ? new TextDecoder(wide, { fatal: true }) : decoder).decode(part);
       if (/\u0000|<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml)) throw new ImportError("unsafe-content");
-      if (name === "[Content_Types].xml")
+      if (kind === "ods" && name === "content.xml") checkOdsContent(xml, times => {
+        partCells += times;
+        if (partCells > limits.cells) throw new ImportError("structure-limit");
+      });
+      if (kind === "xlsx" && name === "[Content_Types].xml")
         workbookType = /["']application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet\.main\+xml["']/.test(xml);
       let normalized = xml;
       if (/<(?:[\w.-]+:)?worksheet(?=[\s>])/.test(xml)) {
@@ -149,10 +173,11 @@ export function checkedWorkbookZip(bytes: Uint8Array) {
         if (total > limits.expandedBytes) throw new ImportError("expanded-limit");
       }
     }
+    if (kind === "ods" && name === "mimetype") workbookType = new TextDecoder().decode(part) === "application/vnd.oasis.opendocument.spreadsheet";
     if (!name.endsWith("/")) parts[name] = part;
     pos = next;
   }
-  if (pos !== end || !workbookType || !parts["_rels/.rels"])
+  if (pos !== end || !workbookType || !parts[kind === "xlsx" ? "_rels/.rels" : "content.xml"])
     throw new ImportError("signature-mismatch");
   return zipSync(parts, { level: 0 });
 }

@@ -25,7 +25,7 @@ export const columnLabels: Record<Field, string> = {
   reimbursementAmount: "Valor do reembolso", reimbursementPerson: "Pessoa do reembolso",
 };
 export const fileFailures: Record<ImportFailure, string> = {
-  "unsupported-format": "Formato incompatível. Use XLSX, XLS, CSV ou OFX.",
+  "unsupported-format": "Formato incompatível. Use XLSX, XLS, ODS, CSV ou OFX.",
   "signature-mismatch": "O conteúdo não corresponde à extensão do arquivo.",
   "empty-file": "Arquivo vazio.",
   "invalid-file": "Arquivo corrompido ou estrutura não suportada.",

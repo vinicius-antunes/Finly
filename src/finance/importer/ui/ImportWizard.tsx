@@ -27,7 +27,7 @@ import { QuickFixes } from "./QuickFixes";
 import { currentFields, formatBytes, fileName, isBlockedDuplicate, sheetKey, sheetName } from "./presentation";
 import "./import-wizard.css";
 
-const formats = [".xlsx", ".xls", ".csv", ".ofx"];
+const formats = [".xlsx", ".xls", ".ods", ".csv", ".ofx"];
 const invoiceIssues = new Set([
   "A competência financeira informada difere da fatura. O contrato do cartão usa a competência da fatura.",
   "A competência informada diverge do fechamento. Confirme a competência da origem.",
@@ -220,7 +220,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
     let bytes = next.reduce((sum, file) => sum + file.size, 0);
     for (const file of Array.from(incoming)) {
       const ext = "." + (file.name.split(".").at(-1) ?? "").toLowerCase();
-      if (!formats.includes(ext)) { messages.add("Formato incompatível. Use XLSX, XLS, CSV ou OFX."); continue; }
+      if (!formats.includes(ext)) { messages.add("Formato incompatível. Use XLSX, XLS, ODS, CSV ou OFX."); continue; }
       if (!file.size) { messages.add("Um arquivo vazio foi descartado."); continue; }
       if (file.size > limits.fileBytes) { messages.add("Um arquivo excede " + formatBytes(limits.fileBytes) + "."); continue; }
       if (next.length >= limits.files) { messages.add("Selecione até " + limits.files + " arquivos por lote."); break; }
@@ -634,7 +634,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           <li>Separe receitas, despesas, parcelas, totais e subtotais.</li>
         </ul>
         <p>Seu arquivo pode seguir qualquer modelo. O Finly tenta reconhecer a estrutura e pede revisão quando necessário.</p>
-        <p><strong>Formatos compatíveis</strong> · XLSX, XLS, CSV e OFX</p>
+        <p><strong>Formatos compatíveis</strong> · XLSX, XLS, ODS, CSV e OFX</p>
         <label className="importer-check"><input type="checkbox" checked={skipGuide} onChange={event => setSkipGuide(event.currentTarget.checked)} /> Não mostrar novamente</label>
         <div className="finance-actions"><Button onClick={guideNext}>Continuar para importação</Button><Button variant="outline" onClick={close}>Cancelar</Button></div>
       </section>}
@@ -643,7 +643,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
         <div className="backup-drop" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); addFiles(event.dataTransfer.files); }}>
           <label>Escolher ou soltar arquivos aqui<Input type="file" multiple accept={formats.join(",")} disabled={!!busy}
             onChange={event => { if (event.currentTarget.files) addFiles(event.currentTarget.files); event.currentTarget.value = ""; }} /></label>
-          <p className="muted">XLSX, XLS, CSV e OFX · até {limits.files} arquivos, {formatBytes(limits.fileBytes)} por arquivo e {formatBytes(limits.batchBytes)} por lote.</p>
+          <p className="muted">XLSX, XLS, ODS, CSV e OFX · até {limits.files} arquivos, {formatBytes(limits.fileBytes)} por arquivo e {formatBytes(limits.batchBytes)} por lote.</p>
         </div>
         <p>O processamento acontece neste navegador.</p>
         {files.length > 0 && <ul className="importer-files">{files.map((file, index) => <li key={index}>

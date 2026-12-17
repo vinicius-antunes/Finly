@@ -38,8 +38,27 @@ Origem: teste com uma planilha real de gastos (não versionada). Ela tinha uma t
 
 Linhas como "fatura passada", "fatura anterior", "saldo da fatura anterior", "saldo remanescente" e "resto da fatura" (e "saldo anterior" dentro de uma tabela de cartão nomeada) ficam fora da importação com o aviso "Saldo de fatura anterior: não é compra nova.". A conferência do TOTAL continua somando esse valor, e o resumo mostra quanto ficou fora. Teste: cenário 7 de `tests/check_importer_side_by_side.mjs`. Planilha real: 106 candidatos, 5 de 5 totais conferem, R$ 300,00 do VISA FREE fora.
 
+## Variações de planilhas (17/12)
+
+Lista de variações aprovada pelo Vinicius, feita item a item na `codex/finly-evolution`. Teste: `tests/check_importer_variations.mjs` (dados sintéticos, 10 cenários).
+
+| Item | O que o Importador faz agora | Commit |
+| --- | --- | --- |
+| 1. Cabeçalhos abreviados | Dt., Hist., Vlr (R$), Venc., Categ, Qtd parc, "Valor R$" e palavras truncadas | cbabf31 |
+| 2. Datas em outros formatos | "13 de out", "14/out/26", "15-outubro-2026", ano com 2 dígitos, coluna só com o dia completada pela aba | c25a8df |
+| 3. Data na descrição | "13/10/2026 MERCADO", "COMPRA 14/10/26", "20/10 CX" viram data com aviso; "01/04 LOJA" segue parcela | 2c8df9f |
+| 4. Aba só com o mês | Aba "Outubro": dia e mês guardados, "Falta só escolher" pergunta só o ano | 9996c90 |
+| 5. Aba como cartão ou conta | Aba "Cartão Azul" ou "Nubank" sem coluna própria; Plan1, Gastos e meses não contam | b9d1f93 |
+| 6. Parcela no meio | "PARC 03/04 LOJA", "PARCELA 2 DE 5"; "Parcela 2" sem total entra só com o valor da fatura, com anotação | b6b38f1 |
+| 7. Valor na descrição | Valor escrito na descrição diferente da coluna gera aviso | 95736d2 |
+| 8. Compras iguais | Linhas repetidas seguem fora; ação "São compras diferentes: importar todas" | 5f8546e |
+| 9. Tarifas do cartão | IOF, anuidade, juros e encargos sugerem a categoria Tarifas/Taxas/Encargos quando existe | b0a418a |
+| 11. Arquivo ODS | Lê .ods com a mesma proteção do XLSX; célula com valor repetida milhões de vezes é recusada | este commit |
+
+Item 10 (crédito e estorno na fatura) aguarda o ok do plano, porque muda o modelo do cartão.
+
 ## Limitações conhecidas
 
 - Crédito/estorno no cartão ainda não é lançado (o ledger não tem crédito de fatura).
 - Parcela sozinha não projeta as parcelas futuras.
-- Linhas iguais na mesma fatura (ex.: duas assinaturas de mesmo valor) pedem confirmação individual de duplicidade.
+- Ano de dia e mês sem ano é um só por importação.
