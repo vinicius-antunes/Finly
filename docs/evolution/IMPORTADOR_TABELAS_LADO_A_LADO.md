@@ -13,13 +13,16 @@ Origem: teste com uma planilha real de gastos (não versionada). Ela tinha uma t
 | TOTAL | Ignorado | Conferido com a soma das linhas da tabela ("Totais da planilha · N de N conferem"); anotações abaixo do TOTAL são ignoradas |
 | Valor sem descrição | Ignorado | Em tabela nomeada, vira candidato para revisão |
 | Sinal contrário | Virava compra (o valor absoluto) | Linha com sinal oposto ao da maioria das compras da tabela é crédito/estorno e fica bloqueada: o Finly ainda não lança crédito na fatura |
-| Sem data | Bloqueado sem saída | "Falta só escolher" pergunta o cartão de cada tabela e depois o mês da fatura |
+| Sem data | Bloqueado sem saída | "Falta só escolher" pergunta o cartão de cada tabela (ou cria o cartão com o fechamento do título) e o mês da fatura de cada tabela |
+| Sem cadastros | Aviso no fim da lista | Aviso no topo; "Preparar cadastros" minimiza o Importador em vez de fechar |
+| Janela | Só fechar | Minimizar para a bolinha, como no lançamento |
+| Lançamentos | "Parcela 1/1" em toda compra à vista | Parcela só aparece quando há mais de uma; parcela avulsa importada ganha nota com o número original |
 
 ## Mês da fatura escolhido
 
-- Vale para as compras no cartão sem data, mês ou fatura na origem.
+- Vale para as compras no cartão sem data, mês ou fatura na origem. Uma pergunta por tabela de cartão.
 - A competência e a fatura ficam no mês escolhido; o vencimento segue o dia do cartão.
-- O dia da compra não existe no arquivo: fica como o último dia que ainda entra nessa fatura pelo fechamento do cartão. Cartão sem regra de fechamento usa o dia 1 do mês.
+- O dia da compra não existe no arquivo: fica como o último dia que ainda entra nessa fatura pelo fechamento do cartão, sem passar de hoje quando a fatura permite. Cartão sem regra de fechamento usa o dia 1 do mês.
 - Parcela sozinha (`03/04` sem as outras partes) entra só com o valor desta fatura (`standalonePart`). As outras parcelas não são recriadas.
 
 ## Testes
@@ -27,7 +30,7 @@ Origem: teste com uma planilha real de gastos (não versionada). Ela tinha uma t
 | Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
 | --- | --- | --- | --- | --- |
 | `tests/check_importer_side_by_side.mjs` | XLSX com resumo à esquerda e 2 tabelas de cartão lado a lado, sem datas | 2 tabelas, cartão pelo título, parcelas no texto, TOTAL conferido, crédito bloqueado, 8 compras na fatura escolhida, desfazer limpa | Igual | PASS |
-| Planilha real (local, não versionada) | 5 cartões, 107 linhas | Antes 0 candidatos | 107 candidatos, 5 de 5 totais conferem, 94 aptos no navegador (13 bloqueados: 4 créditos, 2 sem descrição, repetições a conferir) | PASS |
+| Planilha real (local, não versionada) | 5 cartões, 107 linhas | Antes 0 candidatos | 107 candidatos, 5 de 5 totais conferem; homologada no lab: 94 importadas (R$ 14.214,12), 13 fora (4 créditos, 3 sem descrição, 6 repetidas); soma confere com os TOTAIS | PASS |
 | `python3 tests/run.py quick` | Suítes existentes | Sem regressão | 51/51 | PASS |
 | `tests/check_importer_ui_browser.py` | Fluxos do Importador | Sem regressão | OK, axe nos três temas | PASS |
 
