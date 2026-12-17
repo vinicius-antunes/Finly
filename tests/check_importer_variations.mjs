@@ -1,6 +1,7 @@
 // Variações de planilhas feitas à mão (dados sintéticos): cabeçalhos, datas, abas e descrições fora do padrão.
 import assert from "node:assert/strict";
 import { utils, write } from "@e965/xlsx";
+import { rawText } from "../src/finance/importer/interpretation/normalize.ts";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
 import { reviewedFields, rowProblems, validationCatalog } from "../src/finance/importer/integration/validate.ts";
@@ -82,6 +83,24 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   const dated = await xlsx([["Outubro 2026", [["Dia", "Descrição", "Valor"], [5, "Mercado", -120]]]]);
   assert.equal(dated.candidates[0].yearless, undefined, "com ano na aba não pergunta");
   pass("aba só com o nome do mês", "Outubro: dia 5 e 13/10 esperam só o ano");
+}
+
+// 5. Nome da aba como cartão ou conta, quando não há coluna própria.
+{
+  const file = await xlsx([
+    ["Cartão Azul", [["Data", "Descrição", "Valor"], ["03/11/2026", "Livraria", -80]]],
+    ["Nubank", [["Data", "Descrição", "Valor"], ["04/11/2026", "Salário", 3000]]],
+    ["Plan3", [["Data", "Descrição", "Valor"], ["05/11/2026", "Feira", -20]]],
+    ["Viagem", [["Data", "Descrição", "Valor", "Conta"], ["06/11/2026", "Hotel", -500, "Conta Teste"]]],
+  ]);
+  const [livro, salario, feira, hotel] = file.candidates;
+  assert.equal(livro.fields.cardId.value, "azul");
+  assert.equal(livro.fields.nature.value, "card");
+  assert.equal(rawText(salario.original.account), "Nubank");
+  assert.equal(feira.original.account, undefined, "Plan3 não é nome de conta");
+  assert.equal(feira.original.card, undefined);
+  assert.equal(hotel.fields.accountId.value, "conta", "coluna Conta vale mais que a aba");
+  pass("nome da aba como cartão ou conta", "Cartão Azul, Nubank; Plan3 e Viagem ignorados");
 }
 
 console.log(`PASS ${results.length} variações de planilhas.`);

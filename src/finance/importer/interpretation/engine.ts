@@ -238,6 +238,16 @@ function carriedBalance(text: string, named: boolean) {
 }
 const cardCue = /\b(?:cartao|card|credito|visa|master|mastercard|elo|amex|hipercard|infinite|infinity|platinum|black|gold|fecha|fechamento)\b/;
 const schedule = /\s*[-–|:(]?\s*\b(?:fecha|fechamento|vence|vencimento|venc)\b.*$/i;
+const bankCue = /\b(?:conta|banco|nubank|itau|inter|bradesco|santander|caixa|bb|c6|picpay|mercado pago|sicredi|sicoob|carteira|dinheiro|poupanca)\b/;
+const genericSheet = /^(?:plan(?:ilha)?|sheet|folha|pagina|tabela|aba|dados|gastos|despesas|lancamentos|movimentacoes|extrato|csv)\s*\d*$/;
+/** A sheet called "Cartão Azul" or "Nubank", without a card or account column, names the card or account of its rows. */
+function sheetName(sheet: Source, catalog: CatalogIndexes) {
+  const label = key(rawText(sheet));
+  if (!label || genericSheet.test(label) || periodClue(rawText(sheet))) return undefined;
+  const named = tableName(sheet, false, catalog);
+  if (named) return named;
+  return bankCue.test(label) ? { field: "account" as const, source: { ...sheet, text: rawText(sheet).trim() } } : undefined;
+}
 /** A table title names its card or account: "VISA FREE - FECHA DIA 06" is the card "VISA FREE". */
 function tableName(title: Source, sideBySide: boolean, catalog: CatalogIndexes): { field: "card" | "account"; source: Source } | undefined {
   const raw = rawText(title);
@@ -265,6 +275,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   const sheetSource = sourceOf(file, sheet);
   const sheetPeriod = periodClue(sheet.name);
   const sheetClue = sheetPeriod && { period: sheetPeriod, source: sheetSource };
+  const sheetOwner = sheetName(sheetSource, catalog);
   let titleClue: Clue | undefined, invoiceClue: Clue | undefined, section: Source | undefined;
   const plans = planSheet(file, sheet, overrides, checkpoint);
   const sideBySide = new Set(plans.filter(plan => plans.some(other => other !== plan &&
@@ -338,6 +349,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
         const named = tableName(plan.region.title, sideBySide.has(plan), catalog);
         if (named) original[named.field] = named.source;
       }
+      if (sheetOwner && !original.card && !original.account) original[sheetOwner.field] = sheetOwner.source;
       const description = rawText(original.description);
       // No date column: a date written in the description ("13/10 CX", "COMPRA 13/10/2026") is the purchase date.
       const written = !original.operationDate && !original.period ? dateInText(description) : undefined;
