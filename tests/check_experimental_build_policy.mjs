@@ -5,7 +5,8 @@ import { experimentBuildPolicy } from "../src/experimental/build-policy.ts";
 const approved = "https://finly-lab-indexeddb.pages.dev";
 const otherLab = "https://finly-lab-sintetico.pages.dev";
 const localhost = "http://127.0.0.1:4174";
-const existing = "https://finly-evolution.pages.dev";
+// finly-evolution.pages.dev was the read-only Evolution project, removed in Dec/2026.
+const removed = "https://finly-evolution.pages.dev";
 function policy(origin, { authority, seed, mode = "experimental", command = "build", list, pagesUrl } = {}) {
   return experimentBuildPolicy(mode, command, {
     FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: authority, FINLY_EXPERIMENT_SEED: seed, CF_PAGES_URL: pagesUrl,
@@ -24,7 +25,7 @@ assert.throws(() => experimentBuildPolicy("production", "build", { ...real, FINL
 assert.deepEqual(policy(undefined, { mode: "production" }), { origin: "", authority: false, seed: false });
 assert.deepEqual(policy(localhost, { authority: "1" }), { origin: localhost, authority: true, seed: true });
 assert.deepEqual(policy(localhost, { authority: "1", seed: "0" }), { origin: localhost, authority: true, seed: false });
-assert.deepEqual(policy(existing), { origin: existing, authority: false, seed: true });
+assert.throws(() => policy(removed), /origem de laboratório autorizada/);
 assert.deepEqual(policy(otherLab), { origin: otherLab, authority: false, seed: true });
 assert.throws(() => policy(otherLab, { authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(approved, { authority: "1", list: ["https://outro.example"] }), /origem de laboratório autorizada/);
@@ -37,9 +38,8 @@ const deployment = "https://4b29.finly-lab-indexeddb.pages.dev";
 assert.deepEqual(policy(approved, { authority: "1", seed: "0", pagesUrl: deployment }),
   { origin: approved, authority: true, seed: false });
 assert.throws(() => policy(undefined, { mode: "production", pagesUrl: deployment }), /exige a autoridade/);
-assert.throws(() => policy(existing, { pagesUrl: deployment }), /exige a autoridade/);
-assert.equal(policy(existing, { pagesUrl: "https://preview.finly-evolution.pages.dev" }).seed, true);
-for (const origin of [existing, deployment, "https://branch.finly-lab-indexeddb.pages.dev", "https://*.pages.dev",
+assert.throws(() => policy(otherLab, { pagesUrl: deployment }), /exige a autoridade/);
+for (const origin of [deployment, "https://branch.finly-lab-indexeddb.pages.dev", "https://*.pages.dev",
   "https://pages.dev", approved + "/", approved + ":443", approved + ":8443", approved + "\n",
   "http://finly-lab-indexeddb.pages.dev"]) {
   assert.throws(() => policy(origin, { authority: "1" }), /origem de laboratório autorizada/);
@@ -68,7 +68,7 @@ assert.throws(() => stablePolicy({ FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress 
 assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "sim", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }), /juntas/);
 assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: stableAddress }, { stable: [] }),
   /endereço estável aprovado/);
-for (const origin of [approved, existing, stableAddress + "/", "http://finly-estavel.pages.dev", "https://x.finly-estavel.pages.dev"])
+for (const origin of [approved, stableAddress + "/", "http://finly-estavel.pages.dev", "https://x.finly-estavel.pages.dev"])
   assert.throws(() => stablePolicy({ FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: origin },
     { stable: [origin] }), /endereço estável aprovado/);
 for (const extra of [{ FINLY_EXPERIMENT_ORIGIN: localhost }, { FINLY_EXPERIMENT_INDEXEDDB: "1" }, { FINLY_EXPERIMENT_SEED: "0" }])
