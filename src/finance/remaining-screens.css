@@ -92,7 +92,7 @@
 }
 
 /* Tela Cartões (etapa A): seleção, limite, próximas faturas e filtros. */
-.cards-picker, .cards-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.cards-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .cards-facts { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .cards-meter { height: 8px; border-radius: 999px; background: var(--secondary); overflow: hidden; }
 .cards-meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }

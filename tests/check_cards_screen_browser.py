@@ -1,4 +1,4 @@
-"""Tela Cartões (etapa A): seleção de cartão, fatura com crédito e pagamento, limite,
+"""Tela Cartões (etapas A e B): seleção de cartão, fatura com crédito e pagamento, limite,
 próximas faturas, filtros, privacidade, endereço antigo #/fatura e base sem cartão. Dados sintéticos."""
 import json
 import subprocess
@@ -74,6 +74,20 @@ def main():
             picker.get_by_role("button", name="Segundo cartão sintético", exact=True).click()
             expect(page).to_have_url(f"{url}/#/cartoes?competencia=2026-12&cartao=second-card")
             page.reload()
+            # Etapa B: cartões desenhados em CSS, o escolhido em destaque e com limite no próprio cartão.
+            expect(page.locator(".finly-card")).to_have_count(2)
+            chosen = picker.get_by_role("button", name="Segundo cartão sintético", exact=True)
+            expect(chosen).to_contain_text("Fecha 25 · vence 5")
+            expect(chosen).to_contain_text("R$ 425,00")
+            expect(picker.get_by_role("button", name="Cartão sintético", exact=True)).not_to_contain_text("Disponível")
+            sizes = page.evaluate("[...document.querySelectorAll('.card-slot')].map(b=>b.getBoundingClientRect().width)")
+            assert sizes[1] > sizes[0], sizes
+            # Setas do teclado trocam o cartão.
+            chosen.focus()
+            page.keyboard.press("ArrowLeft")
+            expect(picker.get_by_role("button", name="Cartão sintético", exact=True)).to_have_attribute("aria-pressed", "true")
+            page.keyboard.press("ArrowRight")
+            expect(chosen).to_have_attribute("aria-pressed", "true")
             panel = page.locator(".invoice-panel")
             expect(panel.get_by_role("heading", name="Segundo cartão sintético · 2026-12")).to_be_visible()
             balances = panel.locator(".invoice-balances")

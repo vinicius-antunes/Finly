@@ -11,6 +11,7 @@ import type { Card, InvoicePayment, LedgerDraft, Operation } from "../entry-syst
 import { cardAmount, cardCommitted, invoiceBalance } from "../entry-system/finance";
 import { monthOffset } from "../entry-system/credit/dates";
 import { InvoicePayments } from "../entry-system/ui/Payments";
+import { CardStrip } from "./CardStrip";
 
 /** Identificador do cartão do formato antigo (antes do novo motor) na seleção. */
 export const LEGACY_CARD = "formato-antigo";
@@ -86,19 +87,12 @@ export function CardsScreen({
       </section>
     );
 
-  const picker = options.length > 1 && (
-    <div className="cards-picker" role="group" aria-label="Cartões">
-      {options.map((o) => (
-        <Button
-          key={o.id}
-          variant={o.id === selected.id ? "default" : "outline"}
-          aria-pressed={o.id === selected.id}
-          onClick={() => onCard(o.id)}
-        >
-          {o.label}
-        </Button>
-      ))}
-    </div>
+  const picker = (options.length > 1 || !!selected.card) && (
+    <CardStrip
+      options={options.map((o) => ({ ...o, used: o.card ? cardCommitted(state.entryLedger!, o.card.id) : undefined }))}
+      selected={selected.id}
+      onSelect={onCard}
+    />
   );
 
   if (!selected.card)
