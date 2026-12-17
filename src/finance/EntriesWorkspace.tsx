@@ -285,7 +285,7 @@ export function EntriesWorkspace({
               <time dateTime={date}>{date.split("-").reverse().join("/")}</time>
             </>
           )}
-          {x.part ? ` · Parcela ${x.part}/${x.parts}` : ""}
+          {x.part && (x.parts ?? 0) > 1 ? ` · Parcela ${x.part}/${x.parts}` : ""}
         </small>
         {receiptCount > 0 && (
           <span className="receipt-badge">

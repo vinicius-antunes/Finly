@@ -104,6 +104,7 @@ const [azul, verde] = file.regions.map(region => file.candidates.filter(candidat
   const moveis = l.operations.find(op => op.description === "LOJA DE MOVEIS 03/04");
   assert.deepEqual([moveis.operationDate, moveis.amountCents, moveis.installmentCount], ["2026-11-05", 25000, 1],
     "parcela sozinha entra só com o valor desta fatura, sem recriar as outras");
+  assert.equal(moveis.note, "Parcela 3 de 4 da compra original (só o valor desta fatura)");
   assert.equal(l.operations.find(op => op.cardId === "verde").operationDate, "2026-11-19");
   const blocked = await simulateImport(base, { interpretation: file, at, selection: [...selection, {
     candidateId: credit.id, reviewed: true, fields: { cardId: "azul", accountId: "acc-azul", ...undatedInvoiceFields(credit, ledger.cards[0], "2026-11") } }] },
