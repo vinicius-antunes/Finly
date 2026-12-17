@@ -44,8 +44,8 @@ def main():
             expect(row.get_by_role("button", name="Editar Estorno loja")).to_have_count(0)
             expect(page.get_by_text("Compras no cartão", exact=True).locator("..")).to_contain_text("R$ 18,33")
 
-            # Fatura do cartão: total já abatido e linha marcada como crédito.
-            page.goto(url + "/#/fatura?competencia=2026-12")
+            # Tela Cartões: total já abatido e linha marcada como crédito.
+            page.goto(url + "/#/fatura?competencia=2026-12&cartao=second-card")
             expect(page.get_by_text("Estorno loja · Crédito na fatura · -R$ 15,00")).to_be_visible()
             expect(page.locator("main")).to_contain_text("R$ 18,33")
 

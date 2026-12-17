@@ -4,7 +4,7 @@ import { monthOK } from "./model";
 export const destinations = [
   { id: "overview", path: "visao-geral", label: "Visão geral" },
   { id: "entries", path: "lancamentos", label: "Lançamentos" },
-  { id: "invoice", path: "fatura", label: "Fatura do cartão" },
+  { id: "invoice", path: "cartoes", label: "Cartões" },
   { id: "installments", path: "parcelas", label: "Parcelas e recorrências" },
   { id: "refunds", path: "reembolsos", label: "Reembolsos" },
   { id: "planning", path: "planejamentos", label: "Planejamentos" },
@@ -33,8 +33,10 @@ export function parseLocation(hash: string): Location {
   const path = hash.replace(/^#/, "").replace(/^[/\\]+/, "");
   const u = new URL(base + "/" + path);
   const segments = u.pathname.split("/").filter(Boolean);
-  const screen = destinations.find((d) => d.path === segments[0])?.id ?? "overview";
-  const cardId = screen === "settings" && segments[1] === "financeiro" ? u.searchParams.get("cartao") : null;
+  // "fatura" é o endereço antigo da tela Cartões: atalhos e notificações salvos continuam abrindo.
+  const first = segments[0] === "fatura" ? "cartoes" : segments[0];
+  const screen = destinations.find((d) => d.path === first)?.id ?? "overview";
+  const cardId = (screen === "settings" && segments[1] === "financeiro") || screen === "invoice" ? u.searchParams.get("cartao") : null;
   return {
     screen,
     ...(cardId ? { cardId } : {}),
@@ -59,7 +61,7 @@ export function routeHref(
     (screen === "settings" ? "/" + tab : "") +
     "?competencia=" +
     encodeURIComponent(period) +
-    (screen === "settings" && tab === "financeiro" && cardId ? "&cartao=" + encodeURIComponent(cardId) : "") +
+    (((screen === "settings" && tab === "financeiro") || screen === "invoice") && cardId ? "&cartao=" + encodeURIComponent(cardId) : "") +
     (screen === "porquinho" && cardId ? "&reserva=" + encodeURIComponent(cardId) : "")
   );
 }
@@ -102,6 +104,7 @@ export function useNavigation() {
     setPeriod: (period: string) => {
       if (monthOK(period)) navigate({ ...route, period });
     },
+    setCard: (cardId: string) => navigate({ ...route, cardId }),
     setTab: (tab: SettingsTab) =>
       navigate({ ...route, screen: "settings", tab, cardId: undefined }),
     href: (screen: Screen) => routeHref(screen, route.period),

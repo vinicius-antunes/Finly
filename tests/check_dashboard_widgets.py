@@ -54,7 +54,7 @@ with sync_playwright() as p:
   pg.evaluate('(theme)=>document.documentElement.dataset.theme=theme',theme);pg.set_viewport_size({'width':1440,'height':1000});cards.last.hover();assert cards.last.get_attribute('data-active')=='true';pg.screenshot(path=str(art/(theme+'.png')))
  pg.mouse.move(1435,5);pg.emulate_media(reduced_motion='reduce');cards.last.hover();assert cards.last.get_attribute('data-active') is None
  assert pg.evaluate("localStorage.getItem('finly-v2')")==original
- pg.get_by_role('button',name='Abrir fatura',exact=True).click();pg.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();assert pg.evaluate("localStorage.getItem('finly-v2')")==original
+ pg.get_by_role('button',name='Abrir fatura',exact=True).click();pg.get_by_role('heading',name='Cartões',exact=True).wait_for();assert pg.evaluate("localStorage.getItem('finly-v2')")==original
  wide_amounts(b, f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11')
  b.close();print('PASS: nine shared MagicCards, pointer-transparent glow, tooltip, keyboard chart, accessible six-row table, compact layout and wide amounts, themes/reduced motion, actions and unchanged finances')
 

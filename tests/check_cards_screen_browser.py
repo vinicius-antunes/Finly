@@ -1,0 +1,147 @@
+"""Tela Cartões (etapa A): seleção de cartão, fatura com crédito e pagamento, limite,
+próximas faturas, filtros, privacidade, endereço antigo #/fatura e base sem cartão. Dados sintéticos."""
+import json
+import subprocess
+from datetime import datetime, timezone
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+from notification_test_helpers import after_notification_setup
+from pages_headers import PagesHandler
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Contrato sintético: R$ 100,00 em 3 parcelas no "Segundo cartão sintético" (nov, dez, jan).
+# Dezembro: parcela 33,33, crédito 15,00, pagamento 10,00 → total 18,33, pendente 8,33.
+# Parcelas 33,33 + 33,33 + 33,34 (o centavo extra fica na última).
+# Limite usado = pendentes de nov (33,33) + dez (8,33) + jan (33,34) = 75,00; limite 500,00 → disponível 425,00.
+FIXTURE = (
+    "import {syntheticCreditState} from './tests/fixtures/credit-ledger.mjs';"
+    "import {registerCardCredit} from './src/finance/entry-system/credit/credits.ts';"
+    "import {recordInvoicePayment} from './src/finance/entry-system/commands.ts';"
+    "const s=syntheticCreditState();let l=s.entryLedger;"
+    "l={...l,cards:l.cards.map(c=>c.id==='second-card'?{...c,limitCents:50000}:c)};"
+    "l=registerCardCredit(l,{id:'estorno',cardId:'second-card',description:'Estorno loja',amountCents:1500,operationDate:'2026-11-20',period:'2026-12'});"
+    "const dec=l.invoices.find(i=>i.cardId==='second-card'&&i.period==='2026-12');"
+    "l=recordInvoicePayment(l,{id:'pag-dez',invoiceId:dec.id,accountId:'cash-a',amountCents:1000,date:'2026-12-05',method:'pix',note:''});"
+    "s.entryLedger=l;console.log(JSON.stringify(s));"
+)
+
+
+def main():
+    fixture = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", FIXTURE],
+                                                 cwd=ROOT, text=True, stderr=subprocess.DEVNULL))
+    empty = json.loads(json.dumps(fixture))
+    empty["entryLedger"]["cards"] = []
+    empty["entryLedger"]["invoices"] = []
+    empty["entryLedger"]["invoicePayments"] = []
+    empty["entryLedger"]["purchases"] = []
+    empty["entryLedger"]["operations"] = [o for o in empty["entryLedger"]["operations"] if o.get("type") != "card"]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PagesHandler, directory=ROOT / "dist"))
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as p:
+            executable = Path("/usr/bin/chromium")
+            browser = p.chromium.launch(executable_path=str(executable) if executable.exists() else None)
+
+            def open_page(state, width=1440):
+                context = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo",
+                                              viewport={"width": width, "height": 1000})
+                context.add_init_script(
+                    f"if(!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2',{json.dumps(json.dumps(state))});")
+                page = after_notification_setup(context.new_page())
+                page.clock.set_fixed_time(datetime(2026, 12, 7, 15, tzinfo=timezone.utc))
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                return page, errors
+
+            page, errors = open_page(fixture)
+            saved = None
+
+            # Endereço antigo abre a tela Cartões e o menu mostra o novo nome.
+            page.goto(url + "/#/fatura?competencia=2026-12")
+            page.get_by_role("heading", name="Cartões", exact=True).wait_for()
+            saved = page.evaluate("localStorage.getItem('finly-v2')")
+            picker = page.get_by_role("group", name="Cartões")
+            expect(picker.get_by_role("button")).to_have_count(2)
+            expect(picker.get_by_role("button", name="Cartão sintético", exact=True)).to_have_attribute("aria-pressed", "true")
+
+            # Troca de cartão: a escolha vai para o endereço e sobrevive ao recarregar.
+            picker.get_by_role("button", name="Segundo cartão sintético", exact=True).click()
+            expect(page).to_have_url(f"{url}/#/cartoes?competencia=2026-12&cartao=second-card")
+            page.reload()
+            panel = page.locator(".invoice-panel")
+            expect(panel.get_by_role("heading", name="Segundo cartão sintético · 2026-12")).to_be_visible()
+            balances = panel.locator(".invoice-balances")
+            for label, value in [("Total", "R$ 18,33"), ("Créditos", "-R$ 15,00"), ("Pago", "R$ 10,00"), ("Pendente", "R$ 8,33")]:
+                expect(balances.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)
+            facts = page.locator(".cards-facts")
+            for label, value in [("Fechamento", "Dia 25"), ("Vencimento", "Dia 5"), ("Limite", "R$ 500,00"),
+                                 ("Limite usado", "R$ 75,00"), ("Disponível", "R$ 425,00")]:
+                expect(facts.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)
+            nxt = page.locator(".cards-next li")
+            expect(nxt).to_have_count(4)
+            expect(nxt.nth(0)).to_contain_text("dez/2026")
+            expect(nxt.nth(0)).to_contain_text("R$ 18,33")
+            expect(nxt.nth(1)).to_contain_text("R$ 33,34")
+            expect(nxt.nth(2)).to_contain_text("R$ 0,00")
+
+            # Lançamentos e filtros.
+            rows = panel.locator(".cards-row")
+            expect(rows).to_have_count(3)
+            expect(page.get_by_text("Estorno loja · Crédito na fatura · -R$ 15,00")).to_be_visible()
+            expect(rows.filter(has_text="Contrato sintético com centavos")).to_contain_text("Parcela 2/3")
+            expect(rows.filter(has_text="Pagamento da fatura")).to_contain_text("-R$ 10,00")
+            filters = page.get_by_role("group", name="Filtrar lançamentos")
+            filters.get_by_role("button", name="Parcelas", exact=True).click()
+            expect(rows).to_have_count(1)
+            expect(rows).to_contain_text("Contrato sintético com centavos")
+            filters.get_by_role("button", name="Créditos e pagamentos", exact=True).click()
+            expect(rows).to_have_count(2)
+            filters.get_by_role("button", name="Compras", exact=True).click()
+            expect(rows).to_have_count(0)
+            expect(panel).to_contain_text("Nenhum lançamento neste filtro.")
+            filters.get_by_role("button", name="Todos", exact=True).click()
+
+            # Mês sem fatura: o cartão continua escolhido.
+            page.goto(url + "/#/cartoes?competencia=2027-03&cartao=second-card")
+            expect(panel).to_contain_text("Nenhum lançamento neste cartão em mar/2027.")
+            expect(panel.get_by_role("button", name="Gerenciar pagamentos da fatura")).to_have_count(0)
+
+            # Pagamentos abrem o mesmo diálogo de antes.
+            page.goto(url + "/#/cartoes?competencia=2026-12&cartao=second-card")
+            panel.get_by_role("button", name="Gerenciar pagamentos da fatura", exact=True).click()
+            dialog = page.get_by_role("dialog")
+            expect(dialog).to_be_visible()
+            dialog.get_by_role("button", name="Concluir", exact=True).click()
+            expect(dialog).to_have_count(0)
+
+            # Modo privacidade esconde os valores da tela.
+            page.get_by_role("button", name="Modo privacidade", exact=True).click()
+            expect(page.locator("main")).not_to_contain_text("R$ 425,00")
+            expect(page.locator("main")).not_to_contain_text("R$ 18,33")
+            page.get_by_role("button", name="Modo privacidade", exact=True).click()
+
+            # Só leitura: nada foi gravado.
+            assert page.evaluate("localStorage.getItem('finly-v2')") == saved
+            assert not errors, errors
+
+            # Base sem cartão: aviso com atalho para cadastrar.
+            page, errors = open_page(empty, width=390)
+            page.goto(url + "/#/cartoes?competencia=2026-12")
+            page.get_by_role("heading", name="Nenhum cartão cadastrado").wait_for()
+            page.get_by_role("button", name="Cadastrar cartão", exact=True).click()
+            page.get_by_role("heading", name="Configurações", exact=True).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tela larga demais no celular"
+            assert not errors, errors
+        print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, #/fatura e base vazia.")
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -54,7 +54,7 @@ try:
   text=Path(dl.value.path()).read_text();assert 'Novo sintético income' in text and 'Novo sintético credit' not in text
   persisted=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==persisted
   # Navigation doesn't discard active in-memory filters.
-  page.get_by_label('Buscar lançamentos',exact=True).fill('sintético');page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('heading',name='Fatura do cartão',exact=True).wait_for();page.go_back();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert page.get_by_label('Buscar lançamentos',exact=True).input_value()=='sintético'
+  page.get_by_label('Buscar lançamentos',exact=True).fill('sintético');page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('heading',name='Cartões',exact=True).wait_for();page.go_back();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert page.get_by_label('Buscar lançamentos',exact=True).input_value()=='sintético'
   for theme in ['Graphite Green','Escuro Padrão','Claro']:
    page.goto(url+'/#/configuracoes/aparencia?competencia=2026-11');page.get_by_role('button',name=theme,exact=True).click();page.goto(url+'/#/lancamentos?competencia=2026-11');page.get_by_role('heading',name='Lançamentos',exact=True).wait_for()
    for w,h in [(1440,1000),(1366,768),(768,1024),(390,844)]:

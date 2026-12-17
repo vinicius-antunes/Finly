@@ -10,10 +10,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../../model";
 import { confirmTransfer } from "../commands";
-import { invoiceBalance } from "../finance";
 import { changeRecurrence, generateOccurrences } from "../credit/recurrences";
 import { cancelPurchase } from "../credit/purchases";
-import { InvoicePayments } from "./Payments";
 import { MoneyInput, parseMoney, today } from "./fields";
 import { dateInMonth } from "../credit/dates";
 export function OperationsManager({
@@ -36,8 +34,7 @@ export function OperationsManager({
   onNewTransfer: () => void;
 }) {
   const displayMoney = useDisplayMoney();
-  const [error, setError] = useState(""),
-    [invoice, setInvoice] = useState<string>();
+  const [error, setError] = useState("");
   const [receiptTarget, setReceiptTarget] = useState<Target>();
   const l = state.entryLedger;
   if (!l) return null;
@@ -116,51 +113,6 @@ export function OperationsManager({
             ))}
         </section>
       )}
-      {screen === "invoice" &&
-        l.invoices
-          .filter((i) => i.period === period)
-          .map((i) => {
-            const b = invoiceBalance(l, i.id);
-            return (
-              <section key={i.id} className="category-panel invoice-panel">
-                <h2>
-                  {l.cards.find((c) => c.id === i.cardId)?.name} · {i.period}
-                </h2>
-                <dl className="credit-facts invoice-balances">
-                  <div>
-                    <dt>Total</dt>
-                    <dd>{displayMoney(b.total)}</dd>
-                  </div>
-                  <div>
-                    <dt>Pago</dt>
-                    <dd>{displayMoney(b.paid)}</dd>
-                  </div>
-                  <div>
-                    <dt>Pendente</dt>
-                    <dd>{displayMoney(b.remaining)}</dd>
-                  </div>
-                </dl>
-                <Button variant="outline" onClick={() => setInvoice(i.id)}>
-                  Gerenciar pagamentos da fatura
-                </Button>
-                {i.installmentIds.map((id) => {
-                  const o = l.operations.find((o) => o.id === id)!;
-                  return (
-                    <article className="catalog-row" key={id}>
-                      <span>
-                        {o.description} · {o.credit ? "Crédito na fatura · " + displayMoney(-o.amountCents) : displayMoney(o.amountCents) + " · " +
-                          (o.confirmed ? "Confirmada" : "Prevista")}
-                        {o.cancelled ? " · Cancelada" : ""}
-                      </span>
-                      {!o.credit && <Button variant="ghost" onClick={() => onEdit(id)}>
-                        Editar compra
-                      </Button>}
-                    </article>
-                  );
-                })}
-              </section>
-            );
-          })}
       {screen === "installments" && (
         <>
           {!recurrenceId && (
@@ -246,14 +198,6 @@ export function OperationsManager({
         <p role="alert" className="warning-banner">
           {error}
         </p>
-      )}
-      {invoice && (
-        <InvoicePayments
-          state={state}
-          invoiceId={invoice}
-          onCommit={onCommit}
-          onClose={() => setInvoice(undefined)}
-        />
       )}
     </>
   );
