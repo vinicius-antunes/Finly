@@ -138,4 +138,25 @@ const [azul, verde] = file.regions.map(region => file.candidates.filter(candidat
   pass("cartão criado sem vencimento", "4 compras em 11/2026 no cartão novo");
 }
 
+// 7. Saldo trazido de outra fatura não vira compra, mas continua na conferência do TOTAL.
+{
+  const book7 = utils.book_new();
+  utils.book_append_sheet(book7, utils.aoa_to_sheet([
+    ["AZUL - FECHA DIA 06", null, null, "VERDE", null],
+    ["HISTORICO", "VALORES", null, "HISTORICO", "VALORES"],
+    ["MERCADO", 100, null, "Saldo anterior", 50],
+    ["fatura passada", 300, null, "LIVRARIA", 20],
+    ["Saldo da fatura anterior", 40, null, "TOTAL", 70],
+    ["TOTAL", 440, null, null, null],
+  ]), "Plan1");
+  const raw = new Uint8Array(write(book7, { type: "array", bookType: "xlsx" }));
+  const read7 = (await readContent({ name: "saldo-anterior.xlsx", index: 7, size: raw.length }, raw)).result;
+  const file7 = interpret([read7], { catalog });
+  assert.deepEqual(file7.candidates.map(c => c.fields.description.value), ["MERCADO", "LIVRARIA"]);
+  assert.equal(file7.ignored.filter(item => item.reason === "Saldo de fatura anterior: não é compra nova.").length, 3);
+  assert.deepEqual(file7.tableTotals.map(t => [t.title, t.declaredCents, t.sumCents, t.carriedCents]),
+    [["VERDE", 7000, 7000, 5000], ["AZUL - FECHA DIA 06", 44000, 44000, 34000]]);
+  pass("fatura passada", "3 saldos fora da importação; os dois TOTAIS continuam batendo");
+}
+
 console.log(`PASS ${results.length} cenários de tabelas lado a lado sem data.`);

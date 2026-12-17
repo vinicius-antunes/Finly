@@ -34,6 +34,7 @@ export function InterpretationPanel({ result, tabs, pending }: { result: Interpr
         <strong>{hidden ? "Tabela " + (index + 1) : item.title ?? "Tabela " + (index + 1)}</strong> · {item.rows} linha(s) · {
           item.declaredCents === item.sumCents ? "a soma bate com o TOTAL" :
             "a soma difere do TOTAL em " + (hidden ? MASKED_MONEY : exactMoney(String(item.sumCents - item.declaredCents)))}
+        {item.carriedCents ? " · " + (hidden ? MASKED_MONEY : exactMoney(String(item.carriedCents))) + " de fatura anterior fica fora da importação" : ""}
       </li>)}</ul>
     </details>}
   </section>;

@@ -102,6 +102,7 @@ export type Interpretation = {
   totals: Partial<Record<Nature, PreliminaryTotal>>;
   counts: { rowsRead: number; candidates: number; ignored: number; needsReview: number; withoutPeriod: number };
   /** Total line written under a named table compared with the sum of the rows read above it. */
-  tableTotals?: { regionId: string; title?: string; declaredCents: number; sumCents: number; rows: number; source: Source }[];
+  tableTotals?: { regionId: string; title?: string; declaredCents: number; sumCents: number; rows: number;
+    /** Balance carried from another invoice: left out of the import, counted in the sum. */ carriedCents?: number; source: Source }[];
 };
 export type InterpretationProgress = { file: ImportedFile; rowsProcessed: number };

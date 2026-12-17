@@ -213,6 +213,13 @@ function summary(text: string) {
     /^(?:saldo (?:em |anterior em |final em |inicial em |da conta)|(?:observação|observações|nota|notes?)\s*[:–-])/i.test(text));
 }
 
+export const carriedReason = "Saldo de fatura anterior: não é compra nova.";
+/** "fatura passada", "saldo da fatura anterior": a balance carried from another invoice. Plain "saldo anterior" only inside a named card table. */
+function carriedBalance(text: string, named: boolean) {
+  const label = key(text);
+  return /^(?:fatura (?:passada|anterior)|saldo (?:da |de )?fatura (?:passada|anterior)|saldo remanescente|(?:resto|restante) da fatura)\b/.test(label) ||
+    (named && /^saldo anterior\b/.test(label));
+}
 const cardCue = /\b(?:cartao|card|credito|visa|master|mastercard|elo|amex|hipercard|infinite|infinity|platinum|black|gold|fecha|fechamento)\b/;
 const schedule = /\s*[-–|:(]?\s*\b(?:fecha|fechamento|vence|vencimento|venc)\b.*$/i;
 /** A table title names its card or account: "VISA FREE - FECHA DIA 06" is the card "VISA FREE". */
@@ -261,6 +268,7 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
   const hiddenRows = new Set(sheet.hiddenRows), hiddenColumns = new Set(sheet.hiddenColumns);
   const byColumn = new Map<number, RegionPlan>();
   const closed = new Set<RegionPlan>();
+  const carried = new Map<string, number>();
   let pending = 0;
   for (const row of sheet.rows) {
     checkpoint();
@@ -318,7 +326,12 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
       const position = sourceOf(file, sheet, row, segment[0]);
       const hasAmount = original.amount || original.debit || original.credit;
       const hasDate = original.operationDate || original.period;
-      if (summary(description || rawText(position)) || segment.some(cell =>
+      if (carriedBalance(description, !!r.title) && hasAmount) {
+        // Balance brought from another invoice: already owed, not a new purchase. The table total still counts it.
+        ignore(carriedReason, position);
+        const value = monetary(original.amount ?? original.debit ?? original.credit, plan.separator, plan.moneyEvidence).value;
+        if (value !== undefined) carried.set(r.id, (carried.get(r.id) ?? 0) + value);
+      } else if (summary(description || rawText(position)) || segment.some(cell =>
         cell.formula && /^\s*(?:SUM|SUBTOTAL|AGGREGATE|SUMIF|SUMIFS)\s*\(/i.test(cell.formula))) {
         ignore("Total, subtotal, saldo ou fórmula de resumo.", position);
         // A named table side by side with others ends at its total; what comes below are loose notes.
@@ -326,8 +339,10 @@ function workbook(result: Interpretation, sheet: Sheet, file: ImportedFile, syst
           closed.add(plan);
           const declared = monetary(original.amount, plan.separator, plan.moneyEvidence).value;
           const rows = result.candidates.filter(candidate => candidate.regionId === r.id);
+          const carriedCents = carried.get(r.id) ?? 0;
           if (declared !== undefined) (result.tableTotals ??= []).push({ regionId: r.id, title: rawText(r.title), declaredCents: declared,
-            sumCents: rows.reduce((sum, candidate) => sum + (candidate.fields.amountCents.value ?? 0), 0), rows: rows.length, source: position });
+            sumCents: rows.reduce((sum, candidate) => sum + (candidate.fields.amountCents.value ?? 0), carriedCents), rows: rows.length,
+            ...(carriedCents ? { carriedCents } : {}), source: position });
         }
       } else if (closed.has(plan)) {
         ignore("Anotação abaixo do total da tabela.", position);

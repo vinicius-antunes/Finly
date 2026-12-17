@@ -34,6 +34,10 @@ Origem: teste com uma planilha real de gastos (não versionada). Ela tinha uma t
 | `python3 tests/run.py quick` | Suítes existentes | Sem regressão | 51/51 | PASS |
 | `tests/check_importer_ui_browser.py` | Fluxos do Importador | Sem regressão | OK, axe nos três temas | PASS |
 
+## Saldo de fatura anterior
+
+Linhas como "fatura passada", "fatura anterior", "saldo da fatura anterior", "saldo remanescente" e "resto da fatura" (e "saldo anterior" dentro de uma tabela de cartão nomeada) ficam fora da importação com o aviso "Saldo de fatura anterior: não é compra nova.". A conferência do TOTAL continua somando esse valor, e o resumo mostra quanto ficou fora. Teste: cenário 7 de `tests/check_importer_side_by_side.mjs`. Planilha real: 106 candidatos, 5 de 5 totais conferem, R$ 300,00 do VISA FREE fora.
+
 ## Limitações conhecidas
 
 - Crédito/estorno no cartão ainda não é lançado (o ledger não tem crédito de fatura).
