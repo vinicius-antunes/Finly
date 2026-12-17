@@ -32,6 +32,9 @@ const builtinRules: [RegExp, string[]][] = [
   [/\b(pedagio|estacionamento|recarga de transporte)\b/, ["transporte"]],
   [/\b(conta de luz|energia eletrica)\b/, ["energia", "contas de consumo"]],
   [/\b(salario|folha de pagamento)\b/, ["receitas", "salario"]],
+  // Card and bank charges: only where the person has such a category.
+  [/\b(iof|anuidade|juros|encargos|multa|tarifa|tarifas|seguro fatura|protecao (?:de )?fatura|avaliacao emergencial|saque credito)\b/,
+    ["tarifas", "tarifas bancarias", "taxas", "taxas e tarifas", "encargos", "juros e tarifas", "tarifas e juros"]],
 ];
 type RuleNode = { children: Map<string, RuleNode>; ids: Set<string> };
 const ruleNode = (): RuleNode => ({ children: new Map(), ids: new Set() });

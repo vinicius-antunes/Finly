@@ -159,4 +159,13 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   pass("compras iguais de verdade", "duas linhas CAFÉ 8,00 entram com \"São compras diferentes\"");
 }
 
+// 9. Tarifas do cartão vão para a categoria Tarifas quando ela existe.
+{
+  const file = await csv(["Data;Descrição;Valor;Cartão", "03/11/2026;IOF COMPRA INTERNACIONAL;-3,20;Cartão Azul", "03/11/2026;ANUIDADE DIFERENCIADA 03/12;-25,00;Cartão Azul",
+    "04/11/2026;JUROS DE MORA;-4,10;Cartão Azul", "05/11/2026;LIVRARIA;-40,00;Cartão Azul"]);
+  assert.deepEqual(file.candidates.map(c => c.fields.categoryId.value), ["tarifas", "tarifas", "tarifas", undefined]);
+  assert.ok(file.candidates.slice(0, 3).every(c => c.fields.categoryId.confidence === "probable"));
+  pass("tarifas do cartão", "IOF, anuidade e juros sugerem Tarifas");
+}
+
 console.log(`PASS ${results.length} variações de planilhas.`);
