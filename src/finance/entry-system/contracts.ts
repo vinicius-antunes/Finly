@@ -17,6 +17,8 @@ export type Card = {
   dueDay?: number;
   onClosingDay?: "current" | "next";
   archived?: boolean;
+  /** Cor escolhida para o cartão na tela Cartões; sem ela, a cor é automática. */
+  color?: import("./credit/colors.ts").CardColor;
 };
 export type CategoryBehavior = { mode: "single" | "recurring"; frequency: "monthly" | "annual"; salary: boolean };
 export type Category = {

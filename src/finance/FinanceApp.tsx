@@ -64,6 +64,7 @@ import { LegacyEntryDialog } from "./workspace/LegacyEntryDialog";
 import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
 import { WorkspaceTop } from "./workspace/WorkspaceTop";
 import { PageHeading } from "./workspace/PageHeading";
+import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
@@ -165,6 +166,7 @@ function FinanceWorkspace({
     cardId: settingsCardId,
     porquinhoId,
     setScreen,
+    setCard,
     setPeriod,
     setTab,
   } = useNavigation();
@@ -279,7 +281,9 @@ function FinanceWorkspace({
     if (source.kind === "card") window.location.hash = routeHref("settings", month, "financeiro", source.id);
     else if (source.kind === "porquinho") window.location.hash = routeHref("porquinho", month, "financeiro", source.id);
     else if (source.kind === "backup") window.location.hash = routeHref("settings", month, "backup");
-    else window.location.hash = routeHref(source.kind === "invoice" ? "invoice" : source.kind, month);
+    else if (source.kind === "invoice")
+      window.location.hash = routeHref("invoice", month, "financeiro", s.entryLedger?.invoices.find(i => i.id === source.id)?.cardId);
+    else window.location.hash = routeHref(source.kind, month);
   }
   function openCalendarEvent(event: FinancialEvent) {
     if (event.source.kind === "operation") editOperation(event.source.id);
@@ -287,7 +291,10 @@ function FinanceWorkspace({
       window.location.hash = routeHref("porquinho", event.period ?? period, "financeiro", event.source.id);
     else if (event.source.kind === "card")
       window.location.hash = routeHref("settings", period, "financeiro", event.source.id);
-    else window.location.hash = routeHref(event.source.kind === "invoice" ? "invoice" : "planning", event.period ?? event.date.slice(0, 7));
+    else if (event.source.kind === "invoice")
+      window.location.hash = routeHref("invoice", event.period ?? event.date.slice(0, 7), "financeiro",
+        s.entryLedger?.invoices.find(i => i.id === event.source.id)?.cardId);
+    else window.location.hash = routeHref("planning", event.period ?? event.date.slice(0, 7));
   }
   function notificationSourceExists(source: Source) {
     switch (source.kind) {
@@ -387,7 +394,7 @@ function FinanceWorkspace({
               onNew={() => newEntry("out")}
             />
           )}
-          {["entries", "invoice"].includes(screen) && (
+          {screen === "entries" && (
             <OperationsManager
               state={s}
               period={period}
@@ -405,7 +412,21 @@ function FinanceWorkspace({
             />
           )}
           {screen === "invoice" && (
-            <InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />
+            <CardsScreen
+              state={s}
+              period={period}
+              cardId={settingsCardId}
+              onCard={setCard}
+              onCommit={commit}
+              onEdit={(operationId) =>
+                composer ? setComposerMinimized(false) : setComposer({
+                  type: s.entryLedger!.operations.find((o) => o.id === operationId)!.type,
+                  operationId,
+                })
+              }
+              onSettings={() => { setScreen("settings"); setTab("financeiro"); }}
+              legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
+            />
           )}
           {screen === "settings" && settingsTab === "financeiro" && (
             <CreditActivity state={s} settings />

@@ -199,4 +199,4 @@ As quatro skills do Finly e os agentes de revisão são documentados em [docs/AG
 
 ## Privacidade e licenças
 
-Nunca publique dados reais, credenciais, comprovantes, extratos, backups ou capturas privadas. Veja [segurança e privacidade](docs/SECURITY_PRIVACY.md). As dependências e componentes externos mantêm suas [licenças e atribuições](docs/licenses/). O projeto não concede uma licença própria de reutilização neste estágio.
+Nunca publique dados reais, credenciais, comprovantes, extratos, backups ou capturas privadas. Veja [segurança e privacidade](docs/SECURITY_PRIVACY.md). As dependências e componentes externos mantêm suas [licenças e atribuições](docs/licenses/). Os efeitos adaptados do React Bits (Light Rays, Magic Bento e Reflective Card, este na tela Cartões) seguem a licença MIT + Commons Clause em [docs/licenses/react-bits.txt](docs/licenses/react-bits.txt): uso dentro do Finly permitido, sem revender ou redistribuir os componentes isolados. O projeto não concede uma licença própria de reutilização neste estágio.

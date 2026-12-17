@@ -27,6 +27,7 @@ CRITICAL = {
     "check_porquinho_browser.py",
     "check_investments_browser.py",
     "check_quick_delete_browser.py",
+    "check_cards_screen_browser.py",
     "check_ux_feedback_browser.py",
     "check_ux_first_use_browser.py",
     "check_ux_empty_states_browser.py",
