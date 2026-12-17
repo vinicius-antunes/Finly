@@ -1,5 +1,5 @@
-import { cloneElement, useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { FileSpreadsheet, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrivateInput } from "@/finance/privacy";
 
@@ -31,7 +31,12 @@ export function Modal({
   compact = false,
   hideCancel = false,
   className = "",
+  minimizeLabel,
+  minimizeRequest,
 }: {
+  minimizeRequest?: React.RefObject<(() => void) | null>;
+  /** Shows a minimize button: the window becomes a floating bubble and keeps its work until restored. */
+  minimizeLabel?: string;
   compact?: boolean;
   hideCancel?: boolean;
   className?: string;
@@ -40,7 +45,19 @@ export function Modal({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
+    bubble = useRef<HTMLButtonElement>(null),
     titleId = useId();
+  const [minimized, setMinimized] = useState(false);
+  function minimize() {
+    ref.current?.close();
+    setMinimized(true);
+    requestAnimationFrame(() => bubble.current?.focus({ preventScroll: true }));
+  }
+  if (minimizeRequest) minimizeRequest.current = minimizeLabel ? minimize : null;
+  function restore() {
+    setMinimized(false);
+    ref.current?.showModal();
+  }
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.showModal();
@@ -50,6 +67,7 @@ export function Modal({
     };
   }, []);
   return (
+    <>
     <dialog
       className={`finance-dialog ${compact ? "notifications-panel" : ""} ${className}`}
       onClick={(e) => {
@@ -89,6 +107,11 @@ export function Modal({
       }}
     >
       <h2 id={titleId}>{title}</h2>
+      {minimizeLabel && (
+        <Button className="finance-dialog-minimize" variant="ghost" aria-label={"Minimizar " + minimizeLabel} onClick={minimize}>
+          <Minus aria-hidden="true" />
+        </Button>
+      )}
       {compact && (
         <Button
           className="notifications-close"
@@ -106,5 +129,8 @@ export function Modal({
         </Button>
       )}
     </dialog>
+    {minimized && <button ref={bubble} type="button" className="entry-draft-button finance-dialog-bubble" onClick={restore}
+      aria-label={"Restaurar " + minimizeLabel}><FileSpreadsheet aria-hidden="true" /></button>}
+    </>
   );
 }

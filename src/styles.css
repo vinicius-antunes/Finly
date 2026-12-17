@@ -1226,6 +1226,9 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .notifications-panel{inset:76px 20px auto auto;margin:0;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 100px);padding:22px}
 .notifications-panel h2{font-size:18px;padding-right:34px;margin:0 0 18px}
 .notifications-close{position:absolute;top:12px;right:12px}
+.finance-dialog-minimize{position:absolute;top:12px;right:12px}
+.finance-dialog-bubble{display:grid;place-items:center;right:92px}
+.finance-dialog-bubble svg{width:24px;height:24px}
 .notification-item{padding:14px 12px;margin-block:8px;border:1px solid var(--border);border-radius:12px;font-size:14px}
 .notification-item p{margin:0 0 10px;line-height:1.6}
 .notification-item.unread{border-left:3px solid var(--primary);background:color-mix(in srgb,var(--primary) 4%,var(--card))}

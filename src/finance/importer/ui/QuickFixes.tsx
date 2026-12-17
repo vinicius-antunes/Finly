@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { MonthPicker } from "@/components/ui/month-picker";
 import type { LedgerDraft } from "../../entry-system/contracts";
 import { configureAccount } from "../../entry-system/catalog";
+import { configureCard } from "../../entry-system/credit/dates";
 import type { Investment } from "../../investments/model";
 import type { State } from "../../model";
 import { usePrivacy } from "../../privacy";
@@ -8,25 +10,31 @@ import type { Candidate } from "../interpretation/contracts";
 import { rawText } from "../interpretation/normalize";
 import type { ConfirmedFields, ImportSelection } from "../integration/contracts";
 import { reviewedFields } from "../integration/validate";
+import { undatedCardRow, undatedInvoiceFields } from "../integration/undated";
 
 const accountIssue = "Escolha uma conta de caixa ativa.";
 const investmentIssue = "Escolha o investimento desta aplicação ou resgate.";
 const natureIssue = "Confirme a natureza da movimentação.";
+const cardIssue = "Escolha um cartão ativo.";
 const noInvestmentIssue = "Cadastre o investimento em Investimentos antes de importar esta linha.";
 const noName = "sem nome na planilha";
 const create = "create:";
 
 /** The few choices only the person can make, asked in place, each answer applied to every row that needs it. */
-export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onCreateAccount }: {
+export function QuickFixes({ candidates, state, ledger, investments, edits, issues, busy, onApply, onApplyEach, onCreateAccount }: {
   candidates: readonly Candidate[]; state: State; ledger: LedgerDraft; investments: readonly Investment[];
   edits: ReadonlyMap<string, ImportSelection>; issues: ReadonlyMap<string, string[]>; busy: boolean;
   onApply: (ids: string[], patch: ConfirmedFields) => void;
+  /** One answer that fills each row differently, such as the invoice month of rows from different cards. */
+  onApplyEach: (patches: ReadonlyMap<string, ConfirmedFields>) => void;
   /** Saves a new account in the Finly; absent where the base cannot be written. */
   onCreateAccount?: (next: State) => Promise<boolean>;
 }) {
   const { hidden } = usePrivacy();
   const [error, setError] = useState("");
-  const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>();
+  const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>(), cardNames = new Map<string, string[]>();
+  const closing = new Map<string, number>();
+  const undated: { id: string; cardId?: string; candidate: Candidate }[] = [];
   const untyped = { out: [] as string[], in: [] as string[] }, investing: string[] = [];
   let withoutInvestment = 0;
   const examples = new Map<string, string>();
@@ -42,6 +50,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       const name = rawText(candidate.original.account).trim() || noName;
       accounts.set(name, [...accounts.get(name) ?? [], candidate.id]);
     }
+    if (problems.includes(cardIssue) && fields.nature === "card" && !candidate.creditOnCard) {
+      const name = rawText(candidate.original.card).trim() || noName;
+      cardNames.set(name, [...cardNames.get(name) ?? [], candidate.id]);
+      // "VISA - FECHA DIA 06": the closing day written next to the name helps create the card.
+      const day = /\bfecha(?:mento)?\b\D{0,8}(\d{1,2})\b/i.exec(String(candidate.original.card?.raw ?? ""))?.[1];
+      if (day && +day >= 1 && +day <= 31) closing.set(name, +day);
+    }
+    if (undatedCardRow(candidate, fields) && !candidate.creditOnCard) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
     if (problems.includes(investmentIssue)) investing.push(candidate.id);
     if (problems.includes(noInvestmentIssue)) withoutInvestment++;
     // Optional: a category written in the file that the Finly does not have. Without an answer the row has no category.
@@ -55,7 +71,25 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
     ledger.accounts.some(account => account.id === card.accountId && account.type === "credit_card" && !account.archived));
   const active = investments.filter(item => !item.archived);
   const categoryChoices = ledger.categories.filter(item => !item.archived);
-  if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment) return null;
+  if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment &&
+    !cardNames.size && !undated.length) return null;
+  // One question per table: each card table is its own invoice and may belong to a different month.
+  const undatedTables = new Map<string, typeof undated>();
+  for (const row of undated) {
+    const name = rawText(row.candidate.original.card).trim() || noName;
+    undatedTables.set(name, [...undatedTables.get(name) ?? [], row]);
+  }
+  const ready = (rows: typeof undated) => rows.every(row => row.cardId && cards.some(card => card.id === row.cardId));
+
+  function chooseInvoice(rows: typeof undated, month: string) {
+    const patches = new Map<string, ConfirmedFields>();
+    for (const row of rows) {
+      const card = cards.find(item => item.id === row.cardId);
+      const patch = card && undatedInvoiceFields(row.candidate, card, month, new Date().toISOString().slice(0, 10));
+      if (patch) patches.set(row.id, patch);
+    }
+    if (patches.size) onApplyEach(patches);
+  }
 
   async function chooseAccount(ids: string[], value: string) {
     if (!value.startsWith(create)) return onApply(ids, { accountId: value });
@@ -68,6 +102,23 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       onApply(ids, { accountId: account.id });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível criar a conta. Nada foi alterado.");
+    }
+  }
+  async function chooseCard(ids: string[], value: string) {
+    const existing = cards.find(item => item.id === value);
+    if (existing) return onApply(ids, { cardId: existing.id, accountId: existing.accountId });
+    if (!value.startsWith(create) || !onCreateAccount || !state.entryLedger) return;
+    const name = value.slice(create.length);
+    const account = { id: crypto.randomUUID(), name, type: "credit_card" as const, archived: false };
+    const card = { id: crypto.randomUUID(), accountId: account.id, name, closingDay: closing.get(name) };
+    try {
+      const ledgerWithCard = configureCard(configureAccount(state.entryLedger, account), card);
+      if (!await onCreateAccount({ ...state, entryLedger: ledgerWithCard }))
+        throw Error("Não foi possível criar o cartão. Nada foi alterado.");
+      setError("");
+      onApply(ids, { cardId: card.id, accountId: account.id });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível criar o cartão. Nada foi alterado.");
     }
   }
   function chooseType(ids: string[], value: string) {
@@ -90,6 +141,24 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
         <option value={side === "out" ? "income" : "expense"}>{side === "out" ? "Receita" : "Despesa"}</option>
         {cards.map((card, i) => <option key={card.id} value={"card:" + card.id}>Compra no cartão {hidden ? i + 1 : card.name}</option>)}
       </select></label>)}
+    {[...cardNames].map(([name, ids], index) => <label key={"card:" + name}>
+      {hidden ? "Cartão " + (index + 1) : name === noName ? "De qual cartão são as linhas sem cartão" : "Qual cartão é “" + name + "”"}? · {ids.length} linha(s)
+      <select aria-label={hidden ? "Cartão " + (index + 1) : "Cartão para " + name} value="" disabled={busy || (!cards.length && !onCreateAccount)}
+        onChange={event => event.currentTarget.value && void chooseCard(ids, event.currentTarget.value)}>
+        <option value="">{cards.length || onCreateAccount ? "Escolha o cartão" : "Cadastre o cartão em Contas e cartões"}</option>
+        {cards.map((card, i) => <option key={card.id} value={card.id}>{hidden ? "Cartão " + (i + 1) : card.name}</option>)}
+        {onCreateAccount && name !== noName && <option value={create + name}>{hidden ? "Criar cartão novo" :
+          "Criar cartão “" + name + "” no Finly" + (closing.has(name) ? " (fecha dia " + closing.get(name) + ")" : "")}</option>}
+      </select></label>)}
+    {cardNames.size > 0 && onCreateAccount && <span className="muted">Cartão criado aqui fica sem vencimento. Complete depois em Contas e cartões.</span>}
+    {undated.length > 0 && <p className="muted">A planilha não tem datas. Escolha o mês da fatura de cada cartão. O dia da compra fica como o último dia
+      que entra nessa fatura (ou hoje, se esse dia ainda não chegou), e parcelas como 03/04 entram só com o valor desta fatura. Uma linha de outro mês pode ser ajustada em Revisar.</p>}
+    {[...undatedTables].map(([name, rows], index) => <label key={"month:" + name}>
+      {hidden ? "Mês da fatura " + (index + 1) : name === noName ? "Mês da fatura das compras sem cartão" : "Mês da fatura de “" + name + "”"} · {rows.length} compra(s)
+      <MonthPicker aria-label={hidden ? "Mês da fatura " + (index + 1) : "Mês da fatura de " + name} value="" disabled={busy || !ready(rows)}
+        onChange={event => event.currentTarget.value && chooseInvoice(rows, event.currentTarget.value)} />
+      {!ready(rows) && <span className="muted">Escolha primeiro o cartão desta tabela.</span>}
+    </label>)}
     {[...accounts].map(([name, ids], index) => <label key={name}>
       {hidden ? "Conta " + (index + 1) : name === noName ? "De qual conta são as linhas sem conta" : "Qual conta é “" + name + "”"}? · {ids.length} linha(s)
       <select aria-label={hidden ? "Conta " + (index + 1) : "Conta para " + name} value="" disabled={busy}

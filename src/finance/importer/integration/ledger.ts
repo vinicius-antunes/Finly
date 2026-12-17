@@ -65,6 +65,11 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
       for (const input of carriers) block(input, "Os reembolsos passam do valor da compra.");
   }
 
+  // A lone part keeps its place in the original plan visible, since the purchase holds only this invoice's charge.
+  const standaloneNote = (candidate: IndexedRow["candidate"]) => {
+    const part = candidate.fields.installment.value;
+    return "Parcela " + part?.number + " de " + part?.count + " da compra original (só o valor desta fatura)";
+  };
   function addPurchase(group: IndexedRow[]) {
     const first = group[0], f = first.fields;
     const card = catalog.cards.get(f.cardId!)!;
@@ -103,6 +108,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
         period, dueDate: value.dueDate ?? expectedDue, amountCents: amounts[index], cardId: card.id, accountId: card.accountId,
         purchaseId, confirmed: value.cardConfirmed, ...(value.categoryId ? { categoryId: value.categoryId } : {}), cancelled: false,
         installmentNumber: index + 1, installmentCount: count,
+        ...(value.standalonePart ? { note: standaloneNote(input.candidate) } : {}),
       });
       periods.push(period);
     }
@@ -145,7 +151,7 @@ export function buildAdditions(ledger: LedgerDraft, rows: IndexedRow[], catalog:
           const group = groups.get(f.purchase.key) ?? [];
           group.push(input);
           groups.set(f.purchase.key, group);
-        } else if (candidate.fields.installment.sources.length && (!part || part.number !== 1 || part.count !== 1))
+        } else if (candidate.fields.installment.sources.length && !f.standalonePart && (!part || part.number !== 1 || part.count !== 1))
           throw Error("Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.");
         else addPurchase([input]);
         continue;

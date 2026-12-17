@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authorityEnabled } from "../../../experimental/profile";
@@ -36,10 +36,12 @@ const invoiceIssues = new Set([
 const zeroIssue = "Informe um valor diferente de zero em centavos inteiros seguros.";
 const installmentIssue = "Parcelamento incompleto. Selecione todas as parcelas comprovadas e informe o valor original.";
 type Phase = "guide" | "files" | "review" | "confirm" | "result";
-type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string }>;
+type ModalShell = ComponentType<{ title: string; children: ReactNode; onClose: () => void; hideCancel?: boolean; className?: string; minimizeLabel?: string;
+  minimizeRequest?: RefObject<(() => void) | null> }>;
 
 export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, onClose, onImported, onEntries, onCatalogCommit }: {
-  onPrepareCatalog: () => void;
+  /** keepOpen: the wizard stays minimized with its review while the catalog is prepared. */
+  onPrepareCatalog: (keepOpen?: boolean) => void;
   state: State; guide: boolean; Modal: ModalShell; onClose: () => void;
   onImported: (receipt: CommitReceipt) => Promise<boolean>; onEntries: () => void;
   onCatalogCommit: FinancialCommit;
@@ -89,6 +91,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   const writing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const ledger = state.entryLedger;
+  const minimizeRequest = useRef<(() => void) | null>(null);
   const catalog = useMemo(() => ({
     accounts: ledger?.accounts, cards: ledger?.cards, categories: ledger?.categories,
   }), [ledger]);
@@ -407,15 +410,18 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   }
   /** An answer given in "Falta só escolher" counts as a manual choice for those rows. */
   function applyQuick(ids: string[], patch: ConfirmedFields) {
+    applyQuickEach(new Map(ids.map(id => [id, patch])));
+  }
+  function applyQuickEach(patches: ReadonlyMap<string, ConfirmedFields>) {
     const next = new Map(edits);
-    const fields = Object.keys(patch) as (keyof ConfirmedFields)[];
-    for (const id of ids) {
+    const ids = [...patches.keys()];
+    for (const [id, patch] of patches) {
       const previous = effectiveEdits.get(id) ?? { candidateId: id };
       next.set(id, { ...previous, fields: { ...previous.fields, ...patch } });
     }
     setManual(current => {
       const updated = new Map(current);
-      for (const id of ids) updated.set(id, new Set([...current.get(id) ?? [], ...fields]));
+      for (const [id, patch] of patches) updated.set(id, new Set([...current.get(id) ?? [], ...Object.keys(patch) as (keyof ConfirmedFields)[]]));
       return updated;
     });
     setEdits(next);
@@ -597,7 +603,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
   }))].sort();
   const notes = notice && <p role="status" className="muted">{notice}</p>;
   const failure = error && <p role="alert" className="warning-banner">{error}</p>;
-  return <Modal title={phase === "guide" ? "Antes de importar" : "Importador Inteligente"} onClose={close} hideCancel className="importer-dialog">
+  return <Modal title={phase === "guide" ? "Antes de importar" : "Importador Inteligente"} onClose={close} hideCancel className="importer-dialog" minimizeLabel="Importador Inteligente" minimizeRequest={minimizeRequest}>
     <div className="finance-stack importer-flow">
       {phase === "guide" && <section className="finance-stack" aria-label="Orientações de importação">
         <p>Informações bem organizadas ajudam o Finly a reconhecer suas movimentações.</p>
@@ -629,7 +635,7 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
         {notes}{failure}
         {!ledger && <div className="finance-stack">
           <p className="muted">Prepare os cadastros para validar o impacto financeiro. Você também pode ler os arquivos agora.</p>
-          <div className="finance-actions"><Button variant="outline" onClick={onPrepareCatalog}>Preparar cadastros</Button></div>
+          <div className="finance-actions"><Button variant="outline" onClick={() => onPrepareCatalog()}>Preparar cadastros</Button></div>
         </div>}
         <div className="finance-actions"><Button disabled={!files.length || !!busy} onClick={read}>Ler arquivos</Button>
           <Button variant="outline" onClick={close}>Cancelar</Button></div>
@@ -667,9 +673,14 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
           </p>}
           {automatic && [...chosen].some(id => selection.has(id) && !exceptions?.allowed.has(id)) &&
             <p className="muted">A seleção inclui linhas marcadas manualmente. Confira os impedimentos antes de preparar.</p>}
+          {!ledger && <div className="finance-stack importer-panel" role="status">
+            <strong>Falta preparar os cadastros</strong>
+            <p>Para escolher cartões, contas e o mês da fatura, o Finly precisa dos cadastros prontos. O Importador fica minimizado na bolinha com esta revisão; depois de preparar, clique nela para continuar.</p>
+            <div className="finance-actions"><Button variant="outline" onClick={() => { minimizeRequest.current?.(); onPrepareCatalog(true); }}>Preparar cadastros</Button></div>
+          </div>}
           <InterpretationPanel result={interpretation} tabs={tabs} pending={ledger ? liveIssues.size + (exceptions?.secondary.size ?? 0) : undefined} />
           {ledger && <QuickFixes candidates={interpretation.candidates} state={state} ledger={ledger} investments={state.investments?.items ?? []}
-            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick}
+            edits={effectiveEdits} issues={liveIssues} busy={!!busy || scanning} onApply={applyQuick} onApplyEach={applyQuickEach}
             onCreateAccount={authorityEnabled && !uncertain ? saveCatalog : undefined} />}
           {ledger && <label className="importer-check"><input type="checkbox" checked={automatic} disabled={!!busy}
             onChange={event => { setAutomatic(event.currentTarget.checked); setAssessment(undefined); setAnalysis(undefined); resetPreview(); }} />
@@ -698,10 +709,6 @@ export default function ImportWizard({ state, guide, Modal, onPrepareCatalog, on
             exceptions={exceptions?.rows} busy={!!busy || scanning}
             onBulk={ledger && !uncertain ? ids => openBulk(ids, "Resultados do filtro") : undefined}
             focusId={focusId} onSelect={select} onEligible={ids => prepare(ids, true)} onEdit={setEditing} />
-          {!ledger && <div className="finance-stack">
-            <p className="muted">O motor financeiro ainda não está preparado. Para prosseguir, prepare os cadastros e depois leia os arquivos novamente.</p>
-            <div className="finance-actions"><Button variant="outline" onClick={onPrepareCatalog}>Preparar cadastros</Button></div>
-          </div>}
           </div></div>
         </>}
       </>}

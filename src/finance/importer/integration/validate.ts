@@ -47,7 +47,7 @@ export function comparisonFields(input: ConfirmedFields, candidate: Candidate, c
   if (input.nature !== "card" || input.invoicePeriod || !input.cardId || !dateOK(input.operationDate)) return input;
   const card = catalog.cards.get(input.cardId);
   if (!card?.closingDay || !card.dueDay || !card.onClosingDay) return input;
-  const part = candidate.fields.installment.value?.number ?? 1;
+  const part = input.standalonePart ? 1 : candidate.fields.installment.value?.number ?? 1;
   try {
     return { ...input, invoicePeriod: monthOffset(firstInvoice(card, input.operationDate).period, part - 1) };
   } catch {
@@ -170,6 +170,10 @@ export function rowProblems({ candidate, fields: f, selected }: Omit<PreparedCan
     issue("A linha referencia uma correção bancária. Revise a operação original antes de incluí-la.");
   if (candidate.ofxFields?.some(field => field.path?.at(-1) === "REVERSALFITID") && f.nature !== "reversal")
     issue("A origem referencia um estorno. Confira o vínculo com a movimentação original.");
+  if (f.nature === "card" && candidate.creditOnCard)
+    issue("Crédito ou estorno no cartão. O Finly ainda não lança crédito na fatura: deixe esta linha fora do lote.", "nature");
+  if (f.standalonePart && (f.nature !== "card" || !candidate.fields.installment.value?.count || f.purchase))
+    issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");
   if (f.nature !== "card" && candidate.fields.installment.sources.length)
     issue("Revise os dados de parcelamento e o vínculo com a compra antes de incluir.");
   return problems;

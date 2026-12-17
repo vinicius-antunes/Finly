@@ -31,6 +31,8 @@ export type Region = {
   end: Point;
   hidden: boolean;
   mapping: Mapping;
+  /** Text right above the header that names this table, such as a card or account ("VISA - FECHA DIA 06"). */
+  title?: Source;
 };
 export type DateOrder = "dmy" | "mdy";
 export type Separators = "comma" | "dot";
@@ -55,6 +57,8 @@ export type Candidate = {
   id: string;
   source: Source;
   regionId?: string;
+  /** Card row whose sign is opposite to the other rows of its table: a credit, refund or adjustment, not a purchase. */
+  creditOnCard?: true;
   fields: {
     description: Evidence<string>;
     amountCents: Evidence<number>;
@@ -97,5 +101,7 @@ export type Interpretation = {
   years: { year: string; periods: string[]; count: number; totals: Partial<Record<Nature, PreliminaryTotal>> }[];
   totals: Partial<Record<Nature, PreliminaryTotal>>;
   counts: { rowsRead: number; candidates: number; ignored: number; needsReview: number; withoutPeriod: number };
+  /** Total line written under a named table compared with the sum of the rows read above it. */
+  tableTotals?: { regionId: string; title?: string; declaredCents: number; sumCents: number; rows: number; source: Source }[];
 };
 export type InterpretationProgress = { file: ImportedFile; rowsProcessed: number };

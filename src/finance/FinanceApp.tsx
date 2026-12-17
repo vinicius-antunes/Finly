@@ -559,8 +559,8 @@ function FinanceWorkspace({
             importManagement={importManagement}
             onCloseWizard={() => setIntelligentImport(undefined)}
             onCloseManagement={() => setImportManagement(undefined)}
-            onPrepareCatalog={() => {
-              setIntelligentImport(undefined);
+            onPrepareCatalog={(keepOpen) => {
+              if (!keepOpen) setIntelligentImport(undefined);
               setScreen("settings");
               setTab("financeiro");
               setPreparingCatalog(true);
