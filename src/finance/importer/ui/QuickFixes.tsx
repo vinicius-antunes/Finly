@@ -35,6 +35,7 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const accounts = new Map<string, string[]>(), categories = new Map<string, string[]>(), cardNames = new Map<string, string[]>();
   const closing = new Map<string, number>();
   const undated: { id: string; cardId?: string; candidate: Candidate }[] = [];
+  const yearless: { id: string; month: number; day: number }[] = [];
   const untyped = { out: [] as string[], in: [] as string[] }, investing: string[] = [];
   let withoutInvestment = 0;
   const examples = new Map<string, string>();
@@ -58,6 +59,7 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       if (day && +day >= 1 && +day <= 31) closing.set(name, +day);
     }
     if (undatedCardRow(candidate, fields) && !candidate.creditOnCard) undated.push({ id: candidate.id, cardId: fields.cardId, candidate });
+    if (candidate.yearless && fields.operationDate === undefined) yearless.push({ id: candidate.id, ...candidate.yearless });
     if (problems.includes(investmentIssue)) investing.push(candidate.id);
     if (problems.includes(noInvestmentIssue)) withoutInvestment++;
     // Optional: a category written in the file that the Finly does not have. Without an answer the row has no category.
@@ -72,7 +74,8 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const active = investments.filter(item => !item.archived);
   const categoryChoices = ledger.categories.filter(item => !item.archived);
   if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment &&
-    !cardNames.size && !undated.length) return null;
+    !cardNames.size && !undated.length && !yearless.length) return null;
+  const thisYear = new Date().getFullYear();
   // One question per table: each card table is its own invoice and may belong to a different month.
   const undatedTables = new Map<string, typeof undated>();
   for (const row of undated) {
@@ -87,6 +90,17 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
       const card = cards.find(item => item.id === row.cardId);
       const patch = card && undatedInvoiceFields(row.candidate, card, month, new Date().toISOString().slice(0, 10));
       if (patch) patches.set(row.id, patch);
+    }
+    if (patches.size) onApplyEach(patches);
+  }
+
+  /** The file says day and month only: one year for all those rows; a 29/02 outside a leap year stays for Revisar. */
+  function chooseYear(year: number) {
+    const patches = new Map<string, ConfirmedFields>();
+    for (const row of yearless) {
+      const period = year + "-" + String(row.month).padStart(2, "0");
+      const operationDate = period + "-" + String(row.day).padStart(2, "0");
+      if (new Date(operationDate + "T00:00:00Z").getUTCDate() === row.day) patches.set(row.id, { operationDate, period });
     }
     if (patches.size) onApplyEach(patches);
   }
@@ -141,6 +155,13 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
         <option value={side === "out" ? "income" : "expense"}>{side === "out" ? "Receita" : "Despesa"}</option>
         {cards.map((card, i) => <option key={card.id} value={"card:" + card.id}>Compra no cartão {hidden ? i + 1 : card.name}</option>)}
       </select></label>)}
+    {yearless.length > 0 && <label>
+      De que ano são as {yearless.length} linha(s) com dia e mês sem ano{sample(yearless.map(row => row.id))}?
+      <select aria-label="Ano das linhas sem ano" value="" disabled={busy}
+        onChange={event => event.currentTarget.value && chooseYear(+event.currentTarget.value)}>
+        <option value="">Escolha o ano</option>
+        {[thisYear, thisYear - 1, thisYear - 2, thisYear + 1].map(year => <option key={year} value={year}>{year}</option>)}
+      </select></label>}
     {[...cardNames].map(([name, ids], index) => <label key={"card:" + name}>
       {hidden ? "Cartão " + (index + 1) : name === noName ? "De qual cartão são as linhas sem cartão" : "Qual cartão é “" + name + "”"}? · {ids.length} linha(s)
       <select aria-label={hidden ? "Cartão " + (index + 1) : "Cartão para " + name} value="" disabled={busy || (!cards.length && !onCreateAccount)}

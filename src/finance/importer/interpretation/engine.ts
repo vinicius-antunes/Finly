@@ -204,6 +204,11 @@ function candidateFor(id: string, source: Source, original: Fields, ctx: RowCont
   const candidate: Candidate = { id, source, regionId: plan?.region.id, fields, original,
     externalIds: ctx.ids ?? (original.externalId ? [original.externalId] : []), ofxFields: ctx.ofxFields, issues: [],
     hidden: ctx.hidden, confidence: "secure", needsReview: false };
+  if (!operationDate.value && original.operationDate && !statement) {
+    // Any leap year reads the day and month; the real year comes from the person.
+    const guess = dateValue(original.operationDate, { ...opts(original.operationDate), year: 2000 }).value?.day;
+    if (guess) candidate.yearless = { month: +guess.slice(5, 7), day: +guess.slice(8, 10) };
+  }
   issueFields(candidate, issues);
   return candidate;
 }

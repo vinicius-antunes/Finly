@@ -59,6 +59,8 @@ export type Candidate = {
   regionId?: string;
   /** Card row whose sign is opposite to the other rows of its table: a credit, refund or adjustment, not a purchase. */
   creditOnCard?: true;
+  /** Day and month known, year not ("13/10", day 5 in the sheet "Outubro"): the person says the year. */
+  yearless?: { month: number; day: number };
   fields: {
     description: Evidence<string>;
     amountCents: Evidence<number>;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { utils, write } from "@e965/xlsx";
 import { readContent } from "../src/finance/importer/read.ts";
 import { interpret } from "../src/finance/importer/interpretation/engine.ts";
+import { reviewedFields, rowProblems, validationCatalog } from "../src/finance/importer/integration/validate.ts";
 import { emptyLedgerDraft } from "../src/finance/entry-system/contracts.ts";
 
 const ledger = emptyLedgerDraft();
@@ -62,6 +63,25 @@ const mapped = file => Object.fromEntries(Object.entries(file.regions[0].mapping
   assert.ok(!semData.original.operationDate);
   for (const row of [mercado, padaria, caixa]) assert.ok(row.issues.includes("Data lida dentro da descrição. Confira.") && row.needsReview);
   pass("data dentro da descrição", "13/10/2026 MERCADO, COMPRA 14/10/26, 20/10 CX; 01/04 LOJA segue parcela");
+}
+
+// 4. Aba só com o nome do mês: dia e mês ficam guardados, o ano é a única pergunta.
+{
+  const file = await xlsx([["Outubro", [["Dia", "Descrição", "Valor", "Conta"], [5, "Mercado", -120, "Conta Teste"], ["13/10", "Café", -8, "Conta Teste"]]]]);
+  assert.deepEqual(file.candidates.map(c => c.yearless), [{ month: 10, day: 5 }, { month: 10, day: 13 }]);
+  assert.ok(file.candidates.every(c => !c.fields.operationDate.value), "não inventa o ano");
+  // A resposta "2026" no aviso vira data e competência de cada linha.
+  const validation = validationCatalog(ledger);
+  for (const candidate of file.candidates) {
+    const { month, day } = candidate.yearless;
+    const operationDate = `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const selected = { candidateId: candidate.id, fields: { operationDate, period: operationDate.slice(0, 7), nature: "expense", accountId: "conta" } };
+    const problems = rowProblems({ candidate, fields: reviewedFields(candidate, selected), selected }, validation, "2026-12-20");
+    assert.deepEqual(problems.map(p => p.message), [], candidate.id);
+  }
+  const dated = await xlsx([["Outubro 2026", [["Dia", "Descrição", "Valor"], [5, "Mercado", -120]]]]);
+  assert.equal(dated.candidates[0].yearless, undefined, "com ano na aba não pergunta");
+  pass("aba só com o nome do mês", "Outubro: dia 5 e 13/10 esperam só o ano");
 }
 
 console.log(`PASS ${results.length} variações de planilhas.`);
