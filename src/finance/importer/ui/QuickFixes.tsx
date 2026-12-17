@@ -73,13 +73,19 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
   const categoryChoices = ledger.categories.filter(item => !item.archived);
   if (!accounts.size && !investing.length && !untyped.out.length && !untyped.in.length && !categories.size && !withoutInvestment &&
     !cardNames.size && !undated.length) return null;
-  const undatedReady = undated.every(row => row.cardId && cards.some(card => card.id === row.cardId));
+  // One question per table: each card table is its own invoice and may belong to a different month.
+  const undatedTables = new Map<string, typeof undated>();
+  for (const row of undated) {
+    const name = rawText(row.candidate.original.card).trim() || noName;
+    undatedTables.set(name, [...undatedTables.get(name) ?? [], row]);
+  }
+  const ready = (rows: typeof undated) => rows.every(row => row.cardId && cards.some(card => card.id === row.cardId));
 
-  function chooseInvoice(month: string) {
+  function chooseInvoice(rows: typeof undated, month: string) {
     const patches = new Map<string, ConfirmedFields>();
-    for (const row of undated) {
+    for (const row of rows) {
       const card = cards.find(item => item.id === row.cardId);
-      const patch = card && undatedInvoiceFields(row.candidate, card, month);
+      const patch = card && undatedInvoiceFields(row.candidate, card, month, new Date().toISOString().slice(0, 10));
       if (patch) patches.set(row.id, patch);
     }
     if (patches.size) onApplyEach(patches);
@@ -145,14 +151,14 @@ export function QuickFixes({ candidates, state, ledger, investments, edits, issu
           "Criar cartão “" + name + "” no Finly" + (closing.has(name) ? " (fecha dia " + closing.get(name) + ")" : "")}</option>}
       </select></label>)}
     {cardNames.size > 0 && onCreateAccount && <span className="muted">Cartão criado aqui fica sem vencimento. Complete depois em Contas e cartões.</span>}
-    {undated.length > 0 && <label>
-      A planilha não tem datas. De qual mês é a fatura destas {undated.length} compra(s)?
-      <MonthPicker aria-label="Mês da fatura das compras sem data" value="" disabled={busy || !undatedReady}
-        onChange={event => event.currentTarget.value && chooseInvoice(event.currentTarget.value)} />
-      <span className="muted">{undatedReady
-        ? "O dia da compra fica como o último dia que entra nessa fatura. Parcelas como 03/04 entram só com o valor desta fatura."
-        : "Escolha primeiro o cartão de cada tabela."}</span>
-    </label>}
+    {undated.length > 0 && <p className="muted">A planilha não tem datas. Escolha o mês da fatura de cada cartão. O dia da compra fica como o último dia
+      que entra nessa fatura (ou hoje, se esse dia ainda não chegou), e parcelas como 03/04 entram só com o valor desta fatura. Uma linha de outro mês pode ser ajustada em Revisar.</p>}
+    {[...undatedTables].map(([name, rows], index) => <label key={"month:" + name}>
+      {hidden ? "Mês da fatura " + (index + 1) : name === noName ? "Mês da fatura das compras sem cartão" : "Mês da fatura de “" + name + "”"} · {rows.length} compra(s)
+      <MonthPicker aria-label={hidden ? "Mês da fatura " + (index + 1) : "Mês da fatura de " + name} value="" disabled={busy || !ready(rows)}
+        onChange={event => event.currentTarget.value && chooseInvoice(rows, event.currentTarget.value)} />
+      {!ready(rows) && <span className="muted">Escolha primeiro o cartão desta tabela.</span>}
+    </label>)}
     {[...accounts].map(([name, ids], index) => <label key={name}>
       {hidden ? "Conta " + (index + 1) : name === noName ? "De qual conta são as linhas sem conta" : "Qual conta é “" + name + "”"}? · {ids.length} linha(s)
       <select aria-label={hidden ? "Conta " + (index + 1) : "Conta para " + name} value="" disabled={busy}

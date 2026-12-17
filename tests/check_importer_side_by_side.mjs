@@ -112,6 +112,9 @@ const [azul, verde] = file.regions.map(region => file.candidates.filter(candidat
   assert.match(blocked.preview.rows.find(r => r.candidateId === credit.id).issues.join(" "), /Crédito ou estorno no cartão/);
   const back = (await simulateReversal(out.next, out.next.importHistory.batches[0].id, "2026-12-21T12:00:00.000Z")).next.entryLedger;
   assert.deepEqual([back.operations.length, back.purchases.length], [0, 0]);
+  const capped = undatedInvoiceFields(azul[0], ledger.cards[0], "2026-12", "2026-12-03");
+  assert.equal(capped.operationDate, "2026-12-03", "compra listada não fica com data no futuro");
+  assert.equal(undatedInvoiceFields(azul[0], ledger.cards[0], "2027-02", "2026-12-03").operationDate, "2027-02-05", "fatura toda no futuro usa o fim do ciclo");
   pass("fatura sem datas", "8 compras em 11/2026, crédito bloqueado, desfazer limpa tudo");
 }
 
