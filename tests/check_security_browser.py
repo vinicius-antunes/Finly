@@ -64,6 +64,12 @@ def run():
             chromium = Path("/usr/bin/chromium")
             browser = pw.chromium.launch(executable_path=str(chromium) if chromium.exists() else None)
             context = browser.new_context()
+            # The app asks the Banco Central for quotes as soon as it opens. Answer every SGS request
+            # before the first navigation, so neither the app nor this test ever reaches the real service.
+            context.route("https://api.bcb.gov.br/**", lambda route: route.fulfill(
+                json=[{"data": "04/12/2026", "valor": "0.04"}],
+                headers={"Access-Control-Allow-Origin": url},
+            ))
             context.add_init_script("""
                 window.policyViolations = [];
                 window.addEventListener('securitypolicyviolation', e => policyViolations.push(e.effectiveDirective));
@@ -89,17 +95,13 @@ def run():
             # below must still be blocked by the deployed policy.
             for code in (12, 4389):
                 endpoint = f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados/ultimos/1?formato=json"
-                page.route(endpoint, lambda route: route.fulfill(
-                    json=[{"data": "04/12/2026", "valor": "0.04"}],
-                    headers={"Access-Control-Allow-Origin": url},
-                ))
                 quote = page.evaluate("""async endpoint => {
                     const res = await fetch(endpoint, {
-                        credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+                        credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
                     });
                     return res.json();
                 }""", endpoint)
-                assert quote == [{"data": "04/12/2026", "valor": "0.04"}]
+                assert quote == [{"data": "04/12/2026", "valor": "0.04"}], quote
             assert page.evaluate("policyViolations") == []
 
             # An inline test script, a network request, and framing are blocked.
