@@ -1,6 +1,6 @@
 import { profileStorage as localStorage, ensureBackupProfile } from "../experimental/profile.ts";
 import { STATE_LIMIT, megabytes } from "./state-limits.ts";
-import { empty, migrate, validate, type State } from "./model.ts";
+import { empty, knownState, migrate, validate, type State } from "./model.ts";
 export { AUTHORITY_STATE_LIMIT, BACKUP_LIMIT, STATE_LIMIT, megabytes } from "./state-limits.ts";
 export class BackupError extends Error {
   details: string;
@@ -47,7 +47,7 @@ export async function prepareBackup(raw: string): Promise<State> {
     throw new BackupError("Este backup pertence a outro perfil do Finly.");
   }
   try {
-    return await migrate(clean);
+    return knownState(await migrate(clean));
   } catch (e) {
     throw new BackupError(
       "O backup contém dados que precisam ser conferidos. Nenhum registro foi alterado.",

@@ -53,7 +53,7 @@ export function readExcel(bytes: Uint8Array, format: "xlsx" | "xls" | "ods", bud
   if (!book.SheetNames.length) throw new ImportError("invalid-file");
   if (book.SheetNames.length > limits.sheets) throw new ImportError("structure-limit");
   const sheets = book.SheetNames.map((name, offset): Sheet => {
-    const source = book.Sheets[name];
+    const source = Object.hasOwn(book.Sheets, name) ? book.Sheets[name] : undefined;
     if (!source) throw new ImportError("invalid-file");
     const index = offset + 1;
     const metadata = book.Workbook?.Sheets?.[offset];

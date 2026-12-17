@@ -64,8 +64,10 @@ export default defineConfig(({ command, mode }) => {
         },
         writeBundle(output) {
           outputDir = output.dir;
-          if (!experimentOrigin || !output.dir) return;
+          if (!output.dir) return;
+          // The old HTML app stays in public/legacy/ as a reference only: no build publishes it.
           rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
+          if (!experimentOrigin) return;
           rmSync(resolve(output.dir, "theme-init.js"), { force: true });
           // The lab installs as its own app, so it must not look like the stable Finly.
           const manifest = resolve(output.dir, "manifest.webmanifest");

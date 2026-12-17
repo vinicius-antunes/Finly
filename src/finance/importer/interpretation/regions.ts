@@ -46,14 +46,15 @@ const exact = (label: string) => aliases.get(label) ?? compactAliases.get(compac
 const singular = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/(?:es|s)$/, "") : word).join(" ");
 const singularLoose = (label: string) => label.split(" ").map(word => word.length > 3 ? word.replace(/s$/, "") : word).join(" ");
 // Abbreviations common in hand-made spreadsheets: "Vlr", "Dt. compra", "Hist.", "Venc.", "Valor (R$)".
-const abbreviations: Record<string, string> = {
+// A Map, so a header such as "constructor" never reads a built-in property of a plain object.
+const abbreviations = new Map(Object.entries({
   vlr: "valor", vl: "valor", dt: "data", desc: "descricao", descr: "descricao", hist: "historico", venc: "vencimento",
   vcto: "vencimento", vencto: "vencimento", parc: "parcela", parcs: "parcelas", cat: "categoria", lanc: "lancamento",
   estab: "estabelecimento", pgto: "pagamento", pagto: "pagamento", ref: "referencia", comp: "competencia", qtd: "quantidade",
   qtde: "quantidade", obs: "observacao", nr: "numero", num: "numero",
-};
+}));
 const currency = /\s+(?:r|rs|brl|em reais|reais)$/;
-const expand = (label: string) => label.replace(currency, "").split(" ").map(word => abbreviations[word] ?? word).join(" ");
+const expand = (label: string) => label.replace(currency, "").split(" ").map(word => abbreviations.get(word) ?? word).join(" ");
 const single = [...aliases.keys()].filter(word => !word.includes(" "));
 // A truncated single word ("VENCIm", "categ") counts only when it starts exactly one known label.
 function prefix(label: string) {

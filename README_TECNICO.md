@@ -191,7 +191,7 @@ O Importador Inteligente tem leitores locais, interpretação e contratos para r
 
 ## Legado e planejamento futuro
 
-`public/legacy/` preserva a aplicação HTML de referência v1.1.1; `index.html` é a entrada da aplicação React. Ela pode ser aberta separadamente e mantém seu próprio armazenamento. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. A Evolution oferece leitura e revisão de extratos CSV, XLSX, XLS, ODS e OFX; a confirmação permanece restrita ao laboratório IndexedDB local autorizado. Não há conexão bancária automática, OCR ou sincronização financeira em nuvem implementados.
+`public/legacy/` preserva no repositório a aplicação HTML de referência v1.1.1, usada pelos testes; nenhum build a publica, e a CSP não libera script inline. `index.html` é a entrada da aplicação React, que lê os dados antigos de `saldoclaro-v1` para importação. Os relatórios da Fase 7 e dos experimentos Unslop e Logo Design registram suas respectivas entregas. O [roadmap v1.2](docs/ROADMAP_v1.2.md) inclui outros recursos planejados e não deve ser confundido com a entrega destas sete fases. A Evolution oferece leitura e revisão de extratos CSV, XLSX, XLS, ODS e OFX; a confirmação permanece restrita ao laboratório IndexedDB local autorizado. Não há conexão bancária automática, OCR ou sincronização financeira em nuvem implementados.
 
 ## Desenvolvimento assistido
 

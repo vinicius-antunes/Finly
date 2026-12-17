@@ -35,6 +35,4 @@ jobs:
           node --check public/legacy/assets/theme.js
           test -f dist/index.html
           cmp public/_headers dist/_headers
-          test -f dist/legacy/index.html
-          test -f dist/legacy/assets/aurora.css
-          test -f dist/legacy/assets/theme.js
+          test ! -e dist/legacy

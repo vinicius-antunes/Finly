@@ -25,7 +25,7 @@ try:
    go(pg,'lancamentos');assert pg.locator('.entries-desktop tbody tr').count()==5;go(pg,'planejamentos');expect(pg.get_by_role('button',name='Novo planejamento',exact=True)).to_be_visible();go(pg,'visao-geral');assert pg.evaluate("localStorage.getItem('finly-v2')")==baseline;assert pg.evaluate('financialWrites')==[]
   pg.emulate_media(reduced_motion='reduce');theme(pg,'Graphite Green');assert pg.locator('.light-rays__canvas').count()==0;pg.keyboard.press('Tab');assert pg.evaluate('document.activeElement!==document.body')
   for asset in ['legacy/index.html','legacy/assets/theme.js','legacy/assets/aurora.css']:
-   r=pg.request.get(url+'/'+asset);assert r.status==200 and hashlib.sha256(r.body()).digest()==hashlib.sha256((ROOT/'public'/asset).read_bytes()).digest()
+   r=pg.request.get(url+'/'+asset);assert r.status!=200 or hashlib.sha256(r.body()).digest()!=hashlib.sha256((ROOT/'public'/asset).read_bytes()).digest(),asset
   assert not errors;c.close()
   for raw in ['{bad',None]:
    c=b.new_context(reduced_motion='reduce',has_touch=True,viewport={'width':390,'height':844})
@@ -38,5 +38,5 @@ try:
   for key,value in [('finly-react-theme','dark'),('finly-theme','light')]:
    c=b.new_context();c.add_init_script(f'localStorage.setItem({json.dumps(key)},{json.dumps(value)})');pg=after_notification_setup(c.new_page());pg.goto(url);assert pg.locator('html').get_attribute('data-theme')==value;c.close()
   c=b.new_context();c.add_init_script("HTMLCanvasElement.prototype.getContext=function(){return null}");pg=after_notification_setup(c.new_page());gpuerrors=[];pg.on('pageerror',lambda e:gpuerrors.append(str(e)));pg.goto(url);expect(pg.locator('.home-balance')).to_be_visible();assert not gpuerrors;c.close();b.close()
- print('PASS: current Home/themes/preferences/contrast/four widths/hover/reduced motion/touch, exact financial invariance, corrupt/denied storage, GPU fallback, byte-identical legacy')
+ print('PASS: current Home/themes/preferences/contrast/four widths/hover/reduced motion/touch, exact financial invariance, corrupt/denied storage, GPU fallback, legacy not published')
 finally:server.shutdown();server.server_close()
