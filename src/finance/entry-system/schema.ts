@@ -1,4 +1,5 @@
 import type { LedgerDraft } from "./contracts.ts";
+import { isCardColor } from "./credit/colors.ts";
 type Obj = Record<string, unknown>;
 /** Per collection; the 32 MiB IndexedDB state holds about 80 thousand imported operations. */
 export const LEDGER_COLLECTION_LIMIT = 100_000;
@@ -77,6 +78,7 @@ export function validateLedgerDraft(
     require(maps.get("accounts")!.get(String(c.accountId))!.type ===
       "credit_card" && text(c.name, 100), "Cartão sem conta de cartão");
     require(c.limitCents === undefined || money(c.limitCents), "Limite de cartão inválido");
+    require(c.color === undefined || isCardColor(c.color), "Cor de cartão inválida");
     for (const k of ["closingDay", "dueDay"])
       require(c[k] === undefined ||
         (Number.isInteger(c[k]) &&

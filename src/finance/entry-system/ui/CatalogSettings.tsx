@@ -16,6 +16,9 @@ import { configureCard, nextBestPurchaseDay } from "../credit/dates";
 import { decimal, FormField, MoneyInput, parseMoney, today } from "./fields";
 import { formatMoney } from "./money";
 import type { Account, Card, Category, CategoryBehavior, EntryType } from "../contracts";
+import type { CardColor } from "../credit/colors";
+import { CardColorPicker } from "../../cards/CardColorPicker";
+import { cardTint } from "../../cards/CardStrip";
 const categoryModalities = {
   expense: "Despesa", income: "Receita", card: "Cartão", reimbursement: "Reembolso",
 } as const;
@@ -66,6 +69,7 @@ export function CatalogSettings({
     [due, setDue] = useState("20"),
     [rule, setRule] = useState<Card["onClosingDay"]>("next"),
     [limit, setLimit] = useState(""),
+    [color, setColor] = useState<CardColor>(),
     [category, setCategory] = useState(""),
     [error, setError] = useState("");
   const dirty = !!(name || cardName || category || limit);
@@ -131,6 +135,7 @@ export function CatalogSettings({
     setDue(card ? String(card.dueDay ?? "") : "20");
     setRule(card ? card.onClosingDay : "next");
     setLimit(card?.limitCents === undefined ? "" : decimal(card.limitCents));
+    setColor(card?.color);
     if (card) cardNameField.current?.focus();
   }
   const currentDay = today();
@@ -256,6 +261,7 @@ export function CatalogSettings({
               {props => <MoneyInput {...props} aria-label="Limite de crédito (opcional)" value={limit} onChange={setLimit} />}
             </FormField>
           </div>
+          <CardColorPicker value={color} onChange={setColor} autoTint={cardTint(editingCard ?? "novo-cartao")} />
         </div>
         <Button
           type="button"
@@ -264,16 +270,18 @@ export function CatalogSettings({
             const saved = await apply(() => {
               const old = l.cards.find(row => row.id === editingCard);
               if (editingCard && !old) throw Error("Cartão não encontrado.");
+              const { color: _previous, ...rest } = old ?? {};
               return configureCard(l, {
-                ...old, id: old?.id ?? crypto.randomUUID(), accountId: old?.accountId ?? account,
+                ...rest, id: old?.id ?? crypto.randomUUID(), accountId: old?.accountId ?? account,
                 name: cardName.trim(), closingDay: close ? Number(close) : undefined,
                 dueDay: due ? Number(due) : undefined, onClosingDay: rule,
                 limitCents: limit ? parseMoney(limit) : undefined,
+                ...(color ? { color } : {}),
               });
             });
             if (saved) {
               if (editingCard) editCard();
-              else { setCardName(""); setLimit(""); }
+              else { setCardName(""); setLimit(""); setColor(undefined); }
             }
           }}
         >

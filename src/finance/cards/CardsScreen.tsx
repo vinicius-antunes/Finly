@@ -12,6 +12,8 @@ import { cardAmount, cardCommitted, invoiceBalance } from "../entry-system/finan
 import { monthOffset } from "../entry-system/credit/dates";
 import { InvoicePayments } from "../entry-system/ui/Payments";
 import { CardStrip } from "./CardStrip";
+import { CardEditDialog } from "./CardEditDialog";
+import { Pencil } from "lucide-react";
 
 /** Identificador do cartão do formato antigo (antes do novo motor) na seleção. */
 export const LEGACY_CARD = "formato-antigo";
@@ -72,6 +74,7 @@ export function CardsScreen({
   const displayMoney = useDisplayMoney();
   const [filter, setFilter] = useState<Filter>("all");
   const [paying, setPaying] = useState<string>();
+  const [editing, setEditing] = useState(false);
   const options = useMemo(() => cardOptions(state, period), [state, period]);
   const selected = options.find((o) => o.id === cardId) ?? options[0];
 
@@ -137,6 +140,11 @@ export function CardsScreen({
     <>
       <section className="category-panel cards-screen">
         {picker}
+        <div className="cards-strip-actions">
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            <Pencil aria-hidden="true" /> Editar cartão
+          </Button>
+        </div>
         <dl className="credit-facts cards-facts">
           <div><dt>Fechamento</dt><dd>{card.closingDay ? "Dia " + card.closingDay : "A configurar"}</dd></div>
           <div><dt>Vencimento</dt><dd>{card.dueDay ? "Dia " + card.dueDay : "A configurar"}</dd></div>
@@ -247,6 +255,9 @@ export function CardsScreen({
           ),
         )}
       </section>
+      {editing && (
+        <CardEditDialog state={state} card={card} onCommit={onCommit} onClose={() => setEditing(false)} />
+      )}
       {paying && (
         <InvoicePayments state={state} invoiceId={paying} onCommit={onCommit} onClose={() => setPaying(undefined)} />
       )}

@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 
 import { useAppReducedMotion } from "@/theme/appearance";
 import { useDisplayMoney } from "@/finance/privacy";
 import type { Card } from "../entry-system/contracts";
+import { CARD_COLORS, type CardColor } from "../entry-system/credit/colors";
 import "./cards.css";
 
 const ReflectivePlate = lazy(() => import("@/components/visual/ReflectivePlate"));
@@ -27,9 +28,11 @@ function useReflective(reduceMotion: boolean) {
   return { on: capable && !failed && !reduceMotion, fail: () => setFailed(true) };
 }
 
-/** Tons do metal do cartão. O Finly não guarda cor de cartão: o tom sai do id, sempre o mesmo para o mesmo cartão. */
+/** Tons automáticos do metal, para cartão sem cor escolhida: sai do id, sempre o mesmo para o mesmo cartão. */
 const TINTS = ["#55677f", "#3c6f5c", "#7a4e66", "#4a5a96", "#7a6447", "#3f6c78"];
-export function cardTint(id: string) {
+export function cardTint(id: string, color?: CardColor) {
+  const chosen = CARD_COLORS.find((c) => c.id === color);
+  if (chosen) return chosen.hex;
   let h = 0;
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return TINTS[h % TINTS.length];
@@ -93,10 +96,10 @@ export function CardStrip({
             tabIndex={o.id === selected ? 0 : -1}
             onClick={() => onSelect(o.id)}
           >
-            <span className="finly-card" style={{ "--card-tint": cardTint(o.id) } as React.CSSProperties} aria-hidden="true">
+            <span className="finly-card" style={{ "--card-tint": cardTint(o.id, c?.color) } as React.CSSProperties} aria-hidden="true">
               {reflective.on && o.id === selected && (
                 <Suspense fallback={null}>
-                  <ReflectivePlate key={o.id} tint={cardTint(o.id)} onFail={reflective.fail} />
+                  <ReflectivePlate key={o.id} tint={cardTint(o.id, c?.color)} onFail={reflective.fail} />
                 </Suspense>
               )}
               <span className="finly-card-face">

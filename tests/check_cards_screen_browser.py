@@ -1,4 +1,4 @@
-"""Tela Cartões (etapas A, B e C): seleção de cartão, fatura com crédito e pagamento, limite,
+"""Tela Cartões (etapas A a D): seleção de cartão, fatura com crédito e pagamento, limite,
 próximas faturas, filtros, privacidade, endereço antigo #/fatura e base sem cartão. Dados sintéticos."""
 import json
 import subprocess
@@ -176,6 +176,36 @@ def main():
                 assert page.locator(".finly-card-plate").count() == 0, label
                 assert not errors, (label, errors)
 
+            # Etapa D: editar cor e dados do cartão pela própria tela.
+            page, errors = open_page(fixture)
+            page.goto(url + "/#/cartoes?competencia=2026-12&cartao=second-card")
+            page.get_by_role("button", name="Editar cartão", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Editar cartão")
+            expect(dialog.get_by_role("radio", name="Automática", exact=True)).to_be_checked()
+            dialog.get_by_text("Vinho", exact=True).click()
+            dialog.get_by_label("Limite de crédito (opcional)", exact=True).fill("600,00")
+            dialog.get_by_role("button", name="Salvar cartão", exact=True).click()
+            expect(dialog).to_have_count(0)
+            card = page.locator('.card-slot[aria-pressed="true"] .finly-card')
+            expect(card).to_have_attribute("style", "--card-tint: #7a3e52;")
+            expect(page.locator(".cards-facts")).to_contain_text("R$ 525,00")
+            stored = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
+            saved_card = next(c for c in stored["entryLedger"]["cards"] if c["id"] == "second-card")
+            assert saved_card["color"] == "vinho" and saved_card["limitCents"] == 60000, saved_card
+            assert len(stored["entryLedger"]["operations"]) == len(fixture["entryLedger"]["operations"])
+            page.reload()
+            expect(card).to_have_attribute("style", "--card-tint: #7a3e52;")
+            # Gerenciar cartões mostra a mesma cor e volta para automática.
+            page.goto(url + "/#/configuracoes/financeiro?competencia=2026-12")
+            page.locator('summary[data-setting="cards"]').click()
+            page.get_by_role("group", name="Segundo cartão sintético").get_by_role("button", name="Editar cartão").click()
+            colors = page.get_by_role("group", name="Cor do cartão")
+            expect(colors.get_by_role("radio", name="Vinho", exact=True)).to_be_checked()
+            colors.get_by_text("Automática", exact=True).click()
+            page.get_by_role("button", name="Salvar cartão", exact=True).click()
+            page.wait_for_function("() => !JSON.parse(localStorage.getItem('finly-v2')).entryLedger.cards.find(c => c.id === 'second-card').color")
+            assert not errors, errors
+
             # Base sem cartão: aviso com atalho para cadastrar.
             page, errors = open_page(empty, width=390)
             page.goto(url + "/#/cartoes?competencia=2026-12")
@@ -184,7 +214,7 @@ def main():
             page.get_by_role("heading", name="Configurações", exact=True).wait_for()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tela larga demais no celular"
             assert not errors, errors
-        print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, efeito reflexivo e reservas, #/fatura e base vazia.")
+        print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, efeito reflexivo e reservas, cor e edição, #/fatura e base vazia.")
     finally:
         server.shutdown()
 
