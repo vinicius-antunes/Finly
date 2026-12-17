@@ -88,7 +88,7 @@ Não versionar `dist-lab/`, arquivos financeiros, extratos ou backups.
 
 No painel do Cloudflare, crie ou selecione um projeto Pages conectado ao repositório `vinicius-antunes/Finly`. Mantenha o projeto estável e o laboratório em projetos separados. Em configurações de build, use:
 
-| Campo | Finly estável | Finly Evolution (laboratório hospedado atual) |
+| Campo | Finly estável (`finly-app`) | Laboratório (`finly-lab-indexeddb`) |
 | --- | --- | --- |
 | Branch de produção | `main` | `codex/finly-evolution` |
 | Framework preset | Vite (ou None, com os comandos abaixo) | Vite (ou None, com os comandos abaixo) |
@@ -96,14 +96,16 @@ No painel do Cloudflare, crie ou selecione um projeto Pages conectado ao reposit
 | Build command | `npm run build` | `npm run build -- --mode experimental` |
 | Build output directory | `dist` | `dist` |
 | Variável `NODE_VERSION` | `24` | `24` |
-| Variável `FINLY_EXPERIMENT_ORIGIN` | não definir | `https://finly-evolution.pages.dev` |
-| Variável `FINLY_EXPERIMENT_INDEXEDDB` | não definir | **não definir** |
+| Variável `FINLY_EXPERIMENT_ORIGIN` | não definir | `https://finly-lab-indexeddb.pages.dev` |
+| Variável `FINLY_EXPERIMENT_INDEXEDDB` | não definir | `1` |
+| Variável `FINLY_EXPERIMENT_SEED` | não definir | `0` |
+| Deploys de preview | desligados | desligados |
 
 O build estável aceita IndexedDB somente com `FINLY_STABLE_INDEXEDDB=1` e `FINLY_STABLE_AUTHORITY_ORIGIN`. O endereço também precisa constar em `approvedStableAuthorityOrigins`, e não pode haver nenhuma variável `FINLY_EXPERIMENT_*`. O endereço aprovado é `https://finly-app.pages.dev`, um projeto Pages próprio na branch `main`. [Detalhes](docs/evolution/FASE_04_ETAPA_01G4B8B_INDEXEDDB_ESTAVEL.md)
 
-Salve as configurações e execute o deploy. No laboratório hospedado, abra o [endereço canônico](https://finly-evolution.pages.dev); URLs de preview por commit podem ter hostname incompatível com a proteção de origem. Confira a branch e o commit publicados em `/build-info.json`.
+Salve as configurações e execute o deploy. No laboratório, abra o [endereço canônico](https://finly-lab-indexeddb.pages.dev); URLs de preview por commit têm hostname diferente e são recusadas pela proteção de origem. Confira a branch e o commit publicados em `/build-info.json`.
 
-**Importante:** a publicação Evolution permite ler, mapear e revisar arquivos. A confirmação e a reversão ficam nos laboratórios com IndexedDB autorizado. A origem dedicada `finly-lab-indexeddb.pages.dev` exige IndexedDB e inicia sem Seed Data. A homologação depende de conferir o deployment no Pages. [Roteiro de homologação HTTPS e recuperação](docs/evolution/INDEXEDDB_ATIVACAO_HOSPEDADA.md)
+**Importante:** o laboratório `finly-lab-indexeddb.pages.dev` é onde testes e melhorias da `codex/finly-evolution` são validados antes de irem para a `main`. Ele exige IndexedDB, inicia sem Seed Data e usa uma base separada da produção. O antigo projeto `finly-evolution` (só leitura, com Seed Data) foi removido em dezembro de 2026. A homologação depende de conferir o deployment no Pages. [Roteiro de homologação HTTPS e recuperação](docs/evolution/INDEXEDDB_ATIVACAO_HOSPEDADA.md)
 
 Não há backend, login, integração bancária, telemetria ou sincronização automática nesta versão. Dados financeiros são locais ao perfil e à origem do navegador; trocar porta, hostname, domínio, navegador ou dispositivo não transfere os registros. Exporte e verifique um backup antes de mudar de origem.
 
