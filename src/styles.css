@@ -1487,3 +1487,26 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   /* Indicadores 2 por linha também nas telas estreitas. */
   .finance-app .home-indicators { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* F3 (facelift do celular): abas de Configurações numa linha rolável e
+   chips/botões mais baixos até 600 px. Alvo de toque mínimo de 36-40 px. */
+@media (max-width:600px) {
+  .finance-app .settings-tabs {
+    display:flex; flex-wrap:nowrap; gap:6px; margin-block:12px;
+    overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity;
+    scrollbar-width:none; margin-inline:-18px; padding-inline:18px; scroll-padding-inline:18px;
+  }
+  .finance-app .settings-tabs::-webkit-scrollbar { display:none; }
+  .finance-app .settings-tabs button { flex:0 0 auto; width:auto; min-height:36px; height:36px; padding-inline:14px; scroll-snap-align:start; }
+  /* Chips de filtro e abas internas */
+  .finance-app .entries-workspace .entries-quick button { min-height:34px; height:34px; }
+  .finance-app .contract-tabs button { min-height:36px; }
+  /* Botões de ação nas listas e cards */
+  .finance-app .entries-workspace :is(.entries-control-actions, .entries-active, .entries-pagination, .entries-results-header) button,
+  .finance-app .entry-actions>button,
+  .finance-app .entry-menu>summary,
+  .finance-app .contract-actions>summary { min-height:40px; }
+  .finance-app .entry-actions>button,
+  .finance-app .entry-menu>summary { min-width:40px; }
+  .finance-app .executive-dashboard :is(.home-indicator, .home-attention) button { min-height:36px; }
+}

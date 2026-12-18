@@ -80,6 +80,16 @@ export function SettingsPage({
   const emptyBase = !s.entryLedger && isEmptyWithoutThrow(s);
   // Base sem dados do formato antigo: os cadastros são ativados sem o passo do backup,
   // que só protege dados antigos. Uma tentativa por revisão; se falhar, volta o botão.
+  // Celular: as abas ficam numa linha rolável; a aba ativa fica sempre à vista
+  // (só rola a linha das abas, nunca a página).
+  const tabList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabList.current, tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    const left = tab.offsetLeft - list.offsetLeft, right = left + tab.offsetWidth;
+    if (left < list.scrollLeft) list.scrollLeft = left - 16;
+    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth + 16;
+  }, [settingsTab]);
   const tried = useRef(-1);
   const [autoFailed, setAutoFailed] = useState(false);
   useEffect(() => {
@@ -108,6 +118,7 @@ export function SettingsPage({
       role="tablist"
       aria-label="Seções de Configurações"
       className="settings-tabs"
+      ref={tabList}
     >
       {tabs.map((t, i) => (
         <Button
