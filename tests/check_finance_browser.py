@@ -9,6 +9,7 @@ import functools,http.server,json,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from settings_helpers import open_settings_section
+from mobile_nav import mobile_nav
 ROOT=Path(__file__).resolve().parent.parent
 ART=ROOT/'docs/finance-evidence';ART.mkdir(exist_ok=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -24,7 +25,7 @@ try:
   page.goto(url_base+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();restore_backup(page,json.dumps(fixture),'synthetic-v1.json');page.goto(url_base+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(name,mobile=False):
    if mobile:
-    page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.wait_for_function("document.querySelector('[role=dialog]').getAnimations().every(a=>a.playState==='finished')")
+    mobile_nav(page,name);page.mouse.move(370,100);return
    else:
     page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=name,exact=True).click();page.mouse.move(1100,100)

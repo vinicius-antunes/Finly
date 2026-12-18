@@ -44,10 +44,13 @@ export function PageHeading({
               ? "Organize suas metas e planeje suas próximas conquistas."
               : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
               : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
+              : screen === "more" ? "As outras telas do Finly."
                 : "Organize seus registros e referências financeiras."}
           </p>
         )}
       </div>
+      {/* N1: a página "Mais" é só uma lista de telas, sem mês nem novo lançamento. */}
+      {screen !== "more" && (
       <div className={"home-header-actions" + (screen === "entries" ? " importer-header-actions" : "")}>
         <div className="finance-actions home-toolbar">
           <Field label="Mês de referência">
@@ -90,6 +93,7 @@ export function PageHeading({
           </Tooltip>
         )}
       </div>
+      )}
     </div>
   );
 }

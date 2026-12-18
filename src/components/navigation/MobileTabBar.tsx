@@ -1,5 +1,5 @@
 // F6 (facelift do celular): barra de abas fixa embaixo, só até 600 px (CSS).
-// Início, Lançamentos, "+" (Novo lançamento), Cartões e Mais (abre o menu lateral).
+// Início, Lançamentos, "+" (Novo lançamento), Cartões e Mais (N1: abre a página "Mais").
 // F7 dá vidro no iPhone e F8 dá o visual Material no Android, só por CSS (html[data-platform]).
 import { CreditCard, House, Menu, Plus, ReceiptText } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -22,7 +22,7 @@ export function MobileTabBar({
   onNavigate: (screen: Screen) => void;
   onNewEntry: () => void;
 }) {
-  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   // Fora do celular a barra nem é montada (o CSS ainda a limita a 600 px).
   if (!isMobile) return null;
   const inMore = !tabs.some((t) => t.id === screen);
@@ -58,18 +58,21 @@ export function MobileTabBar({
         <span className="mobile-tabbar-add-label" aria-hidden="true">Novo</span>
       </button>
       {tab(tabs[2])}
-      <button
-        type="button"
-        aria-label="Mais telas"
-        aria-expanded={openMobile}
+      <a
+        href={routeHref("more", period)}
+        aria-current={screen === "more" ? "page" : undefined}
         data-active={inMore || undefined}
-        onClick={() => setOpenMobile(!openMobile)}
+        onClick={(e) => {
+          e.preventDefault();
+          setOpenMobile(false);
+          onNavigate("more");
+        }}
       >
         <span className="mobile-tabbar-icon">
           <Menu aria-hidden="true" />
         </span>
         <span>Mais</span>
-      </button>
+      </a>
     </nav>
   );
 }

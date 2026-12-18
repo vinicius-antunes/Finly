@@ -1748,3 +1748,9 @@ html { touch-action:manipulation; }
   .settings-home-card em { display:none; }
   .settings-home-card strong { font-size:15px; }
 }
+
+/* N1: no celular (até 600 px) o "Mais" da barra de baixo faz o papel do menu lateral,
+   então o botão do menu no topo sai. Entre 601 e 767 px o menu continua. */
+@media (max-width:600px) {
+  .finance-app .workspace-top .finance-sidebar-trigger { display:none; }
+}

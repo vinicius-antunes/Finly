@@ -8,6 +8,7 @@ import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from settings_helpers import open_settings_section
+from mobile_nav import mobile_nav
 ROOT=Path(__file__).resolve().parent.parent;ART=ROOT/'docs/navigation-ux/evidence';ART.mkdir(parents=True,exist_ok=True)
 fixture={'version':1,'settings':{'salary':2000,'reserve':500,'cushion':200,'goal':1000,'installmentCap':100,'dueDay':10,'cardLabel':'Cartão sintético','includeExpectedRefunds':False},'entries':[
  {'id':'synthetic-credit','description':'Compra parcelada sintética','amount':33,'month':'2026-11','kind':'credit','owner':'third','groupId':'synthetic-group','parts':2,'part':1},
@@ -27,7 +28,7 @@ try:
   page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(label,mobile=False):
    if mobile:
-    page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.wait_for_function("document.querySelector('[role=dialog]').getAnimations().every(a=>a.playState==='finished')")
+    mobile_nav(page,label);page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for();return
    else:page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=label,exact=True).click();page.mouse.move(1100 if not mobile else 370,100);page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for()
   for slug,label in routes:
@@ -64,7 +65,7 @@ try:
     page.set_viewport_size({'width':w,'height':h});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     if w==390:page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(ART/(theme.split()[0]+'-mobile.png')),full_page=True)
    page.set_viewport_size({'width':1440,'height':1000})
-  page.set_viewport_size({'width':390,'height':844});nav('Cartões',True);nav('Reembolsos',True);page.screenshot(path=str(ART/'refunds-mobile.png'),full_page=True);page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape');page.get_by_role('dialog').wait_for(state='hidden')
+  page.set_viewport_size({'width':390,'height':844});nav('Cartões',True);nav('Reembolsos',True);page.screenshot(path=str(ART/'refunds-mobile.png'),full_page=True);assert page.get_by_role('button',name='Alternar menu',exact=True).is_hidden();assert page.locator('.mobile-tabbar a[data-active]').inner_text().strip()=='Mais';page.set_viewport_size({'width':700,'height':844});page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape');page.get_by_role('dialog').wait_for(state='hidden')
   assert page.evaluate("localStorage.getItem('saldoclaro-v1')")=='original intocado';assert not errors,errors;b.close()
  print('PASS: seven direct routes, back/forward, preserved period/data, selected links, settings keyboard tabs, quick CRUD/list return, invoice/groups/refunds, backup restore, themes/responsive/hover/pin/mobile/Escape')
 finally:server.shutdown();server.server_close()

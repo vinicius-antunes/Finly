@@ -69,6 +69,7 @@ import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
 import { SettingsPage } from "./settings/SettingsPage";
+import { MoreScreen } from "./more/MoreScreen";
 export function FinanceRoot() {
   if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
   return <LegacyFinanceRoot />;
@@ -342,6 +343,7 @@ function FinanceWorkspace({
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
           )}
+          {screen === "more" && <MoreScreen period={period} onNavigate={setScreen} />}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
             <HomeOverview

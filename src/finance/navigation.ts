@@ -12,6 +12,8 @@ export const destinations = [
   { id: "investments", path: "investimentos", label: "Investimentos" },
   { id: "calendar", path: "calendario", label: "Calendário financeiro" },
   { id: "settings", path: "configuracoes", label: "Configurações" },
+  // N1: página "Mais" do celular (telas fora da barra de baixo). Não aparece no menu lateral.
+  { id: "more", path: "mais", label: "Mais" },
 ] as const;
 /** Valor de ?cartao= que abre o cadastro de cartão novo em Configurações. */
 export const NEW_CARD = "novo";

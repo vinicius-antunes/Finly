@@ -28,7 +28,9 @@ try:
      if route=='visao-geral' and w==1366:assert page.locator('.executive-dashboard').evaluate('(e)=>{const s=e.querySelector(".home-start");return e.getBoundingClientRect().bottom-(s?s.getBoundingClientRect().height+16:0)}')<=h+1
     assert page.evaluate("localStorage.getItem('finly-v2')")==before
    if stage=='after':
-    page.get_by_label('Mês de referência',exact=True).click();page.locator('.month-panel:popover-open').wait_for();page.keyboard.press('Escape');page.get_by_role('button',name='Novo lançamento',exact=True).click();page.get_by_role('dialog').get_by_role('tab',name='Despesa',exact=True).wait_for();page.keyboard.press('Escape');page.get_by_role('dialog').wait_for(state='hidden');page.get_by_role('button',name='Alternar menu',exact=True).click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape')
+    page.get_by_label('Mês de referência',exact=True).click();page.locator('.month-panel:popover-open').wait_for();page.keyboard.press('Escape');page.get_by_role('button',name='Novo lançamento',exact=True).click();page.get_by_role('dialog').get_by_role('tab',name='Despesa',exact=True).wait_for();page.keyboard.press('Escape');page.get_by_role('dialog').wait_for(state='hidden');toggle=page.get_by_role('button',name='Alternar menu',exact=True)
+    if page.viewport_size['width']<=600:assert toggle.is_hidden()
+    else:toggle.click();page.get_by_role('dialog').wait_for();page.keyboard.press('Escape')
    c.close()
   b.close()
  (ART/f'{stage}-geometry.json').write_text(json.dumps(results,indent=2));print('PASS',stage,'3 themes, 7 routes, 7 widths, geometry, overflow, dashboard; after: month/form/sidebar interactions')
