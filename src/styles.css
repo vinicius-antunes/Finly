@@ -1535,3 +1535,13 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .finance-app .legacy-entry-table .legacy-entry-actions button { flex:1 1 auto; min-height:40px; }
 }
+
+/* F5 (facelift do celular): sem zoom. Duplo toque não amplia, e no toque os
+   campos ficam com 16 px, o mínimo para o iPhone não ampliar ao focar.
+   !important porque vários campos têm tamanho próprio (11-14 px) no PC. */
+html { touch-action:manipulation; }
+@media (pointer:coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea { font-size:16px !important; }
+}

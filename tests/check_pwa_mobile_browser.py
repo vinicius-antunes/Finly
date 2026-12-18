@@ -72,6 +72,32 @@ def main():
                 with page.expect_navigation():
                     notice.get_by_role("button", name="Atualizar").tap()
                 expect(page.get_by_role("heading", name="Visão geral", exact=True)).to_be_visible()
+
+                # F5: no navegador comum o zoom continua (acessibilidade); duplo toque não amplia.
+                pinch = """() => { const e = new Event('gesturestart', { cancelable: true });
+                    document.dispatchEvent(e); return e.defaultPrevented; }"""
+                viewport = page.locator('meta[name="viewport"]')
+                assert "user-scalable" not in viewport.get_attribute("content")
+                assert not page.evaluate(pinch)
+                assert page.evaluate("getComputedStyle(document.documentElement).touchAction") == "manipulation"
+                # No app instalado (tela cheia): viewport travada e pinça bloqueada.
+                installed = context.new_page()
+                installed.add_init_script("Object.defineProperty(navigator, 'standalone', { value: true })")
+                installed.goto(url + "/#/visao-geral?competencia=2026-11")
+                expect(installed.get_by_role("heading", name="Visão geral", exact=True)).to_be_visible()
+                locked = installed.locator('meta[name="viewport"]').get_attribute("content")
+                assert "maximum-scale=1" in locked and "user-scalable=no" in locked, locked
+                assert installed.evaluate(pinch)
+                installed.close()
+                page.goto(url + "/#/lancamentos?competencia=2026-11")
+                search = page.get_by_placeholder("Descrição, categoria ou observação")
+                expect(search).to_be_visible()
+                assert search.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16
+                page.get_by_role("button", name="Novo lançamento", exact=True).tap()
+                fields = page.get_by_role("dialog").locator("input:not([type=checkbox]):not([type=radio]):visible, select:visible, textarea:visible")
+                expect(fields.first).to_be_visible()
+                sizes = fields.evaluate_all("els => els.map(e => parseFloat(getComputedStyle(e).fontSize))")
+                assert sizes and min(sizes) >= 16, sizes
                 checked.append(name)
                 context.close()
             browser.close()
