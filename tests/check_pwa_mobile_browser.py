@@ -98,6 +98,14 @@ def main():
                 expect(fields.first).to_be_visible()
                 sizes = fields.evaluate_all("els => els.map(e => parseFloat(getComputedStyle(e).fontSize))")
                 assert sizes and min(sizes) >= 16, sizes
+                # F7: vidro (backdrop-filter) só no iPhone; Android fica sólido.
+                ios = name.startswith("iPhone")
+                assert page.evaluate("document.documentElement.dataset.platform") == ("ios" if ios else "android")
+                glass = page.locator(".mobile-tabbar").evaluate("e => getComputedStyle(e).backdropFilter || getComputedStyle(e).webkitBackdropFilter || 'none'")
+                dialog_glass = page.locator(".entry-dialog").first.evaluate("e => getComputedStyle(e).backdropFilter || 'none'")
+                assert ("blur" in glass) == ios and ("blur" in dialog_glass) == ios, (name, glass, dialog_glass)
+                top = page.locator(".workspace-top").evaluate("e => getComputedStyle(e).position")
+                assert (top == "sticky") == ios, (name, top)
                 checked.append(name)
                 context.close()
             browser.close()

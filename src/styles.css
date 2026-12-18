@@ -1576,3 +1576,57 @@ html { touch-action:manipulation; }
   .finance-app .success-toast, .update-toast { bottom:calc(var(--tabbar-space) + 4px); }
   .entry-draft-button { bottom:calc(var(--tabbar-space) + 8px); right:16px; }
 }
+
+/* F7 (facelift do celular): Liquid Glass só no iPhone/iPad (html[data-platform=ios]),
+   até 600 px. Vidro translúcido na barra de baixo, no topo (que passa a ficar fixo)
+   e nas janelas. Sem suporte a backdrop-filter, ou com "reduzir transparência",
+   tudo continua sólido como na F6. Cores vêm dos tokens, então vale nos 3 temas. */
+@media (max-width:600px) {
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    html[data-platform="ios"] {
+      --glass-fill:color-mix(in srgb, var(--card) 58%, transparent);
+      --glass-fill-strong:color-mix(in srgb, var(--card) 82%, transparent);
+      --glass-edge:color-mix(in srgb, var(--foreground) 16%, transparent);
+      --glass-shine:inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), inset 0 -1px 0 color-mix(in srgb, #000 12%, transparent);
+      --glass-blur:blur(22px) saturate(180%);
+    }
+    html[data-platform="ios"][data-theme="light"] {
+      --glass-fill:color-mix(in srgb, var(--card) 66%, transparent);
+      --glass-edge:color-mix(in srgb, var(--foreground) 10%, transparent);
+      --glass-shine:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(0,0,0,.05);
+    }
+    html[data-platform="ios"] .mobile-tabbar {
+      background:var(--glass-fill);
+      border-color:var(--glass-edge);
+      -webkit-backdrop-filter:var(--glass-blur);
+      backdrop-filter:var(--glass-blur);
+      box-shadow:var(--glass-shine), var(--shadow-floating, 0 10px 30px rgba(0,0,0,.35));
+    }
+    html[data-platform="ios"] .mobile-tabbar [data-active] { background:color-mix(in srgb, var(--foreground) 10%, transparent); }
+    html[data-platform="ios"] .finance-app .workspace-top {
+      position:sticky; top:0; z-index:40;
+      margin-inline:-18px; padding-inline:18px;
+      padding-top:max(8px, env(safe-area-inset-top));
+      background:var(--glass-fill);
+      border-bottom-color:var(--glass-edge);
+      -webkit-backdrop-filter:var(--glass-blur);
+      backdrop-filter:var(--glass-blur);
+    }
+    html[data-platform="ios"] .finance-dialog,
+    html[data-platform="ios"] .entry-dialog {
+      background:var(--glass-fill-strong);
+      border-color:var(--glass-edge);
+      -webkit-backdrop-filter:var(--glass-blur);
+      backdrop-filter:var(--glass-blur);
+      box-shadow:var(--glass-shine), var(--shadow-dialog, 0 20px 50px rgba(0,0,0,.45));
+    }
+  }
+}
+@media (max-width:600px) and (prefers-reduced-transparency:reduce) {
+  html[data-platform="ios"] .mobile-tabbar,
+  html[data-platform="ios"] .finance-app .workspace-top,
+  html[data-platform="ios"] .finance-dialog,
+  html[data-platform="ios"] .entry-dialog {
+    background:var(--card); -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+}
