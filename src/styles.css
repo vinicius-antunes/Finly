@@ -1452,3 +1452,38 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .overview-page .home-heading .home-header-actions>.dashboard-trigger { grid-column:2; grid-row:1; }
   .finance-app .overview-page .home-heading .home-header-actions>:is(button:not(.dashboard-trigger),.new-entry-menu) { grid-column:1/-1; grid-row:2; width:100%; }
 }
+
+/* F2 (facelift do celular): painéis, espaços e números de destaque mais
+   compactos até 600 px. Cores, bordas e temas iguais; o PC não muda. */
+@media (max-width:600px) {
+  .finance-app .category-panel,
+  .finance-app .refund-panel,
+  .finance-app .danger-zone { padding:14px; border-radius:16px; }
+  .finance-app main>.category-panel,
+  .finance-app main>.table-card { margin-block:12px; }
+  .finance-app .category-panel h2 { font-size:16px; }
+  .finance-app .category-panel.pig-panel,
+  .finance-app .contract-card,
+  .finance-app .planning-goal { padding:12px; }
+  /* Visão geral */
+  .finance-app .home-panel,
+  .finance-app .home-balance,
+  .finance-app .home-reserve { padding:14px; }
+  .finance-app .executive-dashboard .home-primary-grid,
+  .finance-app .executive-dashboard .home-middle-grid,
+  .finance-app .executive-dashboard .home-indicators { gap:10px; margin-bottom:10px; }
+  .finance-app .executive-dashboard .home-indicator { padding:12px; }
+  .finance-app .executive-dashboard .home-balance>strong { font-size:26px; letter-spacing:-1px; }
+  .finance-app .executive-dashboard .home-indicator strong { font-size:19px; }
+  .finance-app .home-reserve>strong { font-size:24px; }
+  .finance-app .home-reserve h2 { margin-top:0; }
+  .finance-app .home-reserve p { margin-block:4px; }
+  /* Cartões: dados do cartão em 3 colunas (5 itens em 2 linhas em vez de 3). */
+  .finance-app .cards-screen .cards-facts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; }
+  /* Listas em cards */
+  .finance-app .entry-card { padding:10px 12px; }
+}
+@media (max-width:420px) {
+  /* Indicadores 2 por linha também nas telas estreitas. */
+  .finance-app .home-indicators { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
