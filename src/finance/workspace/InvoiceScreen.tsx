@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import type { ReactNode } from "react";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useDisplayMoney } from "@/finance/privacy";
@@ -28,7 +29,7 @@ export function InvoicePanel({
       {" "}
       <section className="category-panel invoice-panel">
         <h2>
-          {s.settings.cardLabel} · fatura de {period}
+          {s.settings.cardLabel} · fatura de {monthLabel(period)}
         </h2>
         <div className="invoice-summary">
           <div>

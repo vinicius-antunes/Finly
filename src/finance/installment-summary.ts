@@ -41,8 +41,10 @@ export function pendingInstallments(s: State, ids: Set<string>) {
           .map((id) => l.operations.find((o) => o.id === id)!)
           .filter((o) => !o.cancelled)
           .reduce((n, o) => n + o.amountCents - (byOperation.get(o.id) ?? 0), 0);
-      minimum += Math.max(0, subset - unallocated);
-      maximum += Math.max(0, Math.min(subset, b.remaining));
+      // O mínimo nunca passa do máximo (fatura com crédito ou pagamento sem rateio).
+      const most = Math.max(0, Math.min(subset, b.remaining));
+      minimum += Math.min(most, Math.max(0, subset - unallocated));
+      maximum += most;
     } else {
       const r = installmentPayment(s, o).remaining;
       minimum += r;

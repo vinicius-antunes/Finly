@@ -60,13 +60,13 @@ try:
     page.locator('.magic-card').first.hover();page.wait_for_timeout(200)
     assert page.locator('.magic-card').first.get_attribute('data-active')=='true'
     page.locator('input[type="month"]').fill('2026-12')
-    page.wait_for_function("location.hash.includes('competencia=2026-12') && document.querySelector('.monthly-spending table tbody tr:last-child th').textContent==='2026-12'")
+    page.wait_for_function("location.hash.includes('competencia=2026-12') && document.querySelector('.monthly-spending table tbody tr:last-child th').textContent==='dezembro de 2026'")
     page.wait_for_timeout(500)
     assert '0,00' in page.locator('.monthly-spending table tbody tr').last.inner_text()
     page.locator('input[type="month"]').fill('2026-11');page.wait_for_timeout(500)
     page.emulate_media(reduced_motion='reduce');page.wait_for_function("!document.querySelector('.light-rays__canvas')")
     page.locator('input[type="month"]').fill('2026-12')
-    page.wait_for_function("location.hash.includes('competencia=2026-12') && document.querySelector('.monthly-spending table tbody tr:last-child th').textContent==='2026-12'")
+    page.wait_for_function("location.hash.includes('competencia=2026-12') && document.querySelector('.monthly-spending table tbody tr:last-child th').textContent==='dezembro de 2026'")
     page.locator('input[type="month"]').fill('2026-11');page.emulate_media(reduced_motion='no-preference')
    assert page.evaluate("localStorage.getItem('saldoclaro-v1')")==baseline
    assert page.evaluate('financialWrites')==[]

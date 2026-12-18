@@ -5,6 +5,11 @@ import { confirmEntryMigration, type MigrationPreview } from "./migration.ts";
 import { cardAmount, validateFinancialLedger, settlementTotals } from "./finance.ts";
 import { save } from "../storage.ts";
 /** Conservative full-state check, independent of totals, period and filters. */
+/**
+ * Instalação sem dados do formato antigo (lançamentos, pendências, faturas, contas
+ * legadas ou o Finly antigo). Planejamentos, porquinhos, investimentos e referências
+ * não bloqueiam: a ativação só acrescenta cadastros vazios e não altera nada disso.
+ */
 export function isEmptyEntryInstallation(
   source: State,
   legacyRaw: string | null,
@@ -16,6 +21,7 @@ export function isEmptyEntryInstallation(
     "receipts",
     "planning",
     "porquinhos",
+    "investments",
     "experimentalProfile",
     "entryLedger",
     "migration",
@@ -27,10 +33,7 @@ export function isEmptyEntryInstallation(
     Object.keys(source).every((key) => known.has(key)) &&
     source.transactions.length === 0 &&
     source.pending.length === 0 &&
-    source.settings.reserve === 0 &&
     !source.receipts?.length &&
-    !source.planning?.goals.length &&
-    !source.porquinhos?.items.length &&
     Object.keys(source.invoiceStatuses).length === 0 &&
     JSON.stringify(source.accounts) === JSON.stringify(baseline.accounts)
   );

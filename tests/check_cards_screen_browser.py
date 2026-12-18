@@ -91,7 +91,7 @@ def main():
             page.keyboard.press("ArrowRight")
             expect(chosen).to_have_attribute("aria-pressed", "true")
             panel = page.locator(".invoice-panel")
-            expect(panel.get_by_role("heading", name="Segundo cartão sintético · 2026-12")).to_be_visible()
+            expect(panel.get_by_role("heading", name="Segundo cartão sintético · dezembro de 2026")).to_be_visible()
             balances = panel.locator(".invoice-balances")
             for label, value in [("Total", "R$ 18,33"), ("Créditos", "-R$ 15,00"), ("Pago", "R$ 10,00"), ("Pendente", "R$ 8,33")]:
                 expect(balances.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)
@@ -206,12 +206,21 @@ def main():
             page.wait_for_function("() => !JSON.parse(localStorage.getItem('finly-v2')).entryLedger.cards.find(c => c.id === 'second-card').color")
             assert not errors, errors
 
+            # "Novo cartão" na tela Cartões abre o cadastro com o nome em foco.
+            page.goto(url + "/#/cartoes?competencia=2026-12")
+            page.get_by_role("button", name="Novo cartão", exact=True).click()
+            page.get_by_role("heading", name="Configurações", exact=True).wait_for()
+            expect(page.locator('summary[data-setting="cards"]').locator("xpath=..")).to_have_attribute("open", "")
+            expect(page.locator("details:has(> summary[data-setting=cards])").get_by_label("Nome do cartão", exact=True)).to_be_focused()
+            assert "cartao=novo" in page.url
+
             # Base sem cartão: aviso com atalho para cadastrar.
             page, errors = open_page(empty, width=390)
             page.goto(url + "/#/cartoes?competencia=2026-12")
             page.get_by_role("heading", name="Nenhum cartão cadastrado").wait_for()
             page.get_by_role("button", name="Cadastrar cartão", exact=True).click()
             page.get_by_role("heading", name="Configurações", exact=True).wait_for()
+            expect(page.locator("details:has(> summary[data-setting=cards])").get_by_label("Nome do cartão", exact=True)).to_be_focused()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tela larga demais no celular"
             assert not errors, errors
         print("PASS tela Cartões: seleção, fatura, limite, próximas faturas, filtros, privacidade, efeito reflexivo e reservas, cor e edição, #/fatura e base vazia.")

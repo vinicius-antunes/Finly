@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from mobile_nav import mobile_nav
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'docs/graphite/global-rays'
@@ -56,11 +57,9 @@ def viewport_background(page):
 
 def navigate(page, label, mobile=False):
     if mobile:
-        page.get_by_role('button', name='Alternar menu', exact=True).click()
-        page.get_by_role('dialog').wait_for()
-    page.get_by_role('link', name=label, exact=True).click()
-    if mobile:
-        page.get_by_role('dialog').wait_for(state='hidden')
+        mobile_nav(page, label)
+    else:
+        page.get_by_role('link', name=label, exact=True).click()
     page.mouse.move(1100 if not mobile else 370, 100)
     page.locator('h1').click()
 
@@ -123,6 +122,8 @@ try:
                 page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
                 assert page.get_by_role('link', name='Planejamentos', exact=True).evaluate('e => {const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+20,r.y+20))}')
             else:
+                # N1: o menu lateral em gaveta só existe de 601 a 767 px.
+                page.set_viewport_size({'width': 700, 'height': 844})
                 page.get_by_role('button', name='Alternar menu', exact=True).click()
                 dialog = page.get_by_role('dialog', name='Navegação do Finly')
                 dialog.wait_for()
@@ -133,6 +134,7 @@ try:
                 page.screenshot(path=str(ART / 'after-mobile-drawer.png'), full_page=True)
                 page.keyboard.press('Escape')
                 dialog.wait_for(state='hidden')
+                page.set_viewport_size({'width': 390, 'height': 844})
             for w,h in ((1366,768),(1440,1000),(768,1024),(390,844)):
                 page.set_viewport_size({'width':w,'height':h})
                 viewport_background(page)

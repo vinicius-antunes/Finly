@@ -38,7 +38,6 @@
 .ledger-empty { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .finance-app .category-panel .table-scroll:focus-visible,
 .finance-app .contract-table:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.finance-app .settings-tabs { gap: 8px; margin-block: 16px; }
 .settings-panel .entry-catalog details > summary { padding-block: 10px; }
 .settings-panel .catalog-row { margin-block: 0; border-bottom: 1px solid var(--border); padding-block: 8px; }
 .settings-panel .catalog-row strong { overflow-wrap: anywhere; }
@@ -46,8 +45,6 @@
 @media (max-width: 600px) {
   .invoice-summary { grid-template-columns: minmax(0, 1fr); }
   .credit-summary .credit-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .finance-app .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .finance-app .settings-tabs button { min-height: 40px; }
 }
 
 .settings-search { max-width: 32rem; }

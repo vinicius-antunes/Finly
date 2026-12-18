@@ -1,3 +1,4 @@
+import { dayLabel } from "@/lib/date-labels";
 import { useDisplayMoney } from "@/finance/privacy";
 import { AgreementActivity } from "./reimbursements/AgreementActivity";
 import { type State } from "../model";
@@ -66,7 +67,7 @@ export function LedgerActivity({
               .map((p) => (
                 <p key={p.id}>
                   {p.reversesId ? "Estorno" : "Liquidação"} ·{" "}
-                  {displayMoney(p.amountCents)} · {p.date} ·{" "}
+                  {displayMoney(p.amountCents)} · {dayLabel(p.date)} ·{" "}
                   {l.accounts.find((a) => a.id === p.accountId)?.name} ·{" "}
                   {p.method} · {p.note} · ID {p.id}
                 </p>

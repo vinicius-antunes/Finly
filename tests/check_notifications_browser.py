@@ -73,7 +73,7 @@ def main():
                 page.keyboard.press("Escape")
                 bell.click()
                 panel.get_by_role("button", name="Preferências", exact=True).click()
-                tab = page.get_by_role("tabpanel")
+                tab = page.locator(".settings-panel")
                 expect(tab.get_by_role("checkbox")).to_have_count(16)
                 expect(tab.get_by_role("checkbox", name="Recebimentos previstos", exact=True)).not_to_be_checked()
                 tab.get_by_role("checkbox", name="Ativar notificações", exact=True).uncheck()

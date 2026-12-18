@@ -12,6 +12,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
+from settings_helpers import open_settings_section
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,7 +95,7 @@ def main():
 
             # Diagnóstico mostra o modo offline e o armazenamento persistente.
             first.goto(url + "/#/configuracoes/sobre?competencia=2026-11")
-            first.get_by_role("tab", name="Diagnóstico").click()
+            open_settings_section(first, "Diagnóstico")
             first.get_by_role("button", name="Executar verificações").click()
             offline = first.locator("dt", has_text="Abrir sem internet").locator("xpath=following-sibling::dd[1]")
             expect(offline).to_contain_text("Operacional")

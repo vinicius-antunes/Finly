@@ -12,21 +12,27 @@ export const destinations = [
   { id: "investments", path: "investimentos", label: "Investimentos" },
   { id: "calendar", path: "calendario", label: "Calendário financeiro" },
   { id: "settings", path: "configuracoes", label: "Configurações" },
+  // N1: página "Mais" do celular (telas fora da barra de baixo). Não aparece no menu lateral.
+  { id: "more", path: "mais", label: "Mais" },
 ] as const;
+/** Valor de ?cartao= que abre o cadastro de cartão novo em Configurações. */
+export const NEW_CARD = "novo";
 export type Screen = (typeof destinations)[number]["id"];
 export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
+/** N2: "inicio" é a página inicial de Configurações (cartões por categoria). */
+export type SettingsView = SettingsTab | "inicio";
 export const tabLabels: Record<SettingsTab, string> = {
   financeiro: "Financeiro",
   categorias: "Categorias",
   aparencia: "Aparência",
   privacidade: "Privacidade",
   notificacoes: "Notificações",
-  backup: "Backup",
+  backup: "Backup e dados",
   diagnostico: "Diagnóstico",
   sobre: "Sobre",
 };
-type Location = { screen: Screen; period: string; tab: SettingsTab; cardId?: string; porquinhoId?: string };
+type Location = { screen: Screen; period: string; tab: SettingsView; cardId?: string; porquinhoId?: string };
 export function parseLocation(hash: string): Location {
   const base = "https://finly.local";
   // Treat the fragment as a local route even when it contains a malformed host.
@@ -46,19 +52,19 @@ export function parseLocation(hash: string): Location {
       : monthNow(),
     tab: tabs.includes(segments[1] as SettingsTab)
       ? (segments[1] as SettingsTab)
-      : "financeiro",
+      : "inicio",
   };
 }
 export function routeHref(
   screen: Screen,
   period: string,
-  tab: SettingsTab = "financeiro",
+  tab: SettingsView = "inicio",
   cardId?: string,
 ) {
   return (
     "#/" +
     destinations.find((d) => d.id === screen)!.path +
-    (screen === "settings" ? "/" + tab : "") +
+    (screen === "settings" && tab !== "inicio" ? "/" + tab : "") +
     "?competencia=" +
     encodeURIComponent(period) +
     (((screen === "settings" && tab === "financeiro") || screen === "invoice") && cardId ? "&cartao=" + encodeURIComponent(cardId) : "") +
@@ -99,13 +105,15 @@ export function useNavigation() {
         screen,
         cardId: undefined,
         porquinhoId: undefined,
-        tab: screen === "settings" ? "financeiro" : route.tab,
+        tab: screen === "settings" ? "inicio" : route.tab,
       }),
     setPeriod: (period: string) => {
       if (monthOK(period)) navigate({ ...route, period });
     },
     setCard: (cardId: string) => navigate({ ...route, cardId }),
-    setTab: (tab: SettingsTab) =>
+    /** Configurações > Financeiro com Gerenciar cartões aberto no cadastro de cartão novo. */
+    openNewCard: () => navigate({ ...route, screen: "settings", tab: "financeiro", cardId: NEW_CARD, porquinhoId: undefined }),
+    setTab: (tab: SettingsView) =>
       navigate({ ...route, screen: "settings", tab, cardId: undefined }),
     href: (screen: Screen) => routeHref(screen, route.period),
   };

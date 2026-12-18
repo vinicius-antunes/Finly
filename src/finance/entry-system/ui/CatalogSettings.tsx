@@ -1,3 +1,4 @@
+import { NEW_CARD } from "../../navigation";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useState, useId, useRef, type Ref } from "react";
 import { MASKED_MONEY, usePrivacy } from "@/finance/privacy";
@@ -46,6 +47,16 @@ export function CatalogSettings({
   const cardsSection = useRef<HTMLDetailsElement>(null);
   const targetCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // "Novo cartão" (tela Cartões): abre a seção e leva ao nome do cartão.
+    if (focusCardId === NEW_CARD && cardsSection.current) {
+      cardsSection.current.open = true;
+      const name = cardNameField.current;
+      const frame = requestAnimationFrame(() => {
+        name?.focus({ preventScroll: true });
+        name?.scrollIntoView({ block: "center" });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (!focusCardId || !cardsSection.current || !targetCard.current) return;
     cardsSection.current.open = true;
     const row = targetCard.current;

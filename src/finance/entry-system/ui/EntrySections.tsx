@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { money } from "../../model";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { useDisplayMoney } from "@/finance/privacy";
@@ -389,7 +390,7 @@ export function EntryPreview({
       {preview.rows.map((r, i) => (
         <div key={i} className="entry-summary-row">
           <span>
-            {r.label} · {r.period}
+            {r.label} · {monthLabel(r.period)}
           </span>
           <strong>
             {r.previousCents !== undefined && (

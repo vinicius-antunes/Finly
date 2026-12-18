@@ -40,7 +40,7 @@ try:
 
         initial = ledger()
         card = page.locator(".contract-card").filter(has_text="Contrato sintético com centavos")
-        card.get_by_text("Ver parcelas e detalhes", exact=True).click()
+        card.get_by_text("Ver parcelas", exact=True).click()
         card.get_by_role("button", name="Pagar parcela", exact=True).first.press("Enter")
         dialog = page.get_by_role("dialog", name="Registrar pagamento de parcelas")
         date = dialog.get_by_label("Data efetiva do pagamento")
@@ -89,7 +89,7 @@ try:
         page.set_viewport_size({"width": 390, "height": 844})
         dialog.get_by_role("button", name="Confirmar pagamento").click()
         expect(dialog).to_be_hidden()
-        expect(card.get_by_text("2 de 3 parcelas pagas")).to_be_visible()
+        expect(card.get_by_text("2 de 3 pagas", exact=False)).to_be_visible()
         assert len(ledger()["invoicePayments"]) == len(initial["invoicePayments"]) + 3
         assert all(payment["advance"] for payment in ledger()["invoicePayments"][-2:])
 
@@ -117,7 +117,7 @@ try:
         other.on("pageerror", lambda error: errors.append(str(error)))
         other.goto(page.url)
         other_card = other.locator(".contract-card").filter(has_text="Contrato sintético com centavos")
-        other_card.get_by_text("Ver parcelas e detalhes", exact=True).click()
+        other_card.get_by_text("Ver parcelas", exact=True).click()
         for tab, contract in ((page, card), (other, other_card)):
             contract.get_by_role("button", name="Pagar parcela", exact=True).first.click()
             payment_dialog = tab.get_by_role("dialog", name="Registrar pagamento de parcelas")
@@ -184,7 +184,7 @@ try:
         restore_backup(page, snapshot)
         assert json.loads(page.evaluate("localStorage.getItem('finly-v2')")) == before_race
         page.goto(installments_url)
-        card.get_by_text("Ver parcelas e detalhes", exact=True).click()
+        card.get_by_text("Ver parcelas", exact=True).click()
         card.get_by_role("button", name="Pagar parcela", exact=True).first.click()
         select_date(dialog.get_by_label("Data efetiva do pagamento"), "2026-11-22")
         dialog.get_by_label("Conta utilizada").select_option("cash-a")

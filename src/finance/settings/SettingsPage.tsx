@@ -1,4 +1,4 @@
-import { Suspense, lazy, type RefObject } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type RefObject } from "react";
 import { authorityEnabled } from "../../experimental/profile.ts";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/sonner";
@@ -11,11 +11,15 @@ import { protectAuthorityReplacement, protectReplacement, recordExport } from ".
 import { BACKUP_LIMIT, megabytes } from "../backup";
 import { Diagnostics } from "../diagnostics/Diagnostics";
 import { Activation } from "../entry-system/ui/Activation";
+import { activateEntryLedger, isEmptyEntryInstallation } from "../entry-system/state";
+import { profileStorage } from "../../experimental/profile.ts";
 import { CatalogSettings } from "../entry-system/ui/CatalogSettings";
 import { entryViews } from "../entry-system/ui/views";
 import { setSkipImportGuide } from "../importer/ui/preferences";
 import { cents, csv, empty, type Settings, type State } from "../model";
-import { tabs, tabLabels, type SettingsTab } from "../navigation";
+import { tabLabels, type SettingsView } from "../navigation";
+import { SettingsHome } from "./SettingsHome";
+import { ArrowLeft } from "lucide-react";
 import { NotificationSettings } from "../notifications/Controls";
 import type { NotificationCenter } from "../notifications/useNotifications";
 import { authorityToken, confirmedSnapshot, type FinancialCommit } from "../persistence/runtime";
@@ -36,6 +40,7 @@ export function SettingsPage({
   legacyRaw,
   settingsTab,
   setTab,
+  period,
   settingsCardId,
   panelRef,
   onSearchTarget,
@@ -55,8 +60,9 @@ export function SettingsPage({
   s: State;
   commit: FinancialCommit;
   legacyRaw: RefObject<string | null>;
-  settingsTab: SettingsTab;
-  setTab: (tab: SettingsTab) => void;
+  settingsTab: SettingsView;
+  setTab: (tab: SettingsView) => void;
+  period: string;
   settingsCardId?: string;
   panelRef: RefObject<HTMLDivElement | null>;
   onSearchTarget: (setting: Setting) => void;
@@ -74,6 +80,26 @@ export function SettingsPage({
   notificationCenter: NotificationCenter;
 }) {
   const privacy = usePrivacy();
+  const catalogTab = settingsTab === "financeiro" || settingsTab === "categorias";
+  const emptyBase = !s.entryLedger && isEmptyWithoutThrow(s);
+  // Base sem dados do formato antigo: os cadastros são ativados sem o passo do backup,
+  // que só protege dados antigos. Uma tentativa por revisão; se falhar, volta o botão.
+  const tried = useRef(-1);
+  const [autoFailed, setAutoFailed] = useState(false);
+  useEffect(() => {
+    if (!catalogTab || !emptyBase || tried.current === s.revision) return;
+    tried.current = s.revision;
+    void (async () => {
+      try {
+        const legacy = profileStorage.getItem("saldoclaro-v1");
+        if (!isEmptyEntryInstallation(s, legacy)) return;
+        if (!await commit(await activateEntryLedger(s, null, { emptyInstallation: true, legacyRaw: legacy })))
+          setAutoFailed(true);
+      } catch {
+        setAutoFailed(true); // Mantém "Preparar cadastros" disponível.
+      }
+    })();
+  }, [catalogTab, emptyBase, s, commit]);
   return (
     <>
     <Suspense fallback={null}>
@@ -82,49 +108,25 @@ export function SettingsPage({
         setTab(setting.tab);
       }} />
     </Suspense>
-    <div
-      role="tablist"
-      aria-label="Seções de Configurações"
-      className="settings-tabs"
-    >
-      {tabs.map((t, i) => (
-        <Button
-          key={t}
-          role="tab"
-          tabIndex={settingsTab === t ? 0 : -1}
-          id={"tab-" + t}
-          aria-controls={"panel-" + t}
-          aria-selected={settingsTab === t}
-          variant={settingsTab === t ? "default" : "outline"}
-          onClick={() => setTab(t)}
-          onKeyDown={(e) => {
-            if (
-              ["ArrowRight", "ArrowLeft", "Home", "End"].includes(
-                e.key,
-              )
-            ) {
-              e.preventDefault();
-              const index =
-                e.key === "Home"
-                  ? 0
-                  : e.key === "End"
-                    ? tabs.length - 1
-                    : (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-              setTab(tabs[index]);
-              document.getElementById("tab-" + tabs[index])?.focus();
-            }
-          }}
-        >
-          {tabLabels[t]}
-        </Button>
-      ))}
+    {settingsTab === "inicio" ? (
+      <SettingsHome period={period} onOpen={setTab} />
+    ) : (
+    <>
+    <div className="settings-section-bar">
+      <a
+        className="settings-back"
+        href={"#/configuracoes?competencia=" + encodeURIComponent(period)}
+        onClick={(e) => { e.preventDefault(); setTab("inicio"); }}
+      >
+        <ArrowLeft aria-hidden="true" /> Voltar
+      </a>
     </div>
     <div
       ref={panelRef}
-      role="tabpanel"
+      role="region"
       className="settings-panel"
       id={"panel-" + settingsTab}
-      aria-labelledby={"tab-" + settingsTab}
+      aria-label={"Configurações: " + tabLabels[settingsTab]}
     >
       {settingsTab === "aparencia" && (
         <>
@@ -189,7 +191,8 @@ export function SettingsPage({
             <CatalogSettings key={settingsTab} state={s} onCommit={commit}
               section={settingsTab === "categorias" ? "categories" : "finance"} focusCardId={settingsCardId} />
           ) : (
-            <Button variant="outline" data-setting="prepare-catalog" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
+            emptyBase && !autoFailed ? <p role="status">Preparando cadastros…</p>
+              : <Button variant="outline" data-setting="prepare-catalog" onClick={() => setPreparingCatalog(true)}>Preparar cadastros</Button>
           )}
         </section>
       )}
@@ -207,7 +210,7 @@ export function SettingsPage({
           <section className="category-panel">
             <h2>Referências financeiras</h2>
             <form
-              className="finance-form"
+              className="finance-form settings-references"
               key={authorityEnabled ? authorityToken(s) : s.revision}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -422,5 +425,15 @@ export function SettingsPage({
       )}
     </div>
     </>
+    )}
+    </>
   );
+}
+
+function isEmptyWithoutThrow(s: State) {
+  try {
+    return isEmptyEntryInstallation(s, profileStorage.getItem("saldoclaro-v1"));
+  } catch {
+    return false;
+  }
 }

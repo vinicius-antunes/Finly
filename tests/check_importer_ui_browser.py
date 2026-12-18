@@ -1301,6 +1301,10 @@ def test_importer_needs_catalog(browser, origin):
         page.evaluate("""() => {
             const state = JSON.parse(localStorage.getItem("finly-v2"));
             delete state.entryLedger;
+            // Um lançamento do formato antigo mantém a preparação protegida (com backup).
+            state.transactions = [{ id: "old", description: "Antigo sintético", amountCents: 1000, period: "2026-11",
+              legacyKind: "out", accountId: "legacy-cash", category: "", owner: "unknown", status: "planned",
+              confirmed: true, note: "" }];
             localStorage.setItem("finly-v2", JSON.stringify(state));
         }""")
         page.reload()

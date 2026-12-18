@@ -14,7 +14,6 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import "./entry-system/ui/entry.css";
-import { CreditActivity } from "./entry-system/credit/CreditActivity";
 import { useNotifications } from "./notifications/useNotifications";
 import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
@@ -64,11 +63,13 @@ import { LegacyEntryDialog } from "./workspace/LegacyEntryDialog";
 import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
 import { WorkspaceTop } from "./workspace/WorkspaceTop";
 import { PageHeading } from "./workspace/PageHeading";
+import { MobileTabBar } from "@/components/navigation/MobileTabBar";
 import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
 import { SettingsPage } from "./settings/SettingsPage";
+import { MoreScreen } from "./more/MoreScreen";
 export function FinanceRoot() {
   if (authorityEnabled) return <Suspense fallback={<AppSkeleton label="Conferindo armazenamento…" />}><IndexedRoot App={FinanceApp} /></Suspense>;
   return <LegacyFinanceRoot />;
@@ -169,6 +170,7 @@ function FinanceWorkspace({
     setCard,
     setPeriod,
     setTab,
+    openNewCard,
   } = useNavigation();
   const [editingDashboard, setEditingDashboard] = useState(false);
   const [openRecurrences, setOpenRecurrences] = useState(false);
@@ -341,6 +343,7 @@ function FinanceWorkspace({
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
           )}
+          {screen === "more" && <MoreScreen period={period} onNavigate={setScreen} />}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
           {screen === "overview" && (
             <HomeOverview
@@ -424,12 +427,9 @@ function FinanceWorkspace({
                   operationId,
                 })
               }
-              onSettings={() => { setScreen("settings"); setTab("financeiro"); }}
+              onNewCard={openNewCard}
               legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
             />
-          )}
-          {screen === "settings" && settingsTab === "financeiro" && (
-            <CreditActivity state={s} settings />
           )}
           {screen === "installments" && (
             <InstallmentsWorkspace
@@ -504,6 +504,7 @@ function FinanceWorkspace({
               legacyRaw={raw}
               settingsTab={settingsTab}
               setTab={setTab}
+              period={period}
               settingsCardId={settingsCardId}
               panelRef={settingsPanel}
               onSearchTarget={setSearchTarget}
@@ -594,6 +595,8 @@ function FinanceWorkspace({
             onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
         </main>
       </div>
+      <MobileTabBar screen={screen} period={period} onNavigate={setScreen}
+        onNewEntry={() => newEntry(screen === "refunds" ? "reimbursement" : screen === "invoice" ? "credit" : "out")} />
     </SidebarProvider>
     </AppMotion.Provider>
   );

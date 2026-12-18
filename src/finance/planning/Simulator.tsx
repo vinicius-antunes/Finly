@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { PrivateInput } from "@/finance/privacy";
@@ -250,7 +251,7 @@ export function Simulator({
               <tbody>
                 {result.impact.map((x) => (
                   <tr key={x.period}>
-                    <td>{x.period}</td>
+                    <td>{monthLabel(x.period)}</td>
                     <td>{displayMoney(x.existing)}</td>
                     <td>{displayMoney(x.hypothetical)}</td>
                     <td>{displayMoney(x.free)}</td>

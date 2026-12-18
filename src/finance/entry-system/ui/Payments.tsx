@@ -1,3 +1,4 @@
+import { monthLabel, dayLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -191,7 +192,7 @@ export function Payments({
             >
               {agreement.terms.schedule.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.period} · {displayMoney(operationBalance(l, r.id).remaining)}{" "}
+                  {monthLabel(r.period)} · {displayMoney(operationBalance(l, r.id).remaining)}{" "}
                   pendentes
                 </option>
               ))}
@@ -367,7 +368,7 @@ export function Payments({
             />
             <span>
               {p.reversesId ? "Estorno" : "Confirmado"} · {displayMoney(p.amountCents)}{" "}
-              · {p.date} · {l.accounts.find((a) => a.id === p.accountId)?.name}{" "}
+              · {dayLabel(p.date)} · {l.accounts.find((a) => a.id === p.accountId)?.name}{" "}
               · {p.method} · {p.note}
             </span>
             {!p.reversesId && !history.some((r) => r.reversesId === p.id) && (

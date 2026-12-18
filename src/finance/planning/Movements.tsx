@@ -1,3 +1,4 @@
+import { monthLabel, dayLabel } from "@/lib/date-labels";
 import { DatePicker } from "@/components/ui/date-picker";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { PrivateInput } from "@/finance/privacy";
@@ -168,7 +169,7 @@ export function Movements({
                 return (
                   <tr key={m.id}>
                     <td>
-                      {m.date} · {m.period}
+                      {dayLabel(m.date)} · {monthLabel(m.period)}
                     </td>
                     <td>
                       {m.reversalOf

@@ -63,6 +63,14 @@ def main():
                 page.go_back()
                 expect(page.get_by_role("heading",name="Calendário financeiro",exact=True)).to_be_visible()
                 page.get_by_label("Visualização",exact=True).select_option("week")
+                only_busy=page.get_by_label("Só dias com eventos",exact=True)
+                # F4: no celular começa ligado (só dias com eventos, hoje e o dia escolhido).
+                if width<=600:
+                    expect(only_busy).to_be_checked()
+                    assert page.locator(".calendar-days button").count()<=7
+                    only_busy.uncheck()
+                else:
+                    expect(only_busy).not_to_be_checked()
                 assert page.locator(".calendar-days button").count()==7
                 page.get_by_role("button",name="Próximo período").click()
                 page.get_by_role("button",name="Hoje",exact=True).click()

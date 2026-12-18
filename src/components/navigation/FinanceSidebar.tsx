@@ -10,6 +10,7 @@ import {
   Target,
   Settings,
   X,
+  Menu,
 } from "lucide-react";
 import { destinations, type Screen, routeHref } from "@/finance/navigation";
 import {
@@ -37,6 +38,7 @@ const icons = {
   porquinho: PiggyBank,
   investments: TrendingUp,
   settings: Settings,
+  more: Menu,
 };
 export function FinanceSidebar({
   screen,
@@ -75,7 +77,7 @@ export function FinanceSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>SEU ESPAÇO</SidebarGroupLabel>
           <SidebarMenu>
-            {destinations.map((d) => {
+            {destinations.filter((d) => d.id !== "more").map((d) => {
               const Icon = icons[d.id];
               return (
                 <SidebarMenuItem key={d.id}>

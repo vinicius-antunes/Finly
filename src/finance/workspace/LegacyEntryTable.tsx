@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { Button } from "@/components/ui/button";
 import { useDisplayMoney } from "@/finance/privacy";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
@@ -31,7 +32,7 @@ export function LegacyEntryTable({
       aria-label="Lista de lançamentos"
       tabIndex={0}
     >
-      <table className="entries-table">
+      <table className="entries-table legacy-entry-table">
         <thead>
           <tr>
             <th>Descrição / mês de referência</th>
@@ -44,15 +45,15 @@ export function LegacyEntryTable({
         <tbody>
           {es.map((x) => (
             <tr key={x.id}>
-              <td>
+              <td className="legacy-entry-main">
                 <strong>{x.description}</strong>
                 <small>
-                  {x.period} · {x.category}{" "}
+                  {monthLabel(x.period)} · {x.category}{" "}
                   {x.part ? `· ${x.part}/${x.parts}` : ""}
                 </small>
                 <small>{x.note}</small>
               </td>
-              <td>
+              <td data-label="Tipo">
                 {names[x.legacyKind]} ·{" "}
                 {x.owner === "third"
                   ? "Outra pessoa"
@@ -60,8 +61,8 @@ export function LegacyEntryTable({
                     ? "A confirmar"
                     : "Eu"}
               </td>
-              <td>{displayMoney(x.amountCents)}</td>
-              <td>
+              <td className="legacy-entry-value">{displayMoney(x.amountCents)}</td>
+              <td data-label="Situação">
                 {x.ledgerManaged
                   ? entrySituation(x).label
                   : !x.confirmed
@@ -70,7 +71,7 @@ export function LegacyEntryTable({
                       ? "Pago / recebido"
                       : "Registrado / pendente"}
               </td>
-              <td>
+              <td className="legacy-entry-actions">
                 <div
                   className="finance-actions"
                   aria-label={"Ações de " + x.description}

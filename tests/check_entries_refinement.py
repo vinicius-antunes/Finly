@@ -116,7 +116,8 @@ def check_layout(browser, url, theme, w, h, fixture):
         expect(export).to_be_visible()
         if touch:
             filters.tap()
-            assert filters.bounding_box()['height'] >= 44
+            # F3 (18/12): alvo de toque mínimo de 40 px no celular, aprovado no facelift.
+            assert filters.bounding_box()['height'] >= 40
         else:
             filters.focus()
             page.keyboard.press('Enter')

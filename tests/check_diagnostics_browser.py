@@ -54,10 +54,8 @@ def run():
                     document.addEventListener('securitypolicyviolation', e => cspErrors.push(e.effectiveDirective));
                 """)
                 page = context.new_page()
-                page.goto(url + "/#/configuracoes/sobre?competencia=2026-11")
-                tab = page.get_by_role("tab", name="Sobre", exact=True)
-                tab.press("ArrowLeft")
-                expect(page.get_by_role("tab", name="Diagnóstico")).to_be_focused()
+                page.goto(url + "/#/configuracoes?competencia=2026-11")
+                page.get_by_role("link", name="Diagnóstico", exact=True).click()
                 expect(page.get_by_role("heading", name="Diagnóstico")).to_be_visible()
                 expect(page.get_by_role("button", name="Exportar relatório JSON")).to_be_disabled()
                 assert page.get_by_text("Não verificado", exact=True).count() == 6

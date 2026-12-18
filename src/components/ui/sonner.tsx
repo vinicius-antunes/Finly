@@ -10,7 +10,8 @@ export function Toaster() {
     <Sonner
       position="bottom-right"
       offset={24}
-      mobileOffset={16}
+      // Celular: acima da barra de abas (F6).
+      mobileOffset={{ bottom: "calc(var(--tabbar-space, 0px) + 16px)", left: 16, right: 16 }}
       gap={10}
       visibleToasts={3}
       containerAriaLabel="Avisos"

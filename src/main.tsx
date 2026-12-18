@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { authorityEnabled, ensureExperimentOrigin } from './experimental/profile';
 import { registerServiceWorker } from './pwa/register';
+import { preventPinchZoom } from './pwa/no-zoom';
+import { applyPlatform } from './pwa/platform';
 import { savedTheme } from './theme/theme';
 import './styles.css';
 import './theme/typography.css';
@@ -23,7 +25,9 @@ async function start() {
   const theme = savedTheme();
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  applyPlatform();
   registerServiceWorker();
+  preventPinchZoom();
   createRoot(container!).render(
     <StrictMode>
       <App />

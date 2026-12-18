@@ -5,6 +5,7 @@ from backup_helpers import restore_backup
 import functools,http.server,json,threading,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from settings_helpers import open_settings_section
 ROOT=Path(__file__).resolve().parent.parent;ART=ROOT/'docs/dashboard/evidence';ART.mkdir(exist_ok=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -42,7 +43,7 @@ try:
   assert page.locator('.home-intro').count()==0 and page.locator('a[href*="legacy"]').count()==0
   assert page.get_by_role('heading',name='Atenção do mês').is_visible();assert page.locator('.home-ledger').count()==0;assert page.get_by_text('SEU ESPAÇO FINANCEIRO · LOCAL',exact=True).count()==0;page.locator('.monthly-bars .recharts-bar').wait_for();assert page.get_by_text('Valores do gráfico',exact=True).count()==0;assert page.locator('.monthly-spending table tbody tr').count()==6;assert 'R$\xa0125,00' in page.locator('.monthly-spending table tbody tr').last.inner_text()
   for theme in ['Graphite Green','Escuro Padrão','Claro']:
-   nav('Configurações');page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name=theme,exact=True).click();page.get_by_label('Efeitos de luz').uncheck();page.get_by_label('Efeitos de luz').check();nav('Visão geral');page.evaluate('document.fonts.ready')
+   nav('Configurações');open_settings_section(page,'Aparência');page.get_by_role('button',name=theme,exact=True).click();page.get_by_label('Efeitos de luz').uncheck();page.get_by_label('Efeitos de luz').check();nav('Visão geral');page.evaluate('document.fonts.ready')
    for w,h in [(1440,1000),(1366,768),(768,1024),(390,844)]:
     page.set_viewport_size({'width':w,'height':h});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     if w in (1440,390):
