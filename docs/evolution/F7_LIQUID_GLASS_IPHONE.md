@@ -42,3 +42,12 @@ componente nesse navegador: vidro fosco com CSS puro, sem dependência nova.
 
 Pendente: conferência no iPhone real (o navegador emulado não reproduz 100% o
 desfoque do Safari).
+
+## F7.1 · Vidro mais líquido (pedido do Vinicius: "tem como deixar mais liquido?")
+
+- Fundo mais transparente (34% do `--card`; 46% no Claro) e desfoque menor (14 px)
+  com mais saturação, para o conteúdo aparecer mais através do vidro.
+- Borda de lente (brilho interno em cima, sombra embaixo), reflexo de luz na barra,
+  aba ativa como gota de vidro e "+" com acabamento brilhante.
+- Janelas mantêm o vidro mais opaco (82%) para leitura dos formulários.
+- Validação: `check_pwa_mobile_browser.py` e `check_header_alignment.py` ok; prints nos 3 temas.
