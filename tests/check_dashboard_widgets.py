@@ -43,7 +43,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);pg=after_notification_setup(b.new_page(viewport={'width':1920,'height':1080}));pg.add_init_script(f"localStorage.setItem('finly-v2',{json.dumps(raw)})");pg.goto(f'http://127.0.0.1:{s.server_port}/#/visao-geral?competencia=2026-11');pg.locator('.recharts-bar-rectangle').last.wait_for();original=pg.evaluate("localStorage.getItem('finly-v2')");cards=pg.locator('.executive-dashboard .magic-card');assert cards.count()==9
  for i in range(9):
   card=cards.nth(i);card.hover();assert card.get_attribute('data-active')=='true';assert card.evaluate('(e)=>getComputedStyle(e,"::before").pointerEvents')=='none'
- pg.locator('.monthly-spending').hover();pg.screenshot(path=str(art/'glow-chart.png'));pg.locator('.recharts-bar-rectangle').last.hover();pg.get_by_text('novembro de 2026',exact=True).wait_for();pg.screenshot(path=str(art/'tooltip.png'))
+ pg.locator('.monthly-spending').hover();pg.screenshot(path=str(art/'glow-chart.png'));pg.locator('.recharts-bar-rectangle').last.hover();pg.locator('.recharts-tooltip-wrapper').get_by_text('novembro de 2026',exact=True).wait_for();pg.screenshot(path=str(art/'tooltip.png'))
  assert pg.locator('.chart-values').count()==0;assert pg.locator('.monthly-spending table tbody tr').count()==6
  chart=pg.locator('.monthly-bars [tabindex="0"]').first;pg.mouse.move(10,5);chart.focus();pg.keyboard.press('ArrowRight');pg.locator('.recharts-tooltip-wrapper').wait_for(state='visible');pg.locator('h1').click()
  sizes=[]

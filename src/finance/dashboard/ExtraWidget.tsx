@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { useMemo, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ function Goals({ data }: { data: WidgetData }) {
     <Rows empty="Nenhuma meta ativa." rows={goals.active.map(goal => ({
       id: goal.id, label: hidden ? "Meta ativa" : goal.title,
       detail: <>{money(goal.saved)} de {money(goal.target)}{goal.planned > 0 && (
-        <span className="widget-secondary"> · Aporte previsto em {period}: {money(goal.planned)}</span>
+        <span className="widget-secondary"> · Aporte previsto em {monthLabel(period)}: {money(goal.planned)}</span>
       )}{!hidden && <ProgressBar className="widget-goal-progress widget-secondary"
         aria-label={`Progresso de ${goal.title}`} value={Math.min(100, 100 * goal.saved / goal.target)} />}</>,
     }))} />
@@ -92,7 +93,7 @@ function Subscriptions({ data }: { data: WidgetData }) {
   const reading = useMemo(() => subscriptionReadings(state, period, today), [state, period, today]);
   return <Panel id="subscriptions" action={openSubscriptions} actionLabel="Abrir recorrências">
     <strong className="widget-value">{money(reading.total)}</strong>
-    <p className="muted">Previsto no mês {period} · {reading.count} ativas hoje</p>
+    <p className="muted">Previsto em {monthLabel(period)} · {reading.count} ativas hoje</p>
     <Rows empty="Nenhuma próxima cobrança categorizada como assinatura." rows={reading.next.map(row => ({
       id: row.id + row.date, label: hidden ? "Assinatura" : row.title,
       action: row.operationId ? () => openOperation(row.operationId!) : undefined,
@@ -164,7 +165,7 @@ function WidgetChart({ id, data }: { id: ChartId; data: WidgetData }) {
         <span>Registrado</span><span>Previsto / em aberto</span>
       </p>}
       <table className="sr-only">
-        <caption>{widgets[id].title} · {period}</caption>
+        <caption>{widgets[id].title} · {monthLabel(period)}</caption>
         <thead><tr><th scope="col">Referência</th><th scope="col">Registrado</th>
           {id !== "categories" && <th scope="col">Previsto / em aberto</th>}</tr></thead>
         <tbody>{items.map(row => <tr key={row.label}>
@@ -221,7 +222,7 @@ function Piggy({ data }: { data: WidgetData }) {
   }, [hidden, state.porquinhos, period]);
   return <Panel id="porquinho" action={() => navigate("porquinho")} actionLabel="Abrir Porquinho">
     <strong className="widget-value" data-testid="pig-widget-total">{money(totalPorquinhos(state.porquinhos))}</strong>
-    <p className="muted pig-widget-medium">Rendimentos confirmados em {period} · {money(confirmedYield(items, period))}</p>
+    <p className="muted pig-widget-medium">Rendimentos confirmados em {monthLabel(period)} · {money(confirmedYield(items, period))}</p>
     <div className="pig-widget-large">
       <Rows empty="Nenhum porquinho cadastrado." rows={items.slice(0, 4).map((item, index) => ({
         id: item.id, label: hidden ? `Porquinho ${index + 1}` : item.name, detail: money(porquinhoBalance(item)),

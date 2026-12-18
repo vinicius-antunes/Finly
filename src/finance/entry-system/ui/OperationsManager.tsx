@@ -1,3 +1,4 @@
+import { monthLabel, dayLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -77,7 +78,7 @@ export function OperationsManager({
                     {l.accounts.find((a) => a.id === t.toAccountId)?.name}
                   </strong>
                   <p>
-                    {displayMoney(t.amountCents)} · {t.date} ·{" "}
+                    {displayMoney(t.amountCents)} · {dayLabel(t.date)} ·{" "}
                     {t.confirmed ? "Efetivada" : "Prevista"} · {t.note}
                   </p>
                 </div>
@@ -226,7 +227,7 @@ function RecurrenceControls({
     const verb = kind === "pause" ? "Pausar" : kind === "resume" ? "Retomar" : kind === "cancel" ? "Cancelar" : "Alterar valor de";
     if (
       await confirmDialog({
-        title: `${verb} esta recorrência a partir de ${date}?`,
+        title: `${verb} esta recorrência a partir de ${dayLabel(date)}?`,
         description: "O histórico confirmado será preservado.",
         confirmLabel: kind === "cancel" ? "Cancelar recorrência" : verb === "Alterar valor de" ? "Alterar valor" : verb,
         cancelLabel: "Voltar",
@@ -259,7 +260,7 @@ function RecurrenceControls({
           : r.status === "paused"
             ? "Pausada"
             : "Cancelada"}{" "}
-        · {displayMoney(r.amountCents)} · início {r.startsOn}
+        · {displayMoney(r.amountCents)} · início {dayLabel(r.startsOn)}
       </p>
       <details>
         <summary>Alterar recorrência e consultar ocorrências</summary>
@@ -324,7 +325,7 @@ function RecurrenceControls({
               onClick={async () => {
                 if (
                   await confirmDialog({
-                    title: `Gerar previsões de ${date} até ${to}?`,
+                    title: `Gerar previsões de ${dayLabel(date)} até ${monthLabel(to)}?`,
                     description: "Nenhum pagamento será confirmado.",
                     confirmLabel: "Gerar previsões",
                   })
@@ -353,7 +354,7 @@ function RecurrenceControls({
           return (
             <div className="catalog-row" key={o.id}>
               <span>
-                {x.scheduledOn} · {displayMoney(o.amountCents)} ·{" "}
+                {dayLabel(x.scheduledOn)} · {displayMoney(o.amountCents)} ·{" "}
                 {o.cancelled
                   ? "Cancelada"
                   : o.confirmed

@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { goalAllocation, goalProgress } from "../porquinho/integrations";
@@ -155,7 +156,7 @@ export function PlanningPage({
         </summary>
         <p>
           Saldo projetado original: {displayMoney(totals.free + totals.allocation)} ·
-          alocação líquida em {period}: {displayMoney(totals.allocation)}.
+          alocação líquida em {monthLabel(period)}: {displayMoney(totals.allocation)}.
         </p>
         <p className="muted">
           A estimativa de planejamento difere do saldo bancário. A reserva
@@ -272,7 +273,7 @@ export function PlanningPage({
             </h2>
             <dl className="planning-facts">
               <div>
-                <dt>Contribuição de {period}</dt>
+                <dt>Contribuição de {monthLabel(period)}</dt>
                 <dd>{displayMoney(g.monthly)}</dd>
               </div>
               <div>
@@ -399,7 +400,7 @@ export function PlanningPage({
                       ? "a definir (informe o aporte mensal)"
                       : f.months === 0
                         ? "meta atingida"
-                        : `${f.period} (${f.months} ${f.months === 1 ? "mês" : "meses"})`}
+                        : `${monthLabel(f.period ?? "")} (${f.months} ${f.months === 1 ? "mês" : "meses"})`}
                   </p>
                   {linkedPurchase(g)}
                   <div className="planning-actions">

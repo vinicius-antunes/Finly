@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { overviewDetails } from "./overview";
 import { combinedInvoiceStatus, settlementTotals } from "./entry-system/finance";
@@ -127,7 +128,7 @@ export function HomeOverview({
             {displayMoney(m.available)}
           </strong>
           <p className="muted">
-            {period} · Saldos dos registros, não do banco.
+            {monthLabel(period)} · Saldos dos registros, não do banco.
           </p>
           <div className="home-balance-bottom widget-secondary">
             <div>

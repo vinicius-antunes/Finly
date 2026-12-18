@@ -91,7 +91,7 @@ def main():
             page.keyboard.press("ArrowRight")
             expect(chosen).to_have_attribute("aria-pressed", "true")
             panel = page.locator(".invoice-panel")
-            expect(panel.get_by_role("heading", name="Segundo cartão sintético · 2026-12")).to_be_visible()
+            expect(panel.get_by_role("heading", name="Segundo cartão sintético · dezembro de 2026")).to_be_visible()
             balances = panel.locator(".invoice-balances")
             for label, value in [("Total", "R$ 18,33"), ("Créditos", "-R$ 15,00"), ("Pago", "R$ 10,00"), ("Pendente", "R$ 8,33")]:
                 expect(balances.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)

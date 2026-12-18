@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { MagicCard } from "@/components/visual/MagicCard";
 import { Empty } from "@/components/ui/empty";
@@ -118,7 +119,7 @@ export function MonthlySpendingChart({
           {data.map((x) => (
             <tr key={x.period}>
               <th scope="row" aria-current={x.period === period ? "true" : undefined}>
-                {x.period}
+                {monthLabel(x.period)}
               </th>
               <td>{displayMoney(x.total)}</td>
             </tr>

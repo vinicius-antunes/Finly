@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { Button } from "@/components/ui/button";
 import { useDisplayMoney } from "@/finance/privacy";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
@@ -47,7 +48,7 @@ export function LegacyEntryTable({
               <td className="legacy-entry-main">
                 <strong>{x.description}</strong>
                 <small>
-                  {x.period} · {x.category}{" "}
+                  {monthLabel(x.period)} · {x.category}{" "}
                   {x.part ? `· ${x.part}/${x.parts}` : ""}
                 </small>
                 <small>{x.note}</small>

@@ -1,3 +1,4 @@
+import { monthLabel, dayLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { InstallmentPayments, type InstallmentPaymentAction } from "./entry-system/ui/InstallmentPayments";
 import type { Operation } from "./entry-system/contracts";
@@ -265,7 +266,7 @@ export function InstallmentsWorkspace({
         </details>
         {tab === "recurrences" && (
           <p>
-            Receitas previstas em {period}:{" "}
+            Receitas previstas em {monthLabel(period)}:{" "}
             {displayMoney(
               monthly
                 .filter(
@@ -315,7 +316,7 @@ export function InstallmentsWorkspace({
               checked={monthOnly}
               onChange={(e) => setMonthOnly(e.target.checked)}
             />
-            Com ocorrência em {period}
+            Só com ocorrência em {monthLabel(period)}
           </label>
         </div>
         {tab === "purchases" ? (
@@ -443,7 +444,7 @@ export function InstallmentsWorkspace({
                               {o.installmentNumber ?? "?"} /{" "}
                               {o.installmentCount ?? ops.length}
                             </td>
-                            <td>{o.period}</td>
+                            <td>{monthLabel(o.period)}</td>
                             <td>{displayMoney(o.amountCents)}</td>
                             <td>
                               {o.cancelled
@@ -549,7 +550,7 @@ export function InstallmentsWorkspace({
                     })
                     .map((pay) => (
                       <p key={pay.id}>
-                        {pay.date} · {pay.reversesId ? "Estorno" : pay.advance ? "Antecipação" :
+                        {dayLabel(pay.date)} · {pay.reversesId ? "Estorno" : pay.advance ? "Antecipação" :
                           pay.allocations ? "Pagamento de parcelas" : "Pagamento da fatura sem rateio"} · {displayMoney(pay.amountCents)}
                         {pay.allocations?.some(row => p.installmentIds.includes(row.operationId)) &&
                           !l.invoicePayments.some(row => row.reversesId === pay.id) && <Button variant="ghost"
@@ -669,8 +670,8 @@ export function InstallmentsWorkspace({
                         l?.accounts.find((a) => a.id === r.accountId)?.name;
                       return origin ? " · " + origin : "";
                     })()}
-                    {next ? ` · Próxima: ${next.scheduledOn}` : ""}
-                    {r.endsOn ? ` · Término: ${r.endsOn}` : ""}
+                    {next ? ` · Próxima: ${dayLabel(next.scheduledOn)}` : ""}
+                    {r.endsOn ? ` · Término: ${dayLabel(r.endsOn)}` : ""}
                   </p>
                   <details className="contract-actions">
                     <summary>
@@ -679,7 +680,7 @@ export function InstallmentsWorkspace({
                     {manager(undefined, r.id)}
                     {r.events?.map((e) => (
                       <p key={e.id}>
-                        {e.effectiveOn} · {e.kind}{" "}
+                        {dayLabel(e.effectiveOn)} · {e.kind}{" "}
                         {e.amountCents !== undefined
                           ? displayMoney(e.amountCents)
                           : ""}

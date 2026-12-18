@@ -1,6 +1,7 @@
 // Tela Cartões (etapa A): escolhe um cartão e mostra a fatura do mês, o limite,
 // as próximas faturas e os lançamentos dele. Só reorganiza dados que já existem:
 // nenhum cálculo de saldo ou de fatura é novo aqui.
+import { monthLabel } from "@/lib/date-labels";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
@@ -174,7 +175,7 @@ export function CardsScreen({
       </section>
 
       <section className="category-panel invoice-panel">
-        <h2>{card.name} · {period}</h2>
+        <h2>{card.name} · {monthLabel(period)}</h2>
         <dl className={"credit-facts invoice-balances" + (credits ? " has-credit" : "")}>
           <div><dt>Total</dt><dd>{displayMoney(balance?.total ?? 0)}</dd></div>
           {credits > 0 && <div><dt>Créditos</dt><dd>{displayMoney(-credits)}</dd></div>}

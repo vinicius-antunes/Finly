@@ -1,3 +1,4 @@
+import { monthLabel, dayLabel } from "@/lib/date-labels";
 import { useDisplayMoney } from "@/finance/privacy";
 import type { LedgerDraft } from "../contracts";
 import { agreementBalance } from "./commands";
@@ -50,13 +51,13 @@ export function AgreementActivity({
               {a.terms.note && <p>{a.terms.note}</p>}
               {a.terms.schedule.map((r) => (
                 <p key={r.id}>
-                  {r.period} · {r.expectedDate || "Data a definir"} ·{" "}
+                  {monthLabel(r.period)} · {r.expectedDate ? dayLabel(r.expectedDate) : "Data a definir"} ·{" "}
                   {displayMoney(r.amountCents)} · Obrigação {r.id}
                 </p>
               ))}
               {a.events.map((e) => (
                 <p key={e.id}>
-                  {e.date} · {e.kind === "cancel" ? "Cancelamento" : "Correção"}{" "}
+                  {dayLabel(e.date)} · {e.kind === "cancel" ? "Cancelamento" : "Correção"}{" "}
                   · {e.reason} · ID {e.id}
                 </p>
               ))}
@@ -65,7 +66,7 @@ export function AgreementActivity({
                 .map((p) => (
                   <p key={p.id}>
                     {p.reversesId ? "Estorno" : "Recebimento"} ·{" "}
-                    {displayMoney(p.amountCents)} · {p.date} ·{" "}
+                    {displayMoney(p.amountCents)} · {dayLabel(p.date)} ·{" "}
                     {l.accounts.find((c) => c.id === p.accountId)?.name} ·{" "}
                     {p.method} · {p.note} · ID {p.id}
                   </p>

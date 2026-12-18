@@ -1,3 +1,4 @@
+import { monthLabel } from "@/lib/date-labels";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
@@ -100,7 +101,7 @@ function History({ item, period, state, open }: {
           {goal?.status !== "active" ? " · Inativa, destinação mantida" : ""}</li>;
       })}
     </ul>}
-    {monthly && <p>Contribuição de {period} · {dateLabel(monthly.date)} ·
+    {monthly && <p>Contribuição de {monthLabel(period)} · {dateLabel(monthly.date)} ·
       Prevista {monthly.expected === null ? "sem referência salarial" : money(monthly.expected)} ·
       Realizada {money(Number(monthly.realized))} ·
       Restante {monthly.remaining === null ? "indisponível" : money(monthly.remaining)}</p>}
@@ -181,7 +182,7 @@ export default function PorquinhoPage({ state, period, selectedId, snapshot, onS
   return <div className="pig-page">
     <section className="category-panel pig-panel pig-summary" aria-label="Saldos do Porquinho">
       <dl><div><dt>Total guardado</dt><dd><span data-testid="pig-total">{money(totals.saved)}</span><small>Inclui porquinhos arquivados</small></dd></div>
-        <div><dt>Rendimentos confirmados</dt><dd>{money(totals.yield)}<small>{period} · Após descontos vinculados registrados</small></dd></div></dl>
+        <div><dt>Rendimentos confirmados</dt><dd>{money(totals.yield)}<small>{monthLabel(period)} · Após descontos vinculados registrados</small></dd></div></dl>
       <div className="pig-actions">
         <Button variant="outline" aria-pressed={view === "simulator"} onClick={() => setView(value => value === "records" ? "simulator" : "records")}>
           {view === "records" ? "Simular e comparar" : "Voltar aos porquinhos"}
