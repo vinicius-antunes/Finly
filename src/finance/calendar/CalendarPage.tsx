@@ -52,7 +52,7 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
     </li>;
   }
   return <section className="calendar-page" aria-label="Calendário financeiro">
-    <div className="finance-actions">
+    <div className="finance-actions calendar-controls">
       <Button variant="outline" aria-label="Período anterior" onClick={() => navigate(-1)}>Anterior</Button>
       <Button variant="outline" onClick={() => { onPeriod(now.slice(0,7)); setDay(now); }}>Hoje</Button>
       <Button variant="outline" aria-label="Próximo período" onClick={() => navigate(1)}>Próximo</Button>
@@ -65,7 +65,11 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
         {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
       {view !== "list" && <label className="calendar-only-busy"><input type="checkbox" checked={onlyBusy} onChange={e=>setOnlyBusy(e.target.checked)} /> Só dias com eventos</label>}
     </div>
-    <p className="muted">Parcelas e assinaturas aparecem na fatura. Pagamentos usam a data efetiva. Datas dos cartões seguem a configuração atual. Registros sem dia definido ficam fora da agenda.</p>
+    {/* P5: explicação recolhida, abre ao tocar. */}
+    <details className="calendar-help">
+      <summary>Como o calendário funciona</summary>
+      <p className="muted">Parcelas e assinaturas aparecem na fatura. Pagamentos usam a data efetiva. Datas dos cartões seguem a configuração atual. Registros sem dia definido ficam fora da agenda.</p>
+    </details>
     {view !== "list" && <div className="calendar-days" aria-label="Selecionar dia" data-only-busy={onlyBusy || undefined}>
       {view === "month" && !onlyBusy && Array.from({length:offset},(_,i)=><span key={"blank"+i} className="calendar-spacer" aria-hidden="true" />)}
       {dates.filter(date => !onlyBusy || date === selected || date === now || visible.some(e=>e.date===date)).map(date => <button key={date} type="button" aria-pressed={date===selected} onClick={()=>setDay(date)}

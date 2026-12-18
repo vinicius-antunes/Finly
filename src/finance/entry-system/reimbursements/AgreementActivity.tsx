@@ -18,29 +18,36 @@ export function AgreementActivity({
   const displayMoney = useDisplayMoney();
   if (!l.agreements?.length) return null;
   return (
-    <section className="category-panel">
+    <section className="category-panel agreement-activity">
       <h2>Acordos de reembolso</h2>
       {l.agreements.map((a) => {
         const b = agreementBalance(l, a.id, asOf);
         return (
-          <article key={a.id}>
-            <h3>
-              {a.terms.description} ·{" "}
-              {a.terms.personLabel || "Identificação pendente"}
-            </h3>
-            <p>
-              {a.origin === "standalone"
-                ? "Reembolso avulso"
-                : `Compra ${a.purchaseId}`}{" "}
-              · Responsável ID {a.terms.personId} · {labels[b.status]}
+          <article key={a.id} className="agreement-card">
+            {/* P2: cartão curto. Pessoa e situação numa linha, valores numa linha;
+                origem e IDs técnicos ficam no histórico. */}
+            <header>
+              <h3>{a.terms.description}</h3>
+              <strong>{displayMoney(b.total)}</strong>
+            </header>
+            <p className="agreement-meta">
+              {a.terms.personLabel || "Pessoa a identificar"} · {labels[b.status]}
             </p>
-            <p>
-              Combinado {displayMoney(b.total)} · Recebido {displayMoney(b.received)} ·
-              Pendente {displayMoney(b.pending)} · Cancelado {displayMoney(b.cancelled)}
+            <p className="agreement-values">
+              Recebido {displayMoney(b.received)}
+              {b.pending > 0 ? ` · Falta ${displayMoney(b.pending)}` : ""}
+              {b.cancelled > 0 ? ` · Cancelado ${displayMoney(b.cancelled)}` : ""}
             </p>
+            {b.total > 0 && (
+              <progress max={b.total} value={b.received} aria-label={`Recebido de ${a.terms.description}`} />
+            )}
             <details>
               <summary>Cronograma e histórico do acordo</summary>
-              <p>{a.terms.note}</p>
+              <p>
+                {a.origin === "standalone" ? "Reembolso avulso" : `Compra ${a.purchaseId}`} · Responsável ID{" "}
+                {a.terms.personId}
+              </p>
+              {a.terms.note && <p>{a.terms.note}</p>}
               {a.terms.schedule.map((r) => (
                 <p key={r.id}>
                   {r.period} · {r.expectedDate || "Data a definir"} ·{" "}

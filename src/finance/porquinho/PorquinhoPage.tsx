@@ -27,7 +27,7 @@ function CdiPanel({ quote, loading, refresh }: { quote?: Quote; loading: boolean
       <h2>Taxa CDI</h2>
       <div role="status">
         {!quote ? <p className="muted">Consultando o Banco Central…</p> :
-          quote.status === "unavailable" ? <p>{quote.source} · {failures[quote.issue]} A simulação aceita taxa hipotética.</p> : <>
+          quote.status === "unavailable" ? <p className="muted pig-cdi-off">{failures[quote.issue]} A simulação aceita taxa hipotética.</p> : <>
             <p>{quote.snapshot.quotes.daily.percent.replace(".", ",")}% ao dia · {quote.snapshot.quotes.annualized.percent.replace(".", ",")}% ao ano</p>
             <p className="muted">{quote.source} · Referências diária {dateLabel(quote.snapshot.quotes.daily.referenceDate)} e anualizada {dateLabel(quote.snapshot.quotes.annualized.referenceDate)}.</p>
             {quote.status === "stale" ? <p>Última cotação desatualizada. {quote.issue && failures[quote.issue]}</p> :

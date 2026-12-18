@@ -54,7 +54,9 @@ export function InstallmentsWorkspace({
   const displayMoney = useDisplayMoney();
   const [tab, setTab] = useState(initialTab),
     [search, setSearch] = useState(""),
-    [filter, setFilter] = useState("all"),
+    // P1: Parcelamentos abre "Em aberto" (ativos e registros antigos); concluídos e
+    // cancelados ficam no filtro Situação. Recorrências continuam mostrando todas.
+    [filter, setFilter] = useState(initialTab === "recurrences" ? "all" : "open"),
     [monthOnly, setMonthOnly] = useState(false),
     [receipt, setReceipt] = useState<Target>();
   const [paymentAction, setPaymentAction] = useState<InstallmentPaymentAction>();
@@ -100,7 +102,7 @@ export function InstallmentsWorkspace({
   ).map((id) => ({ id, rows: s.transactions.filter((o) => o.groupId === id) }));
   const matches = (name: string, status: string) =>
     name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
-    (filter === "all" || filter === status);
+    (filter === "all" || filter === status || (filter === "open" && (status === "active" || status === "uncertain")));
   const shown = purchases.filter(
     (x) =>
       matches(x.name, x.status) &&
@@ -160,7 +162,7 @@ export function InstallmentsWorkspace({
             e.preventDefault();
             const next = tab === "purchases" ? "recurrences" : "purchases";
             setTab(next);
-            setFilter("all");
+            setFilter(next === "purchases" ? "open" : "all");
             setSearch("");
             document.getElementById(`tab-${next}`)?.focus();
           }
@@ -185,7 +187,7 @@ export function InstallmentsWorkspace({
             variant={tab === id ? "default" : "outline"}
             onClick={() => {
               setTab(id);
-              setFilter("all");
+              setFilter(id === "purchases" ? "open" : "all");
               setSearch("");
             }}
           >
@@ -245,11 +247,14 @@ export function InstallmentsWorkspace({
             </div>
           ))}
         </div>
-        <p className="muted">
+        <details className="contract-help">
+          <summary>{tab === "purchases" ? "Como os totais são calculados" : "Como as recorrências são contadas"}</summary>
+          <p className="muted">
           {tab === "purchases"
             ? "Indicadores contratuais de todos os parcelamentos identificados, sem cancelados; independem dos filtros e do mês. Valores restantes referem-se às parcelas, sem entrada. Intervalos indicam pagamento compartilhado de fatura sem rateio por compra. Registros antigos ficam fora dos totais por não terem pagamento individual verificável. Pagamentos parciais de fatura não são rateados entre parcelas."
             : "Ativas: situação atual, independente do mês. Previsões: ocorrências já geradas no mês selecionado, incluindo despesas e receitas separadas; não representam pagamentos."}
-        </p>
+          </p>
+        </details>
         {tab === "recurrences" && (
           <p>
             Receitas previstas em {period}:{" "}
@@ -277,6 +282,7 @@ export function InstallmentsWorkspace({
               <option value="all">Todas</option>
               {(tab === "purchases"
                 ? [
+                    ["open", "Em aberto"],
                     ["active", "Ativos"],
                     ["completed", "Concluídos"],
                     ["cancelled", "Cancelados"],
@@ -304,11 +310,6 @@ export function InstallmentsWorkspace({
             Com ocorrência em {period}
           </label>
         </div>
-        <p className="muted">
-          {monthOnly
-            ? "Exibindo o contrato inteiro quando possui ocorrência no mês selecionado."
-            : "Exibindo todos os períodos, inclusive anteriores e futuros."}
-        </p>
         {tab === "purchases" ? (
           <>
             {shown.map(({ p, ops, payments, complete, status, name }) => {
@@ -325,54 +326,53 @@ export function InstallmentsWorkspace({
                   <div>
                     <h2>{name}</h2>
                     <p>
-                      {l?.categories.find((c) => c.id === ops[0]?.categoryId)
-                        ?.name ?? "Categoria não informada"}{" "}
-                      ·{" "}
-                      {l?.cards.find((c) => c.id === ops[0]?.cardId)?.name ??
-                        "Cartão não informado"}{" "}
-                      ·{" "}
-                      {p.responsibility === "shared"
-                        ? "Compartilhada"
-                        : p.responsibility === "other"
-                          ? "De outra pessoa"
-                          : p.responsibility === "personal"
-                            ? "Pessoal"
-                            : "Responsabilidade não informada"}
+                      {/* P1: só o que foi informado (sem "não informada"). */}
+                      {[
+                        l?.cards.find((c) => c.id === ops[0]?.cardId)?.name,
+                        l?.categories.find((c) => c.id === ops[0]?.categoryId)?.name,
+                        p.responsibility === "shared"
+                          ? "Compartilhada"
+                          : p.responsibility === "other"
+                            ? "De outra pessoa"
+                            : p.responsibility === "personal"
+                              ? "Pessoal"
+                              : undefined,
+                      ].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <strong>{displayMoney(p.contractedCents)}</strong>
                 </header>
-                <p>
-                  {ops.length} parcelas ·{" "}
-                  {new Set(ops.map((o) => o.amountCents)).size === 1
-                    ? displayMoney(ops[0].amountCents) + " por parcela"
-                    : "Valores personalizados"}{" "}
+                <p className="contract-summary">
+                  {ops.length === 1
+                    ? "À vista"
+                    : `${complete} de ${ops.length} pagas · ` +
+                      (new Set(ops.map((o) => o.amountCents)).size === 1
+                        ? displayMoney(ops[0].amountCents) + " por parcela"
+                        : "Valores personalizados")}{" "}
                   ·{" "}
                   {status === "cancelled"
                     ? "Cancelada"
                     : status === "completed"
                       ? "Concluída"
                       : "Ativa"}
-                </p>
-                <progress
-                  max={ops.length || 1}
-                  value={complete}
-                  aria-label={`Progresso de ${name}`}
-                />
-                <p>
-                  {complete} de {ops.length} parcelas pagas
                   {payments.some((p) => !p.known)
                     ? " · Pagamento da fatura sem rateio confirmado"
                     : ""}
-                </p>
-                <p>
-                  {p.goalId ? "Planejamento vinculado · " : ""}
+                  {p.goalId ? " · Planejamento vinculado" : ""}
                   {l?.agreements?.some((a) => a.purchaseId === p.id)
-                    ? "Reembolsos vinculados"
+                    ? " · Reembolsos vinculados"
                     : ""}
                 </p>
+                {ops.length > 1 && (
+                  <progress
+                    max={ops.length || 1}
+                    value={complete}
+                    aria-label={`Progresso de ${name}`}
+                  />
+                )}
+                <div className="contract-card-actions">
                 <details id={`purchase-details-${p.id}`}>
-                  <summary>Ver parcelas e detalhes</summary>
+                  <summary>Ver parcelas</summary>
                   <p>
                     Original: {displayMoney(p.originalCents)} · Contratado:{" "}
                     {displayMoney(p.contractedCents)} · Diferença contratual:{" "}
@@ -574,6 +574,7 @@ export function InstallmentsWorkspace({
                   </Button>
                   {manager(p.id)}
                 </details>
+                </div>
               </article>
               );
             })}
@@ -637,9 +638,10 @@ export function InstallmentsWorkspace({
                           : r.operationType === "reimbursement"
                             ? "Reembolso"
                             : "Despesa"}{" "}
-                        ·{" "}
-                        {l?.categories.find((c) => c.id === r.categoryId)
-                          ?.name ?? "Categoria não informada"}
+                        {(() => {
+                          const category = l?.categories.find((c) => c.id === r.categoryId)?.name;
+                          return category ? " · " + category : "";
+                        })()}
                       </p>
                     </div>
                     <strong>{displayMoney(r.amountCents)}</strong>
@@ -654,15 +656,13 @@ export function InstallmentsWorkspace({
                         ended: "Encerrada",
                       }[r.displayStatus]
                     }{" "}
-                    ·{" "}
-                    {l?.cards.find((c) => c.id === r.cardId)?.name ??
-                      l?.accounts.find((a) => a.id === r.accountId)?.name ??
-                      "Origem não informada"}
-                  </p>
-                  <p>
-                    Próxima ocorrência gerada:{" "}
-                    {next?.scheduledOn ?? "Nenhuma disponível"} · Término:{" "}
-                    {r.endsOn ?? "não definido"}
+                    {(() => {
+                      const origin = l?.cards.find((c) => c.id === r.cardId)?.name ??
+                        l?.accounts.find((a) => a.id === r.accountId)?.name;
+                      return origin ? " · " + origin : "";
+                    })()}
+                    {next ? ` · Próxima: ${next.scheduledOn}` : ""}
+                    {r.endsOn ? ` · Término: ${r.endsOn}` : ""}
                   </p>
                   <details className="contract-actions">
                     <summary>

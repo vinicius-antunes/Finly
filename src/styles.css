@@ -1754,3 +1754,94 @@ html { touch-action:manipulation; }
 @media (max-width:600px) {
   .finance-app .workspace-top .finance-sidebar-trigger { display:none; }
 }
+
+/* P1 (limpeza visual): Parcelas e recorrências. Ajuda recolhida, cartões compactos,
+   barra de progresso fina e ações lado a lado. Ícone do cartão só no PC. */
+.installments-workspace .contract-help { margin:8px 0 12px; font-size:13px; color:var(--muted-foreground); }
+.installments-workspace .contract-help>summary { cursor:pointer; width:max-content; max-width:100%; }
+.installments-workspace .contract-help>p { margin:8px 0 0; }
+.installments-workspace .contract-card progress { height:4px; }
+.installments-workspace .contract-card-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-start; }
+.installments-workspace .contract-card-actions>details:not([open]) { flex:0 0 auto; }
+.installments-workspace .contract-card-actions>details[open] { flex:1 1 100%; }
+@media (max-width:600px) {
+  .installments-workspace .contract-filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+  .installments-workspace .contract-filters>label:first-child,
+  .installments-workspace .contract-filters>label:last-child { grid-column:1 / -1; }
+  .installments-workspace .contract-filters>label:last-child { font-size:13px; }
+  .installments-workspace .contract-card { padding:12px 14px; margin-block:8px; gap:6px; }
+  .installments-workspace .contract-card header { gap:2px 10px; flex-wrap:nowrap; align-items:flex-start; }
+  .installments-workspace .contract-card p { margin:0; }
+  .installments-workspace .contract-card header>svg { display:none; }
+  .installments-workspace .contract-card header h2 { font-size:15px; margin:0; }
+  .installments-workspace .contract-card header p { font-size:12px; margin:0; }
+  .installments-workspace .contract-card header strong { font-size:15px; }
+  .installments-workspace .contract-card>p { margin:0; font-size:12.5px; }
+  .installments-workspace .contract-card-actions>details>summary { font-size:13px; padding:6px 12px; min-height:36px; }
+}
+
+/* P2 (limpeza visual): Reembolsos. Acordos como cartões curtos e ações de cada item
+   numa linha só no celular. */
+.agreement-activity .agreement-card { padding:12px 0; border-top:1px solid var(--border); display:grid; gap:4px; }
+.agreement-activity .agreement-card:first-of-type { border-top:0; }
+.agreement-activity .agreement-card header { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+.agreement-activity .agreement-card h3 { margin:0; font-size:15px; }
+.agreement-activity .agreement-card p { margin:0; font-size:13px; color:var(--muted-foreground); }
+.agreement-activity .agreement-card progress { width:100%; height:4px; accent-color:var(--primary); }
+.agreement-activity .agreement-card details { font-size:13px; }
+.agreement-activity .agreement-card details>summary { cursor:pointer; color:var(--muted-foreground); }
+@media (max-width:600px) {
+  .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions { display:flex; flex-wrap:wrap; gap:6px; }
+  .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions>button { flex:1 1 auto; width:auto; min-height:40px; padding-inline:10px; font-size:13px; }
+}
+
+/* P3 (limpeza visual): Planejamentos. Cartão de meta mais baixo; aporte, prazo e
+   previsão numa linha; "Gerenciar cofrinho" e "Mais ações" lado a lado. */
+.planning-goal .planning-goal-plan { margin:0; font-size:13px; }
+@media (max-width:600px) {
+  .planning-goal, .planning-panel { gap:8px; padding:12px 14px; }
+  .planning-goal h3 { margin:0; font-size:15px; }
+  .planning-goal p { margin:0; }
+  .planning-goal .planning-reserved strong { font-size:20px; }
+  .planning-goal .planning-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .planning-goal .planning-actions>button { min-height:40px; }
+  .planning-goal .planning-actions>details[open] { flex:1 1 100%; }
+  .planning-summary .planning-stat { padding:10px 12px; }
+}
+
+/* P4 (limpeza visual): Porquinho e Investimentos. Ações do topo numa linha só,
+   painéis mais baixos e aviso de CDI indisponível discreto. */
+@media (max-width:600px) {
+  .pig-page { gap:10px; }
+  .pig-page .pig-panel { gap:8px; padding:12px 14px; }
+  .pig-page .pig-actions { display:flex; flex-wrap:wrap; gap:6px; }
+  .pig-page .pig-actions>button { width:auto; flex:0 1 auto; min-height:40px; padding-inline:12px; font-size:13px; }
+  .pig-page .pig-cdi { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .pig-page .pig-cdi>div { flex:1 1 200px; }
+  .pig-page .pig-cdi h2 { font-size:15px; }
+  .pig-page .pig-summary dl { gap:8px 18px; }
+}
+
+/* P5 (limpeza visual): Calendário. Explicação recolhida e, no celular, navegação numa
+   linha e os três filtros lado a lado. */
+.calendar-page .calendar-help { font-size:13px; color:var(--muted-foreground); margin:6px 0 10px; }
+.calendar-page .calendar-help>summary { cursor:pointer; width:max-content; max-width:100%; }
+.calendar-page .calendar-help>p { margin:6px 0 0; }
+@media (max-width:600px) {
+  .calendar-page .calendar-controls { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 8px; align-items:end; }
+  .calendar-page .calendar-controls>button { width:100%; min-height:40px; padding-inline:6px; font-size:13px; }
+  .calendar-page .calendar-controls>label:not(.calendar-only-busy) { display:grid; gap:2px; font-size:12px; min-width:0; }
+  .calendar-page .calendar-controls select { width:100%; min-width:0; height:40px; }
+  .calendar-page .calendar-controls>.calendar-only-busy { grid-column:1 / -1; font-size:13px; }
+}
+
+/* P6 (limpeza visual): Configurações > Financeiro. Referências 2 por linha no celular;
+   a caixa de seleção e o botão ocupam a linha inteira. */
+@media (max-width:600px) {
+  .finance-app .settings-references { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px 10px; }
+  .finance-app .settings-references>* { min-width:0; }
+  .finance-app .settings-references>:has(input[type="checkbox"]),
+  .finance-app .settings-references>button,
+  .finance-app .settings-references>:last-child { grid-column:1 / -1; }
+  .finance-app .settings-references label { font-size:13px; }
+}

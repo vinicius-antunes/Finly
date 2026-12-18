@@ -66,7 +66,7 @@ def confirm_expense(dialog):
 
 def payment(page):
     card = page.locator(".contract-card").filter(has_text="Contrato sintético com centavos")
-    card.get_by_text("Ver parcelas e detalhes", exact=True).click()
+    card.get_by_text("Ver parcelas", exact=True).click()
     card.get_by_role("button", name="Pagar parcela", exact=True).first.click()
     dialog = page.get_by_role("dialog", name="Registrar pagamento de parcelas")
     select_date(dialog.get_by_label("Data efetiva do pagamento"), "2026-11-20")

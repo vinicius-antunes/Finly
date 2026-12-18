@@ -391,27 +391,15 @@ export function PlanningPage({
                     {hidden ? "Percentual oculto" : `${Math.round((progress / g.target) * 100)}%`} · falta{" "}
                     {displayMoney(remaining)}
                   </p>
-                  <dl className="planning-facts">
-                    <div>
-                      <dt>Aporte mensal</dt>
-                      <dd>{displayMoney(g.monthly)}</dd>
-                    </div>
-                    <div>
-                      <dt>Prazo desejado</dt>
-                      <dd>
-                        {g.deadline
-                          ? formatDate(g.deadline)
-                          : "Sem prazo definido"}
-                      </dd>
-                    </div>
-                  </dl>
-                  <p className="muted">
-                    Previsão pelo cofrinho:{" "}
+                  {/* P3: aporte, prazo e previsão numa linha só. */}
+                  <p className="muted planning-goal-plan">
+                    {displayMoney(g.monthly)}/mês ·{" "}
+                    {g.deadline ? "prazo " + formatDate(g.deadline) : "sem prazo"} · previsão{" "}
                     {f.months === null
-                      ? "defina uma contribuição mensal"
+                      ? "a definir (informe o aporte mensal)"
                       : f.months === 0
                         ? "meta atingida"
-                        : `${f.period} · ${f.months} ${f.months === 1 ? "mês" : "meses"}`}
+                        : `${f.period} (${f.months} ${f.months === 1 ? "mês" : "meses"})`}
                   </p>
                   {linkedPurchase(g)}
                   <div className="planning-actions">

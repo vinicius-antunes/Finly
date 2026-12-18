@@ -210,7 +210,7 @@ export function SettingsPage({
           <section className="category-panel">
             <h2>Referências financeiras</h2>
             <form
-              className="finance-form"
+              className="finance-form settings-references"
               key={authorityEnabled ? authorityToken(s) : s.revision}
               onSubmit={(e) => {
                 e.preventDefault();
