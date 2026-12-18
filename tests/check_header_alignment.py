@@ -17,7 +17,10 @@ try:
     for w,h in [(1920,1080),(1440,900),(1366,768),(1024,900),(768,1024),(390,844),(360,800)]:
      page.set_viewport_size({'width':w,'height':h});a=page.locator('.home-header-actions .month-trigger').bounding_box();button=page.get_by_role('button',name='Novo lançamento',exact=True);z=button.bounding_box();same=abs(a['y']-z['y'])<2;results.append({'theme':theme,'route':route,'width':w,'month':a,'button':z})
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-     if stage=='after':
+     if stage=='after' and w<=600:
+      # F6: no celular o Novo lançamento é o "+" da barra de abas, embaixo da tela.
+      assert z['y']+z['height']<=h and z['y']>h-100,(route,w,z);assert page.locator('.mobile-tabbar').is_visible()
+     elif stage=='after':
       assert abs(a['height']-z['height'])<2,(route,w,a,z)
       if w>=768:assert same,(route,w,a,z)
      if route=='planejamentos' and w in [1440,390]:page.screenshot(path=str(ART/f'{stage}-{theme}-{w}.png'),full_page=True)

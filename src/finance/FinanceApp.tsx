@@ -63,6 +63,7 @@ import { LegacyEntryDialog } from "./workspace/LegacyEntryDialog";
 import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
 import { WorkspaceTop } from "./workspace/WorkspaceTop";
 import { PageHeading } from "./workspace/PageHeading";
+import { MobileTabBar } from "@/components/navigation/MobileTabBar";
 import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
 import { RefundsSummary } from "./workspace/RefundsSummary";
@@ -591,6 +592,8 @@ function FinanceWorkspace({
             onSettings={() => { setNotifications(false); setTab("notificacoes"); }} />
         </main>
       </div>
+      <MobileTabBar screen={screen} period={period} onNavigate={setScreen}
+        onNewEntry={() => newEntry(screen === "refunds" ? "reimbursement" : screen === "invoice" ? "credit" : "out")} />
     </SidebarProvider>
     </AppMotion.Provider>
   );

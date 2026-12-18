@@ -1,0 +1,68 @@
+// F6 (facelift do celular): barra de abas fixa embaixo, só até 600 px (CSS).
+// Início, Lançamentos, "+" (Novo lançamento), Cartões e Mais (abre o menu lateral).
+import { CreditCard, House, Menu, Plus, ReceiptText } from "lucide-react";
+import { useSidebar } from "@/components/ui/sidebar";
+import { routeHref, type Screen } from "@/finance/navigation";
+
+const tabs = [
+  { id: "overview", label: "Início", icon: House },
+  { id: "entries", label: "Lançamentos", icon: ReceiptText },
+  { id: "invoice", label: "Cartões", icon: CreditCard },
+] as const;
+
+export function MobileTabBar({
+  screen,
+  period,
+  onNavigate,
+  onNewEntry,
+}: {
+  screen: Screen;
+  period: string;
+  onNavigate: (screen: Screen) => void;
+  onNewEntry: () => void;
+}) {
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  // Fora do celular a barra nem é montada (o CSS ainda a limita a 600 px).
+  if (!isMobile) return null;
+  const inMore = !tabs.some((t) => t.id === screen);
+  const tab = (t: (typeof tabs)[number]) => {
+    const Icon = t.icon;
+    const current = screen === t.id;
+    return (
+      <a
+        key={t.id}
+        href={routeHref(t.id, period)}
+        aria-current={current ? "page" : undefined}
+        data-active={current || undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          setOpenMobile(false);
+          onNavigate(t.id);
+        }}
+      >
+        <Icon aria-hidden="true" />
+        <span>{t.label}</span>
+      </a>
+    );
+  };
+  return (
+    <nav className="mobile-tabbar" aria-label="Navegação principal">
+      {tab(tabs[0])}
+      {tab(tabs[1])}
+      <button type="button" className="mobile-tabbar-add" aria-label="Novo lançamento" onClick={onNewEntry}>
+        <Plus aria-hidden="true" />
+      </button>
+      {tab(tabs[2])}
+      <button
+        type="button"
+        aria-label="Mais telas"
+        aria-expanded={openMobile}
+        data-active={inMore || undefined}
+        onClick={() => setOpenMobile(!openMobile)}
+      >
+        <Menu aria-hidden="true" />
+        <span>Mais</span>
+      </button>
+    </nav>
+  );
+}

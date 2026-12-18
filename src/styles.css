@@ -1545,3 +1545,34 @@ html { touch-action:manipulation; }
   select,
   textarea { font-size:16px !important; }
 }
+
+/* F6 (facelift do celular): barra de abas fixa embaixo até 600 px. O "+" faz o
+   papel do Novo lançamento do topo, que some nessa largura. Avisos e o botão do
+   rascunho minimizado sobem para ficar acima da barra. */
+.mobile-tabbar { display:none; }
+@media (max-width:600px) {
+  :root { --tabbar-space:92px; }
+  .mobile-tabbar {
+    position:fixed; left:12px; right:12px; bottom:14px; z-index:45;
+    display:flex; align-items:center; justify-content:space-around; height:64px; padding:0 6px;
+    border-radius:32px; border:1px solid var(--border);
+    background:var(--card); box-shadow:var(--shadow-floating, 0 10px 30px rgba(0,0,0,.35));
+  }
+  .mobile-tabbar>a,
+  .mobile-tabbar>button:not(.mobile-tabbar-add) {
+    display:grid; justify-items:center; gap:2px; min-width:58px; padding:6px 4px; border:0; border-radius:22px;
+    background:transparent; color:var(--muted-foreground); font-size:11px; line-height:1.2; text-decoration:none; cursor:pointer;
+  }
+  .mobile-tabbar svg { width:22px; height:22px; }
+  .mobile-tabbar [data-active] { color:var(--primary); background:color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .mobile-tabbar-add {
+    display:grid; place-items:center; width:48px; height:48px; border:0; border-radius:50%;
+    background:var(--primary); color:var(--primary-foreground); cursor:pointer;
+    box-shadow:0 6px 18px color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+  .mobile-tabbar :focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+  .finance-app .content { padding-bottom:calc(var(--tabbar-space) + 12px); }
+  .finance-app .home-heading .home-header-actions>button[data-variant="default"] { display:none; }
+  .finance-app .success-toast, .update-toast { bottom:calc(var(--tabbar-space) + 4px); }
+  .entry-draft-button { bottom:calc(var(--tabbar-space) + 8px); right:16px; }
+}
