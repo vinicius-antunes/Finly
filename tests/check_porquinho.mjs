@@ -98,7 +98,7 @@ const archived = applyPorquinho(changed, { type: "archive", id: "pig", archived:
 assert.throws(() => applyPorquinho(archived, post("deposit", "archived", 1)), /arquivado/);
 assert.equal(totalPorquinhos(archived.porquinhos), 267000);
 assert.equal(balance(applyPorquinho(archived, { type: "archive", id: "pig", archived: false })), 267000);
-assert.ok(!isEmptyEntryInstallation(low, null));
+assert.ok(isEmptyEntryInstallation(low, null)); // porquinho não é dado do formato antigo
 assert.ok(needsAcknowledgment({ raw: JSON.stringify(low), state: low, invalid: false }));
 
 const invalid = structuredClone(main);

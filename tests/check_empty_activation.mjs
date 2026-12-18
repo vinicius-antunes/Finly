@@ -5,6 +5,8 @@ import {
   activateEntryLedger,
 } from "../src/finance/entry-system/state.ts";
 import { save } from "../src/finance/storage.ts";
+import { applyPorquinho } from "../src/finance/porquinho/commands.ts";
+import { applyInvestment } from "../src/finance/investments/commands.ts";
 const s = empty();
 s.settings.cardLabel = "Preferência sintética";
 s.settings.salary = 12345;
@@ -13,6 +15,13 @@ for (const legacy of ["{}", "{broken", ""])
   assert(!isEmptyEntryInstallation(s, legacy));
 for (const patch of [
   { pending: [{ id: "p", description: "Pendente", amountCents: 1 }] },
+  { invoiceStatuses: { "2020-01": "paid" } },
+  { unknownHistory: [] },
+  { accounts: s.accounts.slice(1) },
+])
+  assert(!isEmptyEntryInstallation({ ...s, ...patch }, null));
+// Dados que só existem fora do formato antigo não exigem backup para ativar.
+for (const patch of [
   {
     planning: {
       version: 1,
@@ -32,11 +41,17 @@ for (const patch of [
       ],
     },
   },
-  { invoiceStatuses: { "2020-01": "paid" } },
-  { unknownHistory: [] },
   { settings: { ...s.settings, reserve: 1 } },
 ])
-  assert(!isEmptyEntryInstallation({ ...s, ...patch }, null));
+  assert(isEmptyEntryInstallation({ ...s, ...patch }, null));
+const withPig = applyPorquinho(empty(), { type: "create", item: { id: "pig", openingCents: 1000,
+  name: "Reserva sintética", institution: "Banco sintético", referenceDate: "2026-12-01", initialCdiPercent: null } });
+const withInvestment = applyInvestment(empty(), { type: "create", item: { id: "cdb", name: "CDB sintético",
+  institution: "Banco sintético", product: "cdb", index: { kind: "cdi", percent: 100 }, startDate: "2026-12-01",
+  liquidity: "diaria", tax: "ir-regressivo" } });
+assert(isEmptyEntryInstallation(withPig, null));
+assert(isEmptyEntryInstallation(withInvestment, null));
+assert((await activateEntryLedger(withInvestment, null, { emptyInstallation: true, legacyRaw: null })).investments.items.length === 1);
 assert.throws(() =>
   isEmptyEntryInstallation({ ...s, transactions: null }, null),
 );
@@ -73,5 +88,5 @@ globalThis.localStorage.setItem = () => {
 };
 assert.throws(() => save(next, raw));
 console.log(
-  "PASS: conservative empty detection, preferences, archive/history protection, idempotence, CAS and quota",
+  "PASS: legacy-only detection, preferences, archive/history protection, idempotence, CAS and quota",
 );

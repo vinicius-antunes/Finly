@@ -154,10 +154,42 @@ def main():
             context.close()
             page = after_notification_setup(browser.new_page(reduced_motion="reduce"))
             page.goto(origin + "/#/configuracoes/categorias?competencia=2026-11")
-            page.get_by_role("button", name="Preparar cadastros", exact=True).click()
+            # Base sem dados antigos: os cadastros ativam sozinhos, sem o passo do backup.
             expect(page.get_by_role("button", name="Adicionar categoria", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Preparar cadastros", exact=True)).to_have_count(0)
             ledger = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))["entryLedger"]
             assert ledger["accounts"] == ledger["categories"] == ledger["operations"] == []
+
+            # Referências e planejamentos não são dados antigos: ativa sozinho e preserva tudo.
+            def seeded(patch):
+                base = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
+                base.pop("entryLedger")
+                base.update(patch)
+                ctx = browser.new_context(reduced_motion="reduce")
+                ctx.add_init_script(f"if (!localStorage.getItem('finly-v2')) localStorage.setItem('finly-v2', {json.dumps(json.dumps(base))});")
+                return ctx, after_notification_setup(ctx.new_page())
+            goal = {"id": "g", "name": "Meta sintética", "category": "", "target": 1000, "monthly": 0, "deadline": "",
+                    "note": "", "status": "active", "movements": [], "months": {}}
+            settings = {**json.loads(page.evaluate("localStorage.getItem('finly-v2')"))["settings"], "reserve": 90000}
+            ctx, other = seeded({"settings": settings, "planning": {"version": 1, "goals": [goal]}})
+            other.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
+            other.get_by_text("Gerenciar cartões", exact=True).click()
+            expect(other.get_by_role("button", name="Adicionar cartão", exact=True)).to_be_visible()
+            saved = json.loads(other.evaluate("localStorage.getItem('finly-v2')"))
+            assert saved["entryLedger"]["cards"] == [] and saved["settings"]["reserve"] == 90000
+            assert saved["planning"]["goals"][0]["name"] == "Meta sintética"
+            ctx.close()
+
+            # Lançamento do formato antigo: continua exigindo backup antes de ativar.
+            legacy = {"id": "old", "description": "Antigo sintético", "amountCents": 1000, "period": "2026-11",
+                      "legacyKind": "out", "accountId": "legacy-cash", "category": "", "owner": "unknown",
+                      "status": "planned", "confirmed": True, "note": ""}
+            ctx, other = seeded({"transactions": [legacy]})
+            other.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
+            expect(other.get_by_role("button", name="Preparar cadastros", exact=True)).to_be_visible()
+            other.wait_for_timeout(500)
+            assert "entryLedger" not in json.loads(other.evaluate("localStorage.getItem('finly-v2')"))
+            ctx.close()
             browser.close()
     finally:
         server.shutdown()
