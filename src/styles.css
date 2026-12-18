@@ -1683,3 +1683,41 @@ html { touch-action:manipulation; }
   html[data-platform="ios"] .mobile-tabbar,
   html[data-platform="ios"] .finance-app .workspace-top { background:var(--card); -webkit-backdrop-filter:none; backdrop-filter:none; }
 }
+
+/* F8 (facelift do celular): visual Material no Android (html[data-platform=android]),
+   até 600 px. Barra sólida encostada embaixo (com a área de gestos), pílula atrás do
+   ícone da aba ativa, 4 abas e o "Novo" como botão flutuante no canto, acima da barra.
+   Sem vidro, como os apps do sistema. Cores vêm dos tokens (3 temas). */
+.mobile-tabbar-icon { display:inline-grid; place-items:center; }
+.mobile-tabbar-add-label { display:none; }
+@media (max-width:600px) {
+  html[data-platform="android"] { --tabbar-space:calc(80px + 72px + env(safe-area-inset-bottom)); }
+  html[data-platform="android"] .mobile-tabbar {
+    left:0; right:0; bottom:0; height:calc(80px + env(safe-area-inset-bottom));
+    padding:0 4px env(safe-area-inset-bottom); border-radius:0; border:0;
+    border-top:1px solid var(--border);
+    background:color-mix(in srgb, var(--card) 92%, var(--primary) 8%);
+    box-shadow:none; justify-content:space-around;
+  }
+  html[data-platform="android"] .mobile-tabbar>a,
+  html[data-platform="android"] .mobile-tabbar>button:not(.mobile-tabbar-add) {
+    flex:1; min-width:0; gap:4px; padding:12px 0 16px; border-radius:0; background:transparent;
+    font-size:12px; font-weight:500; letter-spacing:.01em;
+  }
+  html[data-platform="android"] .mobile-tabbar-icon {
+    width:64px; height:32px; border-radius:16px; transition:background-color .2s ease;
+  }
+  html[data-platform="android"] .mobile-tabbar [data-active] { background:transparent; color:var(--foreground); }
+  html[data-platform="android"] .mobile-tabbar [data-active] .mobile-tabbar-icon {
+    background:color-mix(in srgb, var(--primary) 24%, transparent); color:var(--foreground);
+  }
+  html[data-platform="android"] .mobile-tabbar-add {
+    position:fixed; right:16px; bottom:calc(80px + 16px + env(safe-area-inset-bottom));
+    width:auto; height:56px; padding:0 20px 0 16px; gap:10px;
+    display:inline-flex; align-items:center; border-radius:16px;
+    font-size:14px; font-weight:600;
+    box-shadow:0 3px 6px rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.2);
+  }
+  html[data-platform="android"] .mobile-tabbar-add-label { display:inline; }
+  html[data-platform="android"] .mobile-tabbar-add svg { width:24px; height:24px; }
+}

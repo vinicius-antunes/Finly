@@ -106,6 +106,16 @@ def main():
                 assert ("blur" in glass) == ios and ("blur" in dialog_glass) == ios, (name, glass, dialog_glass)
                 top = page.locator(".workspace-top").evaluate("e => getComputedStyle(e).position")
                 assert (top == "sticky") == ios, (name, top)
+                # F8: no Android a barra encosta embaixo e o "Novo" flutua acima dela.
+                bar = page.locator(".mobile-tabbar").bounding_box()
+                fab = page.locator(".mobile-tabbar-add").bounding_box()
+                height = page.viewport_size["height"]
+                if ios:
+                    assert height - (bar["y"] + bar["height"]) >= 8, (name, bar)
+                else:
+                    assert abs(height - (bar["y"] + bar["height"])) <= 1 and bar["x"] == 0, (name, bar)
+                    assert fab["y"] + fab["height"] <= bar["y"] - 8, (name, fab, bar)
+                    assert page.locator(".mobile-tabbar-add-label").is_visible()
                 checked.append(name)
                 context.close()
             browser.close()
