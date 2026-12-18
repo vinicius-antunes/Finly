@@ -218,9 +218,17 @@ export function InstallmentsWorkspace({
                 ],
                 [
                   "Total pendente",
-                  pending.minimum === pending.maximum
-                    ? displayMoney(pending.minimum)
-                    : `${displayMoney(pending.minimum)} a ${displayMoney(pending.maximum)}`,
+                  // Faixa só como nota: o valor principal é o máximo ainda devido.
+                  pending.minimum === pending.maximum ? (
+                    displayMoney(pending.maximum)
+                  ) : (
+                    <>
+                      {displayMoney(pending.maximum)}
+                      <small className="contract-indicator-note">
+                        mínimo {displayMoney(pending.minimum)}, conforme o rateio da fatura
+                      </small>
+                    </>
+                  ),
                 ],
               ]
             : [
@@ -241,7 +249,7 @@ export function InstallmentsWorkspace({
                 ["Ocorrências previstas no mês", String(monthly.length)],
               ]
           ).map(([name, value]) => (
-            <div key={name}>
+            <div key={String(name)}>
               <span>{name}</span>
               <strong>{value}</strong>
             </div>

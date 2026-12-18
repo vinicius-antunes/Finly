@@ -1845,3 +1845,12 @@ html { touch-action:manipulation; }
   .finance-app .settings-references>:last-child { grid-column:1 / -1; }
   .finance-app .settings-references label { font-size:13px; }
 }
+
+/* P1.1: indicadores de Parcelas sem partir números. No celular, 2 por linha e o total
+   na linha inteira; a faixa mínima vira nota pequena. */
+.contract-indicators strong { white-space:nowrap; overflow-wrap:normal; }
+.contract-indicators .contract-indicator-note { display:block; margin-top:2px; font-size:12px; font-weight:400; white-space:normal; color:var(--muted-foreground); }
+@media (max-width:600px) {
+  .installments-workspace .contract-indicators { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .installments-workspace .contract-indicators>div:nth-child(3) { grid-column:1 / -1; }
+}
