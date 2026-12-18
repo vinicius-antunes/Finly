@@ -4,6 +4,7 @@ import functools,http.server,json,subprocess,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from backup_helpers import restore_backup
+from settings_helpers import open_settings_section
 ROOT=Path(__file__).resolve().parent.parent;ART=ROOT/'docs/backup-import/evidence';ART.mkdir(parents=True,exist_ok=True)
 fixture={'version':1,'settings':{'salary':1800,'reserve':300,'cushion':100,'goal':1000,'installmentCap':100,'dueDay':10,'cardLabel':'Cartão sintético','includeExpectedRefunds':False},'entries':[{'id':'synthetic-credit','description':'Parcela sintética','amount':25,'month':'2026-11','kind':'credit','groupId':'synthetic-group','part':1,'parts':3},{'id':'synthetic-refund','description':'Reembolso sintético','amount':25,'month':'2026-11','kind':'reimbursement','status':'planned','groupId':'synthetic-group','part':1,'parts':3}],'pending':[{'id':'synthetic-pending','description':'Cobrança sem competência','amount':10}],'invoiceStatuses':{'2026-11':'unpaid'}}
 raw=json.dumps(fixture);v2=subprocess.run(['node','--input-type=module','-e',"import {migrate} from './src/finance/model.ts';console.log(JSON.stringify(await migrate(process.argv[1])))",raw],cwd=ROOT,check=True,capture_output=True,text=True).stdout.strip()
@@ -60,7 +61,7 @@ try:
   page.reload()
   page.get_by_role('heading',name='Salvar meus dados').wait_for()
   for theme in ['Graphite Green','Escuro Padrão','Claro']:
-   page.get_by_role('tab',name='Aparência',exact=True).click();page.get_by_role('button',name=theme,exact=True).click();page.get_by_role('tab',name='Backup',exact=True).click();page.set_viewport_size({'width':390,'height':844});trigger.click();choose(raw);m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for()
+   open_settings_section(page,'Aparência');page.get_by_role('button',name=theme,exact=True).click();open_settings_section(page,'Backup e dados');page.set_viewport_size({'width':390,'height':844});trigger.click();choose(raw);m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for()
    for stage in (1,2,3):
     assert page.get_by_role('dialog').count()==1;assert m.evaluate('e=>{const r=e.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}')
     if theme=='Graphite Green':page.screenshot(path=str(ART/f'step-{stage}-mobile.png'),full_page=False)

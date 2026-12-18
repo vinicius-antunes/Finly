@@ -1172,7 +1172,6 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .quick-entry{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .quick-entry button{min-height:42px}
 .quick-entry .finance-field{max-width:220px}
-.settings-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-block:24px}
 [role="tabpanel"]{min-width:0}
 [role="tabpanel"]>section{padding:24px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
 .danger-zone{border-top:1px solid var(--border);margin-top:24px;padding-top:20px}
@@ -1488,16 +1487,8 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .home-indicators { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
-/* F3 (facelift do celular): abas de Configurações numa linha rolável e
-   chips/botões mais baixos até 600 px. Alvo de toque mínimo de 36-40 px. */
+/* F3 (facelift do celular): chips/botões mais baixos até 600 px. Alvo de toque mínimo de 36-40 px. */
 @media (max-width:600px) {
-  .finance-app .settings-tabs {
-    display:flex; flex-wrap:nowrap; gap:6px; margin-block:12px;
-    overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity;
-    scrollbar-width:none; margin-inline:-18px; padding-inline:18px; scroll-padding-inline:18px;
-  }
-  .finance-app .settings-tabs::-webkit-scrollbar { display:none; }
-  .finance-app .settings-tabs button { flex:0 0 auto; width:auto; min-height:36px; height:36px; padding-inline:14px; scroll-snap-align:start; }
   /* Chips de filtro e abas internas */
   .finance-app .entries-workspace .entries-quick button { min-height:34px; height:34px; }
   .finance-app .contract-tabs button { min-height:36px; }
@@ -1720,4 +1711,40 @@ html { touch-action:manipulation; }
   }
   html[data-platform="android"] .mobile-tabbar-add-label { display:inline; }
   html[data-platform="android"] .mobile-tabbar-add svg { width:24px; height:24px; }
+}
+
+/* N2: página inicial de Configurações (cartões por categoria) e barra "Voltar" da seção.
+   Mesma página no PC e no celular; no celular vira lista enxuta. */
+.settings-home { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; margin-top:8px; }
+.settings-home-card {
+  display:grid; grid-template-columns:44px 1fr 18px; gap:4px 14px; align-items:start;
+  padding:18px; border:1px solid var(--border); border-radius:var(--radius);
+  background:var(--card); color:var(--foreground); text-decoration:none;
+  transition:border-color .15s ease, background-color .15s ease;
+}
+.settings-home-card:hover { border-color:color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.settings-home-card:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.settings-home-icon {
+  grid-row:span 3; display:grid; place-items:center; width:44px; height:44px; border-radius:12px;
+  background:color-mix(in srgb, var(--primary) 16%, transparent); color:var(--primary);
+}
+.settings-home-icon svg { width:22px; height:22px; }
+.settings-home-card strong { font-size:16px; font-weight:600; }
+.settings-home-card small { color:var(--muted-foreground); font-size:13px; line-height:1.4; }
+.settings-home-card em { grid-column:2; font-style:normal; color:var(--muted-foreground); font-size:12px; line-height:1.5; opacity:.85; }
+.settings-home-chevron { grid-row:1 / span 3; grid-column:3; align-self:center; width:18px; height:18px; color:var(--muted-foreground); }
+.settings-section-bar { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
+.settings-back {
+  display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px 0 10px;
+  border:1px solid var(--border); border-radius:999px; color:var(--foreground); text-decoration:none; font-size:14px;
+}
+.settings-back svg { width:18px; height:18px; }
+.settings-back:hover { border-color:color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.settings-back:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+@media (max-width:600px) {
+  .settings-home { grid-template-columns:1fr; gap:8px; }
+  .settings-home-card { padding:12px 14px; grid-template-columns:38px 1fr 16px; }
+  .settings-home-icon { width:38px; height:38px; border-radius:10px; }
+  .settings-home-card em { display:none; }
+  .settings-home-card strong { font-size:15px; }
 }

@@ -10,14 +10,14 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 from pages_headers import PagesHandler
+from settings_helpers import open_settings_section
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def exercise(page, origin, raw):
     page.goto(origin + "/#/configuracoes/aparencia?competencia=2026-11")
-    tabs = page.get_by_role("tablist", name="Seções de Configurações")
-    panel = page.get_by_role("tabpanel")
+    panel = page.locator(".settings-panel")
     search = page.get_by_role("searchbox", name="Buscar nas configurações")
     results = page.get_by_role("list", name="Resultados da busca")
     html = page.locator("html")
@@ -34,7 +34,7 @@ def exercise(page, origin, raw):
             result.press("Enter")
         else:
             result.click()
-        expect(tabs.get_by_role("tab", name=tab, exact=True)).to_have_attribute("aria-selected", "true")
+        expect(page.get_by_role("region", name="Configurações: " + tab, exact=True)).to_be_visible()
         expect(search).to_have_value("")
         expect(results).to_have_count(0)
 
@@ -94,9 +94,9 @@ def exercise(page, origin, raw):
     find("limite de CREDITO", "Limite de crédito", "Financeiro", keyboard=True)
     expect(panel.get_by_label("Limite de crédito (opcional)", exact=True)).to_be_focused()
     assert panel.get_by_text("Gerenciar cartões", exact=True).evaluate("(summary) => summary.parentElement.open")
-    find("backup exportar criptografado", "Backup criptografado por senha", "Backup")
+    find("backup exportar criptografado", "Backup criptografado por senha", "Backup e dados")
     expect(panel.get_by_label("Senha para criptografar", exact=True)).to_be_focused()
-    find("lembrar de exportar", "Lembrar de exportar", "Backup")
+    find("lembrar de exportar", "Lembrar de exportar", "Backup e dados")
     expect(panel.get_by_role("combobox", name="Lembrar de exportar", exact=True)).to_be_focused()
     find("instalacao e apis", "Instalação e APIs", "Diagnóstico")
     details = panel.locator('[data-setting="diagnostics-installation"]')
@@ -134,7 +134,7 @@ def exercise(page, origin, raw):
 
     for theme, width in [("Graphite Green", 1440), ("Escuro Padrão", 768), ("Claro", 390)]:
         page.set_viewport_size({"width": width, "height": 844})
-        tabs.get_by_role("tab", name="Aparência", exact=True).click()
+        open_settings_section(page, "Aparência")
         panel.get_by_role("button", name=theme, exact=True).click()
         search.fill("backup")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -171,7 +171,7 @@ def main():
             page.get_by_role("button", name="Alternar menu", exact=True).tap()
             expect(page.get_by_role("link", name="Visão geral", exact=True)).to_be_visible()
             page.keyboard.press("Escape")
-            expect(page.get_by_role("tab", name="Privacidade", exact=True)).to_be_visible()
+            expect(page.get_by_role("region", name="Configurações: Privacidade", exact=True)).to_be_visible()
             context.close()
             browser.close()
     finally:

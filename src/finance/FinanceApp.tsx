@@ -502,6 +502,7 @@ function FinanceWorkspace({
               legacyRaw={raw}
               settingsTab={settingsTab}
               setTab={setTab}
+              period={period}
               settingsCardId={settingsCardId}
               panelRef={settingsPanel}
               onSearchTarget={setSearchTarget}

@@ -17,7 +17,9 @@ import { CatalogSettings } from "../entry-system/ui/CatalogSettings";
 import { entryViews } from "../entry-system/ui/views";
 import { setSkipImportGuide } from "../importer/ui/preferences";
 import { cents, csv, empty, type Settings, type State } from "../model";
-import { tabs, tabLabels, type SettingsTab } from "../navigation";
+import { tabLabels, type SettingsView } from "../navigation";
+import { SettingsHome } from "./SettingsHome";
+import { ArrowLeft } from "lucide-react";
 import { NotificationSettings } from "../notifications/Controls";
 import type { NotificationCenter } from "../notifications/useNotifications";
 import { authorityToken, confirmedSnapshot, type FinancialCommit } from "../persistence/runtime";
@@ -38,6 +40,7 @@ export function SettingsPage({
   legacyRaw,
   settingsTab,
   setTab,
+  period,
   settingsCardId,
   panelRef,
   onSearchTarget,
@@ -57,8 +60,9 @@ export function SettingsPage({
   s: State;
   commit: FinancialCommit;
   legacyRaw: RefObject<string | null>;
-  settingsTab: SettingsTab;
-  setTab: (tab: SettingsTab) => void;
+  settingsTab: SettingsView;
+  setTab: (tab: SettingsView) => void;
+  period: string;
   settingsCardId?: string;
   panelRef: RefObject<HTMLDivElement | null>;
   onSearchTarget: (setting: Setting) => void;
@@ -80,16 +84,6 @@ export function SettingsPage({
   const emptyBase = !s.entryLedger && isEmptyWithoutThrow(s);
   // Base sem dados do formato antigo: os cadastros são ativados sem o passo do backup,
   // que só protege dados antigos. Uma tentativa por revisão; se falhar, volta o botão.
-  // Celular: as abas ficam numa linha rolável; a aba ativa fica sempre à vista
-  // (só rola a linha das abas, nunca a página).
-  const tabList = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = tabList.current, tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
-    const left = tab.offsetLeft - list.offsetLeft, right = left + tab.offsetWidth;
-    if (left < list.scrollLeft) list.scrollLeft = left - 16;
-    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth + 16;
-  }, [settingsTab]);
   const tried = useRef(-1);
   const [autoFailed, setAutoFailed] = useState(false);
   useEffect(() => {
@@ -114,50 +108,25 @@ export function SettingsPage({
         setTab(setting.tab);
       }} />
     </Suspense>
-    <div
-      role="tablist"
-      aria-label="Seções de Configurações"
-      className="settings-tabs"
-      ref={tabList}
-    >
-      {tabs.map((t, i) => (
-        <Button
-          key={t}
-          role="tab"
-          tabIndex={settingsTab === t ? 0 : -1}
-          id={"tab-" + t}
-          aria-controls={"panel-" + t}
-          aria-selected={settingsTab === t}
-          variant={settingsTab === t ? "default" : "outline"}
-          onClick={() => setTab(t)}
-          onKeyDown={(e) => {
-            if (
-              ["ArrowRight", "ArrowLeft", "Home", "End"].includes(
-                e.key,
-              )
-            ) {
-              e.preventDefault();
-              const index =
-                e.key === "Home"
-                  ? 0
-                  : e.key === "End"
-                    ? tabs.length - 1
-                    : (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-              setTab(tabs[index]);
-              document.getElementById("tab-" + tabs[index])?.focus();
-            }
-          }}
-        >
-          {tabLabels[t]}
-        </Button>
-      ))}
+    {settingsTab === "inicio" ? (
+      <SettingsHome period={period} onOpen={setTab} />
+    ) : (
+    <>
+    <div className="settings-section-bar">
+      <a
+        className="settings-back"
+        href={"#/configuracoes?competencia=" + encodeURIComponent(period)}
+        onClick={(e) => { e.preventDefault(); setTab("inicio"); }}
+      >
+        <ArrowLeft aria-hidden="true" /> Voltar
+      </a>
     </div>
     <div
       ref={panelRef}
-      role="tabpanel"
+      role="region"
       className="settings-panel"
       id={"panel-" + settingsTab}
-      aria-labelledby={"tab-" + settingsTab}
+      aria-label={"Configurações: " + tabLabels[settingsTab]}
     >
       {settingsTab === "aparencia" && (
         <>
@@ -455,6 +424,8 @@ export function SettingsPage({
         </section>
       )}
     </div>
+    </>
+    )}
     </>
   );
 }

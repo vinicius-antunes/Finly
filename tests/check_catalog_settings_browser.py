@@ -11,6 +11,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 from pages_headers import PagesHandler
+from settings_helpers import open_settings_section
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,21 +21,17 @@ def exercise(page, origin):
         return json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
 
     page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
-    tabs = page.get_by_role("tablist", name="Seções de Configurações")
-    expect(tabs.get_by_role("tab")).to_have_text([
-        "Financeiro", "Categorias", "Aparência", "Privacidade", "Notificações", "Backup", "Diagnóstico", "Sobre",
+    body = page.locator(".settings-panel")
+    page.locator(".settings-back").click()
+    expect(page.locator(".settings-home-card strong")).to_have_text([
+        "Financeiro", "Categorias", "Aparência", "Privacidade", "Notificações", "Backup e dados", "Diagnóstico", "Sobre",
     ])
-    financial = tabs.get_by_role("tab", name="Financeiro", exact=True)
-    categories = tabs.get_by_role("tab", name="Categorias", exact=True)
-    body = page.get_by_role("tabpanel")
-    financial.press("ArrowRight")
-    expect(categories).to_be_focused()
-    expect(categories).to_have_attribute("aria-selected", "true")
+    open_settings_section(page, "Categorias")
     expect(body.get_by_text("Gerenciar contas", exact=True)).to_have_count(0)
-    tabs.get_by_role("tab", name="Privacidade", exact=True).click()
+    open_settings_section(page, "Privacidade")
     expect(body.get_by_role("checkbox", name="Modo privacidade", exact=True)).to_be_visible()
     expect(body).to_contain_text("sem criptografia")
-    financial.click()
+    open_settings_section(page, "Financeiro")
     expect(body.get_by_text("Gerenciar categorias", exact=True)).to_have_count(0)
     before = state()["entryLedger"]
 
@@ -84,7 +81,7 @@ def exercise(page, origin):
     expect(row).not_to_contain_text("1.234,56")
     page.get_by_role("button", name="Modo privacidade", exact=True).click()
 
-    categories.click()
+    open_settings_section(page, "Categorias")
     body.get_by_label("Nova categoria", exact=True).fill("Categoria de teste")
     body.get_by_role("button", name="Adicionar categoria", exact=True).click()
     category = body.get_by_role("group", name="Categoria de teste", exact=True)
@@ -123,8 +120,8 @@ def exercise(page, origin):
     for theme, width in (("graphite", 1440), ("dark", 768), ("light", 390)):
         page.set_viewport_size({"width": width, "height": 900})
         page.evaluate("(theme) => document.documentElement.dataset.theme = theme", theme)
-        for tab in (financial, categories):
-            tab.click()
+        for tab in ("Financeiro", "Categorias"):
+            open_settings_section(page, tab)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if theme in ("graphite", "light"):
             page.screenshot(path=f"/tmp/finly-aj008-{theme}.png", full_page=True)
