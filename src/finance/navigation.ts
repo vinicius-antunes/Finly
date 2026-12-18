@@ -13,6 +13,8 @@ export const destinations = [
   { id: "calendar", path: "calendario", label: "Calendário financeiro" },
   { id: "settings", path: "configuracoes", label: "Configurações" },
 ] as const;
+/** Valor de ?cartao= que abre o cadastro de cartão novo em Configurações. */
+export const NEW_CARD = "novo";
 export type Screen = (typeof destinations)[number]["id"];
 export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof tabs)[number];
@@ -105,6 +107,8 @@ export function useNavigation() {
       if (monthOK(period)) navigate({ ...route, period });
     },
     setCard: (cardId: string) => navigate({ ...route, cardId }),
+    /** Configurações > Financeiro com Gerenciar cartões aberto no cadastro de cartão novo. */
+    openNewCard: () => navigate({ ...route, screen: "settings", tab: "financeiro", cardId: NEW_CARD, porquinhoId: undefined }),
     setTab: (tab: SettingsTab) =>
       navigate({ ...route, screen: "settings", tab, cardId: undefined }),
     href: (screen: Screen) => routeHref(screen, route.period),

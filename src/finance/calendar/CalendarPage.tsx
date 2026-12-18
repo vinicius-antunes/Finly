@@ -19,6 +19,8 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
   const [view, setView] = useState("month");
   const [day, setDay] = useState(period === now.slice(0,7) ? now : period + "-01");
   const [type, setType] = useState("all"), [status, setStatus] = useState("all");
+  // Celular: começa mostrando só os dias com eventos (o dia escolhido e hoje sempre aparecem).
+  const [onlyBusy, setOnlyBusy] = useState(() => typeof matchMedia === "function" && matchMedia("(max-width: 600px)").matches);
   const selected = day.startsWith(period) ? day : period + "-01";
   const weekStart = shiftDate(selected, -(new Date(selected + "T12:00:00Z").getUTCDay() + 6) % 7);
   const start = view === "week" ? weekStart : period + "-01";
@@ -61,14 +63,15 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
         {Object.entries(eventTypes).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
       <label>Situação<select aria-label="Situação" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">Todas</option>
         {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+      {view !== "list" && <label className="calendar-only-busy"><input type="checkbox" checked={onlyBusy} onChange={e=>setOnlyBusy(e.target.checked)} /> Só dias com eventos</label>}
     </div>
     <p className="muted">Parcelas e assinaturas aparecem na fatura. Pagamentos usam a data efetiva. Datas dos cartões seguem a configuração atual. Registros sem dia definido ficam fora da agenda.</p>
-    {view !== "list" && <div className="calendar-days" aria-label="Selecionar dia">
-      {view === "month" && Array.from({length:offset},(_,i)=><span key={"blank"+i} className="calendar-spacer" aria-hidden="true" />)}
-      {dates.map(date => <button key={date} type="button" aria-pressed={date===selected} onClick={()=>setDay(date)}
+    {view !== "list" && <div className="calendar-days" aria-label="Selecionar dia" data-only-busy={onlyBusy || undefined}>
+      {view === "month" && !onlyBusy && Array.from({length:offset},(_,i)=><span key={"blank"+i} className="calendar-spacer" aria-hidden="true" />)}
+      {dates.filter(date => !onlyBusy || date === selected || date === now || visible.some(e=>e.date===date)).map(date => <button key={date} type="button" aria-pressed={date===selected} onClick={()=>setDay(date)}
         className={date===now ? "calendar-today" : ""}>
         <time dateTime={date}>{new Date(date + "T12:00:00Z").toLocaleDateString("pt-BR", {weekday:"short",day:"2-digit",month:"2-digit",timeZone:"UTC"})}</time>
-        <span>{visible.filter(e=>e.date===date).length} eventos</span>
+        <span>{(n => n + (n === 1 ? " evento" : " eventos"))(visible.filter(e=>e.date===date).length)}</span>
         <small>{[...new Set(visible.filter(e=>e.date===date).map(e=>eventTypes[e.type]))].join(" · ")}</small>
       </button>)}
     </div>}

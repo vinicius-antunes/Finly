@@ -14,7 +14,6 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { entryViews } from "./entry-system/ui/views";
 import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import "./entry-system/ui/entry.css";
-import { CreditActivity } from "./entry-system/credit/CreditActivity";
 import { useNotifications } from "./notifications/useNotifications";
 import type { Source } from "./notifications/rules";
 import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
@@ -169,6 +168,7 @@ function FinanceWorkspace({
     setCard,
     setPeriod,
     setTab,
+    openNewCard,
   } = useNavigation();
   const [editingDashboard, setEditingDashboard] = useState(false);
   const [openRecurrences, setOpenRecurrences] = useState(false);
@@ -424,12 +424,9 @@ function FinanceWorkspace({
                   operationId,
                 })
               }
-              onSettings={() => { setScreen("settings"); setTab("financeiro"); }}
+              onNewCard={openNewCard}
               legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
             />
-          )}
-          {screen === "settings" && settingsTab === "financeiro" && (
-            <CreditActivity state={s} settings />
           )}
           {screen === "installments" && (
             <InstallmentsWorkspace

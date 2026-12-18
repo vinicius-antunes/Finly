@@ -13,3 +13,11 @@
 @media(max-width:600px){.calendar-days{grid-template-columns:repeat(2,minmax(0,1fr))}.calendar-days button{min-height:76px}}
 
 @media(max-width:600px){.calendar-spacer{display:none}}
+
+/* F4 (facelift do celular): "Só dias com eventos" e dias em 3 colunas mais baixas. */
+.calendar-page .calendar-only-busy{display:flex;align-items:center;gap:6px;align-self:end}
+.calendar-days[data-only-busy=true]{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+@media(max-width:600px){
+  .calendar-days,.calendar-days[data-only-busy=true]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .calendar-days button{min-height:64px;padding:8px;gap:2px;font-size:.8125rem}
+}

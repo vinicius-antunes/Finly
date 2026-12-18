@@ -13,7 +13,7 @@ import { monthOffset } from "../entry-system/credit/dates";
 import { InvoicePayments } from "../entry-system/ui/Payments";
 import { CardStrip } from "./CardStrip";
 import { CardEditDialog } from "./CardEditDialog";
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 
 /** Identificador do cartão do formato antigo (antes do novo motor) na seleção. */
 export const LEGACY_CARD = "formato-antigo";
@@ -58,7 +58,7 @@ export function CardsScreen({
   onCard,
   onCommit,
   onEdit,
-  onSettings,
+  onNewCard,
   legacy,
 }: {
   state: State;
@@ -67,7 +67,8 @@ export function CardsScreen({
   onCard: (id: string) => void;
   onCommit: FinancialCommit;
   onEdit: (operationId: string) => void;
-  onSettings: () => void;
+  /** Abre o cadastro de cartão novo (Configurações > Gerenciar cartões). */
+  onNewCard: () => void;
   /** Painel da fatura do formato antigo, mostrado quando esse cartão está selecionado. */
   legacy: ReactNode;
 }) {
@@ -85,7 +86,7 @@ export function CardsScreen({
           heading="h2"
           title="Nenhum cartão cadastrado"
           description="Cadastre um cartão para acompanhar a fatura, o limite e os lançamentos dele."
-          action={<Button onClick={onSettings}>Cadastrar cartão</Button>}
+          action={<Button onClick={onNewCard}>Cadastrar cartão</Button>}
         />
       </section>
     );
@@ -141,6 +142,9 @@ export function CardsScreen({
       <section className="category-panel cards-screen">
         {picker}
         <div className="cards-strip-actions">
+          <Button variant="outline" onClick={onNewCard}>
+            <Plus aria-hidden="true" /> Novo cartão
+          </Button>
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil aria-hidden="true" /> Editar cartão
           </Button>

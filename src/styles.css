@@ -1510,3 +1510,28 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .entry-menu>summary { min-width:40px; }
   .finance-app .executive-dashboard :is(.home-indicator, .home-attention) button { min-height:36px; }
 }
+
+/* F4 (facelift do celular): a tabela de Reembolsos/Fatura antiga vira cards até
+   600 px, como em Lançamentos. Sem rolagem lateral e com as ações à vista. */
+@media (max-width:600px) {
+  .finance-app .table-scroll:has(> .legacy-entry-table) { overflow:visible; border:0; }
+  .finance-app .legacy-entry-table,
+  .finance-app .legacy-entry-table tbody { display:grid; gap:8px; min-width:0; width:100%; }
+  .finance-app .legacy-entry-table thead {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;
+  }
+  .finance-app .legacy-entry-table tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:10px 12px;
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+  }
+  .finance-app .legacy-entry-table td { display:block; padding:0; border:0; min-width:0; overflow-wrap:anywhere; }
+  .finance-app .legacy-entry-table td[data-label]::before { content:attr(data-label) ": "; color:var(--muted-foreground); }
+  .finance-app .legacy-entry-table .legacy-entry-main { grid-column:1/-1; }
+  .finance-app .legacy-entry-table .legacy-entry-main strong { display:block; margin:0 0 2px; }
+  .finance-app .legacy-entry-table .legacy-entry-main small { display:block; margin:0; line-height:1.35; }
+  .finance-app .legacy-entry-table .legacy-entry-main small:empty { display:none; }
+  .finance-app .legacy-entry-table .legacy-entry-value { grid-column:2; grid-row:2; font-weight:650; text-align:end; }
+  .finance-app .legacy-entry-table .legacy-entry-actions { grid-column:1/-1; }
+  .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .finance-app .legacy-entry-table .legacy-entry-actions button { flex:1 1 auto; min-height:40px; }
+}
