@@ -14,9 +14,9 @@ export type Database = {
 };
 export type SyncEnv = { FINLY_SYNC_DB?: Database; FINLY_SYNC_ACTIVATION?: string };
 
-/** One part fits a D1 row (2 MB) with room to spare. */
-export const PART_LIMIT = 1_000_000;
-export const PARTS_LIMIT = 16;
+/** Small parts keep each call inside the 10 ms of CPU of the free plan. 1 MB parts went over it. */
+export const PART_LIMIT = 256 * 1024;
+export const PARTS_LIMIT = 64;
 export const KEPT_VERSIONS = 10;
 export const VAULTS_LIMIT = 20;
 export const FAILURES_LIMIT = 10;

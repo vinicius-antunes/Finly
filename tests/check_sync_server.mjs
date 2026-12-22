@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { FAILURES_LIMIT, handleSync, VAULTS_LIMIT } from "../server/sync/handler.ts";
+import { FAILURES_LIMIT, handleSync, PARTS_LIMIT, VAULTS_LIMIT } from "../server/sync/handler.ts";
 import { syncServerScenario } from "./sync_server_scenario.mjs";
 
 const activation = "codigo-sintetico";
@@ -77,7 +77,7 @@ for (let index = 0; index < VAULTS_LIMIT; index++) assert.equal(await make(index
 assert.equal(await make(VAULTS_LIMIT), 507);
 const put = (name, part, now) => client(full, { now })(`vaults/${"0".repeat(22)}/uploads/${name.repeat(22)}/${part}`,
   { method: "PUT", headers: { Authorization: "Bearer " + "t".repeat(43) }, body: "abc" }).then(({ status }) => status);
-for (let index = 0; index < 32; index++) assert.equal(await put("ab"[index >> 4], index % 16, start), 200);
+for (const name of "ab") for (let part = 0; part < PARTS_LIMIT; part++) assert.equal(await put(name, part, start), 200);
 assert.equal(await put("c", 0, start), 409, "envios abandonados têm limite");
 assert.equal(await put("a", 3, start), 200, "reenviar uma parte pendente continua permitido");
 assert.equal(await put("c", 0, start + 2 * 60 * 60_000), 200, "envio abandonado sai depois de uma hora");

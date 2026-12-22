@@ -1,11 +1,12 @@
 /** Same scenario for the local check and for the published test project. Synthetic bytes only. */
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { PART_LIMIT, PARTS_LIMIT } from "../server/sync/handler.ts";
 
 const id = () => randomBytes(16).toString("base64url");
 const secret = () => randomBytes(32).toString("base64url");
 
-export async function syncServerScenario(send, activation, { large = 900_000 } = {}) {
+export async function syncServerScenario(send, activation) {
   const vault = id(), token = secret(), base = `vaults/${vault}`;
   const call = async (method, path, { body, auth = token, code } = {}) => {
     const response = await send(path, {
@@ -39,7 +40,7 @@ export async function syncServerScenario(send, activation, { large = 900_000 } =
     assert.equal(empty.headers.get("cache-control"), "no-store");
 
     // Two parts, read back exactly.
-    const content = [randomBytes(large * 3 / 4).toString("base64url"), randomBytes(300).toString("base64url")];
+    const content = [randomBytes(PART_LIMIT * 3 / 4).toString("base64url"), randomBytes(300).toString("base64url")];
     const first = await upload(content);
     assert.equal((await commit(first, 3, 0)).status, 422, "envio incompleto não vira versão");
     assert.deepEqual((await commit(first, 2, 0)).body, { version: 1 });
@@ -74,8 +75,8 @@ export async function syncServerScenario(send, activation, { large = 900_000 } =
     assert.deepEqual(history.versions.map(row => row.version), Array.from({ length: 10 }, (_, index) => version - index));
     assert.equal((await call("GET", `${base}/versions/1/0`)).status, 404, "versão antiga sai");
 
-    assert.equal((await call("PUT", `${base}/uploads/${id()}/0`, { body: "a".repeat(1_000_001) })).status, 413);
-    assert.equal((await call("PUT", `${base}/uploads/${id()}/16`, { body: "abc" })).status, 400);
+    assert.equal((await call("PUT", `${base}/uploads/${id()}/0`, { body: "a".repeat(PART_LIMIT + 1) })).status, 413);
+    assert.equal((await call("PUT", `${base}/uploads/${id()}/${PARTS_LIMIT}`, { body: "abc" })).status, 400);
     assert.equal((await call("PUT", `${base}/uploads/${id()}/0`, { body: "{\"valor\": 10}" })).status, 400, "texto fora do formato cifrado");
     assert.equal((await call("POST", base)).status, 405);
     assert.equal((await call("GET", "outra-coisa")).status, 404);
