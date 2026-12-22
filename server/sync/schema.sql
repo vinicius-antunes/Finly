@@ -29,3 +29,10 @@ CREATE TABLE IF NOT EXISTS failures (
   count INTEGER NOT NULL,
   until INTEGER NOT NULL
 );
+-- Connection codes: each one is deleted when read or replaced, and is worth nothing after it expires.
+CREATE TABLE IF NOT EXISTS pairings (
+  id TEXT PRIMARY KEY,
+  vault TEXT NOT NULL,
+  data TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);

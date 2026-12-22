@@ -1,49 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { FAILURES_LIMIT, handleSync, PARTS_LIMIT, VAULTS_LIMIT } from "../server/sync/handler.ts";
+import { FAILURES_LIMIT, PARTS_LIMIT, VAULTS_LIMIT } from "../server/sync/handler.ts";
+import { activation, client, count, database } from "./fixtures/sync-server.mjs";
 import { syncServerScenario } from "./sync_server_scenario.mjs";
-
-const activation = "codigo-sintetico";
-function database() {
-  const db = new DatabaseSync(":memory:");
-  const schema = readFileSync(new URL("../server/sync/schema.sql", import.meta.url), "utf8");
-  db.exec(schema);
-  db.exec(schema);
-  const statement = (sql, values = []) => {
-    // D1 binds ?1, ?2… by position.
-    const named = Object.fromEntries(values.map((value, index) => ["?" + (index + 1), value]));
-    const query = () => values.length ? [named] : [];
-    return {
-      bind: (...next) => statement(sql, next),
-      first: async () => db.prepare(sql).get(...query()) ?? null,
-      all: async () => ({ results: db.prepare(sql).all(...query()) }),
-      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...query()).changes) } }),
-      now: () => ({ meta: { changes: Number(db.prepare(sql).run(...query()).changes) } }),
-    };
-  };
-  return {
-    raw: db, prepare: statement,
-    batch: async statements => {
-      db.exec("BEGIN");
-      try { const results = statements.map(item => item.now()); db.exec("COMMIT"); return results; }
-      catch (error) { db.exec("ROLLBACK"); throw error; }
-    },
-  };
-}
-const count = (db, table) => db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
-function client(db, { address = "203.0.113.7", now, env = { FINLY_SYNC_DB: db, FINLY_SYNC_ACTIVATION: activation } } = {}) {
-  return (path, init) => {
-    const headers = new Headers(init.headers);
-    headers.set("CF-Connecting-IP", address);
-    if (init.body !== undefined) headers.set("Content-Length", String(Buffer.byteLength(init.body)));
-    return handleSync(new Request("https://finly.test/api/sync/" + path, { ...init, headers }), env, now);
-  };
-}
-
 const db = database();
 await syncServerScenario(client(db), activation);
-for (const table of ["vaults", "versions", "parts"]) assert.equal(count(db, table), 0, table + " vazia depois de apagar");
+for (const table of ["vaults", "versions", "parts", "pairings"]) assert.equal(count(db, table), 0, table + " vazia depois de apagar");
 assert.doesNotMatch(JSON.stringify(db.raw.prepare("SELECT * FROM failures").all()), /203\.0\.113/, "endereço IP não fica legível");
 
 // A project without the database or the code does not offer sync.

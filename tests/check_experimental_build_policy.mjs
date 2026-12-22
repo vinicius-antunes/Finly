@@ -55,6 +55,17 @@ assert.throws(() => policy(syncLab, { authority: "1", pagesUrl: deployment }), /
 assert.throws(() => policy(approved, { authority: "1", pagesUrl: syncDeployment }), /exige a autoridade/);
 assert.throws(() => policy(undefined, { mode: "production", pagesUrl: syncDeployment }), /exige a autoridade/);
 assert.throws(() => experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: syncDeployment }), /exige a autoridade|não corresponde/);
+// Sync: only in the sync laboratory or in the local build, and never by default.
+const sync = (origin, extra = {}, mode = "experimental") => experimentBuildPolicy(mode, "build",
+  { FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: "1", FINLY_EXPERIMENT_SYNC: "1", ...extra });
+assert.equal(sync(syncLab, { CF_PAGES_URL: syncDeployment }).sync, true);
+assert.equal(sync(localhost).sync, true);
+assert.equal("sync" in sync(syncLab, { FINLY_EXPERIMENT_SYNC: "0" }), false);
+assert.throws(() => sync(approved), /laboratório de sincronização/);
+assert.throws(() => sync(localhost, { FINLY_EXPERIMENT_INDEXEDDB: undefined }), /laboratório de sincronização/);
+assert.throws(() => sync(undefined, { FINLY_EXPERIMENT_INDEXEDDB: undefined }, "production"), /laboratório de sincronização/);
+assert.throws(() => sync(syncLab, { FINLY_EXPERIMENT_SYNC: "sim" }), /como 0 ou 1/);
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, FINLY_EXPERIMENT_SYNC: "0" }), /não pode ser combinado/);
 assert.throws(() => policy(localhost, { command: "serve", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", seed: "1" }), /Seed Data exige/);

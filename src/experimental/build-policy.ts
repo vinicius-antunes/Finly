@@ -1,4 +1,4 @@
-import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "./authority-origins.ts";
+import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins, syncOrigin } from "./authority-origins.ts";
 
 const loopback = ["http://localhost:4174", "http://127.0.0.1:4174"];
 const stableLoopback = ["http://localhost:4175", "http://127.0.0.1:4175"];
@@ -22,7 +22,7 @@ function stableAuthorityPolicy(mode: string, command: string, env: Record<string
   if (enabled === undefined && origin === undefined) return "";
   if (enabled !== "1" || !origin)
     throw Error("Configure FINLY_STABLE_INDEXEDDB=1 e FINLY_STABLE_AUTHORITY_ORIGIN juntas.");
-  if (mode === "experimental" || ["FINLY_EXPERIMENT_ORIGIN", "FINLY_EXPERIMENT_INDEXEDDB", "FINLY_EXPERIMENT_SEED"]
+  if (mode === "experimental" || ["FINLY_EXPERIMENT_ORIGIN", "FINLY_EXPERIMENT_INDEXEDDB", "FINLY_EXPERIMENT_SEED", "FINLY_EXPERIMENT_SYNC"]
     .some(name => env[name] !== undefined))
     throw Error("O IndexedDB estável não pode ser combinado com as variáveis do laboratório.");
   if (command !== "build") throw Error("O IndexedDB estável só vale no build de produção.");
@@ -72,6 +72,13 @@ export function experimentBuildPolicy(mode: string, command: string, env: Record
     throw Error("O Seed Data deve permanecer desativado na origem HTTPS reservada.");
   if (!experiment && seedOption === "1")
     throw Error("O Seed Data exige um build experimental.");
+  const syncOption = env.FINLY_EXPERIMENT_SYNC;
+  if (syncOption !== undefined && syncOption !== "0" && syncOption !== "1")
+    throw Error("Configure FINLY_EXPERIMENT_SYNC como 0 ou 1.");
+  // Only the sync laboratory has the server. Any other hosted address would offer something that never works.
+  const sync = syncOption === "1";
+  if (sync && !(experiment && authority && (local || origin === syncOrigin)))
+    throw Error("A sincronização só pode ser ligada no laboratório de sincronização.");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");
-  return stableOrigin ? { origin, authority, seed, stableOrigin } : { origin, authority, seed };
+  return { origin, authority, seed, ...(sync ? { sync } : {}), ...(stableOrigin ? { stableOrigin } : {}) };
 }

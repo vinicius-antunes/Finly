@@ -1,0 +1,45 @@
+/** The real sync server over an in-memory SQLite with the published tables. */
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { handleSync } from "../../server/sync/handler.ts";
+
+export const activation = "codigo-sintetico";
+export function database() {
+  const db = new DatabaseSync(":memory:");
+  const schema = readFileSync(new URL("../../server/sync/schema.sql", import.meta.url), "utf8");
+  db.exec(schema);
+  db.exec(schema);
+  const statement = (sql, values = []) => {
+    // D1 binds ?1, ?2… by position.
+    const named = Object.fromEntries(values.map((value, index) => ["?" + (index + 1), value]));
+    const query = () => values.length ? [named] : [];
+    return {
+      bind: (...next) => statement(sql, next),
+      first: async () => db.prepare(sql).get(...query()) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...query()) }),
+      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...query()).changes) } }),
+      now: () => ({ meta: { changes: Number(db.prepare(sql).run(...query()).changes) } }),
+    };
+  };
+  return {
+    raw: db, prepare: statement,
+    batch: async statements => {
+      db.exec("BEGIN");
+      try { const results = statements.map(item => item.now()); db.exec("COMMIT"); return results; }
+      catch (error) { db.exec("ROLLBACK"); throw error; }
+    },
+  };
+}
+export const count = (db, table) => db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+export function client(db, { address = "203.0.113.7", now, env = { FINLY_SYNC_DB: db, FINLY_SYNC_ACTIVATION: activation } } = {}) {
+  return (path, init) => {
+    const headers = new Headers(init.headers);
+    headers.set("CF-Connecting-IP", address);
+    if (init.body !== undefined) headers.set("Content-Length", String(Buffer.byteLength(init.body)));
+    return handleSync(new Request("https://finly.test/api/sync/" + path, { ...init, headers }), env, now);
+  };
+}
+
+/** Everything the server keeps, as text. */
+export const dump = db => JSON.stringify(["vaults", "versions", "parts", "failures", "pairings"]
+  .map(table => db.raw.prepare(`SELECT * FROM ${table}`).all()));

@@ -20,6 +20,7 @@ export const PARTS_LIMIT = 64;
 export const KEPT_VERSIONS = 10;
 export const VAULTS_LIMIT = 20;
 export const FAILURES_LIMIT = 10;
+export const PAIRING_TIME = 5 * 60_000;
 const pendingPartsLimit = 2 * PARTS_LIMIT;
 const failureWindow = 15 * 60_000;
 const staleUpload = 60 * 60_000;
@@ -113,6 +114,15 @@ async function route(request: Request, db: Database, activation: string, now: nu
     return known.token_hash === hash ? reply(200, { version: 0 }) : failure(409, "vault-exists");
   }
 
+  // The new device has no vault yet. Reading a connection code deletes it, so it works once.
+  if (path.length === 2 && path[0] === "pairings") {
+    if (method !== "POST") return failure(405, "method");
+    if (await blocked()) return failure(429, "too-many-attempts");
+    const row = identifier.test(path[1]) && await db.prepare("DELETE FROM pairings WHERE id = ?1 AND expires > ?2 RETURNING data")
+      .bind(path[1], now).first<{ data: string }>();
+    return row ? reply(200, { data: row.data }) : refuse();
+  }
+
   const [scope, vault, resource, first, second] = path;
   if (scope !== "vaults" || !identifier.test(vault ?? "")) return failure(404, "not-found");
   const owner = secret.test(token) &&
@@ -126,9 +136,32 @@ async function route(request: Request, db: Database, activation: string, now: nu
       return reply(200, { version: results[0]?.version ?? 0, versions: results });
     }
     if (method !== "DELETE") return failure(405, "method");
-    await db.batch(["DELETE FROM parts WHERE vault = ?1", "DELETE FROM versions WHERE vault = ?1", "DELETE FROM vaults WHERE id = ?1"]
+    await db.batch(["DELETE FROM pairings WHERE vault = ?1", "DELETE FROM parts WHERE vault = ?1", "DELETE FROM versions WHERE vault = ?1", "DELETE FROM vaults WHERE id = ?1"]
       .map(sql => db.prepare(sql).bind(vault)));
     return reply(200, { deleted: true });
+  }
+
+  if (path.length === 3 && resource === "pairings") {
+    if (method === "GET") {
+      const row = await db.prepare("SELECT expires FROM pairings WHERE vault = ?1 AND expires > ?2").bind(vault, now).first();
+      return reply(200, { waiting: !!row });
+    }
+    if (method === "DELETE") {
+      await db.prepare("DELETE FROM pairings WHERE vault = ?1").bind(vault).run();
+      return reply(200, { deleted: true });
+    }
+    if (method !== "POST") return failure(405, "method");
+    const body = await readObject(request);
+    if (body instanceof Response) return body;
+    const { pairing, data } = body;
+    if (typeof pairing !== "string" || !identifier.test(pairing) || typeof data !== "string" || data.length > 200 || !encoded.test(data))
+      return failure(400, "invalid-request");
+    // One code at a time: a new one cancels the previous.
+    await db.batch([
+      db.prepare("DELETE FROM pairings WHERE vault = ?1 OR expires <= ?2").bind(vault, now),
+      db.prepare("INSERT INTO pairings (id, vault, data, expires) VALUES (?1, ?2, ?3, ?4)").bind(pairing, vault, data, now + PAIRING_TIME),
+    ]);
+    return reply(201, { expiresIn: PAIRING_TIME });
   }
 
   if (path.length === 5 && resource === "versions") {

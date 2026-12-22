@@ -38,7 +38,7 @@ CRITICAL = {
     "check_pwa_mobile_browser.py",
     "check_backup_advanced_browser.py", "check_accessibility.py", "check_backup_browser.py", "check_backup_large_browser.py", "check_integration_browser.py",
     "check_diagnostics_browser.py", "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
-    "check_startup.py", "check_stable_indexeddb_browser.py",
+    "check_startup.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py",
 }
 
 
@@ -88,7 +88,7 @@ def main():
             with ThreadPoolExecutor(max_workers=3 if scope == "all" else 1) as pool:
                 def run_browser(path):
                     # This suite builds an isolated lab that embeds the actual git identity.
-                    cwd = ROOT if path.name in ("check_financial_authority_browser.py", "check_stable_indexeddb_browser.py") else snapshot
+                    cwd = ROOT if path.name in ("check_financial_authority_browser.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py") else snapshot
                     return run(path.name, ["python3", f"tests/{path.name}"], cwd)
 
                 results.extend(pool.map(run_browser, browser))
