@@ -74,13 +74,13 @@ export function syncServer(request: Send = send) {
       const upload = toBase64Url(random(16)), path = "vaults/" + keys.vault;
       for (let part = 0; part < parts; part++)
         await json("PUT", `${path}/uploads/${upload}/${part}`, { token: keys.token, body: data.slice(part * PART, (part + 1) * PART) });
-      const confirm = () => json("POST", path + "/versions", { token: keys.token, body: { upload, parts, base } });
+      const publish = () => json("POST", path + "/versions", { token: keys.token, body: { upload, parts, base } });
       try {
-        await confirm();
+        await publish();
       } catch (error) {
         // The answer may have been lost after the copy was saved. Asking again confirms it without a new version.
         if (!(error instanceof SyncError) || error.code !== "offline") throw error;
-        await confirm();
+        await publish();
       }
       return base + 1;
     },
