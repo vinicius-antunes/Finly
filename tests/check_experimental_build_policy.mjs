@@ -3,6 +3,7 @@ import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "
 import { experimentBuildPolicy } from "../src/experimental/build-policy.ts";
 
 const approved = "https://finly-lab-indexeddb.pages.dev";
+const syncLab = "https://finly-lab-sync.pages.dev";
 const otherLab = "https://finly-lab-sintetico.pages.dev";
 const localhost = "http://127.0.0.1:4174";
 // finly-evolution.pages.dev was the read-only Evolution project, removed in Dec/2026.
@@ -12,7 +13,7 @@ function policy(origin, { authority, seed, mode = "experimental", command = "bui
     FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: authority, FINLY_EXPERIMENT_SEED: seed, CF_PAGES_URL: pagesUrl,
   }, list);
 }
-assert.deepEqual(approvedHostedAuthorityOrigins, [approved]);
+assert.deepEqual(approvedHostedAuthorityOrigins, [approved, syncLab]);
 assert.deepEqual(approvedStableAuthorityOrigins, ["https://finly-app.pages.dev"]);
 // Default list: the real address with its own Cloudflare project, and refusals for the old production and previews.
 const real = { FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: "https://finly-app.pages.dev" };
@@ -45,6 +46,15 @@ for (const origin of [deployment, "https://branch.finly-lab-indexeddb.pages.dev"
   assert.throws(() => policy(origin, { authority: "1" }), /origem de laboratório autorizada/);
   assert.throws(() => policy(origin, { authority: "1", list: [origin] }), /origem de laboratório autorizada/);
 }
+// Each laboratory builds only for its own Cloudflare project.
+const syncDeployment = "https://7c1e.finly-lab-sync.pages.dev";
+assert.deepEqual(policy(syncLab, { authority: "1", seed: "0", pagesUrl: syncDeployment }),
+  { origin: syncLab, authority: true, seed: false });
+assert.throws(() => policy(syncLab, { authority: "1", seed: "1", pagesUrl: syncDeployment }), /Seed Data deve permanecer desativado/);
+assert.throws(() => policy(syncLab, { authority: "1", pagesUrl: deployment }), /exige a autoridade/);
+assert.throws(() => policy(approved, { authority: "1", pagesUrl: syncDeployment }), /exige a autoridade/);
+assert.throws(() => policy(undefined, { mode: "production", pagesUrl: syncDeployment }), /exige a autoridade/);
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: syncDeployment }), /exige a autoridade|não corresponde/);
 assert.throws(() => policy(localhost, { command: "serve", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", seed: "1" }), /Seed Data exige/);
