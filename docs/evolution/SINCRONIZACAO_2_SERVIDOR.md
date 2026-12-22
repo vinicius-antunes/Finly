@@ -18,7 +18,7 @@ O servidor guarda uma cópia cifrada da base, com um número de versão. Ele nã
 - **Envios simultâneos:** o aparelho informa a versão de onde partiu. Se ela não for a mais recente, o servidor recusa com `conflict` e o aparelho precisa juntar as mudanças antes de reenviar.
 - **Resposta perdida:** repetir o mesmo envio confirma a versão já salva, sem criar outra.
 - **Acesso:** cada cofre tem um segredo de 256 bits. O banco guarda só o hash dele.
-- **Limites:** 1 MB por parte, 16 partes por envio, 10 versões, 20 cofres e 10 tentativas recusadas por rede a cada 15 minutos. O endereço IP só é guardado como hash.
+- **Limites:** 256 KB por parte, 64 partes por envio (16 MB), 10 versões, 20 cofres e 10 tentativas recusadas por rede a cada 15 minutos. O endereço IP só é guardado como hash.
 - **Projetos sem banco:** no `finly-app` e no `finly-lab-indexeddb`, a rota responde 404, porque eles não têm `FINLY_SYNC_DB` nem `FINLY_SYNC_ACTIVATION`.
 
 ## Arquivos
@@ -36,6 +36,13 @@ O código de ativação é um segredo do projeto no Cloudflare e não fica no re
 |---|---|---|---|---|
 | Quatro envios simultâneos, 5 rodadas | Texto aleatório | Só um entra por rodada; os outros recebem conflito e entram depois | Aprovado | Executado e aprovado |
 | Acesso sem segredo, com segredo errado ou código errado | Cofre fictício | Recusado; bloqueio depois de 10 tentativas | Aprovado | Executado e aprovado |
-| Envio incompleto, repetido, grande demais ou legível | Partes de até 1 MB | Recusado ou confirmado sem duplicar | Aprovado | Executado e aprovado |
+| Envio incompleto, repetido, grande demais ou legível | Partes de até 256 KB | Recusado ou confirmado sem duplicar | Aprovado | Executado e aprovado |
 | Versões antigas, envios abandonados e exclusão | 13 versões | Ficam 10; nada sobra depois de apagar | Aprovado | Executado e aprovado |
-| Mesmo roteiro no `finly-lab-sync.pages.dev` | Cofre fictício apagado no fim | Igual ao local | PENDENTE | PENDENTE |
+| Mesmo roteiro no `finly-lab-sync.pages.dev` | Cofre fictício apagado no fim | Igual ao local | Aprovado, 86 chamadas em 6 s; banco vazio no fim | Executado e aprovado |
+| Consumo com envio e leitura de 16 MB, 6 rodadas | Texto aleatório | Até 10 ms de processamento por chamada, limite do plano gratuito | Mediana de 2,3 ms e percentil 99 entre 5,3 e 8,1 ms | Executado e aprovado |
+
+## Observações
+
+- Com partes de 1 MB, o percentil 99 chegou a 12,9 ms. Por isso o limite caiu para 256 KB.
+- Logo depois de uma publicação, o Cloudflare responde por cerca de um minuto ora com a versão nova, ora com a antiga. Na etapa 5, o aparelho deve tratar qualquer resposta fora do formato esperado como "servidor indisponível" e tentar depois.
+- A cada 10 tentativas recusadas em 15 minutos, a rede fica bloqueada. O roteiro publicado usa 6 delas, então espere 15 minutos para repeti-lo.
