@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { FAILURES_LIMIT, PARTS_LIMIT, VAULTS_LIMIT } from "../server/sync/handler.ts";
+import { FAILURES_LIMIT, FILES_TOTAL, PARTS_LIMIT, VAULTS_LIMIT } from "../server/sync/handler.ts";
 import { activation, client, count, database } from "./fixtures/sync-server.mjs";
 import { syncServerScenario } from "./sync_server_scenario.mjs";
 const db = database();
 await syncServerScenario(client(db), activation);
-for (const table of ["vaults", "versions", "parts", "pairings"]) assert.equal(count(db, table), 0, table + " vazia depois de apagar");
+for (const table of ["vaults", "versions", "parts", "file_parts", "pairings"]) assert.equal(count(db, table), 0, table + " vazia depois de apagar");
 assert.doesNotMatch(JSON.stringify(db.raw.prepare("SELECT * FROM failures").all()), /203\.0\.113/, "endereço IP não fica legível");
 
 // A project without the database or the code does not offer sync.
@@ -43,6 +43,31 @@ assert.equal(await put("c", 0, start), 409, "envios abandonados têm limite");
 assert.equal(await put("a", 3, start), 200, "reenviar uma parte pendente continua permitido");
 assert.equal(await put("c", 0, start + 2 * 60 * 60_000), 200, "envio abandonado sai depois de uma hora");
 assert.equal(count(full, "parts"), 1);
+
+// Receipts that no version uses leave after an hour, and only when a version is saved.
+const store = database(), owner = { Authorization: "Bearer " + "t".repeat(43) }, place = `vaults/${"0".repeat(22)}`;
+const ask = (now, method, path, body) => client(store, { now })(path, { method, headers: { ...owner, "X-Finly-Activation": activation },
+  ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) });
+const save = async (now, base, files) => {
+  const upload = String(base).padStart(22, "u");
+  assert.equal((await ask(now, "PUT", `${place}/uploads/${upload}/0`, "abc")).status, 200);
+  return (await ask(now, "POST", `${place}/versions`, { upload, parts: 1, base, files })).status;
+};
+const [used, idle, hour] = ["a".repeat(22), "b".repeat(22), 60 * 60_000];
+await ask(start, "POST", "vaults", { vault: "0".repeat(22) });
+for (const name of [used, idle]) assert.equal((await ask(start, "PUT", `${place}/files/${name}/0`, "abc")).status, 200);
+assert.equal(await save(start + 1, 0, [[used, 1]]), 201);
+assert.equal(count(store, "file_parts"), 2, "outro aparelho ainda pode estar enviando");
+assert.equal(await save(start + 2 * hour, 1), 201, "aparelho antigo, sem lista, não apaga nada");
+assert.equal(await save(start + 2 * hour, 2, [[used, 1], [idle, 2]]), 422);
+assert.equal(count(store, "file_parts"), 2, "envio recusado não apaga nada");
+assert.equal(await save(start + 2 * hour, 2, [[used, 1]]), 201);
+assert.deepEqual(store.raw.prepare("SELECT file FROM file_parts").all().map(row => row.file), [used]);
+
+// Space for receipts.
+store.raw.prepare("UPDATE file_parts SET size = ?").run(FILES_TOTAL - 2);
+assert.equal((await ask(start, "PUT", `${place}/files/${idle}/0`, "abc")).status, 507);
+assert.equal((await ask(start, "PUT", `${place}/files/${used}/0`, "abc")).status, 200, "reenviar o mesmo não soma duas vezes");
 
 const broken = { prepare() { throw Error("detalhe interno"); } };
 const down = await client(broken)("vaults/" + "v".repeat(22), { method: "GET" });

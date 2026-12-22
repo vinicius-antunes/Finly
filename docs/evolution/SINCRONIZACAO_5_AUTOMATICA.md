@@ -41,6 +41,6 @@ Tempo de junção e uso em um celular real ainda não foram medidos.
 
 ## Observações
 
-- Base com comprovantes não sincroniza até a etapa 6. O aviso aparece na tela Sincronização.
+- Comprovantes entraram na [etapa 6](SINCRONIZACAO_6_COMPROVANTES.md).
 - Lançamentos parecidos criados nos dois aparelhos ficam os dois, com um aviso para conferir.
 - As cópias de segurança ficam só no aparelho, sem senha, como os próprios dados.

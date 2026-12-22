@@ -36,3 +36,14 @@ CREATE TABLE IF NOT EXISTS pairings (
   data TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+-- Encrypted receipts. They are kept apart from the versions, so each file travels once. "size" comes before "data" so
+-- adding up the sizes does not read the contents.
+CREATE TABLE IF NOT EXISTS file_parts (
+  vault TEXT NOT NULL,
+  file TEXT NOT NULL,
+  part INTEGER NOT NULL,
+  size INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (vault, file, part)
+);

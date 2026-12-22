@@ -20,6 +20,11 @@ export const PARTS_LIMIT = 64;
 export const KEPT_VERSIONS = 10;
 export const VAULTS_LIMIT = 20;
 export const FAILURES_LIMIT = 10;
+/** A receipt has at most 10 MiB, which becomes 54 parts of encrypted text. */
+export const FILE_PARTS_LIMIT = 54;
+export const FILES_LIMIT = 200;
+/** Room for the 100 MiB of receipts of a device, as text, and for the ones that are about to leave. */
+export const FILES_TOTAL = 200 * 1024 * 1024;
 export const PAIRING_TIME = 5 * 60_000;
 const pendingPartsLimit = 2 * PARTS_LIMIT;
 const failureWindow = 15 * 60_000;
@@ -62,8 +67,8 @@ async function readBody(request: Request, limit: number) {
   return text.length > limit ? failure(413, "too-large") : text;
 }
 
-async function readObject(request: Request) {
-  const text = await readBody(request, 1_000);
+async function readObject(request: Request, limit = 1_000) {
+  const text = await readBody(request, limit);
   if (typeof text !== "string") return text;
   try {
     const value: unknown = JSON.parse(text);
@@ -71,6 +76,16 @@ async function readObject(request: Request) {
   } catch { /* Same answer as any other invalid body. */ }
   return failure(400, "invalid-request");
 }
+
+/** Receipts a version needs, as [id, parts]. Undefined when the list is invalid. */
+function readFiles(value: unknown) {
+  if (!Array.isArray(value) || value.length > FILES_LIMIT) return undefined;
+  return value.every(row => Array.isArray(row) && row.length === 2 && typeof row[0] === "string" && identifier.test(row[0]) &&
+    Number.isSafeInteger(row[1]) && row[1] > 0 && row[1] <= FILE_PARTS_LIMIT) ? JSON.stringify(value) : undefined;
+}
+/** Listed receipts that are not complete on the server. */
+const incomplete = (list: string) => `SELECT json_extract(value, '$[0]') AS file FROM json_each(${list})
+  WHERE (SELECT COUNT(*) FROM file_parts WHERE vault = ?1 AND file = json_extract(value, '$[0]')) <> json_extract(value, '$[1]')`;
 
 const latest = "(SELECT COALESCE(MAX(version), 0) FROM versions WHERE vault = ?1)";
 
@@ -140,7 +155,7 @@ async function route(request: Request, db: Database, activation: string, now: nu
       return reply(200, { version: results[0]?.version ?? 0, versions: results });
     }
     if (method !== "DELETE") return failure(405, "method");
-    await db.batch(["DELETE FROM pairings WHERE vault = ?1", "DELETE FROM parts WHERE vault = ?1", "DELETE FROM versions WHERE vault = ?1", "DELETE FROM vaults WHERE id = ?1"]
+    await db.batch(["DELETE FROM pairings WHERE vault = ?1", "DELETE FROM parts WHERE vault = ?1", "DELETE FROM file_parts WHERE vault = ?1", "DELETE FROM versions WHERE vault = ?1", "DELETE FROM vaults WHERE id = ?1"]
       .map(sql => db.prepare(sql).bind(vault)));
     return reply(200, { deleted: true });
   }
@@ -179,6 +194,33 @@ async function route(request: Request, db: Database, activation: string, now: nu
     return reply(201, { expiresIn: PAIRING_TIME });
   }
 
+  if (path.length === 3 && resource === "files") {
+    if (method !== "GET") return failure(405, "method");
+    const { results } = await db.prepare("SELECT file, COUNT(*) AS parts FROM file_parts WHERE vault = ?1 GROUP BY file")
+      .bind(vault).all<{ file: string; parts: number }>();
+    return reply(200, { files: results.map(row => [row.file, row.parts]) });
+  }
+
+  if (path.length === 5 && resource === "files") {
+    const part = Number(second);
+    if (!identifier.test(first) || !/^\d{1,2}$/.test(second) || part >= FILE_PARTS_LIMIT) return failure(400, "invalid-request");
+    if (method === "GET") {
+      const row = await db.prepare("SELECT data FROM file_parts WHERE vault = ?1 AND file = ?2 AND part = ?3")
+        .bind(vault, first, part).first<{ data: string }>();
+      return row ? new Response(row.data, { headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } }) : failure(404, "not-found");
+    }
+    if (method !== "PUT") return failure(405, "method");
+    const data = await readBody(request, PART_LIMIT);
+    if (typeof data !== "string") return data;
+    if (!encoded.test(data)) return failure(400, "invalid-request");
+    const saved = await db.prepare(
+      `INSERT INTO file_parts (vault, file, part, size, created, data) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+       WHERE (SELECT COALESCE(SUM(size), 0) FROM file_parts WHERE vault = ?1 AND NOT (file = ?2 AND part = ?3)) + ?4 <= ?7
+       ON CONFLICT (vault, file, part) DO UPDATE SET data = excluded.data, size = excluded.size, created = excluded.created`)
+      .bind(vault, first, part, data.length, now, data, FILES_TOTAL).run();
+    return saved.meta.changes ? reply(200, { saved: true }) : failure(507, "files-limit");
+  }
+
   if (path.length === 5 && resource === "versions") {
     if (method !== "GET") return failure(405, "method");
     if (!/^[1-9]\d{0,8}$/.test(first) || !/^\d{1,2}$/.test(second)) return failure(404, "not-found");
@@ -211,30 +253,42 @@ async function route(request: Request, db: Database, activation: string, now: nu
 
   if (path.length === 3 && resource === "versions") {
     if (method !== "POST") return failure(405, "method");
-    const body = await readObject(request);
+    const body = await readObject(request, 10_000);
     if (body instanceof Response) return body;
     const { upload, parts, base } = body;
+    // Devices from before the receipts send no list: they never have any, and nothing is deleted on their behalf.
+    const files = body.files === undefined ? "" : readFiles(body.files);
     if (typeof upload !== "string" || !identifier.test(upload) || !Number.isSafeInteger(base) || Number(base) < 0 ||
-      !Number.isSafeInteger(parts) || Number(parts) < 1 || Number(parts) > PARTS_LIMIT) return failure(400, "invalid-request");
-    // One transaction: the new version only enters on top of the latest one, with every part in place.
+      !Number.isSafeInteger(parts) || Number(parts) < 1 || Number(parts) > PARTS_LIMIT || files === undefined) return failure(400, "invalid-request");
+    // One transaction: the new version only enters on top of the latest one, with every part and every receipt in place.
     const expired = `version <= ${latest} - ${KEPT_VERSIONS}`;
-    const [saved] = await db.batch([
+    const list = files || "[]";
+    const statements = [
       db.prepare(
         `INSERT INTO versions (vault, version, upload, parts, size, created)
          SELECT ?1, ?2 + 1, ?3, COUNT(*), SUM(size), ?5 FROM parts WHERE vault = ?1 AND upload = ?3
          HAVING COUNT(*) = ?4 AND MAX(part) = ?4 - 1 AND ${latest} = ?2
-           AND NOT EXISTS (SELECT 1 FROM versions WHERE vault = ?1 AND upload = ?3)`)
-        .bind(vault, Number(base), upload, Number(parts), now),
+           AND NOT EXISTS (SELECT 1 FROM versions WHERE vault = ?1 AND upload = ?3)
+           AND NOT EXISTS (${incomplete("?6")})`)
+        .bind(vault, Number(base), upload, Number(parts), now, list),
       db.prepare(`DELETE FROM parts WHERE vault = ?1 AND upload IN (SELECT upload FROM versions WHERE vault = ?1 AND ${expired})`).bind(vault),
       db.prepare(`DELETE FROM versions WHERE vault = ?1 AND ${expired}`).bind(vault),
-    ]);
+    ];
+    // Receipts out of the version just saved leave, except the ones another device may still be sending.
+    if (files) statements.push(db.prepare(
+      `DELETE FROM file_parts WHERE vault = ?1 AND created <= ?2 AND file NOT IN (SELECT json_extract(value, '$[0]') FROM json_each(?3))
+         AND EXISTS (SELECT 1 FROM versions WHERE vault = ?1 AND upload = ?4 AND version = ${latest})`)
+      .bind(vault, now - staleUpload, list, upload));
+    const [saved] = await db.batch(statements);
     if (saved.meta.changes) return reply(201, { version: Number(base) + 1 });
     const state = await db.prepare(
       `SELECT ${latest} AS version, (SELECT version FROM versions WHERE vault = ?1 AND upload = ?2) AS confirmed`)
       .bind(vault, upload).first<{ version: number; confirmed: number | null }>();
     // A repeated request, after a lost answer, confirms the version already saved.
     if (state?.confirmed) return reply(200, { version: state.confirmed });
-    return state?.version === base ? failure(422, "incomplete-upload") : failure(409, "conflict", { version: state?.version ?? 0 });
+    if (state?.version !== base) return failure(409, "conflict", { version: state?.version ?? 0 });
+    const missing = await db.prepare(incomplete("?2")).bind(vault, list).first();
+    return failure(422, missing ? "missing-files" : "incomplete-upload");
   }
   return failure(404, "not-found");
 }

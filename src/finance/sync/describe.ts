@@ -12,7 +12,7 @@ const kinds: Record<string, string> = {
   account: "Conta", card: "Cartão", category: "Categoria", operation: "Lançamento", purchase: "Compra", settlement: "Pagamento",
   transfer: "Transferência", claim: "Reembolso", agreement: "Reembolso", recurrence: "Recorrência", invoice: "Fatura", payment: "Pagamento de fatura",
   transaction: "Lançamento", pending: "Pendência", legacyAccount: "Conta", goal: "Planejamento", porquinho: "Porquinho",
-  investment: "Investimento", batch: "Importação", setting: "Ajuste", invoiceStatus: "Situação da fatura",
+  receipt: "Comprovante", investment: "Investimento", batch: "Importação", setting: "Ajuste", invoiceStatus: "Situação da fatura",
 };
 /** Records that only repeat what another line already says. */
 const silent = new Set(["member", "occurrence", "correction", "claim", "migration", "ledger"]);
@@ -44,6 +44,7 @@ function line(key: string, value: unknown, names: Map<string, string>): string {
   if (kind === "invoiceStatus") return `${label}: ${statuses[String(value)] ?? String(value)}`;
   const row = (value ?? {}) as Row;
   if (kind === "invoice") return `Fatura de ${day(row.period)}: ${names.get(text(row.cardId)) ?? "cartão"}`;
+  if (kind === "receipt") return `${label}: ${text(row.name)}`;
   if (kind === "batch") return `Importação de ${(row.files as string[] | undefined)?.join(", ") ?? "planilha"}${row.reversedAt ? ", desfeita" : ""}`;
   const cents = [row.amountCents, row.contractedCents, row.openingCents, (row.terms as Row | undefined)?.totalCents, row.target]
     .find(item => typeof item === "number") as number | undefined;

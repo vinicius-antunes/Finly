@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { scopedName } from "../../../experimental/profile.ts";
 import type { State } from "../../model";
+import type { PendingReceipt } from "../../receipts/model";
+import { getBlob } from "../../receipts/storage";
 import { deviceConnection, type Connection } from "../connection";
 import type { Choice, Conflict, Notice } from "../merge";
 import { SyncError, syncServer } from "../server";
 import { syncSession } from "../session";
 import { deviceName } from "./device";
 
-export const session = syncSession(syncServer(), deviceConnection, deviceName);
+export const session = syncSession(syncServer(), deviceConnection,
+  { get: hash => getBlob(hash), progress: text => publish({ progress: text }) }, deviceName);
 
 export type Phase = "loading" | "off" | "idle" | "working" | "offline" | "waiting" | "choose" | "gone" | "problem";
 export type Status = {
@@ -16,12 +19,14 @@ export type Status = {
   /** Last time the server confirmed that nothing is missing. */
   checkedAt?: number;
   message?: string;
+  /** Receipt being sent or received. */
+  progress?: string;
   conflicts?: Conflict[];
 };
 /** What the open workspace lends to the sync. */
 export type Host = {
   state: State;
-  apply: (next: State) => Promise<boolean>;
+  apply: (next: State, receipts: PendingReceipt[]) => Promise<boolean>;
   /** The base shown here is old because another tab saved. */
   stale: boolean;
   onReceived: (notices: Notice[]) => void;
@@ -31,7 +36,7 @@ let status: Status = { phase: "loading", connection: null };
 let host: Host | undefined;
 const listeners = new Set<() => void>();
 const publish = (next: Partial<Status>) => {
-  status = { ...status, message: undefined, ...next };
+  status = { ...status, message: undefined, progress: undefined, ...next };
   for (const listener of listeners) listener();
 };
 const subscribe = (listener: () => void) => {
@@ -109,7 +114,7 @@ export async function synchronize({ choices, wait = false }: { choices?: Record<
       // A question or a notice on the screen stays there while the sync looks again.
       if (before.phase === "idle") publish({ phase: "working" });
       try {
-        const outcome = await session.sync({ state: current.state, choices, busy, apply: next => host?.state === current.state ? current.apply(next) : Promise.resolve(false) });
+        const outcome = await session.sync({ state: current.state, choices, busy, apply: (next, receipts) => host?.state === current.state ? current.apply(next, receipts) : Promise.resolve(false) });
         if (outcome.status === "retry") {
           // Lets the screen catch up with the base that changed in the meantime.
           await new Promise(resolve => setTimeout(resolve, 300));
@@ -143,7 +148,8 @@ export function ago(time: number, now = Date.now()) {
   return new Date(time).toLocaleDateString("pt-BR");
 }
 /** One line about the situation, for the top bar and the sync screen. */
-export function statusText({ phase, checkedAt }: Status, now?: number) {
+export function statusText({ phase, checkedAt, progress }: Status, now?: number) {
+  if (progress) return progress;
   const last = checkedAt ? `Atualizado ${ago(checkedAt, now)}` : "Sincronização ligada";
   return ({
     loading: "", off: "", idle: last, working: checkedAt ? last : "Atualizando…",

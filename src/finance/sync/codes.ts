@@ -1,4 +1,5 @@
 import { STATE_LIMIT } from "../state-limits.ts";
+import { digest } from "../receipts/model.ts";
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
 
 /**
@@ -6,7 +7,7 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from "fflate";
  * is the recovery code. The server receives the vault id and the access token derived from it, never the secret.
  */
 export type Bytes = Uint8Array<ArrayBuffer>;
-export type Keys = { vault: string; token: string; copy: CryptoKey };
+export type Keys = { vault: string; token: string; copy: CryptoKey; files: CryptoKey; names: CryptoKey };
 
 const SECRET = 20, CODE = 10, NONCE = 12, FORMAT = 1;
 /** Crockford base32: no I, L, O or U, so a code read aloud or typed has no lookalikes. */
@@ -92,12 +93,13 @@ async function expand(material: Bytes, purpose: string, size: number): Promise<B
 const aes = (bytes: Bytes) => crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 
 export async function deriveKeys(secret: Bytes): Promise<Keys> {
-  const [vault, token, copy] = await Promise.all([expand(secret, "vault", 16), expand(secret, "token", 32), expand(secret, "copy", 32)]);
-  return { vault: toBase64Url(vault), token: toBase64Url(token), copy: await aes(copy) };
+  const [vault, token, copy, files, names] = await Promise.all([expand(secret, "vault", 16), expand(secret, "token", 32),
+    expand(secret, "copy", 32), expand(secret, "files", 32), expand(secret, "file-names", 32)]);
+  return { vault: toBase64Url(vault), token: toBase64Url(token), copy: await aes(copy), files: await aes(files),
+    names: await crypto.subtle.importKey("raw", names, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
 }
 
-async function encrypt(key: CryptoKey, content: Bytes, context: string) {
-  const nonce = random(NONCE);
+async function encrypt(key: CryptoKey, content: Bytes, context: string, nonce = random(NONCE)) {
   const body = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: nonce, additionalData: encoder.encode(context) }, key, content));
   const result = new Uint8Array(1 + NONCE + body.length);
@@ -129,6 +131,29 @@ export async function openCopy(keys: Keys, version: number, text: string) {
   const size = new DataView(content.buffer).getUint32(content.length - 4, true);
   if (size > STATE_LIMIT) throw new SyncCodeError("A cópia recebida passa do limite deste aparelho.");
   return strFromU8(gunzipSync(content));
+}
+
+async function mark(keys: Keys, purpose: string, hash: string, size: number) {
+  return new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, encoder.encode(`${purpose}|${hash}`))).slice(0, size);
+}
+/** Name of a receipt on the server. Without the key it does not tell which file it is. */
+export const fileId = async (keys: Keys, hash: string) => toBase64Url(await mark(keys, "id", hash, 16));
+/** Characters of a sealed receipt, known before it is sent or received. */
+export const sealedFileLength = (size: number) => Math.ceil((1 + NONCE + size + 16) * 4 / 3);
+const filePlace = (keys: Keys, id: string) => `finly-file|${keys.vault}|${id}`;
+
+/**
+ * The nonce comes from the content, so sealing the same receipt again gives the same text: two devices or a resumed
+ * sending never mix parts of different seals. It only repeats for the same content under the same key.
+ */
+export async function sealFile(keys: Keys, hash: string, content: Bytes) {
+  const id = await fileId(keys, hash);
+  return { id, data: toBase64Url(await encrypt(keys.files, content, filePlace(keys, id), await mark(keys, "nonce", hash, NONCE))) };
+}
+export async function openFile(keys: Keys, hash: string, text: string) {
+  const content = await decrypt(keys.files, fromBase64Url(text), filePlace(keys, await fileId(keys, hash)));
+  if (await digest(content) !== hash) throw new SyncCodeError("Um comprovante recebido está danificado. Os dados deste aparelho não mudaram.");
+  return content;
 }
 
 /** What the server needs to deliver a connection, without being able to open it. */

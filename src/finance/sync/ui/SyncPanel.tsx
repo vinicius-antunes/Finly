@@ -76,7 +76,7 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
   async function apply(result: Received) {
     // Same protection as restoring a backup: the previous base stays as a recovery point and as a safety copy.
     if (makeRecoveryPoint(state, "restauração")) await session.keepCopy(state);
-    if (!await commit(result.state, { kind: "restore", recovery: protectAuthorityReplacement(state, "restauração") }))
+    if (!await commit(result.state, { kind: "restore", receipts: result.receipts, recovery: protectAuthorityReplacement(state, "restauração") }))
       throw Error("Os dados deste aparelho não mudaram. Tente conectar de novo.");
     await session.accept(result);
     setReceived(undefined);
@@ -155,7 +155,7 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
         Use os mesmos dados no PC e no celular, sem conta e sem arquivo de backup. A cópia sai daqui criptografada e só os
         aparelhos conectados conseguem abrir. Com o Finly aberto e internet, as mudanças passam sozinhas.
       </p>
-      {busy && <p role="status">{busy}</p>}
+      {busy && <p role="status">{status.progress ? status.progress + "…" : busy}</p>}
       {problem && <p role="alert" className="sync-problem">{problem}</p>}
 
       {received ? (

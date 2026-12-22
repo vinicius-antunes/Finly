@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { authorityEnabled, profileStorage as localStorage, scopedName } from "../../experimental/profile.ts";
 import { notify } from "@/components/ui/sonner";
+import type { PendingReceipt } from "../receipts/model";
 import type { State } from "../model";
 import { load, save } from "../storage";
 import {
@@ -122,14 +123,16 @@ export function useFinanceState(initial: State, setError: (message: string) => v
     }
   };
   /** Saves what came from another device. False when this base changed in the meantime: nothing is saved then. */
-  async function receive(next: State) {
+  async function receive(next: State, receipts: PendingReceipt[]) {
     if (refreshRequired || newerData || authorityToken(s) !== raw.current) return false;
     try {
-      const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, authorityToken(s));
+      const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, authorityToken(s), { receipts });
       acceptConfirmed(saved.state, saved.token);
       return true;
     } catch (cause) {
       if (cause instanceof PersistenceError && cause.code === "conflict") return false;
+      if (cause instanceof PersistenceError && cause.code === "quota")
+        throw Error("Os comprovantes não cabem neste aparelho. Libere espaço em Configurações, em Limpar arquivos órfãos, e sincronize de novo.");
       throw cause;
     }
   }

@@ -1,16 +1,21 @@
 import { ensureBackupProfile } from "../../experimental/profile.ts";
 import { knownState, validate, type State } from "../model.ts";
-import { allReceipts } from "../receipts/model.ts";
-import { deriveKeys, fromBase64Url, newPairingCode, newSecret, openCopy, preparePairing, readPairingCode, readRecoveryCode,
-  recoveryCode, sealCopy, sealPairing, SyncCodeError, toBase64Url, type Bytes, type Keys } from "./codes.ts";
+import { allReceipts, type PendingReceipt, type Receipt } from "../receipts/model.ts";
+import { deriveKeys, fileId, fromBase64Url, newPairingCode, newSecret, openCopy, openFile, preparePairing, readPairingCode, readRecoveryCode,
+  recoveryCode, sealCopy, sealedFileLength, sealFile, sealPairing, SyncCodeError, toBase64Url, type Bytes, type Keys } from "./codes.ts";
 import { same } from "./compare.ts";
 import type { Connection, ConnectionStore, Device } from "./connection.ts";
 import { mergeStates, type Choice, type Conflict, type Notice } from "./merge.ts";
-import { SyncError, type SyncServer } from "./server.ts";
+import { fileParts, SyncError, type RemoteFile, type SyncServer } from "./server.ts";
 
 export type Offer = { code: string; expiresAt: number };
 /** A copy already opened and checked, waiting for the person to accept it on this device. */
-export type Received = { state: State; connection: Connection };
+export type Received = { state: State; connection: Connection; receipts: PendingReceipt[] };
+/** The receipts kept on this device, by SHA-256. */
+export type Files = {
+  get(hash: string): Promise<Blob | undefined>;
+  progress?(text: string): void;
+};
 /** What travels encrypted. The first copies had only the state. */
 type Copy = { state: State; devices: Device[]; replacedAt?: number };
 export type Outcome =
@@ -29,11 +34,10 @@ export type SyncInput = {
   choices?: Readonly<Record<string, Choice>>;
   /** Asked right before changing this device. */
   busy?: () => boolean;
-  /** Saves the received state here. False when the base changed in the meantime. */
-  apply: (next: State) => Promise<boolean>;
+  /** Saves the received state here, with the receipts that were missing. False when the base changed in the meantime. */
+  apply: (next: State, receipts: PendingReceipt[]) => Promise<boolean>;
 };
 
-const receiptsPending = "Esta base tem comprovantes, e a sincronização ainda não envia arquivos. Isso entra em uma próxima etapa.";
 const now = () => new Date().toISOString();
 /** Each device counts its own saves, so the revision says nothing about the content. */
 const sameContent = (a: State, b: State) => same({ ...a, revision: 0 }, { ...b, revision: 0 });
@@ -54,13 +58,51 @@ function readCopy(raw: string): Copy {
   return { state: readState(content.state), devices, ...(Number.isSafeInteger(content.replacedAt) ? { replacedAt: content.replacedAt as number } : {}) };
 }
 
-export function syncSession(server: SyncServer, store: ConnectionStore, deviceName: () => string = () => "Aparelho") {
+/** One row for each different content. */
+const contents = (state: State) => [...new Map(allReceipts(state).map(row => [row.sha256, row])).values()];
+
+export function syncSession(server: SyncServer, store: ConnectionStore, files: Files, deviceName: () => string = () => "Aparelho") {
   const keysOf = (secret: string) => deriveKeys(fromBase64Url(secret));
 
   async function required() {
     const connection = await store.read();
     if (!connection?.version) throw Error("Este aparelho não está conectado.");
     return connection;
+  }
+
+  const remoteFile = async (keys: Keys, { sha256, size }: Receipt): Promise<RemoteFile> =>
+    [await fileId(keys, sha256), fileParts(sealedFileLength(size))];
+
+  /** Sends the receipts the server does not have yet. A stopped sending continues with the ones that are left. */
+  async function sendFiles(keys: Keys, rows: Receipt[]) {
+    if (!rows.length) return;
+    const there = await server.files(keys);
+    const left: Receipt[] = [];
+    for (const row of rows) {
+      const [id, parts] = await remoteFile(keys, row);
+      if (there.get(id) !== parts) left.push(row);
+    }
+    for (const [index, row] of left.entries()) {
+      files.progress?.(`Enviando comprovante ${index + 1} de ${left.length}`);
+      const blob = await files.get(row.sha256);
+      if (!blob) throw Error(`O arquivo do comprovante "${row.name}" não está neste aparelho. Anexe de novo ou restaure um backup completo.`);
+      const { id, data } = await sealFile(keys, row.sha256, new Uint8Array(await blob.arrayBuffer()));
+      await server.uploadFile(keys, id, data);
+    }
+  }
+
+  /** Receipts already received and not saved yet, so waiting for the person does not download them again. */
+  const fetched = new Map<string, Blob>();
+  async function fetchFiles(keys: Keys, state: State): Promise<PendingReceipt[]> {
+    const missing: Receipt[] = [];
+    for (const row of contents(state)) if (!await files.get(row.sha256)) missing.push(row);
+    for (const [index, row] of missing.entries()) {
+      if (fetched.has(row.sha256)) continue;
+      files.progress?.(`Recebendo comprovante ${index + 1} de ${missing.length}`);
+      const content = await openFile(keys, row.sha256, await server.downloadFile(keys, await remoteFile(keys, row)));
+      fetched.set(row.sha256, new Blob([content], { type: row.mime }));
+    }
+    return missing.map(receipt => ({ receipt, blob: fetched.get(receipt.sha256)! }));
   }
 
   /** Sends a state as the version after the one this device knows, and remembers it as the common point. */
@@ -70,7 +112,18 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
     const devices = leaving ? others : [...others, { id, name: deviceName(), at: now() }];
     const replacedAt = connection.replacing ? version : connection.replacedAt;
     const raw = JSON.stringify({ format: 1, state, devices, ...(replacedAt ? { replacedAt } : {}) });
-    await server.upload(keys, connection.version, await sealCopy(keys, version, raw));
+    // Every receipt of the last version is already there.
+    const rows = contents(state), known = new Set(connection.base ? contents(JSON.parse(connection.base) as State).map(row => row.sha256) : []);
+    await sendFiles(keys, rows.filter(row => !known.has(row.sha256)));
+    const needed = await Promise.all(rows.map(row => remoteFile(keys, row))), sealed = await sealCopy(keys, version, raw);
+    try {
+      await server.upload(keys, connection.version, sealed, needed);
+    } catch (error) {
+      if (!(error instanceof SyncError) || error.code !== "missing-files") throw error;
+      // Sent long ago and never used by a version, so the server had let it go.
+      await sendFiles(keys, rows);
+      await server.upload(keys, connection.version, sealed, needed);
+    }
     const { replacing: _, ...rest } = connection;
     const saved: Connection = { ...rest, version, base: JSON.stringify(state), at: now(), device: id, devices, ...(replacedAt ? { replacedAt } : {}) };
     await store.write(saved);
@@ -82,7 +135,6 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
   async function fetchCopy(keys: Keys, version: number, parts: number) {
     if (last?.vault === keys.vault && last.version === version) return last.copy;
     const copy = readCopy(await openCopy(keys, version, await server.download(keys, version, parts)));
-    if (allReceipts(copy.state).length) throw Error(receiptsPending);
     last = { vault: keys.vault, version, copy };
     return copy;
   }
@@ -92,7 +144,8 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
     const { version, parts } = await server.latest(keys);
     if (!version) throw Error("O outro aparelho ainda não terminou de enviar a cópia.");
     const { state, devices, replacedAt } = await fetchCopy(keys, version, parts);
-    return { state, connection: { secret: toBase64Url(secret), version, base: JSON.stringify(state), at: now(), devices,
+    const receipts = await fetchFiles(keys, state);
+    return { state, receipts, connection: { secret: toBase64Url(secret), version, base: JSON.stringify(state), at: now(), devices,
       ...(replacedAt ? { replacedAt } : {}) } };
   }
 
@@ -113,7 +166,6 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
     let connection = await store.read();
     if (!connection?.version || !connection.base) return { status: "off" };
     if (connection.gone) return { status: "gone" };
-    if (allReceipts(state).length) throw Error(receiptsPending);
     connection = await deleteRetired(connection);
     const keys = await keysOf(connection.secret);
     let latest: Awaited<ReturnType<SyncServer["latest"]>>;
@@ -151,9 +203,18 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
     const received = !sameContent(next, state);
     if (received) {
       if (busy?.()) return { status: "waiting" };
+      let receipts: PendingReceipt[];
+      try {
+        receipts = await fetchFiles(keys, next);
+      } catch (error) {
+        // Another device deleted the receipt and sent a new version in the meantime.
+        if (error instanceof SyncError && error.code === "not-found" && (await server.latest(keys)).version !== latest.version) return { status: "retry" };
+        throw error;
+      }
       await store.keepCopy(JSON.stringify(state));
       if (busy?.()) return { status: "waiting" };
-      if (!await apply(next)) return { status: "retry" };
+      if (!await apply(next, receipts)) return { status: "retry" };
+      fetched.clear();
     }
     const { replacing: _, replacedAt: __, ...rest } = connection;
     connection = { ...rest, version: latest.version, base: JSON.stringify(incoming.state), devices: incoming.devices,
@@ -181,7 +242,6 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
     sync,
     /** First device: creates the vault and sends the first copy. Trying again continues where it stopped. */
     async turnOn(state: State, activation: string) {
-      if (allReceipts(state).length) throw Error(receiptsPending);
       const known = await store.read();
       if (known?.version && !known.gone) throw Error("A sincronização já está ligada neste aparelho.");
       const connection: Connection = known && !known.gone ? known : { secret: toBase64Url(newSecret()), version: 0, base: null, at: now() };
@@ -236,6 +296,7 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
       const unfinished = await store.read();
       await store.write(connection);
       store.forgetReplaced();
+      fetched.clear();
       // An activation that never finished here may have left an empty vault that nobody else can reach.
       if (unfinished && !unfinished.version && unfinished.secret !== connection.secret)
         await keysOf(unfinished.secret).then(server.erase).catch(() => undefined);
@@ -247,7 +308,6 @@ export function syncSession(server: SyncServer, store: ConnectionStore, deviceNa
      */
     async changeKey(state: State) {
       let connection = await required();
-      if (allReceipts(state).length) throw Error(receiptsPending);
       if (!connection.next) {
         connection = { ...connection, next: toBase64Url(newSecret()) };
         await store.write(connection);

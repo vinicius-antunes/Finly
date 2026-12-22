@@ -5,7 +5,7 @@ import { fingerprint } from "../src/finance/sync/compare.ts";
 import { describe } from "../src/finance/sync/describe.ts";
 import { syncServer } from "../src/finance/sync/server.ts";
 import { syncSession } from "../src/finance/sync/session.ts";
-import { activation, client, count, database, deviceStore, dump } from "./fixtures/sync-server.mjs";
+import { activation, client, count, database, deviceFiles, deviceStore, document, dump } from "./fixtures/sync-server.mjs";
 import { act, run, syncBase as base } from "./fixtures/sync-merge.mjs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
@@ -13,22 +13,25 @@ const db = database();
 let clock = 1_800_000_000_000;
 /** A Finly open on a device: its base, its connection and how the network behaves. */
 function device(name) {
-  const store = deviceStore();
-  const self = { store, online: true, busy: false, state: undefined, uploads: 0, downloads: 0, drop: undefined };
+  const store = deviceStore(), files = deviceFiles();
+  const self = { store, files, sent: [], online: true, busy: false, state: undefined, uploads: 0, downloads: 0, drop: undefined };
   const session = syncSession(syncServer(async (path, init) => {
     if (!self.online) throw Error("rede");
+    if (/files\/.*\/0$/.test(path)) self.sent.push(init.method);
     if (/uploads/.test(path)) self.uploads++;
     if (/versions\/\d/.test(path)) self.downloads++;
+    if (self.before?.test(path)) { self.before = undefined; db.raw.exec("DELETE FROM file_parts"); }
     const answer = await client(db, { address: name, now: clock })(path, init);
     if (self.drop?.test(path)) { self.drop = undefined; throw Error("rede"); }
     return answer;
-  }), store, () => name);
+  }), store, files, () => name);
   self.session = session;
   self.do = (...actions) => { self.state = run(self.state, ...actions); };
   self.sync = choices => session.sync({ state: self.state, choices, busy: () => self.busy,
-    apply: async next => { self.state = { ...next, revision: self.state.revision + 1 }; return true; } });
+    apply: async (next, receipts) => { files.keep(receipts); self.state = { ...next, revision: self.state.revision + 1 }; return true; } });
   self.join = async from => {
     const received = await session.join((await from.session.offer()).code);
+    files.keep(received.receipts);
     self.state = { ...received.state, revision: 7 };
     await session.accept(received);
     assert.equal((await self.sync()).status, "done");
@@ -36,6 +39,15 @@ function device(name) {
   return self;
 }
 const content = one => fingerprint({ ...one.state, revision: 0 });
+/** Attaches a synthetic PDF to an entry. */
+const attach = (one, id, target, file) => {
+  const { blob, ...row } = file;
+  one.files.rows.set(row.sha256, blob);
+  one.state = run(one.state, state => ({ ...state, revision: state.revision + 1,
+    receipts: [...state.receipts ?? [], { id, target: { kind: "operation", id: target }, ...row }] }));
+};
+const detach = (one, id) => { one.state = { ...one.state, revision: one.state.revision + 1, receipts: one.state.receipts.filter(row => row.id !== id) }; };
+const opens = async (one, file) => assert.deepEqual(Buffer.from(await one.files.rows.get(file.sha256).arrayBuffer()), Buffer.from(await file.blob.arrayBuffer()));
 const has = (one, id) => one.state.entryLedger.operations.some(row => row.id === id);
 const settled = async (...devices) => {
   for (let round = 0; round < 2; round++) for (const one of devices) assert.equal((await one.sync()).status, "done");
@@ -165,12 +177,91 @@ for (let round = 0; round < 30; round++) {
 await settled(pc, phone, tablet);
 for (let round = 0; round < 30; round++) assert.ok(has(tablet, "rodada-" + round));
 
+// Receipts: the file opens the same on the other device, travels once and is unreadable on the server.
+const big = document("recibo-grande", 700_000), small = document("recibo-do-celular"), late = document("recibo-sem-internet");
+attach(pc, "r-pc", "rodada-1", big);
+attach(phone, "r-celular", "rodada-2", small);
+pc.drop = /files\/.*\/1$/;
+await assert.rejects(pc.sync(), /Sem conexão/);
+assert.ok(!(await phone.sync()).received, "envio interrompido não chega pela metade");
+await settled(pc, phone, tablet);
+for (const one of [pc, phone, tablet]) for (const file of [big, small]) await opens(one, file);
+for (const text of ["recibo-grande", big.sha256, "xxxxxxxx"]) assert.ok(!dump(db).includes(text), "arquivo, nome e impressão digital ficam cifrados");
+const travelled = [pc, phone, tablet].map(one => one.sent.length);
+pc.do(act.expense("sem-anexo-novo"));
+await settled(pc, phone, tablet);
+assert.deepEqual([pc, phone, tablet].map(one => one.sent.length), travelled, "o mesmo arquivo não viaja de novo");
+
+// Same file attached on two devices, and one attached without internet.
+const shared = document("mesmo-arquivo");
+attach(pc, "r-igual-pc", "rodada-3", shared);
+attach(phone, "r-igual-celular", "rodada-4", shared);
+phone.online = false;
+attach(phone, "r-depois", "rodada-5", late);
+await assert.rejects(phone.sync(), /Sem conexão/);
+phone.online = true;
+await settled(pc, phone, tablet);
+assert.equal(tablet.state.receipts.length, 5);
+await opens(pc, late);
+
+// Someone typing: the file is downloaded at most once while waiting.
+attach(phone, "r-espera", "rodada-6", document("espera"));
+await phone.sync();
+pc.busy = true;
+assert.equal((await pc.sync()).status, "waiting");
+assert.ok(!pc.state.receipts.some(row => row.id === "r-espera"));
+pc.busy = false;
+await settled(pc, phone, tablet);
+
+// Deleted on one device: leaves the others and, after an hour, the server. Bringing it back sends it again.
+const stored = () => db.raw.prepare("SELECT COUNT(DISTINCT file) AS n FROM file_parts").get().n;
+assert.equal(stored(), 5);
+detach(pc, "r-pc");
+clock += 2 * 60 * 60_000;
+await settled(pc, phone, tablet);
+assert.ok(!phone.state.receipts.some(row => row.id === "r-pc"));
+assert.equal(stored(), 4);
+attach(phone, "r-volta", "rodada-1", big);
+await settled(phone, pc, tablet);
+assert.equal(stored(), 5);
+
+// Sent and never used, then deleted by the version of another device: noticed and sent again.
+const slow = document("envio-lento");
+attach(phone, "r-lento", "rodada-7", slow);
+phone.drop = /uploads/;
+await assert.rejects(phone.sync(), /Sem conexão/);
+clock += 2 * 60 * 60_000;
+pc.do(act.expense("enquanto-isso"));
+await pc.sync();
+await settled(phone, pc, tablet);
+await opens(tablet, slow);
+
+// Gone right before the version is saved: the server refuses and everything is sent again.
+const rushed = document("na-hora");
+attach(phone, "r-na-hora", "rodada-9", rushed);
+phone.before = /versions$/;
+await settled(phone, pc, tablet);
+assert.equal(phone.before, undefined);
+assert.equal(stored(), 7);
+await opens(tablet, rushed);
+
+// Changed or swapped on the server: refused, and the base stays as it was.
+attach(phone, "r-alterado", "rodada-8", document("alterado"));
+await phone.sync();
+const known = content(pc);
+const row = db.raw.prepare("SELECT rowid, data FROM file_parts ORDER BY created DESC, rowid DESC LIMIT 1").get();
+db.raw.prepare("UPDATE file_parts SET data = ? WHERE rowid = ?").run(row.data.slice(0, 40) + (row.data[40] === "A" ? "B" : "A") + row.data.slice(41), row.rowid);
+await assert.rejects(pc.sync(), /danificada/);
+assert.equal(content(pc), known);
+db.raw.prepare("UPDATE file_parts SET data = ? WHERE rowid = ?").run(row.data, row.rowid);
+await settled(pc, phone, tablet);
+
 // Lost phone: loses access at once; what was sent before is kept and a stopped change of key continues.
 await tablet.session.disconnect();
 await settled(pc, phone);
 assert.deepEqual((await pc.session.read()).devices.map(row => row.name).sort(), ["Celular", "PC"]);
 const oldCode = await pc.session.recoveryCode();
-for (const step of [/successor/, /uploads/, /versions$/]) {
+for (const step of [/successor/, /files\/.*\/0$/, /uploads/, /versions$/]) {
   pc.drop = step;
   await pc.session.changeKey(pc.state).catch(error => assert.match(error.message, /Sem conexão/));
 }
@@ -195,6 +286,7 @@ await alone.session.erase();
 await phone.join(pc);
 await settled(pc, phone);
 assert.ok(has(phone, "depois-da-troca"));
+for (const file of [big, small, shared, late, slow]) await opens(phone, file);
 
 // Old copy that could not be deleted at the time: tried again until the server confirms.
 const stuck = await pc.session.read();
@@ -219,4 +311,4 @@ assert.equal((await make(successor, "b")).status, 507);
 const days = Array.from({ length: 9 }, (_, index) => `2026-12-0${index + 1}`);
 assert.deepEqual(outdatedCopies([...days, "last"]), days.slice(1, 4));
 assert.deepEqual(outdatedCopies(["last", "2026-12-01"]), []);
-console.log("PASS: envio e recebimento, sem internet, escolhas, limpeza, aparelhos, troca de chave e cópias de segurança.");
+console.log("PASS: envio e recebimento, comprovantes, sem internet, escolhas, limpeza, aparelhos, troca de chave e cópias de segurança.");

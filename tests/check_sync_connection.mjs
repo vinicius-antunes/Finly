@@ -5,7 +5,7 @@ import { deriveKeys, fromBase64Url, newPairingCode, newSecret, openCopy, pairing
 import { syncServer } from "../src/finance/sync/server.ts";
 import { syncSession } from "../src/finance/sync/session.ts";
 import { empty } from "../src/finance/model.ts";
-import { activation, client, count, database, deviceStore, dump } from "./fixtures/sync-server.mjs";
+import { activation, client, count, database, deviceFiles, deviceStore, dump } from "./fixtures/sync-server.mjs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const refused = (work, text) => assert.rejects(work, error => { assert.match(error.message, text); return true; });
@@ -51,7 +51,7 @@ const device = (address, change = answer => answer) => {
   return { store, ...syncSession(syncServer(async (path, init) => {
     calls.push({ path, body: init.body, headers: init.headers });
     return change(await client(db, { address, now })(path, init), path, init);
-  }), store) };
+  }), store, deviceFiles()) };
 };
 const pc = device("203.0.113.7"), phone = device("198.51.100.9"), state = base("Mercado fictício", "Aluguel fictício");
 await refused(pc.turnOn(state, "errado"), /ativação incorreto/);
@@ -95,15 +95,15 @@ now += 16 * 60_000;
 const third = device("192.0.2.4");
 assert.equal((await third.join((await pc.offer()).code)).state.transactions[0].description, "Alterado no celular");
 
-// Recovery with every device lost, and receipts refused before anything is sent.
+// Recovery with every device lost, and a receipt without its file on this device.
 const rescue = device("192.0.2.5");
 await rescue.accept(await rescue.recover(saved.toLowerCase()));
 assert.equal((await rescue.read()).version, 2);
 await refused(rescue.recover(await recoveryCode(newSecret())), /Nenhuma cópia/);
-const before = calls.length;
-const withReceipt = { ...state, receipts: [{ id: "r" }] };
-await refused(device("192.0.2.6").turnOn(withReceipt, activation), /comprovantes/);
-assert.equal(calls.length, before);
+const withReceipt = { ...state, receipts: [{ id: "r", name: "recibo.pdf", size: 10, sha256: "a".repeat(64) }] }, incomplete = device("192.0.2.6");
+await refused(incomplete.turnOn(withReceipt, activation), /recibo\.pdf" não está neste aparelho/);
+assert.equal((await incomplete.read()).version, 0);
+await incomplete.erase();
 
 // An altered copy never becomes data.
 const tampered = device("192.0.2.7", async (answer, path) => {

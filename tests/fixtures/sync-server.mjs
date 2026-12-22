@@ -1,4 +1,5 @@
 /** The real sync server over an in-memory SQLite with the published tables. */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { handleSync } from "../../server/sync/handler.ts";
@@ -41,8 +42,20 @@ export function client(db, { address = "203.0.113.7", now, env = { FINLY_SYNC_DB
 }
 
 /** Everything the server keeps, as text. */
-export const dump = db => JSON.stringify(["vaults", "versions", "parts", "failures", "pairings"]
+export const dump = db => JSON.stringify(["vaults", "versions", "parts", "file_parts", "failures", "pairings"]
   .map(table => db.raw.prepare(`SELECT * FROM ${table}`).all()));
+
+/** A small synthetic PDF and the row that describes it. */
+export function document(label, size = 0) {
+  const bytes = Buffer.from(`%PDF-1.4\n${label}\n${"x".repeat(size)}\n%%EOF\n`);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return { blob: new Blob([bytes], { type: "application/pdf" }), sha256, size: bytes.length, name: label + ".pdf", mime: "application/pdf" };
+}
+/** Receipt files of a device, in memory. */
+export function deviceFiles() {
+  const rows = new Map();
+  return { rows, get: async hash => rows.get(hash), keep: receipts => { for (const { receipt, blob } of receipts) rows.set(receipt.sha256, blob); } };
+}
 
 /** What a device keeps, in memory. */
 export function deviceStore() {
