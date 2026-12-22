@@ -136,8 +136,16 @@ def scenario(automation, control, video):
     def button(page, name):
         return page.get_by_role("button", name=name, exact=True)
 
+    def offered(page):
+        """On the computer the QR code comes first and the text is one click away."""
+        page.get_by_text("A câmera não funciona? Ver o código").click()
+        return page.locator("[data-sync=pairing-code]").inner_text()
+
     def join(page, code):
-        page.get_by_label("Ou digite o código de conexão").fill(code)
+        field = page.get_by_label("Código de conexão")
+        if not field.is_visible():
+            page.get_by_text("A câmera não funciona? Digite o código").click()
+        field.fill(code)
         button(page, "Conectar").click()
 
     browser = automation.chromium.launch(executable_path=executable)
@@ -162,7 +170,9 @@ def scenario(automation, control, video):
     shot(pc, "pc-codigo-de-recuperacao")
     button(pc, "Já guardei o código").click()
     button(pc, "Conectar outro aparelho").click()
-    code = pc.locator("[data-sync=pairing-code]").inner_text()
+    expect(pc.locator(".sync-qr")).to_be_visible()
+    expect(pc.locator("[data-sync=pairing-code]")).to_be_hidden()
+    code = offered(pc)
     shot(pc, "pc-qr")
     kept = control("/dump")
     for readable in ("sintético", "Mercado", "transactions", recovery, code, code.replace("-", "")):
@@ -192,6 +202,20 @@ def scenario(automation, control, video):
     expect(phone.locator("[data-sync=status]")).to_be_visible(timeout=20000)
     print("Celular conectado pela câmera, sem conta e sem arquivo.", flush=True)
 
+    # The other way: the phone shows the code and the computer only types it, with no camera option.
+    computer = device(browser, viewport={"width": 1440, "height": 900})
+    opened(computer)
+    assert button(computer, "Ler QR code").count() == 0
+    shot(computer, "pc-digitar-codigo")
+    button(phone, "Conectar outro aparelho").click()
+    expect(phone.locator("[data-sync=pairing-code]")).to_be_visible()
+    expect(phone.locator(".sync-qr")).to_be_hidden()
+    shot(phone, "celular-mostra-codigo")
+    join(computer, phone.locator("[data-sync=pairing-code]").inner_text())
+    expect(computer.locator("[data-sync=status]")).to_contain_text("Ligada neste aparelho", timeout=20000)
+    assert names(computer) == ["Mercado sintético", "Aluguel sintético"]
+    print("PC conectado só com o código do celular.", flush=True)
+
     # Used, expired and typed codes, on a device that already has data.
     tablet = device(browser, **phone_view)
     opened(tablet)
@@ -200,14 +224,14 @@ def scenario(automation, control, video):
     join(tablet, code)
     expect(tablet.get_by_role("alert")).to_contain_text("já usado ou vencido")
     button(pc, "Conectar outro aparelho").click()
-    expired = pc.locator("[data-sync=pairing-code]").inner_text()
+    expired = offered(pc)
     control("/advance?ms=300000")
     join(tablet, expired)
     expect(tablet.get_by_role("alert")).to_contain_text("já usado ou vencido")
     if button(pc, "Fechar").count():
         button(pc, "Fechar").click()
     button(pc, "Conectar outro aparelho").click()
-    join(tablet, pc.locator("[data-sync=pairing-code]").inner_text().lower())
+    join(tablet, offered(pc).lower())
     expect(tablet.get_by_role("heading", name="Este aparelho já tem dados")).to_be_visible(timeout=20000)
     shot(tablet, "celular-ja-tem-dados")
     assert names(tablet) == ["Só deste aparelho"], "nada muda antes da confirmação"

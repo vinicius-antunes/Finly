@@ -3,6 +3,7 @@ import encodeQR from "qr";
 import { Button } from "@/components/ui/button";
 import { pairingQr } from "../codes";
 import type { Offer } from "../session";
+import { isPhone } from "./device";
 
 const CHECK = 4_000;
 
@@ -30,6 +31,9 @@ export function OfferPanel({ offer, waiting, onUsed, onRenew, onClose }: {
   const [now, setNow] = useState(Date.now);
   const left = Math.max(0, Math.ceil((offer.expiresAt - now) / 1000));
   const expired = left === 0;
+  const [phone] = useState(isPhone);
+  const qr = <QrCode text={pairingQr(offer.code)} />;
+  const typed = <p className="sync-code" data-sync="pairing-code">{offer.code}</p>;
   const actions = useRef({ waiting, onUsed });
   actions.current = { waiting, onUsed };
   useEffect(() => {
@@ -54,9 +58,14 @@ export function OfferPanel({ offer, waiting, onUsed, onRenew, onClose }: {
     <div className="sync-offer">
       <h3>Conectar outro aparelho</h3>
       {expired ? <p role="status">O código venceu.</p> : <>
-        <p>No outro aparelho, abra Configurações, Sincronização e toque em Ler QR code. Se preferir, digite o código abaixo.</p>
-        <QrCode text={pairingQr(offer.code)} />
-        <p className="sync-code" data-sync="pairing-code">{offer.code}</p>
+        <p>{phone
+          ? "No PC, abra Configurações, Sincronização e digite este código."
+          : "No celular, abra Configurações, Sincronização e toque em Ler QR code."}</p>
+        {phone ? typed : qr}
+        <details>
+          <summary>{phone ? "Conectar outro celular por QR code" : "A câmera não funciona? Ver o código"}</summary>
+          {phone ? qr : typed}
+        </details>
         <p className="muted">Vale por {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} e só pode ser usado uma vez.</p>
         {offer.newer && <p>Outro aparelho enviou uma cópia mais nova. É ela que o novo aparelho vai receber.</p>}
       </>}

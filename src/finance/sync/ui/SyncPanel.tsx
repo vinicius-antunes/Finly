@@ -12,6 +12,7 @@ import { Field } from "../../workspace/ui";
 import { deviceConnection, type Connection } from "../connection";
 import { syncServer } from "../server";
 import { syncSession, type Offer, type Received } from "../session";
+import { isPhone } from "./device";
 import { OfferPanel } from "./Offer";
 import { Scanner } from "./Scanner";
 
@@ -27,6 +28,7 @@ export default function SyncPanel({ state, commit, setError }: {
   const [connection, setConnection] = useState<Connection | null>();
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
+  const [phone] = useState(isPhone);
   const [scanning, setScanning] = useState(false);
   const [received, setReceived] = useState<Received>();
   const [offer, setOffer] = useState<Offer & { newer: boolean }>();
@@ -84,6 +86,12 @@ export default function SyncPanel({ state, commit, setError }: {
   };
 
   const on = !!connection?.version;
+  const codeForm = (
+    <form className="sync-form" onSubmit={submit(join)}>
+      <Field label="Código de conexão"><Input {...code} name="code" required placeholder="XXXX-XXXX-XXXX-XXXX" /></Field>
+      <Button type="submit" variant={phone ? "outline" : "default"} disabled={!!busy}>Conectar</Button>
+    </form>
+  );
   return (
     <section className="category-panel finance-stack sync-panel">
       <h2 data-setting="sync" tabIndex={-1}>Sincronização entre aparelhos</h2>
@@ -178,14 +186,18 @@ export default function SyncPanel({ state, commit, setError }: {
         <>
           <div className="backup-settings-group">
             <h3>Conectar a um aparelho que já sincroniza</h3>
-            <p>No outro aparelho, abra Sincronização e toque em Conectar outro aparelho.</p>
-            {scanning
+            <p>{phone
+              ? "No PC, abra Sincronização e clique em Conectar outro aparelho. Depois leia o QR code que aparecer lá."
+              : "No celular, abra Sincronização e toque em Conectar outro aparelho. Depois digite aqui o código que aparecer lá."}</p>
+            {!phone ? codeForm : scanning
               ? <Scanner onClose={() => setScanning(false)} onCode={value => { setScanning(false); void join(value); }} />
               : <div className="finance-actions"><Button disabled={!!busy} onClick={() => { setProblem(""); setScanning(true); }}>Ler QR code</Button></div>}
-            <form className="sync-form" onSubmit={submit(join)}>
-              <Field label="Ou digite o código de conexão"><Input {...code} name="code" required placeholder="XXXX-XXXX-XXXX-XXXX" /></Field>
-              <Button type="submit" variant="outline" disabled={!!busy}>Conectar</Button>
-            </form>
+            {phone && (
+              <details>
+                <summary>A câmera não funciona? Digite o código</summary>
+                {codeForm}
+              </details>
+            )}
             <details>
               <summary>Perdi os outros aparelhos</summary>
               <form className="sync-form" onSubmit={submit(value => void run("Recuperando…", () => receive(() => session.recover(value))))}>

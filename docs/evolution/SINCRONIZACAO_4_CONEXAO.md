@@ -5,7 +5,9 @@ Data: 22/12/2026. Branch: `codex/finly-sync`. A tela só existe no build com `FI
 ## Como funciona
 
 - **Ligar:** no aparelho que já tem os dados, com o código de ativação do projeto de testes. O Finly mostra o código de recuperação e envia a primeira cópia.
-- **Conectar:** o aparelho ligado mostra um QR code e o mesmo código por escrito. Vale 5 minutos e uma vez. O outro aparelho lê com a câmera dentro do Finly ou digita.
+- **Conectar o celular:** o PC mostra um QR code e o celular lê com a câmera, dentro do Finly. O código por escrito fica recolhido, para quando a câmera não funcionar.
+- **Conectar o PC:** o celular mostra um código e o PC só digita, sem opção de câmera (pedido do Vinicius em 22/12).
+- O código vale 5 minutos e uma vez, nos dois sentidos.
 - **Aparelho com dados:** a pessoa confirma a troca, pode baixar um backup, e a base anterior vira ponto de recuperação.
 - **Recuperar:** sem nenhum aparelho, só o código de recuperação abre a cópia.
 - **Sair:** desconectar só este aparelho ou apagar a cópia do servidor para todos.
@@ -40,7 +42,7 @@ O segredo fica no IndexedDB do aparelho, em uma base separada, sem senha, como o
 | Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
 |---|---|---|---|---|
 | `check_sync_connection.mjs` | 2 lançamentos fictícios, banco em memória | Banco sem texto legível; código usado, vencido, trocado ou cancelado recusado; cópia alterada recusada; resposta perdida não cria outro cofre | Aprovado | Executado e aprovado |
-| `check_sync_browser.py` | PC, celular e tablet simulados no Chromium | QR code lido por câmera simulada, código digitado, troca com backup, sem internet, recuperação, saída | Aprovado | Executado e aprovado |
+| `check_sync_browser.py` | PC, celular e tablet simulados no Chromium | QR code lido por câmera simulada, PC conectado pelo código do celular, troca com backup, sem internet, recuperação, saída | Aprovado | Executado e aprovado |
 | `check_experimental_build_policy.mjs` | Combinações de variáveis | Sincronização recusada fora do laboratório dela | Aprovado | Executado e aprovado |
 | Build normal | Nenhum | Sem código da sincronização e com `_headers` idêntico | Aprovado | Executado e aprovado |
 
