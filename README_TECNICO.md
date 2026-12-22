@@ -107,7 +107,7 @@ Salve as configurações e execute o deploy. No laboratório, abra o [endereço 
 
 **Importante:** o laboratório `finly-lab-indexeddb.pages.dev` é onde testes e melhorias da `codex/finly-evolution` são validados antes de irem para a `main`. Ele exige IndexedDB, inicia sem Seed Data e usa uma base separada da produção. O antigo projeto `finly-evolution` (só leitura, com Seed Data) foi removido em dezembro de 2026. A homologação depende de conferir o deployment no Pages. [Roteiro de homologação HTTPS e recuperação](docs/evolution/INDEXEDDB_ATIVACAO_HOSPEDADA.md)
 
-O projeto `finly-lab-sync` (branch `codex/finly-sync`) testa a sincronização entre aparelhos, com as mesmas configurações do laboratório e `FINLY_EXPERIMENT_ORIGIN=https://finly-lab-sync.pages.dev`. Ele tem um banco D1 próprio, o `finly-sync-lab`, ligado pelo nome `FINLY_SYNC_DB`. O aplicativo ainda não usa esse banco. [Registro da etapa](docs/evolution/SINCRONIZACAO_1_PROJETO_DE_TESTES.md)
+O projeto `finly-lab-sync` (branch `codex/finly-sync`) testa a sincronização entre aparelhos, com as mesmas configurações do laboratório e `FINLY_EXPERIMENT_ORIGIN=https://finly-lab-sync.pages.dev`. Ele tem um banco D1 próprio, o `finly-sync-lab`, ligado pelo nome `FINLY_SYNC_DB`. O servidor em `functions/` e `server/sync/` só responde nesse projeto, e o aplicativo ainda não o usa. [Projeto](docs/evolution/SINCRONIZACAO_1_PROJETO_DE_TESTES.md) e [servidor](docs/evolution/SINCRONIZACAO_2_SERVIDOR.md)
 
 Não há backend, login, integração bancária, telemetria ou sincronização automática nesta versão. Dados financeiros são locais ao perfil e à origem do navegador; trocar porta, hostname, domínio, navegador ou dispositivo não transfere os registros. Exporte e verifique um backup antes de mudar de origem.
 
