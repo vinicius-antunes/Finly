@@ -87,14 +87,14 @@ def camera(path, code):
     Path(path).write_bytes(b"YUV4MPEG2 W640 H480 F10:1 Ip A1:1 C420jpeg\n" + frame * 3)
 
 
-def listen(site):
-    """The laboratory only accepts this port, so two suites at the same time take turns."""
+def listen(site, port=PORT):
+    """Each build only accepts its own port, so two suites at the same time take turns."""
     for _ in range(300):
         try:
-            return ThreadingHTTPServer(("127.0.0.1", PORT), site)
+            return ThreadingHTTPServer(("127.0.0.1", port), site)
         except OSError:
             sleep(1)
-    raise RuntimeError("Porta 4174 ocupada.")
+    raise RuntimeError(f"Porta {port} ocupada.")
 
 
 def main(scenario):
@@ -180,7 +180,6 @@ def scenario(automation, control, video):
     assert len(recovery) == 44, recovery
     shot(pc, "pc-codigo-de-recuperacao")
     button(pc, "Já guardei o código").click()
-    button(pc, "Conectar outro aparelho").click()
     expect(pc.locator(".sync-qr")).to_be_visible()
     expect(pc.locator("[data-sync=pairing-code]")).to_be_hidden()
     code = offered(pc)

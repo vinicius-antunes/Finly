@@ -40,7 +40,7 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
   const [scanning, setScanning] = useState(false);
   const [received, setReceived] = useState<Received>();
   const [offer, setOffer] = useState<Offer>();
-  const [recovery, setRecovery] = useState<{ code: string; first: boolean }>();
+  const [recovery, setRecovery] = useState<{ code: string; first: boolean; connect?: boolean }>();
   const [copies, setCopies] = useState<SafetyCopy[]>([]);
 
   async function run(label: string, work: () => Promise<void>) {
@@ -60,7 +60,7 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
     session.copies().then(rows => { if (active) setCopies(rows); }).catch(() => undefined);
     return () => { active = false; };
   }, [connection]);
-  const showRecovery = async (first: boolean) => setRecovery({ code: await session.recoveryCode(), first });
+  const showRecovery = async (first: boolean, connect = false) => setRecovery({ code: await session.recoveryCode(), first, connect });
   /** Runs without the action lock, because it takes the lock itself. */
   async function update(choices?: Record<string, Choice>) {
     if (busy) return false;
@@ -188,7 +188,11 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
               </p>
               <p className="sync-code" data-sync="recovery-code">{recovery.code}</p>
               <div className="finance-actions">
-                <Button onClick={() => setRecovery(undefined)}>{recovery.first ? "Já guardei o código" : "Ocultar código"}</Button>
+                <Button disabled={!!busy} onClick={() => {
+                  // Who has just turned it on wants the other device next, so the connection code opens by itself.
+                  if (recovery.connect) void makeOffer();
+                  setRecovery(undefined);
+                }}>{recovery.first ? "Já guardei o código" : "Ocultar código"}</Button>
               </div>
             </div>
           )}
@@ -287,11 +291,11 @@ export default function SyncPanel({ state, commit, setError, onRestoreCopy }: {
           </div>
           <div className="backup-settings-group">
             <h3>Começar por este aparelho</h3>
-            <p>Escolha o aparelho que já tem seus dados. O código de ativação libera o uso do servidor nesta fase de testes.</p>
+            <p>Escolha o aparelho que já tem seus dados. A sincronização está em testes: só liga quem recebeu um código de ativação.</p>
             <form className="sync-form" onSubmit={submit(value => void run("Criptografando e enviando…", async () => {
               await session.turnOn(state, value);
               setScanning(false);
-              await showRecovery(true);
+              await showRecovery(true, true);
             }))}>
               <Field label="Código de ativação"><Input {...code} autoCapitalize="none" name="code" required /></Field>
               <Button type="submit" disabled={!!busy}>Ligar sincronização</Button>

@@ -68,8 +68,6 @@ export default defineConfig(({ command, mode }) => {
           if (!output.dir) return;
           // The old HTML app stays in public/legacy/ as a reference only: no build publishes it.
           rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
-          if (!experimentOrigin) return;
-          rmSync(resolve(output.dir, "theme-init.js"), { force: true });
           if (sync) {
             // Only this build talks to its own server and reads a QR code. The other addresses keep both closed.
             const headers = resolve(output.dir, "_headers");
@@ -78,6 +76,8 @@ export default defineConfig(({ command, mode }) => {
             if (!opened.includes("connect-src 'self' https:") || !opened.includes("camera=(self)")) throw Error("Cabeçalhos da sincronização não aplicados.");
             writeFileSync(headers, opened);
           }
+          if (!experimentOrigin) return;
+          rmSync(resolve(output.dir, "theme-init.js"), { force: true });
           // The lab installs as its own app, so it must not look like the stable Finly.
           const manifest = resolve(output.dir, "manifest.webmanifest");
           const data = JSON.parse(readFileSync(manifest, "utf8"));

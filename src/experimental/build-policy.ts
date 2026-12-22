@@ -13,12 +13,16 @@ function isDedicatedHttpsOrigin(origin: string) {
 
 /**
  * Production IndexedDB is opt-in per build: FINLY_STABLE_INDEXEDDB=1 plus an exact approved
- * FINLY_STABLE_AUTHORITY_ORIGIN. It never mixes with the laboratory variables.
+ * FINLY_STABLE_AUTHORITY_ORIGIN. It never mixes with the laboratory variables. FINLY_STABLE_SYNC=1 adds the sync, which
+ * also needs its own database and activation code in the project.
  */
 function stableAuthorityPolicy(mode: string, command: string, env: Record<string, string | undefined>,
   approvedStable: readonly string[], approvedLab: readonly string[]) {
   const enabled = env.FINLY_STABLE_INDEXEDDB;
   const origin = env.FINLY_STABLE_AUTHORITY_ORIGIN;
+  const sync = env.FINLY_STABLE_SYNC;
+  if (sync !== undefined && sync !== "0" && sync !== "1") throw Error("Configure FINLY_STABLE_SYNC como 0 ou 1.");
+  if (sync === "1" && enabled !== "1") throw Error("A sincronização estável exige o IndexedDB estável.");
   if (enabled === undefined && origin === undefined) return "";
   if (enabled !== "1" || !origin)
     throw Error("Configure FINLY_STABLE_INDEXEDDB=1 e FINLY_STABLE_AUTHORITY_ORIGIN juntas.");
@@ -75,10 +79,11 @@ export function experimentBuildPolicy(mode: string, command: string, env: Record
   const syncOption = env.FINLY_EXPERIMENT_SYNC;
   if (syncOption !== undefined && syncOption !== "0" && syncOption !== "1")
     throw Error("Configure FINLY_EXPERIMENT_SYNC como 0 ou 1.");
-  // Only the sync laboratory has the server. Any other hosted address would offer something that never works.
-  const sync = syncOption === "1";
-  if (sync && !(experiment && authority && (local || origin === syncOrigin)))
+  // Among the laboratories, only the sync one has the server. Any other would offer something that never works.
+  const labSync = syncOption === "1";
+  if (labSync && !(experiment && authority && (local || origin === syncOrigin)))
     throw Error("A sincronização só pode ser ligada no laboratório de sincronização.");
+  const sync = labSync || (!!stableOrigin && env.FINLY_STABLE_SYNC === "1");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");
   return { origin, authority, seed, ...(sync ? { sync } : {}), ...(stableOrigin ? { stableOrigin } : {}) };
 }

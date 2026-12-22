@@ -73,7 +73,6 @@ def scenario(automation, control, _video):
     pc.get_by_label("Código de ativação").fill("codigo-sintetico")
     button(pc, "Ligar sincronização").click()
     button(pc, "Já guardei o código").click()
-    button(pc, "Conectar outro aparelho").click()
     pc.get_by_text("A câmera não funciona? Ver o código").click()
     code = pc.locator("[data-sync=pairing-code]").inner_text()
     go(phone, PANEL)

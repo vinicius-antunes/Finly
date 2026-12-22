@@ -55,6 +55,15 @@ assert.throws(() => policy(syncLab, { authority: "1", pagesUrl: deployment }), /
 assert.throws(() => policy(approved, { authority: "1", pagesUrl: syncDeployment }), /exige a autoridade/);
 assert.throws(() => policy(undefined, { mode: "production", pagesUrl: syncDeployment }), /exige a autoridade/);
 assert.throws(() => experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: syncDeployment }), /exige a autoridade|não corresponde/);
+// Production sync: separate option of the stable IndexedDB build, off by default.
+const stableSync = extra => experimentBuildPolicy("production", "build", { ...real, ...extra });
+assert.equal("sync" in stableSync({}), false);
+assert.equal("sync" in stableSync({ FINLY_STABLE_SYNC: "0" }), false);
+assert.equal(stableSync({ FINLY_STABLE_SYNC: "1", CF_PAGES_URL: "https://0bb279a9.finly-app.pages.dev" }).sync, true);
+assert.throws(() => stableSync({ FINLY_STABLE_SYNC: "sim" }), /como 0 ou 1/);
+assert.throws(() => stableSync({ FINLY_STABLE_SYNC: "1", FINLY_EXPERIMENT_SYNC: "1" }), /não pode ser combinado/);
+assert.throws(() => experimentBuildPolicy("production", "build", { FINLY_STABLE_SYNC: "1" }), /exige o IndexedDB/);
+assert.throws(() => policy(approved, { mode: "production" }), /exige a autoridade/);
 // Sync: only in the sync laboratory or in the local build, and never by default.
 const sync = (origin, extra = {}, mode = "experimental") => experimentBuildPolicy(mode, "build",
   { FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: "1", FINLY_EXPERIMENT_SYNC: "1", ...extra });
