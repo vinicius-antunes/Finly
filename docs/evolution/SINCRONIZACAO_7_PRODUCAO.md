@@ -4,7 +4,7 @@ Data: 22/12/2026. Branch: `codex/finly-sync`.
 
 ## Situação
 
-O código está pronto para o `finly-app`, mas a sincronização **não foi ativada em produção**. Sem a variável `FINLY_STABLE_SYNC=1`, o build de produção não tem a tela, não chama o servidor e mantém câmera e conexão com o próprio endereço bloqueadas.
+A sincronização **está ativa no `finly-app` desde 22/12/2026**, com banco próprio e código de ativação. Sem a variável `FINLY_STABLE_SYNC=1`, o build de produção não tem a tela, não chama o servidor e mantém câmera e conexão com o próprio endereço bloqueadas.
 
 ## O que mudou
 
@@ -18,7 +18,7 @@ O código está pronto para o `finly-app`, mas a sincronização **não foi ativ
 |---|---|
 | Conectar o iPhone ao PC pelo site de testes | Aprovado por Vinicius em 22/12 |
 | PC para celular, celular para PC e lançamento sem internet | Aprovado por Vinicius em 22/12 |
-| Foto anexada no iPhone abre no PC | Pendente |
+| Foto anexada no iPhone abre no PC | Aprovado em 22/12/2026 |
 
 ## Ativar no `finly-app`
 
@@ -39,3 +39,10 @@ Só com autorização. A ordem evita que a tela apareça antes de o servidor fun
 | `check_sync_stable_browser.py` | Base com lançamentos, cartões e metas | Atualizar mantém a base igual; desligada, nenhuma chamada ao servidor; ligada, PC e celular trocam mudanças | Aprovado | Executado e aprovado |
 | `check_experimental_build_policy.mjs` | Variáveis fictícias | Combinações erradas são recusadas | Aprovado | Executado e aprovado |
 | `check_stable_indexeddb_browser.py` | Backup de 3,2 MiB e 10,3 MiB | Produção sem a variável continua sem sincronização | Aprovado | Executado e aprovado |
+
+## Ativação em 22/12/2026
+
+- PR 24 mesclado na `main` (3e76afa). Antes de ligar, o `finly-app` foi conferido no ar sem a tela e com o servidor respondendo 404.
+- Conferido no ar com dados fictícios e navegadores simulados: base vazia, código errado recusado, mudança do PC para o celular e do celular para o PC, e foto idêntica nos dois.
+- As cópias de teste foram apagadas e o banco de produção ficou vazio.
+- O código de ativação continua: poucas pessoas vão usar, e cada uma tem a própria cópia. Os limites de comprovantes não mudaram.
