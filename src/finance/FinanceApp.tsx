@@ -139,6 +139,9 @@ function LegacyFinanceRoot() {
     </main>
   );
 }
+// Only the sync laboratory carries this code.
+const SyncRunner = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("./sync/ui/SyncRunner")) : null;
+
 export function FinanceApp(props: { initial: State; initialNotice?: string }) {
   return <PrivacyProvider><FinanceWorkspace {...props} /></PrivacyProvider>;
 }
@@ -158,7 +161,7 @@ function FinanceWorkspace({
     [intelligentImport, setIntelligentImport] = useState<{ guide: boolean }>(),
     [importManagement, setImportManagement] = useState<"history" | "preferences">(),
     [notifications, setNotifications] = useState(false);
-  const { s, raw, newerData, refreshRequired, acceptConfirmed, acceptImportReceipt, commit, undoDelete } =
+  const { s, raw, newerData, refreshRequired, acceptConfirmed, acceptImportReceipt, commit, receive, undoDelete } =
     useFinanceState(initial, setError);
   const {
     screen,
@@ -257,6 +260,7 @@ function FinanceWorkspace({
       ?.focus({ preventScroll: true });
   }, [screen]);
   const [recoveryRaw, setRecoveryRaw] = useState<string>();
+  const [importFile, setImportFile] = useState<File>();
   const setNotice = notify;
   useEffect(() => { if (initialNotice) notify(initialNotice); }, [initialNotice]);
   const [legacyImport, setLegacyImport] = useState<string | undefined>();
@@ -342,6 +346,12 @@ function FinanceWorkspace({
                 : "Outra aba gravou uma revisão mais recente. Confira seus campos antes de abrir a versão atual."}{" "}
               <Button variant="outline" onClick={() => window.location.reload()}>Abrir versão atual</Button>
             </p>
+          )}
+          {SyncRunner && (
+            <Suspense fallback={null}>
+              <SyncRunner state={s} stale={newerData || refreshRequired} apply={receive}
+                onOpen={() => setTab("sincronizacao")} />
+            </Suspense>
           )}
           {screen === "more" && <MoreScreen period={period} onNavigate={setScreen} />}
           {screen === "calendar" && <CalendarPage state={s} period={period} onPeriod={setPeriod} onSource={openCalendarEvent} />}
@@ -518,7 +528,8 @@ function FinanceWorkspace({
               setError={setError}
               setIntelligentImport={setIntelligentImport}
               setImportManagement={setImportManagement}
-              onBackupImport={({ legacy, recovery }) => {
+              onBackupImport={({ legacy, recovery, file }) => {
+                setImportFile(file);
                 setLegacyImport(legacy);
                 setRecoveryRaw(recovery);
                 setImporting(true);
@@ -563,12 +574,15 @@ function FinanceWorkspace({
             <BackupImport
               legacyRaw={legacyImport}
               recoveryRaw={recoveryRaw}
+              file={importFile}
               onClose={() => {
                 setRecoveryRaw(undefined);
+                setImportFile(undefined);
                 setImporting(false);
               }}
               onRestored={(next, serialized) => {
                 setRecoveryRaw(undefined);
+                setImportFile(undefined);
                 acceptConfirmed(next, serialized);
                 setImporting(false);
                 setNotice(

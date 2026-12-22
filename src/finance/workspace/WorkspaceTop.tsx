@@ -1,8 +1,12 @@
+import { Suspense, lazy } from "react";
 import { Bell, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import { usePrivacy } from "@/finance/privacy";
+
+const SyncLabel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__
+  ? lazy(() => import("../sync/ui/SyncRunner").then(module => ({ default: module.SyncLabel }))) : null;
 
 /** Barra do topo: menu, trilha, armazenamento local, privacidade e notificações. */
 export function WorkspaceTop({
@@ -26,7 +30,7 @@ export function WorkspaceTop({
         {screen === "overview" || screen === "entries" ? "Finly" : `FINLY / ${titles[screen]}`}
       </span>
       <span className="home-local-status">
-        <i /> Armazenamento local
+        <i /> {SyncLabel ? <Suspense fallback="Armazenamento local"><SyncLabel /></Suspense> : "Armazenamento local"}
       </span>
       <Button
         className="notification-bell"

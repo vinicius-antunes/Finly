@@ -1,7 +1,7 @@
 // N2: página inicial de Configurações. Cada categoria vira um cartão com o que tem
 // dentro; ao abrir, a seção mostra "Voltar". Mesma página no PC e no celular.
 import type { LucideIcon } from "lucide-react";
-import { Activity, Bell, ChevronRight, Download, Info, LayoutGrid, Palette, Shield, Wallet } from "lucide-react";
+import { Activity, Bell, ChevronRight, Download, Info, LayoutGrid, Palette, RefreshCw, Shield, Wallet } from "lucide-react";
 import { routeHref, tabLabels, tabs, type SettingsTab } from "../navigation";
 
 const details: Record<SettingsTab, { icon: LucideIcon; summary: string; items: string }> = {
@@ -11,6 +11,7 @@ const details: Record<SettingsTab, { icon: LucideIcon; summary: string; items: s
   privacidade: { icon: Shield, summary: "Proteja seus valores na tela", items: "Modo privacidade · Armazenamento local" },
   notificacoes: { icon: Bell, summary: "Lembretes de faturas e contas", items: "Ativar notificações · Tipos de aviso · Limite do cartão · Lembrete de backup" },
   backup: { icon: Download, summary: "Exportar, importar e comprovantes", items: "Backup ZIP ou JSON · Importar backup · Comprovantes · Limpar dados" },
+  sincronizacao: { icon: RefreshCw, summary: "Conecte o PC e o celular", items: "Conectar aparelho · Código de recuperação · Desconectar" },
   diagnostico: { icon: Activity, summary: "Verifique a saúde do app", items: "Executar verificações · Relatório JSON · Registros" },
   sobre: { icon: Info, summary: "Versão e informações do Finly", items: "Versão · Licença · Créditos" },
 };

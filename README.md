@@ -5,7 +5,7 @@
   <img alt="Finly" src="docs/logo-design/kit-final/logotipos/horizontal-light.svg" width="168">
 </picture>
 
-Controle financeiro pessoal que roda no seu navegador. Sem cadastro, sem servidor e sem enviar seus dados para lugar nenhum: tudo fica guardado no próprio aparelho.
+Controle financeiro pessoal que roda no seu navegador. Sem cadastro e sem conta: tudo fica guardado no próprio aparelho.
 
 **[Abrir o Finly](https://finly-app.pages.dev)**
 
@@ -43,8 +43,9 @@ Quando sair uma versão nova, aparece um aviso com o botão **Atualizar**. No iP
 
 ## Seus dados
 
-- Ficam só no navegador do aparelho (IndexedDB). Não existe conta, login, nuvem ou integração com banco.
-- Cada navegador e cada aparelho tem a sua própria base. Limpar os dados do site apaga os registros.
+- Ficam no navegador do aparelho (IndexedDB). Não existe conta, login ou integração com banco.
+- **Sincronização entre aparelhos (em testes):** opcional, vem desligada e só liga com um código de ativação. Quem liga guarda no servidor uma cópia criptografada, que só os próprios aparelhos conseguem abrir. O servidor vê tamanho, horário e endereço de internet, mas não vê valores, descrições nem comprovantes. Dá para apagar a cópia quando quiser.
+- Sem a sincronização, cada navegador e cada aparelho tem a sua própria base. Limpar os dados do site apaga os registros.
 - Por isso, faça backup em **Configurações → Backup**. Dá para exportar em JSON, em ZIP (com comprovantes) ou em arquivo `.finly` protegido por senha. Sem a senha, o arquivo `.finly` não pode ser recuperado.
 - Evite editar os mesmos dados em duas abas ao mesmo tempo.
 

@@ -7,8 +7,7 @@ import { usePrivacy } from "@/finance/privacy";
 import type { Theme } from "@/theme/theme";
 import type { Appearance } from "@/theme/appearance";
 import { AdvancedBackup } from "../backup-advanced/AdvancedBackup";
-import { protectAuthorityReplacement, protectReplacement, recordExport } from "../backup-advanced/local";
-import { BACKUP_LIMIT, megabytes } from "../backup";
+import { protectAuthorityReplacement, protectReplacement } from "../backup-advanced/local";
 import { Diagnostics } from "../diagnostics/Diagnostics";
 import { Activation } from "../entry-system/ui/Activation";
 import { activateEntryLedger, isEmptyEntryInstallation } from "../entry-system/state";
@@ -22,16 +21,19 @@ import { SettingsHome } from "./SettingsHome";
 import { ArrowLeft } from "lucide-react";
 import { NotificationSettings } from "../notifications/Controls";
 import type { NotificationCenter } from "../notifications/useNotifications";
-import { authorityToken, confirmedSnapshot, type FinancialCommit } from "../persistence/runtime";
+import { authorityToken, type FinancialCommit } from "../persistence/runtime";
 import { StoragePanel } from "../receipts/StoragePanel";
 import { allReceipts } from "../receipts/model";
 import { download } from "../storage";
 import { LegacyBackupOption } from "../workspace/LegacyBackupOption";
 import { Field, SettingInput } from "../workspace/ui";
+import { downloadBackup } from "./download-backup";
 import { settingsLabels } from "./labels";
 import type { Setting } from "./search";
 
 const SettingsSearch = lazy(() => import("./SettingsSearch"));
+// Only the sync laboratory carries this code.
+const SyncPanel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("../sync/ui/SyncPanel")) : null;
 
 /** Tela de Configurações: abas, aparência, privacidade, cadastros, backup e sobre. */
 export function SettingsPage({
@@ -76,7 +78,7 @@ export function SettingsPage({
   setError: (message: string) => void;
   setIntelligentImport: (value: { guide: boolean }) => void;
   setImportManagement: (view: "history" | "preferences") => void;
-  onBackupImport: (source: { legacy?: string; recovery?: string }) => void;
+  onBackupImport: (source: { legacy?: string; recovery?: string; file?: File }) => void;
   notificationCenter: NotificationCenter;
 }) {
   const privacy = usePrivacy();
@@ -316,23 +318,7 @@ export function SettingsPage({
               <div className="finance-actions">
                 <Button
                   data-setting="backup-json"
-                  onClick={async () => {
-                    try {
-                      const source = authorityEnabled ? (await confirmedSnapshot())?.state : s;
-                      if (!source) throw Error("Nenhum estado confirmado está disponível.");
-                      const raw = JSON.stringify(source, null, 2);
-                      // Large bases exceed the plain JSON limit; the ZIP keeps the same state compressed.
-                      const large = new TextEncoder().encode(raw).byteLength > BACKUP_LIMIT;
-                      if (large) {
-                        const { exportZip } = await import("../receipts/zip");
-                        download(new Blob([await exportZip(source)], { type: "application/zip" }), "Finly-v2-backup.zip");
-                      } else download(raw, "Finly-v2-backup.json");
-                      if (!recordExport(large ? "ZIP" : "JSON"))
-                        setError("Backup gerado. Histórico local indisponível.");
-                      else if (large)
-                        notify(`A base passou de ${megabytes(BACKUP_LIMIT)} MiB. O backup foi gerado em ZIP comprimido.`);
-                    } catch (cause) { setError(String(cause)); }
-                  }}
+                  onClick={() => void downloadBackup(s, setError)}
                 >
                   Exportar backup JSON
                 </Button>
@@ -408,13 +394,20 @@ export function SettingsPage({
         </>
       )}
       {settingsTab === "notificacoes" && <NotificationSettings center={notificationCenter} />}
+      {settingsTab === "sincronizacao" && SyncPanel && (
+        <Suspense fallback={<p role="status">Abrindo sincronização…</p>}>
+          <SyncPanel state={s} commit={commit} setError={setError} onRestoreCopy={file => onBackupImport({ file })} />
+        </Suspense>
+      )}
       {settingsTab === "diagnostico" && <Diagnostics />}
       {settingsTab === "sobre" && (
         <section className="category-panel">
           <h2 data-setting="about" tabIndex={-1}>Sobre o Finly</h2>
           <p>
-            Finanças pessoais com armazenamento local. Os dados ficam
-            neste navegador; não há sincronização automática.
+            Finanças pessoais com armazenamento local.{" "}
+            {SyncPanel
+              ? "Os dados ficam neste navegador. Se você ligar a sincronização, uma cópia criptografada fica no servidor."
+              : "Os dados ficam neste navegador; não há sincronização automática."}
           </p>
           <p>
             {s.entryLedger

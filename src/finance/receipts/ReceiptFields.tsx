@@ -1,3 +1,4 @@
+import { syncEnabled } from "../../experimental/profile";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { useEffect, useId, useRef, useState } from "react";
 import { Paperclip, FileText, Download, Trash2 } from "lucide-react";
@@ -161,8 +162,8 @@ export function ReceiptFields({
           }}
         />
         <small>
-          JPG, PNG, WebP ou PDF · até 10 MiB por arquivo · somente neste
-          navegador.
+          JPG, PNG, WebP ou PDF · até 10 MiB por arquivo
+          {syncEnabled ? "." : " · somente neste navegador."}
         </small>
       </div>
       {busy && <p role="status">Validando arquivos…</p>}

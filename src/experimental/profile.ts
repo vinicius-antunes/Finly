@@ -12,6 +12,8 @@ export const stableAuthorityOrigin = !experimental && typeof __FINLY_STABLE_AUTH
 export const authorityEnabled = experimental ? typeof __FINLY_INDEXEDDB__ === "boolean" && __FINLY_INDEXEDDB__ :
   !!stableAuthorityOrigin;
 export const seedEnabled = experimental && typeof __FINLY_SEED__ === "boolean" && __FINLY_SEED__;
+/** Sync between devices: only in builds with FINLY_EXPERIMENT_SYNC=1 (laboratory) or FINLY_STABLE_SYNC=1 (production). */
+export const syncEnabled = authorityEnabled && typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__;
 
 export function ensureExperimentOrigin() {
   const actualOrigin = globalThis.location?.origin;

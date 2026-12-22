@@ -82,11 +82,14 @@ export function BackupImport({
   onRestored,
   legacyRaw,
   recoveryRaw,
+  file,
 }: {
   onClose: () => void;
   onRestored: (s: State, raw: string) => void;
   legacyRaw?: string;
   recoveryRaw?: string;
+  /** Already chosen in another screen, such as a safety copy of the sync. */
+  file?: File;
 }) {
   const [step, setStep] = useState(1),
     [selected, setSelected] = useState<{ name: string; size: number } | null>(
@@ -195,13 +198,14 @@ export function BackupImport({
         }),
         true,
       );
-    if (recoveryRaw)
+    if (file) void select(file);
+    else if (recoveryRaw)
       void select(
         new File([recoveryRaw], "ponto-de-recuperacao.json", {
           type: "application/json",
         }),
       );
-  }, [legacyRaw, recoveryRaw]);
+  }, [legacyRaw, recoveryRaw, file]);
   useEffect(() => {
     heading.current?.focus();
     if (ref.current) ref.current.scrollTop = 0;

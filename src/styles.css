@@ -1854,3 +1854,29 @@ html { touch-action:manipulation; }
   .installments-workspace .contract-indicators { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .installments-workspace .contract-indicators>div:nth-child(3) { grid-column:1 / -1; }
 }
+
+/* Sincronização (Configurações): QR code sempre em preto no branco, para a câmera ler em qualquer tema. */
+.sync-panel p { margin:0; }
+.sync-panel h3 { margin:0 0 6px; }
+.sync-problem { color:var(--destructive); }
+.sync-form { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-top:12px; }
+.sync-form .finance-field { flex:1 1 240px; max-width:380px; }
+.sync-panel details { margin-top:14px; }
+.sync-panel summary { cursor:pointer; min-height:32px; }
+.sync-offer { display:grid; gap:10px; justify-items:start; }
+.sync-qr { width:min(240px, 100%); height:auto; border-radius:10px; }
+.sync-code { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:18px; letter-spacing:.04em; line-height:1.7; overflow-wrap:anywhere; user-select:all; }
+.sync-scanner { display:grid; gap:10px; justify-items:start; margin-top:12px; }
+.sync-scanner video { width:min(360px, 100%); aspect-ratio:1; object-fit:cover; border-radius:12px; background:#000; }
+.sync-scanner video[hidden] { display:none; }
+.sync-panel>.backup-settings-group:last-child { border-bottom:0; padding-bottom:0; }
+.sync-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:10px; }
+.sync-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:520px; }
+.sync-list small { display:block; color:var(--muted-foreground); font-size:13px; }
+.sync-questions { display:grid; gap:14px; }
+.sync-questions fieldset { border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin:0; display:grid; gap:10px; min-width:0; }
+.sync-questions legend { padding-inline:6px; font-weight:600; }
+.sync-questions label { display:flex; gap:10px; align-items:flex-start; min-height:32px; cursor:pointer; }
+.sync-questions label span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.sync-questions label small { font-size:13px; color:var(--muted-foreground); }
+.sync-questions input { margin-top:4px; }

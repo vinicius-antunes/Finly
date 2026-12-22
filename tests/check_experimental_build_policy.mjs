@@ -3,6 +3,7 @@ import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "
 import { experimentBuildPolicy } from "../src/experimental/build-policy.ts";
 
 const approved = "https://finly-lab-indexeddb.pages.dev";
+const syncLab = "https://finly-lab-sync.pages.dev";
 const otherLab = "https://finly-lab-sintetico.pages.dev";
 const localhost = "http://127.0.0.1:4174";
 // finly-evolution.pages.dev was the read-only Evolution project, removed in Dec/2026.
@@ -12,7 +13,7 @@ function policy(origin, { authority, seed, mode = "experimental", command = "bui
     FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: authority, FINLY_EXPERIMENT_SEED: seed, CF_PAGES_URL: pagesUrl,
   }, list);
 }
-assert.deepEqual(approvedHostedAuthorityOrigins, [approved]);
+assert.deepEqual(approvedHostedAuthorityOrigins, [approved, syncLab]);
 assert.deepEqual(approvedStableAuthorityOrigins, ["https://finly-app.pages.dev"]);
 // Default list: the real address with its own Cloudflare project, and refusals for the old production and previews.
 const real = { FINLY_STABLE_INDEXEDDB: "1", FINLY_STABLE_AUTHORITY_ORIGIN: "https://finly-app.pages.dev" };
@@ -45,6 +46,35 @@ for (const origin of [deployment, "https://branch.finly-lab-indexeddb.pages.dev"
   assert.throws(() => policy(origin, { authority: "1" }), /origem de laboratório autorizada/);
   assert.throws(() => policy(origin, { authority: "1", list: [origin] }), /origem de laboratório autorizada/);
 }
+// Each laboratory builds only for its own Cloudflare project.
+const syncDeployment = "https://7c1e.finly-lab-sync.pages.dev";
+assert.deepEqual(policy(syncLab, { authority: "1", seed: "0", pagesUrl: syncDeployment }),
+  { origin: syncLab, authority: true, seed: false });
+assert.throws(() => policy(syncLab, { authority: "1", seed: "1", pagesUrl: syncDeployment }), /Seed Data deve permanecer desativado/);
+assert.throws(() => policy(syncLab, { authority: "1", pagesUrl: deployment }), /exige a autoridade/);
+assert.throws(() => policy(approved, { authority: "1", pagesUrl: syncDeployment }), /exige a autoridade/);
+assert.throws(() => policy(undefined, { mode: "production", pagesUrl: syncDeployment }), /exige a autoridade/);
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, CF_PAGES_URL: syncDeployment }), /exige a autoridade|não corresponde/);
+// Production sync: separate option of the stable IndexedDB build, off by default.
+const stableSync = extra => experimentBuildPolicy("production", "build", { ...real, ...extra });
+assert.equal("sync" in stableSync({}), false);
+assert.equal("sync" in stableSync({ FINLY_STABLE_SYNC: "0" }), false);
+assert.equal(stableSync({ FINLY_STABLE_SYNC: "1", CF_PAGES_URL: "https://0bb279a9.finly-app.pages.dev" }).sync, true);
+assert.throws(() => stableSync({ FINLY_STABLE_SYNC: "sim" }), /como 0 ou 1/);
+assert.throws(() => stableSync({ FINLY_STABLE_SYNC: "1", FINLY_EXPERIMENT_SYNC: "1" }), /não pode ser combinado/);
+assert.throws(() => experimentBuildPolicy("production", "build", { FINLY_STABLE_SYNC: "1" }), /exige o IndexedDB/);
+assert.throws(() => policy(approved, { mode: "production" }), /exige a autoridade/);
+// Sync: only in the sync laboratory or in the local build, and never by default.
+const sync = (origin, extra = {}, mode = "experimental") => experimentBuildPolicy(mode, "build",
+  { FINLY_EXPERIMENT_ORIGIN: origin, FINLY_EXPERIMENT_INDEXEDDB: "1", FINLY_EXPERIMENT_SYNC: "1", ...extra });
+assert.equal(sync(syncLab, { CF_PAGES_URL: syncDeployment }).sync, true);
+assert.equal(sync(localhost).sync, true);
+assert.equal("sync" in sync(syncLab, { FINLY_EXPERIMENT_SYNC: "0" }), false);
+assert.throws(() => sync(approved), /laboratório de sincronização/);
+assert.throws(() => sync(localhost, { FINLY_EXPERIMENT_INDEXEDDB: undefined }), /laboratório de sincronização/);
+assert.throws(() => sync(undefined, { FINLY_EXPERIMENT_INDEXEDDB: undefined }, "production"), /laboratório de sincronização/);
+assert.throws(() => sync(syncLab, { FINLY_EXPERIMENT_SYNC: "sim" }), /como 0 ou 1/);
+assert.throws(() => experimentBuildPolicy("production", "build", { ...real, FINLY_EXPERIMENT_SYNC: "0" }), /não pode ser combinado/);
 assert.throws(() => policy(localhost, { command: "serve", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", authority: "1" }), /origem de laboratório autorizada/);
 assert.throws(() => policy(localhost, { mode: "production", seed: "1" }), /Seed Data exige/);

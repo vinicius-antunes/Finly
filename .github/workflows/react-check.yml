@@ -2,7 +2,7 @@ name: Finly React - validação crítica
 
 on:
   push:
-    branches: [codex/finly-evolution]
+    branches: [codex/finly-evolution, codex/finly-sync]
   pull_request:
 
 permissions:

@@ -1,4 +1,4 @@
-import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "./authority-origins.ts";
+import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins, syncOrigin } from "./authority-origins.ts";
 
 const loopback = ["http://localhost:4174", "http://127.0.0.1:4174"];
 const stableLoopback = ["http://localhost:4175", "http://127.0.0.1:4175"];
@@ -13,16 +13,20 @@ function isDedicatedHttpsOrigin(origin: string) {
 
 /**
  * Production IndexedDB is opt-in per build: FINLY_STABLE_INDEXEDDB=1 plus an exact approved
- * FINLY_STABLE_AUTHORITY_ORIGIN. It never mixes with the laboratory variables.
+ * FINLY_STABLE_AUTHORITY_ORIGIN. It never mixes with the laboratory variables. FINLY_STABLE_SYNC=1 adds the sync, which
+ * also needs its own database and activation code in the project.
  */
 function stableAuthorityPolicy(mode: string, command: string, env: Record<string, string | undefined>,
   approvedStable: readonly string[], approvedLab: readonly string[]) {
   const enabled = env.FINLY_STABLE_INDEXEDDB;
   const origin = env.FINLY_STABLE_AUTHORITY_ORIGIN;
+  const sync = env.FINLY_STABLE_SYNC;
+  if (sync !== undefined && sync !== "0" && sync !== "1") throw Error("Configure FINLY_STABLE_SYNC como 0 ou 1.");
+  if (sync === "1" && enabled !== "1") throw Error("A sincronização estável exige o IndexedDB estável.");
   if (enabled === undefined && origin === undefined) return "";
   if (enabled !== "1" || !origin)
     throw Error("Configure FINLY_STABLE_INDEXEDDB=1 e FINLY_STABLE_AUTHORITY_ORIGIN juntas.");
-  if (mode === "experimental" || ["FINLY_EXPERIMENT_ORIGIN", "FINLY_EXPERIMENT_INDEXEDDB", "FINLY_EXPERIMENT_SEED"]
+  if (mode === "experimental" || ["FINLY_EXPERIMENT_ORIGIN", "FINLY_EXPERIMENT_INDEXEDDB", "FINLY_EXPERIMENT_SEED", "FINLY_EXPERIMENT_SYNC"]
     .some(name => env[name] !== undefined))
     throw Error("O IndexedDB estável não pode ser combinado com as variáveis do laboratório.");
   if (command !== "build") throw Error("O IndexedDB estável só vale no build de produção.");
@@ -72,6 +76,14 @@ export function experimentBuildPolicy(mode: string, command: string, env: Record
     throw Error("O Seed Data deve permanecer desativado na origem HTTPS reservada.");
   if (!experiment && seedOption === "1")
     throw Error("O Seed Data exige um build experimental.");
+  const syncOption = env.FINLY_EXPERIMENT_SYNC;
+  if (syncOption !== undefined && syncOption !== "0" && syncOption !== "1")
+    throw Error("Configure FINLY_EXPERIMENT_SYNC como 0 ou 1.");
+  // Among the laboratories, only the sync one has the server. Any other would offer something that never works.
+  const labSync = syncOption === "1";
+  if (labSync && !(experiment && authority && (local || origin === syncOrigin)))
+    throw Error("A sincronização só pode ser ligada no laboratório de sincronização.");
+  const sync = labSync || (!!stableOrigin && env.FINLY_STABLE_SYNC === "1");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");
-  return stableOrigin ? { origin, authority, seed, stableOrigin } : { origin, authority, seed };
+  return { origin, authority, seed, ...(sync ? { sync } : {}), ...(stableOrigin ? { stableOrigin } : {}) };
 }

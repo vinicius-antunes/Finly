@@ -1,6 +1,7 @@
 import { types, typeIds } from "../notifications/rules.ts";
 import { settingsLabels } from "./labels.ts";
 import type { SettingsTab } from "../navigation";
+import { syncEnabled } from "../../experimental/profile.ts";
 
 export type Setting = {
   tab: SettingsTab;
@@ -55,6 +56,8 @@ const settings: Setting[] = [
   { tab: "backup", target: "backup-reminder", label: "Lembrar de exportar", terms: "backup avançado histórico e lembretes lembrete exportações dias" },
   { tab: "backup", target: "backup-recovery", label: "Ponto de recuperação local", terms: "backup avançado cópia anterior substituição limpeza" },
   { tab: "backup", target: "backup-clear", label: "Limpar dados v2", terms: "zona de cuidado apagar registros lixeira excluir" },
+  ...(syncEnabled ? [{ tab: "sincronizacao", target: "sync", label: "Sincronização entre aparelhos",
+    terms: "conectar celular pc computador qr code código de recuperação nuvem criptografia" } satisfies Setting] : []),
   { tab: "diagnostico", target: "diagnostics-check", label: "Executar verificações", terms: "diagnóstico integridade técnica instalação APIs versão relatório" },
   { tab: "diagnostico", target: "diagnostics-report", label: "Exportar relatório JSON", terms: "diagnóstico copiar relatório técnico contagens", fallback: "diagnostics-check" },
   { tab: "diagnostico", target: "diagnostics-records", label: "Registros e comprovantes", terms: "diagnóstico contagem dados técnicos", fallback: "diagnostics-check" },

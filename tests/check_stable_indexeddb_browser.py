@@ -12,7 +12,6 @@ import zipfile
 import subprocess
 import tempfile
 from functools import partial
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
@@ -21,6 +20,7 @@ from playwright.sync_api import expect, sync_playwright
 from backup_helpers import restore_backup
 from check_backup_large_browser import synthetic_state
 from check_importer_ui_browser import FIXED, authorize, button, fixture, prepare_lab
+from check_sync_browser import listen
 from pages_headers import PagesHandler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,13 +43,16 @@ def head(page):
     return result
 
 
-def build(target):
+def build(target, **extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith("FINLY_EXPERIMENT")}
-    env.update(FINLY_STABLE_INDEXEDDB="1", FINLY_STABLE_AUTHORITY_ORIGIN=ORIGIN)
+    env.update(FINLY_STABLE_INDEXEDDB="1", FINLY_STABLE_AUTHORITY_ORIGIN=ORIGIN, **extra)
     subprocess.run([str(ROOT / "node_modules/.bin/vite"), "build", "--outDir", str(target)],
                    cwd=ROOT, env=env, check=True, capture_output=True)
     bundle = "".join(p.read_text(errors="ignore") for p in Path(target, "assets").glob("*.js"))
     assert "buildSeed" not in bundle and "initializeExperiment" not in bundle, "Seed no artefato estável"
+    headers = Path(target, "_headers").read_text()
+    opened = "FINLY_STABLE_SYNC" in extra
+    assert ("/api/sync/" in bundle, "camera=(self)" in headers, "connect-src 'self' https:" in headers) == (opened,) * 3, "sincronização só com a variável"
 
 
 def main():
@@ -57,7 +60,7 @@ def main():
         dist = Path(os.environ.get("FINLY_STABLE_DIST") or Path(temp) / "stable")
         if "FINLY_STABLE_DIST" not in os.environ:
             build(dist)
-        with ThreadingHTTPServer(("127.0.0.1", PORT), partial(PagesHandler, directory=dist)) as server:
+        with listen(partial(PagesHandler, directory=dist), PORT) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             with sync_playwright() as automation:
                 chromium = Path("/usr/bin/chromium")

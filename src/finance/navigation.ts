@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { monthNow } from "@/lib/legacy";
+import { syncEnabled } from "../experimental/profile.ts";
 import { monthOK } from "./model";
 export const destinations = [
   { id: "overview", path: "visao-geral", label: "Visão geral" },
@@ -18,8 +19,9 @@ export const destinations = [
 /** Valor de ?cartao= que abre o cadastro de cartão novo em Configurações. */
 export const NEW_CARD = "novo";
 export type Screen = (typeof destinations)[number]["id"];
-export const tabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "diagnostico", "sobre"] as const;
-export type SettingsTab = (typeof tabs)[number];
+const allTabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "sincronizacao", "diagnostico", "sobre"] as const;
+export type SettingsTab = (typeof allTabs)[number];
+export const tabs = allTabs.filter(tab => tab !== "sincronizacao" || syncEnabled);
 /** N2: "inicio" é a página inicial de Configurações (cartões por categoria). */
 export type SettingsView = SettingsTab | "inicio";
 export const tabLabels: Record<SettingsTab, string> = {
@@ -29,6 +31,7 @@ export const tabLabels: Record<SettingsTab, string> = {
   privacidade: "Privacidade",
   notificacoes: "Notificações",
   backup: "Backup e dados",
+  sincronizacao: "Sincronização",
   diagnostico: "Diagnóstico",
   sobre: "Sobre",
 };

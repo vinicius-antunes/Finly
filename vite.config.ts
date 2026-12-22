@@ -20,7 +20,7 @@ export default defineConfig(({ command, mode }) => {
       return null;
     }
   };
-  const { origin: experimentOrigin, authority, seed, stableOrigin = "" } = experimentBuildPolicy(mode, command, process.env);
+  const { origin: experimentOrigin, authority, seed, stableOrigin = "", sync = false } = experimentBuildPolicy(mode, command, process.env);
 
   const identity = {
     version: JSON.parse(
@@ -39,6 +39,7 @@ export default defineConfig(({ command, mode }) => {
       __FINLY_EXPERIMENT_ORIGIN__: JSON.stringify(experimentOrigin),
       __FINLY_INDEXEDDB__: JSON.stringify(authority),
       __FINLY_SEED__: JSON.stringify(seed),
+      __FINLY_SYNC__: JSON.stringify(sync),
       __FINLY_STABLE_AUTHORITY_ORIGIN__: JSON.stringify(stableOrigin),
     },
     worker: { format: "es" },
@@ -67,6 +68,14 @@ export default defineConfig(({ command, mode }) => {
           if (!output.dir) return;
           // The old HTML app stays in public/legacy/ as a reference only: no build publishes it.
           rmSync(resolve(output.dir, "legacy"), { recursive: true, force: true });
+          if (sync) {
+            // Only this build talks to its own server and reads a QR code. The other addresses keep both closed.
+            const headers = resolve(output.dir, "_headers");
+            const opened = readFileSync(headers, "utf8").replace("connect-src https:", "connect-src 'self' https:")
+              .replace("camera=()", "camera=(self)");
+            if (!opened.includes("connect-src 'self' https:") || !opened.includes("camera=(self)")) throw Error("Cabeçalhos da sincronização não aplicados.");
+            writeFileSync(headers, opened);
+          }
           if (!experimentOrigin) return;
           rmSync(resolve(output.dir, "theme-init.js"), { force: true });
           // The lab installs as its own app, so it must not look like the stable Finly.

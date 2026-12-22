@@ -1,3 +1,4 @@
+import { syncEnabled } from "../../experimental/profile";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { authorityEnabled } from "../../experimental/profile";
 import { confirmedSnapshot } from "../persistence/runtime";
@@ -125,7 +126,10 @@ export function StoragePanel({
     >
       <h2>Armazenamento local</h2>
       <p>
-        Comprovantes ficam somente neste navegador. Limpar os dados do navegador
+        {syncEnabled
+          ? "Comprovantes ficam neste navegador e, com a sincronização ligada, também criptografados na cópia."
+          : "Comprovantes ficam somente neste navegador."}{" "}
+        Limpar os dados do navegador
         pode removê-los. Guarde um backup completo ZIP em local privado.
       </p>
       <div className="storage-summary">
