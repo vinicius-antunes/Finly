@@ -5,6 +5,7 @@ import {
   createOperationId, openFinancialPersistence, PersistenceError,
   type CommitReceipt, type CommitToken, type FinancialSnapshot, type OperationStatus, type WriteOptions,
 } from "./index.ts";
+import { markReplaced } from "../sync/replaced.ts";
 
 const observed = new WeakMap<State, Pick<FinancialSnapshot, "token" | "sequence"> & { refreshRequired?: boolean }>();
 const pendingKey = scopedName("financial-operation-pending");
@@ -79,6 +80,7 @@ export async function saveConfirmed(state: State, expected: CommitToken, options
     if (!current || current.token !== expected) throw new PersistenceError("conflict");
     const previousSource = current.adoption ? checkedSource!.raw : null;
     const proposed = structuredClone(state);
+    const undoMark = options.kind === "restore" || options.recovery ? markReplaced() : undefined;
     const operationId = createOperationId(expected);
     sessionStorage.setItem(pendingKey, operationId);
     let receipt: CommitReceipt;
@@ -94,6 +96,7 @@ export async function saveConfirmed(state: State, expected: CommitToken, options
       if (status.status === "confirmed") receipt = status.receipt;
       else {
         forgetPending();
+        undoMark?.();
         throw error;
       }
     }

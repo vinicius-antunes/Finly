@@ -13,6 +13,7 @@ from http.server import ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from threading import Thread
+from time import sleep
 from urllib.request import urlopen
 
 from PIL import Image
@@ -86,7 +87,17 @@ def camera(path, code):
     Path(path).write_bytes(b"YUV4MPEG2 W640 H480 F10:1 Ip A1:1 C420jpeg\n" + frame * 3)
 
 
-def main():
+def listen(site):
+    """The laboratory only accepts this port, so two suites at the same time take turns."""
+    for _ in range(300):
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", PORT), site)
+        except OSError:
+            sleep(1)
+    raise RuntimeError("Porta 4174 ocupada.")
+
+
+def main(scenario):
     with tempfile.TemporaryDirectory() as temp:
         dist = Path(os.environ.get("FINLY_SYNC_DIST") or Path(temp) / "lab")
         if "FINLY_SYNC_DIST" not in os.environ:
@@ -96,7 +107,7 @@ def main():
         api = subprocess.Popen(["node", str(ROOT / "tests/sync_local_server.mjs")], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         port = int(api.stdout.readline())
         control = lambda path: urlopen(f"http://127.0.0.1:{port}{path}").read().decode()
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), partial(handler(port), directory=str(dist)))
+        server = listen(partial(handler(port), directory=str(dist)))
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as automation:
@@ -249,7 +260,7 @@ def scenario(automation, control, video):
     tablet.context.set_offline(True)
     tablet.goto(ORIGIN + PANEL)
     button(tablet, "Conectar outro aparelho").click()
-    expect(tablet.get_by_role("alert")).to_contain_text("Seus dados continuam neste aparelho", timeout=40000)
+    expect(tablet.get_by_role("alert").first).to_contain_text("Seus dados continuam neste aparelho", timeout=40000)
     tablet.context.set_offline(False)
 
     # Every device lost: only the recovery code brings the copy back.
@@ -279,4 +290,4 @@ def scenario(automation, control, video):
 
 
 if __name__ == "__main__":
-    main()
+    main(scenario)

@@ -5,14 +5,10 @@ import { deriveKeys, fromBase64Url, newPairingCode, newSecret, openCopy, pairing
 import { syncServer } from "../src/finance/sync/server.ts";
 import { syncSession } from "../src/finance/sync/session.ts";
 import { empty } from "../src/finance/model.ts";
-import { activation, client, count, database, dump } from "./fixtures/sync-server.mjs";
+import { activation, client, count, database, deviceStore, dump } from "./fixtures/sync-server.mjs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const refused = (work, text) => assert.rejects(work, error => { assert.match(error.message, text); return true; });
-const memory = () => {
-  let kept;
-  return { read: async () => kept && structuredClone(kept), write: async value => { kept = structuredClone(value); }, clear: async () => { kept = undefined; } };
-};
 const base = (...descriptions) => ({ ...empty(), transactions: descriptions.map((description, index) => ({
   id: "sintetico-" + index, description, amountCents: 1000 + index, period: "2026-12", legacyKind: "out",
   accountId: "legacy-cash", category: "", owner: "self", status: "planned", confirmed: true, note: "",
@@ -51,7 +47,7 @@ const db = database();
 let now = 1_800_000_000_000;
 const calls = [];
 const device = (address, change = answer => answer) => {
-  const store = memory();
+  const store = deviceStore();
   return { store, ...syncSession(syncServer(async (path, init) => {
     calls.push({ path, body: init.body, headers: init.headers });
     return change(await client(db, { address, now })(path, init), path, init);
@@ -64,8 +60,7 @@ assert.equal(first.version, 1);
 assert.equal(count(db, "vaults"), 1, "a tentativa recusada não deixa outro cofre");
 await refused(pc.turnOn(state, activation), /já está ligada/);
 
-const offer = await pc.offer(state);
-assert.equal(offer.connection.version, 1, "sem mudança, nenhuma cópia nova");
+const offer = await pc.offer();
 assert.equal(await pc.waiting(), true);
 const kept = dump(db), secretText = first.secret, saved = await pc.recoveryCode();
 for (const readable of ["Mercado", "Aluguel", "fictício", "amountCents", "transactions", secretText, saved, offer.code, offer.code.replaceAll("-", "")])
@@ -84,25 +79,21 @@ assert.equal(await pc.waiting(), false);
 await refused(phone.join(offer.code), /já usado ou vencido/);
 
 // Expired, replaced and cancelled codes.
-const late = await pc.offer(state);
+const late = await pc.offer();
 now += PAIRING_TIME;
 assert.equal(await pc.waiting(), false);
 await refused(phone.join(late.code), /já usado ou vencido/);
-const replaced = await pc.offer(state), current = await pc.offer(state);
+const replaced = await pc.offer(), current = await pc.offer();
 await refused(phone.join(replaced.code), /já usado ou vencido/);
 await pc.cancelOffer();
 await refused(phone.join(current.code), /já usado ou vencido/);
 assert.equal(count(db, "pairings"), 0);
 
-// The phone saved the received base with its own revision: same content, no new copy.
-assert.equal((await phone.offer({ ...received.state, revision: 40 })).connection.version, 1);
-assert.equal((await phone.offer(base("Alterado no celular"))).connection.version, 2);
-const behind = await pc.offer(base("Alterado no PC"));
-assert.equal(behind.newer, true, "a versão mais nova não é sobrescrita");
-assert.equal(behind.connection.version, 1);
+// The device that connects later receives what the phone sent last.
+assert.equal((await phone.sync({ state: base("Alterado no celular"), apply: async () => assert.fail("nada a receber") })).status, "done");
 now += 16 * 60_000;
 const third = device("192.0.2.4");
-assert.equal((await third.join((await pc.offer(state)).code)).state.transactions[0].description, "Alterado no celular");
+assert.equal((await third.join((await pc.offer()).code)).state.transactions[0].description, "Alterado no celular");
 
 // Recovery with every device lost, and receipts refused before anything is sent.
 const rescue = device("192.0.2.5");
@@ -155,7 +146,7 @@ await phone.disconnect();
 assert.equal(await phone.read(), undefined);
 await pc.erase();
 assert.equal(await pc.read(), undefined);
-await refused(rescue.offer(state), /não existe mais/);
+await refused(rescue.offer(), /Acesso recusado/);
 await rescue.erase();
 assert.equal(await rescue.read(), undefined, "apagar de novo só desliga o aparelho");
 now += 16 * 60_000;

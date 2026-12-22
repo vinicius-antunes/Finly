@@ -96,6 +96,18 @@ async function route(request: Request, db: Database, activation: string, now: nu
     return failure(401, "unauthorized");
   }
 
+  async function create(vault: string, token: string, limit: number) {
+    const hash = await sha256(token);
+    const created = await db.prepare(
+      "INSERT INTO vaults (id, token_hash, created) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM vaults) < ?4 ON CONFLICT (id) DO NOTHING")
+      .bind(vault, hash, now, limit).run();
+    if (created.meta.changes) return reply(201, { version: 0 });
+    // A repeated request, after a lost answer, confirms the same vault.
+    const known = await db.prepare("SELECT token_hash FROM vaults WHERE id = ?1").bind(vault).first<{ token_hash: string }>();
+    if (!known) return failure(507, "vaults-limit");
+    return known.token_hash === hash ? reply(200, { version: 0 }) : failure(409, "vault-exists");
+  }
+
   if (path.length === 1 && path[0] === "vaults") {
     if (method !== "POST") return failure(405, "method");
     if (await blocked()) return failure(429, "too-many-attempts");
@@ -103,15 +115,7 @@ async function route(request: Request, db: Database, activation: string, now: nu
     const body = await readObject(request);
     if (body instanceof Response) return body;
     if (typeof body.vault !== "string" || !identifier.test(body.vault) || !secret.test(token)) return failure(400, "invalid-request");
-    const hash = await sha256(token);
-    const created = await db.prepare(
-      "INSERT INTO vaults (id, token_hash, created) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM vaults) < ?4 ON CONFLICT (id) DO NOTHING")
-      .bind(body.vault, hash, now, VAULTS_LIMIT).run();
-    if (created.meta.changes) return reply(201, { version: 0 });
-    // A repeated request, after a lost answer, confirms the same vault.
-    const known = await db.prepare("SELECT token_hash FROM vaults WHERE id = ?1").bind(body.vault).first<{ token_hash: string }>();
-    if (!known) return failure(507, "vaults-limit");
-    return known.token_hash === hash ? reply(200, { version: 0 }) : failure(409, "vault-exists");
+    return create(body.vault, token, VAULTS_LIMIT);
   }
 
   // The new device has no vault yet. Reading a connection code deletes it, so it works once.
@@ -139,6 +143,17 @@ async function route(request: Request, db: Database, activation: string, now: nu
     await db.batch(["DELETE FROM pairings WHERE vault = ?1", "DELETE FROM parts WHERE vault = ?1", "DELETE FROM versions WHERE vault = ?1", "DELETE FROM vaults WHERE id = ?1"]
       .map(sql => db.prepare(sql).bind(vault)));
     return reply(200, { deleted: true });
+  }
+
+  // Changing the key: whoever has the current one opens the next vault without the activation code, one place above
+  // the limit because the current vault is deleted right after.
+  if (path.length === 3 && resource === "successor") {
+    if (method !== "POST") return failure(405, "method");
+    const body = await readObject(request);
+    if (body instanceof Response) return body;
+    if (typeof body.vault !== "string" || !identifier.test(body.vault) || typeof body.token !== "string" || !secret.test(body.token))
+      return failure(400, "invalid-request");
+    return create(body.vault, body.token, VAULTS_LIMIT + 1);
   }
 
   if (path.length === 3 && resource === "pairings") {

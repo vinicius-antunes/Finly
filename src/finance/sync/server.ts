@@ -61,6 +61,10 @@ export function syncServer(request: Send = send) {
     async create(keys: Keys, activation: string) {
       await json("POST", "vaults", { token: keys.token, code: activation, body: { vault: keys.vault } });
     },
+    /** Opens the vault of the new key. Repeating it is harmless. */
+    async succeed(keys: Keys, next: Keys) {
+      await json("POST", `vaults/${keys.vault}/successor`, { token: keys.token, body: { vault: next.vault, token: next.token } });
+    },
     async latest(keys: Keys) {
       const { version, versions } = await json("GET", "vaults/" + keys.vault, { token: keys.token });
       const row = Array.isArray(versions) ? versions[0] as { parts?: unknown } | undefined : undefined;

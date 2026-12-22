@@ -11,6 +11,7 @@ import {
   saveConfirmed,
   type FinancialCommit,
 } from "../persistence/runtime";
+import { PersistenceError } from "../persistence/index";
 
 /**
  * Estado financeiro da tela principal: base atual, gravação confirmada (IndexedDB ou LocalStorage),
@@ -120,6 +121,18 @@ export function useFinanceState(initial: State, setError: (message: string) => v
       return false;
     }
   };
+  /** Saves what came from another device. False when this base changed in the meantime: nothing is saved then. */
+  async function receive(next: State) {
+    if (refreshRequired || newerData || authorityToken(s) !== raw.current) return false;
+    try {
+      const saved = await saveConfirmed({ ...next, revision: s.revision + 1 }, authorityToken(s));
+      acceptConfirmed(saved.state, saved.token);
+      return true;
+    } catch (cause) {
+      if (cause instanceof PersistenceError && cause.code === "conflict") return false;
+      throw cause;
+    }
+  }
   const latest = useRef({ s, commit });
   latest.current = { s, commit };
   /** Desfazer de exclusão simples: regrava o item numa nova gravação, a partir da versão atual da base. */
@@ -131,5 +144,5 @@ export function useFinanceState(initial: State, setError: (message: string) => v
       setError(e instanceof Error ? e.message : "Não foi possível desfazer.");
     }
   }
-  return { s, raw, newerData, refreshRequired, acceptConfirmed, acceptImportReceipt, commit, undoDelete };
+  return { s, raw, newerData, refreshRequired, acceptConfirmed, acceptImportReceipt, commit, receive, undoDelete };
 }

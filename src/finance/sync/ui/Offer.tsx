@@ -22,7 +22,7 @@ function QrCode({ text }: { text: string }) {
 
 /** Shows the connection code until it is used, expires or is closed. */
 export function OfferPanel({ offer, waiting, onUsed, onRenew, onClose }: {
-  offer: Offer & { newer: boolean };
+  offer: Offer;
   waiting: () => Promise<boolean>;
   onUsed: () => void;
   onRenew: () => void;
@@ -67,7 +67,6 @@ export function OfferPanel({ offer, waiting, onUsed, onRenew, onClose }: {
           {phone ? qr : typed}
         </details>
         <p className="muted">Vale por {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} e só pode ser usado uma vez.</p>
-        {offer.newer && <p>Outro aparelho enviou uma cópia mais nova. É ela que o novo aparelho vai receber.</p>}
       </>}
       <div className="finance-actions">
         {expired && <Button onClick={onRenew}>Gerar outro código</Button>}

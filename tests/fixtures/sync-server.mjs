@@ -43,3 +43,14 @@ export function client(db, { address = "203.0.113.7", now, env = { FINLY_SYNC_DB
 /** Everything the server keeps, as text. */
 export const dump = db => JSON.stringify(["vaults", "versions", "parts", "failures", "pairings"]
   .map(table => db.raw.prepare(`SELECT * FROM ${table}`).all()));
+
+/** What a device keeps, in memory. */
+export function deviceStore() {
+  let kept, replaced = false;
+  const copies = [];
+  return {
+    read: async () => kept && structuredClone(kept), write: async value => { kept = structuredClone(value); }, clear: async () => { kept = undefined; },
+    keepCopy: async raw => { copies.unshift({ key: String(copies.length), at: new Date().toISOString(), raw }); }, copies: async () => copies,
+    wasReplaced: () => replaced, forgetReplaced: () => { replaced = false; }, replace: () => { replaced = true; },
+  };
+}

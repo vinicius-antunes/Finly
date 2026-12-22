@@ -78,7 +78,7 @@ export function SettingsPage({
   setError: (message: string) => void;
   setIntelligentImport: (value: { guide: boolean }) => void;
   setImportManagement: (view: "history" | "preferences") => void;
-  onBackupImport: (source: { legacy?: string; recovery?: string }) => void;
+  onBackupImport: (source: { legacy?: string; recovery?: string; file?: File }) => void;
   notificationCenter: NotificationCenter;
 }) {
   const privacy = usePrivacy();
@@ -396,7 +396,7 @@ export function SettingsPage({
       {settingsTab === "notificacoes" && <NotificationSettings center={notificationCenter} />}
       {settingsTab === "sincronizacao" && SyncPanel && (
         <Suspense fallback={<p role="status">Abrindo sincronização…</p>}>
-          <SyncPanel state={s} commit={commit} setError={setError} />
+          <SyncPanel state={s} commit={commit} setError={setError} onRestoreCopy={file => onBackupImport({ file })} />
         </Suspense>
       )}
       {settingsTab === "diagnostico" && <Diagnostics />}

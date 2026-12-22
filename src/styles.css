@@ -1870,3 +1870,13 @@ html { touch-action:manipulation; }
 .sync-scanner video { width:min(360px, 100%); aspect-ratio:1; object-fit:cover; border-radius:12px; background:#000; }
 .sync-scanner video[hidden] { display:none; }
 .sync-panel>.backup-settings-group:last-child { border-bottom:0; padding-bottom:0; }
+.sync-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:10px; }
+.sync-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:520px; }
+.sync-list small { display:block; color:var(--muted-foreground); font-size:13px; }
+.sync-questions { display:grid; gap:14px; }
+.sync-questions fieldset { border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin:0; display:grid; gap:10px; min-width:0; }
+.sync-questions legend { padding-inline:6px; font-weight:600; }
+.sync-questions label { display:flex; gap:10px; align-items:flex-start; min-height:32px; cursor:pointer; }
+.sync-questions label span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.sync-questions label small { font-size:13px; color:var(--muted-foreground); }
+.sync-questions input { margin-top:4px; }
