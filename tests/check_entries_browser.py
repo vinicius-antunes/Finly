@@ -1,7 +1,7 @@
 from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from month_picker_helpers import expect_month, select_month
-from entries_helpers import advanced_entries, new_entry
+from entries_helpers import advanced_entries, click_uncovered, new_entry
 """Entries CRUD, filters, statuses, duplication and responsive UI on synthetic data."""
 import functools,http.server,json,re,subprocess,threading
 from pathlib import Path
@@ -19,7 +19,7 @@ try:
   def state():return json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   def row(id):return page.locator(f'[data-entry-id="{id}"]:visible')
   def menu(id):
-   summary=row(id).locator('summary');summary.scroll_into_view_if_needed();page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');summary.click();m=row(id).locator('.entry-menu');m.locator('button').first.wait_for(state='visible');page.wait_for_function('(e)=>!!e.style.top',arg=m.locator(':scope>div').element_handle());return m
+   click_uncovered(row(id).locator('summary'));m=row(id).locator('.entry-menu');m.locator('button').first.wait_for(state='visible');page.wait_for_function('(e)=>!!e.style.top',arg=m.locator(':scope>div').element_handle());return m
   def edit(id):row(id).get_by_role('button',name=re.compile('^Editar ')).click();return page.get_by_role('dialog')
   baseline=page.evaluate("localStorage.getItem('finly-v2')");assert page.locator('.entries-filter-grid:visible').count()==0;assert page.get_by_text('soma descritiva',exact=False).count()==0
   page.evaluate('document.fonts.ready');page.screenshot(path=str(ART/'after-desktop.png'),full_page=True)
