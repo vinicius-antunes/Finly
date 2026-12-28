@@ -1,6 +1,6 @@
 /**
- * Runs the scenario against the published test project. It creates a synthetic vault and deletes it.
- * NODE_USE_ENV_PROXY=1 FINLY_SYNC_ACTIVATION=... node tests/live_sync_server.mjs https://finly-lab-sync.pages.dev
+ * Runs the scenario against a published laboratory that has the server, never production. It creates a synthetic vault and deletes it.
+ * NODE_USE_ENV_PROXY=1 FINLY_SYNC_ACTIVATION=... node tests/live_sync_server.mjs https://finly-lab-NOME.pages.dev
  */
 import { syncServerScenario } from "./sync_server_scenario.mjs";
 

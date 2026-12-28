@@ -46,3 +46,7 @@ Só com autorização. A ordem evita que a tela apareça antes de o servidor fun
 - Conferido no ar com dados fictícios e navegadores simulados: base vazia, código errado recusado, mudança do PC para o celular e do celular para o PC, e foto idêntica nos dois.
 - As cópias de teste foram apagadas e o banco de produção ficou vazio.
 - O código de ativação continua: poucas pessoas vão usar, e cada uma tem a própria cópia. Os limites de comprovantes não mudaram.
+
+## Fim do projeto de testes em 28/12/2026
+
+O projeto `finly-lab-sync` e o banco `finly-sync-lab` foram excluídos a pedido do responsável. O endereço saiu da lista aprovada, e no laboratório a sincronização só pode ser ligada no build local. O `finly-app` e o banco `finly-sync` não mudaram. Os registros das etapas 1 a 6 citam o projeto como ele existia na época.
