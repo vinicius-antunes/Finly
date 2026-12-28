@@ -584,7 +584,7 @@ def measure(browser):
                 stats["inicialização"] = round((perf_counter() - start) * 1000, 1)
                 start = perf_counter()
                 route(page, "parcelas")
-                expect(page.get_by_role("heading", name="Parcelas e recorrências", exact=True)).to_be_visible()
+                expect(page.locator(".installments-workspace")).to_be_visible()
                 stats["navegação"] = round((perf_counter() - start) * 1000, 1)
                 devtools = context.new_cdp_session(page)
                 stats["heapMiB"] = round(devtools.send("Runtime.getHeapUsage")["usedSize"] / 1048576, 1)

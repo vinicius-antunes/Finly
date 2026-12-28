@@ -5,6 +5,7 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import type { Kind } from "../model";
+import { inEntries } from "../navigation";
 import { Field } from "./ui";
 
 /** Título da tela, mês de referência e ações principais (novo lançamento, importar, dashboard). */
@@ -32,13 +33,13 @@ export function PageHeading({
   return (
     <div className="heading home-heading">
       <div>
-        {screen !== "overview" && screen !== "entries" && (
+        {screen !== "overview" && !inEntries(screen) && (
           <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
         )}
         <h1 tabIndex={-1}>
-          {screen === "planning" ? "Meus planejamentos" : titles[screen]}
+          {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : titles[screen]}
         </h1>
-        {screen !== "overview" && screen !== "entries" && (
+        {screen !== "overview" && !inEntries(screen) && (
           <p className="muted home-subtitle">
             {screen === "planning"
               ? "Organize suas metas e planeje suas próximas conquistas."
@@ -51,7 +52,7 @@ export function PageHeading({
       </div>
       {/* N1: a página "Mais" é só uma lista de telas, sem mês nem novo lançamento. */}
       {screen !== "more" && (
-      <div className={"home-header-actions" + (screen === "entries" ? " importer-header-actions" : "")}>
+      <div className={"home-header-actions" + (inEntries(screen) ? " importer-header-actions" : "")}>
         <div className="finance-actions home-toolbar">
           <Field label="Mês de referência">
             <MonthPicker
@@ -79,7 +80,7 @@ export function PageHeading({
             Novo lançamento
           </Button>
         )}
-        {screen === "entries" && <Button variant="outline" onClick={onImport}>Importar</Button>}
+        {inEntries(screen) && <Button variant="outline" onClick={onImport}>Importar</Button>}
         {screen === "overview" && (
           <Tooltip>
             <TooltipTrigger asChild>

@@ -24,7 +24,7 @@ import {
   initialFilters,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
-import { useNavigation, destinations, routeHref } from "./navigation";
+import { useNavigation, destinations, inEntries, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   lazy,
@@ -66,6 +66,7 @@ import { PageHeading } from "./workspace/PageHeading";
 import { MobileTabBar } from "@/components/navigation/MobileTabBar";
 import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
+import { EntryTabs } from "@/components/navigation/EntryTabs";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
 import { FirstAccess } from "./first-access/FirstAccess";
@@ -178,11 +179,9 @@ function FinanceWorkspace({
     openNewCard,
   } = useNavigation();
   const [editingDashboard, setEditingDashboard] = useState(false);
-  const [openRecurrences, setOpenRecurrences] = useState(false);
   const dashboardTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (screen !== "overview") setEditingDashboard(false);
-    if (screen === "installments") setOpenRecurrences(false);
   }, [screen]);
   function closeDashboard() {
     setEditingDashboard(false);
@@ -350,11 +349,12 @@ function FinanceWorkspace({
       <div className="content">
         <WorkspaceTop screen={screen} titles={title} notificationsOpen={notifications}
           unread={notificationCenter.unread} onOpenNotifications={() => setNotifications(true)} />
-        <main className={screen === "overview" ? "overview-page" : screen === "entries" ? "entries-page" : undefined}>
+        <main className={screen === "overview" ? "overview-page" : inEntries(screen) ? "entries-page" : undefined}>
           <PageHeading screen={screen} titles={title} period={period} onPeriod={setPeriod}
             onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}
             dashboardTrigger={dashboardTrigger} editingDashboard={editingDashboard}
             onToggleDashboard={() => setEditingDashboard(value => !value)} />
+          {inEntries(screen) && <EntryTabs screen={screen} period={period} onNavigate={setScreen} />}
           {error && (
             <p role="alert" className="warning-banner">
               {error}
@@ -400,7 +400,7 @@ function FinanceWorkspace({
               widgetData={{
                 state: s, period, metrics: m, notifications: notificationCenter, navigate: setScreen,
                 openNotifications: () => setNotifications(true), openEvent: openCalendarEvent,
-                openSubscriptions: () => { setOpenRecurrences(true); setScreen("installments"); },
+                openSubscriptions: () => setScreen("recurrences"),
                 openOperation: editOperation,
                 openCard: id => { window.location.hash = routeHref("settings", period, "financeiro", id); },
               }}
@@ -459,9 +459,10 @@ function FinanceWorkspace({
               legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
             />
           )}
-          {screen === "installments" && (
+          {(screen === "installments" || screen === "recurrences") && (
             <InstallmentsWorkspace
-              initialTab={openRecurrences ? "recurrences" : "purchases"}
+              key={screen}
+              tab={screen === "recurrences" ? "recurrences" : "purchases"}
               state={s}
               period={period}
               onCommit={commit}

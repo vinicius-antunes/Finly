@@ -3,7 +3,7 @@
 // F7 dá vidro no iPhone e F8 dá o visual Material no Android, só por CSS (html[data-platform]).
 import { CreditCard, House, Menu, Plus, ReceiptText } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
-import { routeHref, type Screen } from "@/finance/navigation";
+import { inEntries, routeHref, type Screen } from "@/finance/navigation";
 
 const tabs = [
   { id: "overview", label: "Início", icon: House },
@@ -25,10 +25,10 @@ export function MobileTabBar({
   const { isMobile, setOpenMobile } = useSidebar();
   // Fora do celular a barra nem é montada (o CSS ainda a limita a 600 px).
   if (!isMobile) return null;
-  const inMore = !tabs.some((t) => t.id === screen);
+  const inMore = !tabs.some((t) => t.id === screen) && !inEntries(screen);
   const tab = (t: (typeof tabs)[number]) => {
     const Icon = t.icon;
-    const current = screen === t.id;
+    const current = screen === t.id || (t.id === "entries" && inEntries(screen));
     return (
       <a
         key={t.id}

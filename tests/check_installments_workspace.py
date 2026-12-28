@@ -1,4 +1,5 @@
 """Synthetic unified contracts, responsive themes, immutable navigation and preserved actions."""
+from entry_views import current_view, entry_view
 from notification_test_helpers import after_notification_setup
 import functools,http.server,json,subprocess,threading
 from pathlib import Path
@@ -19,25 +20,25 @@ try:
      state.pop('entryLedger');state.pop('planning',None)
     if mode=='new':state['transactions']=[]
     c.add_init_script('if(!localStorage.getItem("finly-v2"))localStorage.setItem("finly-v2",'+json.dumps(json.dumps(state))+');')
-   page=after_notification_setup(c.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));print('Testing',mode,flush=True);page.goto(url);page.get_by_role('heading',name='Parcelas e recorrências',exact=True).wait_for();before=page.evaluate("localStorage.getItem('finly-v2')")
-   for tab in ['Parcelamentos','Recorrências']:
-    page.get_by_role('tab',name=tab,exact=True).click();assert page.get_by_role('tabpanel').count()==1
+   page=after_notification_setup(c.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));print('Testing',mode,flush=True);page.goto(url);current_view(page,'Parcelas');before=page.evaluate("localStorage.getItem('finly-v2')")
+   for tab in ['Parcelas','Recorrências']:
+    entry_view(page,tab);assert page.locator('.installments-workspace').count()==1
     if mode=='empty':assert page.locator('.installments-workspace .empty-state').count()==1
    if mode=='mixed':
     for theme in ['graphite','dark','light']:
      page.evaluate('(t)=>document.documentElement.dataset.theme=t',theme)
      for width in [1440,768,390]:
       page.set_viewport_size({'width':width,'height':1000 if width==1440 else 844})
-      for tab in ['Parcelamentos','Recorrências']:
-       page.get_by_role('tab',name=tab,exact=True).click();assert page.locator('.contract-card').count()>0
+      for tab in ['Parcelas','Recorrências']:
+       entry_view(page,tab);assert page.locator('.contract-card').count()>0
        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
        if width!=768:page.screenshot(path=str(ART/f'{theme}-{width}-{tab}.png'),full_page=True)
-    page.get_by_role('tab',name='Parcelamentos',exact=True).click();page.get_by_label('Pesquisar compra',exact=True).fill('inexistente');assert page.locator('.contract-card').count()==0;page.get_by_label('Pesquisar compra',exact=True).fill('');page.get_by_label('Situação',exact=True).select_option('cancelled');assert page.locator('.contract-card').count()==0;page.get_by_label('Situação',exact=True).select_option('all')
+    entry_view(page,'Parcelas');page.get_by_label('Pesquisar compra',exact=True).fill('inexistente');assert page.locator('.contract-card').count()==0;page.get_by_label('Pesquisar compra',exact=True).fill('');page.get_by_label('Situação',exact=True).select_option('cancelled');assert page.locator('.contract-card').count()==0;page.get_by_label('Situação',exact=True).select_option('all')
     card=page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Contrato sintético com centavos',exact=True));card.get_by_text('Ver parcelas',exact=True).click();assert card.locator('tbody tr').count()==3;card.get_by_text('Ver parcelas',exact=True).click();card.locator('.contract-actions>summary').click();card.get_by_role('button',name='Editar parcelas',exact=True).click();dialog=page.get_by_role('dialog').filter(has=page.get_by_role('tab',name='Cartão',exact=True));dialog.wait_for();dialog.get_by_role('button',name='Cancelar',exact=True).click()
    assert page.evaluate("localStorage.getItem('finly-v2')")==before,mode
    if mode=='empty':
-    for tab,button,kind,expected in [('Parcelamentos','Cadastrar compra parcelada','Cartão','installments'),('Recorrências','Cadastrar recorrência','Despesa','recurring')]:
-     page.get_by_role('tab',name=tab,exact=True).click();page.get_by_role('button',name=button,exact=True).click();dialog=page.get_by_role('dialog').filter(has=page.get_by_role('tab',name=kind,exact=True));dialog.wait_for();assert dialog.get_by_label('Forma de lançamento',exact=True).input_value()==expected;dialog.get_by_role('button',name='Cancelar',exact=True).click()
+    for tab,button,kind,expected in [('Parcelas','Cadastrar compra parcelada','Cartão','installments'),('Recorrências','Cadastrar recorrência','Despesa','recurring')]:
+     entry_view(page,tab);page.get_by_role('button',name=button,exact=True).click();dialog=page.get_by_role('dialog').filter(has=page.get_by_role('tab',name=kind,exact=True));dialog.wait_for();assert dialog.get_by_label('Forma de lançamento',exact=True).input_value()==expected;dialog.get_by_role('button',name='Cancelar',exact=True).click()
    assert not errors,errors;c.close()
   b.close()
  print('PASS: empty, legacy, new, mixed; tabs/search/status/expansion/edit; three themes at 1440/768/390; no financial writes or page errors')

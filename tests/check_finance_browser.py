@@ -1,3 +1,4 @@
+from entry_views import current_view, entry_view
 from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from month_picker_helpers import select_month
@@ -24,13 +25,15 @@ try:
   page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(f'http://127.0.0.1:{server.server_port}');original=page.evaluate("localStorage.getItem('saldoclaro-v1')")
   page.goto(url_base+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();restore_backup(page,json.dumps(fixture),'synthetic-v1.json');page.goto(url_base+'/#/visao-geral?competencia=2026-11');page.get_by_role('heading',name='Visão geral',exact=True).wait_for()
   def nav(name,mobile=False):
+   if name in ('Parcelas','Recorrências','Reembolsos'):
+    nav('Lançamentos',mobile);entry_view(page,name);return
    if mobile:
     mobile_nav(page,name);page.mouse.move(370,100);return
    else:
     page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=name,exact=True).click();page.mouse.move(1100,100)
   def delete_group(accept):
-   nav('Parcelas e recorrências')
+   nav('Parcelas')
    group = page.locator('.contract-card').filter(has=page.get_by_role('heading', name='Compra parcelada sintética', exact=True))
    group.locator('.contract-actions > summary').click()
    group.get_by_role('button',name='Excluir grupo',exact=True).click()

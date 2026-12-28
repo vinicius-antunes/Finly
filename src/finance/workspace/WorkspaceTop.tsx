@@ -3,6 +3,7 @@ import { Bell, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
+import { inEntries } from "@/finance/navigation";
 import { usePrivacy } from "@/finance/privacy";
 
 const SyncLabel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__
@@ -27,7 +28,7 @@ export function WorkspaceTop({
     <header className="workspace-top">
       <SidebarTrigger className="finance-sidebar-trigger" />
       <span className="breadcrumbs">
-        {screen === "overview" || screen === "entries" ? "Finly" : `FINLY / ${titles[screen]}`}
+        {screen === "overview" || inEntries(screen) ? "Finly" : `FINLY / ${titles[screen]}`}
       </span>
       <span className="home-local-status">
         <i /> {SyncLabel ? <Suspense fallback="Armazenamento local"><SyncLabel /></Suspense> : "Armazenamento local"}

@@ -1491,7 +1491,6 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
 @media (max-width:600px) {
   /* Chips de filtro e abas internas */
   .finance-app .entries-workspace .entries-quick button { min-height:34px; height:34px; }
-  .finance-app .contract-tabs button { min-height:36px; }
   /* Botões de ação nas listas e cards */
   .finance-app .entries-workspace :is(.entries-control-actions, .entries-active, .entries-pagination, .entries-results-header) button,
   .finance-app .entry-actions>button,
