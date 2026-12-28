@@ -61,6 +61,7 @@ def scenario(automation, control, _video):
         assert len({tuple(names(page)) for page in pages}) == 1, [names(page) for page in pages]
 
     def remove(page, name):
+        page.get_by_role("group", name=name, exact=True).locator("summary").click()
         page.get_by_role("group", name=name, exact=True).get_by_role("button", name="Excluir", exact=True).click()
         page.get_by_role("alertdialog").get_by_role("button", name="Excluir", exact=True).click()
         expect(page.get_by_role("group", name=name, exact=True)).to_have_count(0)
@@ -103,6 +104,7 @@ def scenario(automation, control, _video):
             for theme in ("graphite", "dark", "light"):
                 page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
                 page.wait_for_timeout(300)
+                page.locator(".category-item").nth(2).evaluate("(item, open) => { item.open = open; }", theme != "light")
                 page.screenshot(path=f"{SHOTS}/{'pc' if page is pc else 'celular'}-{theme}.png")
         page.context.set_offline(True)
         button(page, "Adicionar as que faltam").click()

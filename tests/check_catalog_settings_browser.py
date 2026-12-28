@@ -85,6 +85,10 @@ def exercise(page, origin):
     body.get_by_label("Nova categoria", exact=True).fill("Categoria de teste")
     body.get_by_role("button", name="Adicionar categoria", exact=True).click()
     category = body.get_by_role("group", name="Categoria de teste", exact=True)
+    # Fechada, a linha mostra só o nome e os tipos.
+    expect(category).to_contain_text("Despesa · Receita · Cartão · Reembolso")
+    expect(category.get_by_role("button", name="Excluir", exact=True)).to_be_hidden()
+    category.locator("summary").click()
     category.get_by_label("Padrão de Categoria de teste para Despesa", exact=True).select_option("annual")
     modes = category.get_by_role("group", name="Modalidades de lançamento")
     modes.get_by_role("checkbox", name="Cartão", exact=True).uncheck()
@@ -160,6 +164,7 @@ def main():
             # Excluída, a categoria pronta só volta pelo botão, e as outras não mudam.
             missing = page.get_by_role("button", name="Adicionar as que faltam", exact=True)
             expect(missing).to_have_count(0)
+            page.get_by_role("group", name="Viagens", exact=True).locator("summary").click()
             page.get_by_role("group", name="Viagens", exact=True).get_by_role("button", name="Excluir", exact=True).click()
             page.get_by_role("alertdialog").get_by_role("button", name="Excluir", exact=True).click()
             expect(page.get_by_text("Categorias prontas que você ainda não tem: Viagens. As suas não mudam.")).to_be_visible()

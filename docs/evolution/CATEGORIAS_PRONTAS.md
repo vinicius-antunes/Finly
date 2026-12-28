@@ -25,6 +25,10 @@ Data: 28/12/2026. Branch: `codex/finly-evolution`. Substitui a decisão de 15/12
 
 As categorias prontas têm identificador fixo, igual em todos os aparelhos. Se dois aparelhos conectados criarem a lista antes de se falarem, ela junta sem duplicar. Se só um editou uma delas, a edição vale; se os dois editaram a mesma de formas diferentes, o Finly pergunta. Categoria própria com o mesmo nome de uma pronta continua virando uma só.
 
+## Tela Gerenciar categorias
+
+A pedido do Vinicius, cada linha mostra só o nome e os tipos. "Editar" abre ali mesmo os tipos, o padrão de cada um, Renomear, Arquivar, Reclassificar e Excluir, uma categoria por vez. Nenhuma função saiu. Mensagens de erro, que ficam depois da lista, agora rolam até aparecer. Conferida nos três temas, em 1440 e 390 px, com os testes de navegador da tela, acessibilidade, Importador, primeiro acesso e confirmações aprovados.
+
 ## Testes
 
 | Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |

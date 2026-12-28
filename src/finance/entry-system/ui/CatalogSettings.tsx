@@ -27,6 +27,8 @@ import { cardTint } from "../../cards/CardStrip";
 const categoryModalities = {
   expense: "Despesa", income: "Receita", card: "Cartão", reimbursement: "Reembolso",
 } as const;
+/** The list can be long, and the message comes after it. */
+const showError = (message: HTMLElement | null) => message?.scrollIntoView({ block: "nearest" });
 type CategoryModality = keyof typeof categoryModalities;
 
 export function CatalogSettings({
@@ -46,6 +48,8 @@ export function CatalogSettings({
 }) {
   const l = state.entryLedger;
   const { hidden } = usePrivacy();
+  /** Only one category open at a time. */
+  const listName = useId();
   const accountNameField = useRef<HTMLInputElement>(null);
   const cardNameField = useRef<HTMLInputElement>(null);
   const cardsSection = useRef<HTMLDetailsElement>(null);
@@ -352,131 +356,142 @@ export function CatalogSettings({
             </Button>
           </div>
         )}
-        {field("Nova categoria", category, setCategory)}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={async () => {
-            const saved = await apply(() =>
-              configureCategory(l, {
-                id: crypto.randomUUID(),
-                name: category,
-                types: ["expense", "income", "card", "reimbursement"],
-                archived: false,
-              }),
-            );
-            if (saved) setCategory("");
-          }}
-        >
-          Adicionar categoria
-        </Button>
+        <div className="category-new">
+          {field("Nova categoria", category, setCategory)}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              const saved = await apply(() =>
+                configureCategory(l, {
+                  id: crypto.randomUUID(),
+                  name: category,
+                  types: ["expense", "income", "card", "reimbursement"],
+                  archived: false,
+                }),
+              );
+              if (saved) setCategory("");
+            }}
+          >
+            Adicionar categoria
+          </Button>
+        </div>
         {!creationOnly && l.categories.map((c) => (
-          <div className="catalog-row" key={c.id} role="group" aria-label={c.name}>
-            <strong>
-              {c.name}
-              {c.archived ? " · Arquivada" : ""}
-            </strong>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                const name = prompt("Nome da categoria", c.name);
-                if (name) apply(() => configureCategory(l, { ...c, name }));
-              }}
-            >
-              Renomear
-            </Button>
-            <div data-setting="category-types" role="group" aria-label="Modalidades de lançamento" className="flex flex-wrap items-center gap-2">
-              {(Object.keys(categoryModalities) as CategoryModality[]).map(type => (
-                <label key={type} className="inline-flex items-center gap-1">
-                  <input type="checkbox" checked={c.types.includes(type)}
-                    disabled={c.types.length === 1 && c.types.includes(type)}
-                    onChange={event => {
-                      const types = event.target.checked ? [...c.types, type] : c.types.filter(kind => kind !== type);
-                      apply(() => configureCategory(l, { ...c, types }));
-                    }} /> {categoryModalities[type]}
-                </label>
-              ))}
+          <details className="category-item" key={c.id} name={listName} role="group" aria-label={c.name}>
+            <summary>
+              <strong>{c.name}</strong>
+              <span className="category-types">
+                {[...(c.archived ? ["Arquivada"] : []),
+                  ...(Object.keys(categoryModalities) as CategoryModality[]).filter(type => c.types.includes(type)).map(type => categoryModalities[type]),
+                ].join(" · ")}
+              </span>
+              <span className="category-edit" aria-hidden="true" />
+            </summary>
+            <div className="category-options">
+              <div data-setting="category-types" role="group" aria-label="Modalidades de lançamento" className="category-checks">
+                {(Object.keys(categoryModalities) as CategoryModality[]).map(type => (
+                  <label key={type} className="inline-flex items-center gap-1">
+                    <input type="checkbox" checked={c.types.includes(type)}
+                      disabled={c.types.length === 1 && c.types.includes(type)}
+                      onChange={event => {
+                        const types = event.target.checked ? [...c.types, type] : c.types.filter(kind => kind !== type);
+                        apply(() => configureCategory(l, { ...c, types }));
+                      }} /> {categoryModalities[type]}
+                  </label>
+                ))}
+              </div>
+              {c.types.filter((type): type is CategoryModality => type !== "transfer").map((type) => {
+                const behavior = categoryBehavior(c, type);
+                const label = categoryModalities[type];
+                return <div className="category-default" key={type}><label>
+                  <span>Padrão para {label}</span>
+                  <select data-setting="category-defaults" aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      const next: CategoryBehavior = { ...behavior, mode: value === "single" ? "single" : "recurring", frequency: value === "annual" ? "annual" : "monthly" };
+                      apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, [type]: next } }));
+                    }}>
+                    <option value="single">Único</option>
+                    {type !== "reimbursement" && <><option value="monthly">Recorrente mensal</option><option value="annual">Recorrente anual</option></>}
+                  </select></label>
+                  {type === "income" && <label><input type="checkbox" checked={behavior.salary} onChange={(event) => {
+                    const next = { ...behavior, salary: event.target.checked };
+                    apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, income: next } }));
+                  }} /> Identificar como salário</label>}
+                </div>;
+              })}
+              <div className="category-actions">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    const name = prompt("Nome da categoria", c.name);
+                    if (name) apply(() => configureCategory(l, { ...c, name }));
+                  }}
+                >
+                  Renomear
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    apply(() =>
+                      configureCategory(l, { ...c, archived: !c.archived }),
+                    )
+                  }
+                >
+                  {c.archived ? "Reativar" : "Arquivar"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={async () => {
+                    const to = prompt(
+                      "Reclassificar para qual categoria? Digite o nome da categoria ativa.",
+                    );
+                    const target = l.categories.find(
+                      (x) => x.name === to && !x.archived,
+                    );
+                    if (!target) {
+                      if (to) setError("Selecione uma categoria ativa existente.");
+                      return;
+                    }
+                    if (
+                      await confirmDialog({
+                        title: "Reclassificar os registros desta categoria?",
+                        description: "Os demais dados serão preservados.",
+                        confirmLabel: "Reclassificar",
+                      })
+                    )
+                      apply(() => reclassifyCategory(l, c.id, target.id, true));
+                  }}
+                >
+                  Reclassificar
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={async () => {
+                    if (
+                      await confirmDialog({
+                        title: `Excluir a categoria ${c.name}?`,
+                        description: "Categorias em uso serão protegidas.",
+                        confirmLabel: "Excluir",
+                        destructive: true,
+                      })
+                    )
+                      apply(() => deleteCategory(l, c.id));
+                  }}
+                >
+                  Excluir
+                </Button>
+              </div>
             </div>
-            {c.types.filter((type): type is CategoryModality => type !== "transfer").map((type) => {
-              const behavior = categoryBehavior(c, type);
-              const label = categoryModalities[type];
-              return <div key={type}><label>
-                Padrão para {label}
-                <select data-setting="category-defaults" aria-label={`Padrão de ${c.name} para ${label}`} value={behavior.mode === "single" ? "single" : behavior.frequency}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    const next: CategoryBehavior = { ...behavior, mode: value === "single" ? "single" : "recurring", frequency: value === "annual" ? "annual" : "monthly" };
-                    apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, [type]: next } }));
-                  }}>
-                  <option value="single">Único</option>
-                  {type !== "reimbursement" && <><option value="monthly">Recorrente mensal</option><option value="annual">Recorrente anual</option></>}
-                </select></label>
-                {type === "income" && <label><input type="checkbox" checked={behavior.salary} onChange={(event) => {
-                  const next = { ...behavior, salary: event.target.checked };
-                  apply(() => configureCategory(l, { ...c, defaults: { ...c.defaults, income: next } }));
-                }} /> Identificar como salário</label>}
-              </div>;
-            })}
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() =>
-                apply(() =>
-                  configureCategory(l, { ...c, archived: !c.archived }),
-                )
-              }
-            >
-              {c.archived ? "Reativar" : "Arquivar"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={async () => {
-                const to = prompt(
-                  "Reclassificar para qual categoria? Digite o nome da categoria ativa.",
-                );
-                const target = l.categories.find(
-                  (x) => x.name === to && !x.archived,
-                );
-                if (!target) {
-                  if (to) setError("Selecione uma categoria ativa existente.");
-                  return;
-                }
-                if (
-                  await confirmDialog({
-                    title: "Reclassificar os registros desta categoria?",
-                    description: "Os demais dados serão preservados.",
-                    confirmLabel: "Reclassificar",
-                  })
-                )
-                  apply(() => reclassifyCategory(l, c.id, target.id, true));
-              }}
-            >
-              Reclassificar
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={async () => {
-                if (
-                  await confirmDialog({
-                    title: `Excluir a categoria ${c.name}?`,
-                    description: "Categorias em uso serão protegidas.",
-                    confirmLabel: "Excluir",
-                    destructive: true,
-                  })
-                )
-                  apply(() => deleteCategory(l, c.id));
-              }}
-            >
-              Excluir
-            </Button>
-          </div>
+          </details>
         ))}
       </details>}
       {error && (
-        <p role="alert" className="field-error">
+        <p role="alert" className="field-error" ref={showError}>
           {error}
         </p>
       )}
