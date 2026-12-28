@@ -61,6 +61,7 @@ import { ComposerDialog, type ComposerRequest } from "./workspace/ComposerDialog
 import { NotificationDialogs } from "./workspace/NotificationDialogs";
 import { LegacyEntryDialog } from "./workspace/LegacyEntryDialog";
 import { LegacyEntryTable } from "./workspace/LegacyEntryTable";
+import { UpdateNotice } from "@/pwa/UpdateNotice";
 import { WorkspaceTop } from "./workspace/WorkspaceTop";
 import { PageHeading } from "./workspace/PageHeading";
 import { MobileTabBar } from "@/components/navigation/MobileTabBar";
@@ -349,6 +350,7 @@ function FinanceWorkspace({
       <div className="content">
         <WorkspaceTop screen={screen} titles={title} notificationsOpen={notifications}
           unread={notificationCenter.unread} onOpenNotifications={() => setNotifications(true)} />
+        <UpdateNotice />
         <main className={screen === "overview" ? "overview-page" : inEntries(screen) ? "entries-page" : undefined}>
           <PageHeading screen={screen} titles={title} period={period} onPeriod={setPeriod}
             onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}

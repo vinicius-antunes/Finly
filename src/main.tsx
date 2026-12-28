@@ -2,8 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { authorityEnabled, ensureExperimentOrigin } from './experimental/profile';
-import { registerServiceWorker } from './pwa/register';
+import { registerServiceWorker, updateOnOpen } from './pwa/register';
 import { preventPinchZoom } from './pwa/no-zoom';
+import { watchTyping } from './pwa/unsaved';
 import { applyPlatform } from './pwa/platform';
 import { savedTheme } from './theme/theme';
 import './styles.css';
@@ -25,8 +26,11 @@ async function start() {
   const theme = savedTheme();
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  // Antes de mostrar a tela: nada está sendo editado, então a versão já baixada pode entrar.
+  if (await updateOnOpen()) return;
   applyPlatform();
   registerServiceWorker();
+  watchTyping();
   preventPinchZoom();
   createRoot(container!).render(
     <StrictMode>

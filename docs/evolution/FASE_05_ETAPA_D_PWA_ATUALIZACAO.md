@@ -1,5 +1,7 @@
 # Fase 5 · Etapa 5D · Atualização segura e armazenamento persistente
 
+> Atualizado em 28/12: o aviso virou uma faixa no topo e a versão nova também entra ao abrir. Veja [AVISO_NOVA_VERSAO.md](AVISO_NOVA_VERSAO.md).
+
 ## O que foi entregue
 
 - **Aviso de versão nova** (`src/pwa/UpdateNotice.tsx`, no mesmo estilo dos outros avisos). A versão nova baixa em segundo plano e fica esperando. Aparece "Nova versão disponível · Salve o que estiver editando antes de atualizar" com o botão **Atualizar**.
