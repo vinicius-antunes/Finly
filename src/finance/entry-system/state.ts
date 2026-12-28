@@ -1,6 +1,7 @@
 import { validate, empty, type State, type Entry } from "../model.ts";
 import type { LedgerDraft } from "./contracts.ts";
 import { emptyLedgerDraft } from "./contracts.ts";
+import { addReadyCategories } from "./catalog.ts";
 import { confirmEntryMigration, type MigrationPreview } from "./migration.ts";
 import { cardAmount, validateFinancialLedger, settlementTotals } from "./finance.ts";
 import { save } from "../storage.ts";
@@ -8,7 +9,7 @@ import { save } from "../storage.ts";
 /**
  * Instalação sem dados do formato antigo (lançamentos, pendências, faturas, contas
  * legadas ou o Finly antigo). Planejamentos, porquinhos, investimentos e referências
- * não bloqueiam: a ativação só acrescenta cadastros vazios e não altera nada disso.
+ * não bloqueiam: a ativação só acrescenta os cadastros, com as categorias prontas, e não altera nada disso.
  */
 export function isEmptyEntryInstallation(
   source: State,
@@ -50,7 +51,7 @@ export async function activateEntryLedger(
   if ("emptyInstallation" in consent) {
     if (!isEmptyEntryInstallation(source, consent.legacyRaw))
       throw Error("A instalação contém dados. Use a preparação protegida.");
-    return { ...structuredClone(source), entryLedger: emptyLedgerDraft() };
+    return { ...structuredClone(source), entryLedger: addReadyCategories(emptyLedgerDraft()) };
   }
   if (!preview) throw Error("Prévia obrigatória");
   const prepared = await confirmEntryMigration(source, preview, consent);

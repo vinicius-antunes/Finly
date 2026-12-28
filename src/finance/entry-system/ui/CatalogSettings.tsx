@@ -7,10 +7,14 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import type { State } from "../../model";
 import {
-  addSuggestedCategories,
+  addReadyCategories,
   configureAccount,
   configureCategory,
+  createReadyCategory,
   deleteCategory,
+  missingReadyCategories,
+  normalizeCategory,
+  READY_CATEGORIES,
   reclassifyCategory,
 } from "../catalog";
 import { configureCard, nextBestPurchaseDay } from "../credit/dates";
@@ -150,6 +154,10 @@ export function CatalogSettings({
     if (card) cardNameField.current?.focus();
   }
   const currentDay = today();
+  const missing = missingReadyCategories(l);
+  const missingNames = missing.length > 5
+    ? `${missing.slice(0, 4).map((c) => c.name).join(", ")} e mais ${missing.length - 4}`
+    : new Intl.ListFormat("pt-BR").format(missing.map((c) => c.name));
 
   return (
     <section className="entry-catalog">
@@ -332,11 +340,15 @@ export function CatalogSettings({
       </>}
       {section !== "finance" && <details open={section === "categories" || undefined}>
         <summary data-setting="categories">Gerenciar categorias</summary>
-        {!l.categories.length && (
+        {!!missing.length && (!creationOnly || !l.categories.length) && (
           <div className="entry-inline-actions">
-            <p className="entry-hint">Comece com categorias comuns e ajuste depois, ou crie as suas.</p>
-            <Button type="button" variant="outline" onClick={() => void apply(() => addSuggestedCategories(l))}>
-              Usar categorias sugeridas
+            <p className="entry-hint">
+              {l.categories.length
+                ? `Categorias prontas que você ainda não tem: ${missingNames}. As suas não mudam.`
+                : "Comece com categorias comuns e ajuste depois, ou crie as suas."}
+            </p>
+            <Button type="button" variant="outline" onClick={() => void apply(() => addReadyCategories(l))}>
+              {l.categories.length ? "Adicionar as que faltam" : "Usar categorias prontas"}
             </Button>
           </div>
         )}
@@ -471,14 +483,10 @@ export function CatalogSettings({
     </section>
   );
 }
-const suggestedCategories: Partial<Record<EntryType, string[]>> = {
-  expense: ["Alimentação", "Transporte", "Vestuário", "Saúde", "Educação", "Lazer", "Compras", "Assinaturas", "Aluguel", "Internet", "Energia", "Água", "Outros"],
-  income: ["Salário", "Estágio", "Renda extra", "Comissão", "Bonificação", "Venda", "Outros"],
-  card: ["Alimentação", "Compras", "Eletrônicos", "Vestuário", "Assinaturas", "Transporte", "Saúde", "Educação", "Viagens", "Outros"],
-  reimbursement: ["Compra compartilhada", "Empréstimo", "Reembolso de compra", "Reembolso empresarial", "Outros"],
-};
-const normalizeCategory = (value: string) =>
-  value.trim().normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+/** Only suggested while registering a reimbursement; they are not ready categories. */
+const reimbursementCategories = ["Compra compartilhada", "Empréstimo", "Reembolso de compra", "Reembolso empresarial", "Outros"];
+const suggestedCategories = (type: EntryType) =>
+  type === "reimbursement" ? reimbursementCategories : READY_CATEGORIES.filter((c) => c.types.includes(type)).map((c) => c.name);
 
 export function categoryBehavior(category: Category, type: EntryType): CategoryBehavior {
   if (type === "transfer") return { mode: "single", frequency: "monthly", salary: false };
@@ -530,7 +538,7 @@ export function CategoryPicker({
       )
       .map((c) => ({ label: c.name, run: () => choose(c.id) })),
   ];
-  for (const name of suggestedCategories[type] ?? []) {
+  for (const name of suggestedCategories(type)) {
     const matching = l.categories.find(
       (category) => normalizeCategory(category.name) === normalizeCategory(name),
     );
@@ -540,13 +548,14 @@ export function CategoryPicker({
       label: name,
       run: async () => {
         try {
-          const id = matching?.id ?? crypto.randomUUID();
-          const next = configureCategory(l, matching
+          const ready = type !== "reimbursement" && READY_CATEGORIES.find((c) => c.name === name);
+          const created: Category = matching
             ? { ...matching, types: [...matching.types, type] }
-            : { id, name, types: [type], archived: false,
-                defaults: type === "transfer" ? undefined : {
-                  [type]: categoryBehavior({ id, name, types: [type], archived: false }, type),
-                } });
+            : ready
+              ? createReadyCategory(l, ready)
+              : { id: crypto.randomUUID(), name, types: [type], archived: false };
+          const { id } = created;
+          const next = configureCategory(l, created);
           if (!await onCreate({ ...state, entryLedger: next })) throw Error();
           choose(id, next.categories.find((category) => category.id === id));
         } catch {
@@ -557,7 +566,7 @@ export function CategoryPicker({
   }
   if (
     query.trim() &&
-    !(suggestedCategories[type] ?? []).some(
+    !suggestedCategories(type).some(
       (name) => normalizeCategory(name) === normalizeCategory(query),
     ) &&
     !l.categories.some(

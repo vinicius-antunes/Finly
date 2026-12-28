@@ -1,4 +1,4 @@
-import type { LedgerDraft, Account, Category, EntryType } from "./contracts.ts";
+import type { LedgerDraft, Account, Category, CategoryBehavior, EntryType } from "./contracts.ts";
 import { validateFinancialLedger } from "./finance.ts";
 export function configureAccount(l: LedgerDraft, account: Account) {
   const old = l.accounts.find((a) => a.id === account.id);
@@ -98,32 +98,49 @@ export function reclassifyCategory(
   validateFinancialLedger(next);
   return next;
 }
-const spending: EntryType[] = ["expense", "card", "reimbursement"];
-export const SUGGESTED_CATEGORIES: { name: string; types: EntryType[] }[] = [
-  { name: "Alimentação", types: spending },
-  { name: "Moradia", types: spending },
-  { name: "Transporte", types: spending },
-  { name: "Saúde", types: spending },
-  { name: "Educação", types: spending },
-  { name: "Lazer", types: spending },
-  { name: "Compras", types: spending },
-  { name: "Salário", types: ["income"] },
-  { name: "Outras receitas", types: ["income"] },
+/** Same name for people, ignoring accents, case and spaces around it. */
+export const normalizeCategory = (value: string) =>
+  value.trim().normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+
+const monthly: CategoryBehavior = { mode: "recurring", frequency: "monthly", salary: false };
+const ready = (types: Exclude<EntryType, "transfer">[], names: string[], defaults?: CategoryBehavior): Category[] =>
+  names.map((name) => ({
+    // Fixed id: two devices that create the same ready category end up with one after the sync.
+    id: `ready-category-${normalizeCategory(name).replaceAll(" ", "-")}`,
+    name,
+    types: [...types],
+    archived: false,
+    ...(defaults ? { defaults: Object.fromEntries(types.map((type) => [type, { ...defaults }])) } : {}),
+  }));
+const spending = ["expense", "card"] as const;
+/** The only list of ready categories: a new base starts with it and the entry form suggests from it. */
+export const READY_CATEGORIES: readonly Category[] = [
+  ...ready([...spending], ["Alimentação", "Mercado", "Moradia"]),
+  ...ready([...spending], ["Aluguel", "Energia", "Água", "Internet"], monthly),
+  ...ready([...spending], ["Transporte", "Saúde", "Educação", "Lazer", "Viagens", "Compras", "Vestuário", "Eletrônicos"]),
+  ...ready([...spending], ["Assinaturas"], monthly),
+  ...ready([...spending], ["Outros"]),
+  ...ready(["income"], ["Salário"], { ...monthly, salary: true }),
+  ...ready(["income"], ["Estágio"], monthly),
+  ...ready(["income"], ["Renda extra", "Comissão", "Bonificação", "Venda", "Outras receitas"]),
 ];
-/** Adds the suggested categories the person accepted, skipping names already in use. */
-export function addSuggestedCategories(l: LedgerDraft) {
-  const used = new Set(l.categories.map((c) => c.name.trim().toLocaleLowerCase("pt-BR")));
+/** A copy to save. The id changes only when that category was already added and renamed. */
+export function createReadyCategory(l: LedgerDraft, category: Category): Category {
+  return {
+    ...structuredClone(category),
+    id: l.categories.some((c) => c.id === category.id) ? crypto.randomUUID() : category.id,
+  };
+}
+/** Ready categories whose name is not in use, not even archived or as the previous name of another one. */
+export function missingReadyCategories(l: LedgerDraft) {
+  const used = new Set(l.categories.flatMap((c) => [c.name, ...(c.previousNames ?? [])]).map(normalizeCategory));
+  return READY_CATEGORIES.filter((c) => !used.has(normalizeCategory(c.name)));
+}
+/** Adds the missing ready categories. The ones already there do not change. */
+export function addReadyCategories(l: LedgerDraft) {
   const next = {
     ...l,
-    categories: [
-      ...l.categories,
-      ...SUGGESTED_CATEGORIES.filter((c) => !used.has(c.name.toLocaleLowerCase("pt-BR"))).map((c) => ({
-        id: crypto.randomUUID(),
-        name: c.name,
-        types: [...c.types],
-        archived: false,
-      })),
-    ],
+    categories: [...l.categories, ...missingReadyCategories(l).map((c) => createReadyCategory(l, c))],
   };
   validateFinancialLedger(next);
   return next;

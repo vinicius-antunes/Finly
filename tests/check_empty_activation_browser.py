@@ -18,7 +18,7 @@ try:
    assert d.get_by_text('Preparar Novo lançamento',exact=True).count()==0
    assert d.get_by_role('tab').count()==5
    after=page.evaluate("localStorage.getItem('finly-v2')");state=json.loads(after);assert state['settings']==before['settings'];assert state['transactions']==[]
-   assert all(not v for v in state['entryLedger'].values() if isinstance(v,list))
+   assert all(len(v)==(24 if k=='categories' else 0) for k,v in state['entryLedger'].items() if isinstance(v,list))
    other.get_by_role('button',name='Novo lançamento',exact=True).click();other.get_by_role('dialog').get_by_role('tab',name='Despesa',exact=True).wait_for();assert other.evaluate("localStorage.getItem('finly-v2')")==after
    if not custom:page.screenshot(path=str(ART/'empty-direct-form-desktop.png'));page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(ART/'empty-direct-form-mobile.png'))
    page.reload();page.get_by_role('heading',name='Visão geral',exact=True).wait_for();page.get_by_role('button',name='Novo lançamento',exact=True).click();page.get_by_role('dialog').get_by_role('tab',name='Despesa',exact=True).wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==after

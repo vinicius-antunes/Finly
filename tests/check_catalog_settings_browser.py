@@ -155,7 +155,21 @@ def main():
             expect(page.get_by_role("button", name="Adicionar categoria", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Preparar cadastros", exact=True)).to_have_count(0)
             ledger = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))["entryLedger"]
-            assert ledger["accounts"] == ledger["categories"] == ledger["operations"] == []
+            assert ledger["accounts"] == ledger["operations"] == [] and len(ledger["categories"]) == 24
+
+            # Excluída, a categoria pronta só volta pelo botão, e as outras não mudam.
+            missing = page.get_by_role("button", name="Adicionar as que faltam", exact=True)
+            expect(missing).to_have_count(0)
+            page.get_by_role("group", name="Viagens", exact=True).get_by_role("button", name="Excluir", exact=True).click()
+            page.get_by_role("alertdialog").get_by_role("button", name="Excluir", exact=True).click()
+            expect(page.get_by_text("Categorias prontas que você ainda não tem: Viagens. As suas não mudam.")).to_be_visible()
+            page.reload()
+            expect(missing).to_be_visible()
+            expect(page.get_by_role("group", name="Viagens", exact=True)).to_have_count(0)
+            missing.click()
+            expect(missing).to_have_count(0)
+            rows = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))["entryLedger"]["categories"]
+            assert sorted(map(json.dumps, rows)) == sorted(map(json.dumps, ledger["categories"])), rows
 
             # Referências e planejamentos não são dados antigos: ativa sozinho e preserva tudo.
             def seeded(patch):

@@ -63,7 +63,7 @@ const before = JSON.stringify(s),
 assert.equal(JSON.stringify(s), before);
 assert.deepEqual(next.settings, s.settings);
 for (const [k, v] of Object.entries(next.entryLedger))
-  if (Array.isArray(v)) assert.equal(v.length, 0, k);
+  if (Array.isArray(v)) assert.equal(v.length, k === "categories" ? 24 : 0, k);
 assert.deepEqual(
   await activateEntryLedger(next, null, {
     emptyInstallation: true,
