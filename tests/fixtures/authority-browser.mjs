@@ -18,8 +18,12 @@ import { adoptMigration, authorizeMigration, prepareMigration, verifyMigrationBa
 
 const day = "2026-11-20";
 const clock = day + "T12:00:00.000Z";
+// Object keys carry no meaning: a restored backup keeps every value but rebuilds the state in its own key order.
+// Lists stay ordered, because there the position is data.
+const canonical = value => JSON.stringify(value, (_, item) => item && typeof item === "object" && !Array.isArray(item)
+  ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : 1)) : item);
 const equal = (found, expected) => {
-  if (JSON.stringify(found) !== JSON.stringify(expected))
+  if (canonical(found) !== canonical(expected))
     throw Error("Esperado " + JSON.stringify(expected) + ", obtido " + JSON.stringify(found));
 };
 const reject = async (operation, code) => {
