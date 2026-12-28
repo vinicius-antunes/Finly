@@ -35,7 +35,7 @@ function CategoryIcon({ name = "" }: { name?: string }) {
 }
 export function InstallmentsWorkspace({
   state: s,
-  initialTab = "purchases",
+  tab,
   period,
   onCommit,
   onEdit,
@@ -44,7 +44,7 @@ export function InstallmentsWorkspace({
   onNew,
 }: {
   state: State;
-  initialTab?: "purchases" | "recurrences";
+  tab: "purchases" | "recurrences";
   period: string;
   onCommit: FinancialCommit;
   onEdit: (id: string) => void;
@@ -53,11 +53,10 @@ export function InstallmentsWorkspace({
   onNew: (recurring: boolean) => void;
 }) {
   const displayMoney = useDisplayMoney();
-  const [tab, setTab] = useState(initialTab),
-    [search, setSearch] = useState(""),
+  const [search, setSearch] = useState(""),
     // P1: Parcelamentos abre "Em aberto" (ativos e registros antigos); concluídos e
     // cancelados ficam no filtro Situação. Recorrências continuam mostrando todas.
-    [filter, setFilter] = useState(initialTab === "recurrences" ? "all" : "open"),
+    [filter, setFilter] = useState(tab === "recurrences" ? "all" : "open"),
     [monthOnly, setMonthOnly] = useState(false),
     [receipt, setReceipt] = useState<Target>();
   const [paymentAction, setPaymentAction] = useState<InstallmentPaymentAction>();
@@ -157,46 +156,7 @@ export function InstallmentsWorkspace({
   );
   return (
     <section className="installments-workspace">
-      <div
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            const next = tab === "purchases" ? "recurrences" : "purchases";
-            setTab(next);
-            setFilter(next === "purchases" ? "open" : "all");
-            setSearch("");
-            document.getElementById(`tab-${next}`)?.focus();
-          }
-        }}
-        role="tablist"
-        aria-label="Parcelas e recorrências"
-        className="contract-tabs"
-      >
-        {(
-          [
-            ["purchases", "Parcelamentos"],
-            ["recurrences", "Recorrências"],
-          ] as const
-        ).map(([id, name]) => (
-          <Button
-            key={id}
-            role="tab"
-            id={`tab-${id}`}
-            aria-controls={`panel-${id}`}
-            aria-selected={tab === id}
-            tabIndex={tab === id ? 0 : -1}
-            variant={tab === id ? "default" : "outline"}
-            onClick={() => {
-              setTab(id);
-              setFilter(id === "purchases" ? "open" : "all");
-              setSearch("");
-            }}
-          >
-            {name}
-          </Button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <div>
         <div className="contract-indicators">
           {(tab === "purchases"
             ? [

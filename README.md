@@ -27,6 +27,7 @@ Controle financeiro pessoal que roda no seu navegador. Sem cadastro e sem conta:
 - **Cartões e faturas**: fechamento, vencimento, limite, parcelas e pagamento de fatura sem contar a despesa duas vezes.
 - **Reembolsos** de valores que outras pessoas devem a você, com recebimento parcial.
 - **Planejamentos e Porquinhos** para metas de economia, com projeção de rendimento pelo CDI.
+- **Projeção de gastos** por categoria em 6 meses, 1 ano e 5 anos, dentro de Planejamentos.
 - **Investimentos** com cadastro, rendimento, simulador e resgates.
 - **Calendário financeiro**, central de notificações e modo privacidade para esconder valores.
 - **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, ODS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.

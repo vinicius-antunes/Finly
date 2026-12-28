@@ -996,7 +996,7 @@ export function EntryComposer({
                     ) : (
                       <p>
                         {old.recurrenceId
-                          ? "Este lançamento faz parte de uma recorrência. Para tirá-lo, pause ou encerre a recorrência em Parcelas e recorrências."
+                          ? "Este lançamento faz parte de uma recorrência. Para tirá-lo, pause ou encerre a recorrência em Lançamentos, na aba Recorrências."
                           : "Este lançamento tem pagamento, comprovante ou outro registro ligado a ele e não pode ser apagado. Para tirá-lo das contas, cancele em Gerenciar pagamentos e histórico."}
                       </p>
                     )}

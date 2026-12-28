@@ -1,3 +1,4 @@
+from entry_views import current_view, entry_view
 from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
@@ -97,7 +98,7 @@ try:
   assert payments[-1]['reversesId']==payments[0]['id']
   d.get_by_role('button',name='Concluir',exact=True).click()
   page.goto(url+'/#/parcelas?competencia=2026-11')
-  page.get_by_role('tab',name='Recorrências',exact=True).click();page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True)).get_by_text('Ocorrências, histórico e ações',exact=True).click()
+  entry_view(page,'Recorrências');page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True)).get_by_text('Ocorrências, histórico e ações',exact=True).click()
   recurring=page.locator('.entry-subcard').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True))
   recurring.get_by_text('Alterar recorrência e consultar ocorrências',exact=True).click()
   for action,date,status in [('Pausar','2026-11-15','paused'),('Retomar','2026-11-16','active'),('Cancelar recorrência','2026-11-17','cancelled')]:

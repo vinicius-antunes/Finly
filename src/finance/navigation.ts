@@ -6,7 +6,8 @@ export const destinations = [
   { id: "overview", path: "visao-geral", label: "Visão geral" },
   { id: "entries", path: "lancamentos", label: "Lançamentos" },
   { id: "invoice", path: "cartoes", label: "Cartões" },
-  { id: "installments", path: "parcelas", label: "Parcelas e recorrências" },
+  { id: "installments", path: "parcelas", label: "Parcelas" },
+  { id: "recurrences", path: "recorrencias", label: "Recorrências" },
   { id: "refunds", path: "reembolsos", label: "Reembolsos" },
   { id: "planning", path: "planejamentos", label: "Planejamentos" },
   { id: "porquinho", path: "porquinho", label: "Porquinho" },
@@ -19,6 +20,14 @@ export const destinations = [
 /** Valor de ?cartao= que abre o cadastro de cartão novo em Configurações. */
 export const NEW_CARD = "novo";
 export type Screen = (typeof destinations)[number]["id"];
+/** Telas que ficam como abas dentro de Lançamentos, fora do menu. */
+export const entryTabs = [
+  { id: "entries", label: "Geral" },
+  { id: "installments", label: "Parcelas" },
+  { id: "recurrences", label: "Recorrências" },
+  { id: "refunds", label: "Reembolsos" },
+] as const satisfies readonly { id: Screen; label: string }[];
+export const inEntries = (screen: Screen) => entryTabs.some((t) => t.id === screen);
 const allTabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "sincronizacao", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof allTabs)[number];
 export const tabs = allTabs.filter(tab => tab !== "sincronizacao" || syncEnabled);

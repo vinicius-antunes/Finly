@@ -1,11 +1,6 @@
 .installments-workspace {
   min-width: 0;
 }
-.contract-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
 .contract-indicators {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -168,10 +163,6 @@
   .contract-card details[open] {
     animation: none;
   }
-}
-.contract-tabs [aria-selected="true"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
 }
 .contract-filters input:not([type="checkbox"]),
 .contract-filters select {

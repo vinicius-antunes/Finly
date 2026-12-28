@@ -12,7 +12,7 @@ import {
   X,
   Menu,
 } from "lucide-react";
-import { destinations, type Screen, routeHref } from "@/finance/navigation";
+import { destinations, inEntries, type Screen, routeHref } from "@/finance/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -33,6 +33,7 @@ const icons = {
   entries: ReceiptText,
   invoice: CreditCard,
   installments: Layers,
+  recurrences: Layers,
   refunds: RefreshCw,
   planning: Target,
   porquinho: PiggyBank,
@@ -77,19 +78,19 @@ export function FinanceSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>SEU ESPAÇO</SidebarGroupLabel>
           <SidebarMenu>
-            {destinations.filter((d) => d.id !== "more").map((d) => {
+            {destinations.filter((d) => d.id !== "more" && (d.id === "entries" || !inEntries(d.id))).map((d) => {
               const Icon = icons[d.id];
               return (
                 <SidebarMenuItem key={d.id}>
                   <SidebarMenuButton
                     asChild
                     tooltip={d.label}
-                    isActive={screen === d.id}
+                    isActive={screen === d.id || (d.id === "entries" && inEntries(screen))}
                   >
                     <a
                       href={routeHref(d.id, period)}
                       aria-label={d.label}
-                      aria-current={screen === d.id ? "page" : undefined}
+                      aria-current={screen === d.id || (d.id === "entries" && inEntries(screen)) ? "page" : undefined}
                       onClick={(e) => {
                         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
                           return;
