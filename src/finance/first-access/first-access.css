@@ -1,0 +1,18 @@
+.first-access { max-width: min(450px, calc(100vw - 24px)); }
+.first-access-body, .first-access-body form { display: grid; gap: 14px; margin-top: 12px; }
+.first-access-body form { margin-top: 0; }
+.first-access-body:focus { outline: none; }
+.first-access-body p { margin: 0; }
+.first-access-steps { display: flex; gap: 6px; }
+.first-access-steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--border); }
+.first-access-steps span[data-done] { background: var(--primary); }
+.first-access-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.first-access-list li { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 12px; border-radius: calc(var(--radius) - 8px); background: var(--secondary); }
+.first-access-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.first-access-list small { display: block; color: var(--muted-foreground); font-size: 13px; }
+.first-access-list i { flex: none; width: 34px; height: 22px; border-radius: 5px; }
+.first-access-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.first-access-types button[aria-pressed="true"] { border-color: var(--primary); background: var(--accent); }
+.first-access-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.first-access-footer { display: flex; gap: 8px; }
+.first-access-footer button[type="submit"] { flex: 1; }

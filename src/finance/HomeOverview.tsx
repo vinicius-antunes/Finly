@@ -38,7 +38,7 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
-  onStart: { newEntry: () => void; importFile: () => void; restore: () => void };
+  onStart: { newEntry: () => void; importFile: () => void; restore: () => void; /** Tutorial de primeiro acesso; só em base nova. */ setup?: () => void };
   widgetData: WidgetData;
   editingDashboard: boolean;
   onCloseDashboard: () => void;
@@ -284,7 +284,8 @@ export function HomeOverview({
             Seus dados ficam só neste aparelho. Comece pelo jeito que preferir:
           </p>
           <div className="home-start-actions">
-            <Button onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
+            {onStart.setup && <Button onClick={onStart.setup}>Cadastrar contas e cartão</Button>}
+            <Button variant={onStart.setup ? "outline" : "default"} onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
             <Button variant="outline" onClick={onStart.importFile}>Importar planilha</Button>
             <Button variant="outline" onClick={onStart.restore}>Restaurar backup</Button>
           </div>

@@ -33,12 +33,12 @@ def main():
                 page.clock.set_fixed_time(datetime(2026, 12, 1, 12, tzinfo=timezone.utc))
                 page.goto(url + "/#/calendario?competencia=2026-12")
                 welcome = page.get_by_role("dialog", name="Bem-vindo ao Finly")
-                expect(welcome.get_by_role("checkbox")).to_have_count(6)
-                assert all(box.is_checked() for box in welcome.get_by_role("checkbox").all())
-                page.screenshot(path=f"/tmp/finly-notifications-{width}-welcome.png")
-                welcome.get_by_role("checkbox", name="Receitas e reembolsos").uncheck()
-                welcome.get_by_role("button", name="Continuar para o Finly").click()
+                # Base com dados: nenhuma janela, lembretes todos ligados.
+                page.wait_for_function(f"() => JSON.parse(localStorage.getItem('{KEY}') ?? 'null')?.onboarded === true")
                 expect(welcome).to_have_count(0)
+                assert page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).preferences.disabled") == []
+                page.evaluate(f"""() => {{ const saved = JSON.parse(localStorage.getItem('{KEY}'));
+                  saved.preferences.disabled = ['income', 'refund']; localStorage.setItem('{KEY}', JSON.stringify(saved)); }}""")
                 page.reload()
                 expect(welcome).to_have_count(0)
                 assert page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).preferences.disabled") == ["income", "refund"]

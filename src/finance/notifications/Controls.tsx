@@ -3,36 +3,10 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDisplayMoney, usePrivacy } from "../privacy";
-import { defaults, typeIds, types, type NoticeType, type Preferences, type Source } from "./rules";
+import { defaults, typeIds, types, type Preferences, type Source } from "./rules";
 import { parseNumbers } from "./storage";
 import type { NotificationCenter } from "./useNotifications";
 import "./notifications.css";
-
-const groups: { label: string; members: NoticeType[] }[] = [
-  { label: "Faturas do cartão", members: ["invoice", "closing", "purchase"] },
-  { label: "Contas e despesas", members: ["expense", "overdue"] },
-  { label: "Assinaturas e recorrências", members: ["recurring"] },
-  { label: "Receitas e reembolsos", members: ["income", "refund"] },
-  { label: "Planejamentos e metas", members: ["planning"] },
-  { label: "Limite dos cartões", members: ["limit"] },
-];
-
-export function NotificationWelcome({ preferences, onContinue }: {
-  preferences: Preferences; onContinue: (preferences: Preferences) => void;
-}) {
-  const [disabled, setDisabled] = useState(preferences.disabled);
-  return <div className="notification-options">
-    <p>O Finly organiza contas, cartões e lançamentos, e guarda tudo só neste aparelho. Para começar, escolha os lembretes que quer receber. Dá para mudar depois em Configurações.</p>
-    {groups.map(group => <label key={group.label}>
-      <input type="checkbox" checked={!group.members.every(type => disabled.includes(type))}
-        onChange={event => setDisabled(previous => event.target.checked
-          ? previous.filter(type => !group.members.includes(type))
-          : [...new Set([...previous, ...group.members])])} />
-      {group.label}
-    </label>)}
-    <Button onClick={() => onContinue({ ...preferences, disabled })}>Continuar para o Finly</Button>
-  </div>;
-}
 
 export function NotificationSettings({ center }: { center: NotificationCenter }) {
   const [draft, setDraft] = useState(center.local.preferences);
