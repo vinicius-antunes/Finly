@@ -28,7 +28,7 @@ import { download } from "../storage";
 import { LegacyBackupOption } from "../workspace/LegacyBackupOption";
 import { Field, SettingInput } from "../workspace/ui";
 import { downloadBackup } from "./download-backup";
-import { settingsLabels } from "./labels";
+import { legacyCardLabels, settingsHelp, settingsLabels } from "./labels";
 import type { Setting } from "./search";
 
 const SettingsSearch = lazy(() => import("./SettingsSearch"));
@@ -223,16 +223,13 @@ export function SettingsPage({
                     "salary",
                     "reserve",
                     "cushion",
-                    "goal",
                     "installmentCap",
                   ] as const)
                     next[k] = cents(f.get(k));
-                  if (next.goal <= 0 || next.installmentCap <= 0)
-                    throw Error(
-                      "Meta e teto de parcelas devem ser maiores que zero.",
-                    );
-                  next.dueDay = Number(f.get("dueDay"));
-                  next.cardLabel = String(f.get("cardLabel")).trim();
+                  if (next.installmentCap <= 0)
+                    throw Error("O teto de parcelas deve ser maior que zero.");
+                  if (f.has("dueDay")) next.dueDay = Number(f.get("dueDay"));
+                  if (f.has("cardLabel")) next.cardLabel = String(f.get("cardLabel")).trim();
                   next.includeExpectedRefunds = f.has(
                     "includeExpectedRefunds",
                   );
@@ -242,8 +239,11 @@ export function SettingsPage({
                 }
               }}
             >
-              {Object.entries(settingsLabels).map(([key, label]) => (
-                <Field key={key} label={label} setting={key}>
+              {Object.entries({
+                ...settingsLabels,
+                ...(s.transactions.some(x => x.legacyKind === "credit") ? legacyCardLabels : {}),
+              }).map(([key, label]) => (
+                <Field key={key} label={label} setting={key} help={settingsHelp[key as keyof Settings]}>
                   {key === "includeExpectedRefunds" ? (
                     <input
                       name={key}

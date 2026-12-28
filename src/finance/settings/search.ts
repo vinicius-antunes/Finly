@@ -14,11 +14,10 @@ export type Setting = {
 const settings: Setting[] = [
   { tab: "financeiro", target: "intelligent-import", label: "Importador Inteligente", terms: "extrato planilha excel csv ofx revisão orientações" },
   ...Object.entries(settingsLabels).map(([target, label]): Setting => ({
-    tab: "financeiro", target, label: target === "cardLabel" ? "Nome do cartão principal" : label,
+    tab: "financeiro", target, label,
     terms: "referências financeiras ajustes " + ({
-      salary: "renda remuneração", reserve: "saldo de segurança", cushion: "folga",
-      goal: "objetivo", installmentCap: "limite orçamento", dueDay: "fatura principal",
-      cardLabel: "fatura principal", includeExpectedRefunds: "previsão recebimentos",
+      salary: "renda remuneração", reserve: "saldo de segurança", cushion: "folga margem pessoal",
+      installmentCap: "limite orçamento", includeExpectedRefunds: "previsão recebimentos",
     }[target] ?? ""),
   })),
   { tab: "financeiro", target: "accounts", label: "Gerenciar contas", terms: "cadastro editar arquivar reativar conta bancária poupança dinheiro", fallback: "prepare-catalog" },

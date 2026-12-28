@@ -35,6 +35,7 @@ try:
   page.screenshot(path="/tmp/finly-aj3b.png")
   dialog.get_by_role("button",name="Cadastrar contas e cartões").click()
   dialog.get_by_text("Gerenciar categorias",exact=True).click()
+  dialog.get_by_role("group",name="Aluguel",exact=True).locator("summary").click()
   dialog.get_by_label("Padrão de Aluguel para Despesa").select_option("annual")
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   saved=next(c for c in state["entryLedger"]["categories"] if c["name"]=="Aluguel")

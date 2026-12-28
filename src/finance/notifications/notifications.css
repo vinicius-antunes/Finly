@@ -6,4 +6,3 @@
 .notification-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
 .notification-filters label { display: grid; gap: 4px; }
 .notification-item small { display: block; color: var(--muted-foreground); margin-block: 4px; }
-.notification-welcome { max-width: min(450px, calc(100vw - 24px)); }

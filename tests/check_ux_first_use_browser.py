@@ -1,5 +1,5 @@
 """UX U2: primeiro uso com a base vazia. Primeiros passos na Home, aviso de conta no formulário,
-categorias sugeridas só por botão, conta nova selecionada sozinha e aviso "Ver na lista" sem sair da Home."""
+categorias prontas já cadastradas, conta nova selecionada sozinha e aviso "Ver na lista" sem sair da Home."""
 import json
 from datetime import datetime, timezone
 from functools import partial
@@ -54,13 +54,13 @@ def main():
             expect(banner).to_contain_text("cadastre primeiro a conta")
             banner.get_by_role("button", name="Cadastrar agora", exact=True).click()
 
-            # Categorias sugeridas só entram pelo botão.
-            assert state()["entryLedger"]["categories"] == []
+            # Base nova já vem com as categorias prontas, sem botão para completar.
             dialog.get_by_text("Gerenciar categorias", exact=True).click()
-            dialog.get_by_role("button", name="Usar categorias sugeridas", exact=True).click()
-            expect(dialog.get_by_role("button", name="Usar categorias sugeridas", exact=True)).to_have_count(0)
+            expect(dialog.get_by_role("group", name="Mercado", exact=True)).to_be_visible()
+            for name in ("Usar categorias prontas", "Adicionar as que faltam"):
+                expect(dialog.get_by_role("button", name=name, exact=True)).to_have_count(0)
             names = [c["name"] for c in state()["entryLedger"]["categories"]]
-            assert names[:3] == ["Alimentação", "Moradia", "Transporte"] and "Salário" in names, names
+            assert names[:3] == ["Alimentação", "Mercado", "Moradia"] and len(set(names)) == 24, names
             assert next(c for c in state()["entryLedger"]["categories"] if c["name"] == "Salário")["types"] == ["income"]
 
             # Conta criada no formulário entra selecionada e o aviso some.
@@ -91,7 +91,7 @@ def main():
             browser.close()
     finally:
         server.shutdown()
-    print("PASS UX U2: Primeiros passos na base vazia, aviso de conta no formulário, categorias sugeridas por botão, conta nova selecionada, Home mantida com Ver na lista.")
+    print("PASS UX U2: Primeiros passos na base vazia, aviso de conta no formulário, categorias prontas na base nova, conta nova selecionada, Home mantida com Ver na lista.")
 
 
 if __name__ == "__main__":

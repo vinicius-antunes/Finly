@@ -1,3 +1,4 @@
+import { READY_CATEGORIES } from "../entry-system/catalog.ts";
 import type { Account, Category, Operation } from "../entry-system/contracts.ts";
 import { possibleDuplicates } from "../entry-system/commands.ts";
 import type { ImportBatch } from "../importer/integration/history.ts";
@@ -207,7 +208,11 @@ function split(base: State, local: State, remote: State): Unit[] {
 }
 
 function resolve(unit: Unit, accounts: readonly Account[]) {
-  const [before, mine, theirs] = [unit.base.records, unit.local.records, unit.remote.records];
+  const [mine, theirs] = [unit.local.records, unit.remote.records];
+  // A ready category created on both devices started equal, so only what the person changed counts.
+  const ready = unit.kind === "category" && !unit.base.records.size && mine.size && theirs.size
+    ? READY_CATEGORIES.find(row => row.id === idOf(unit.key)) : undefined;
+  const before: Records = ready ? new Map([[unit.key, ready]]) : unit.base.records;
   const none = new Set<Side>();
   if (sameRecords(mine, theirs)) unit.picked = { records: mine, sides: new Set(sides) };
   else if (sameRecords(mine, before)) unit.picked = unit.remote;

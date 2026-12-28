@@ -232,6 +232,88 @@
   flex: 1;
   min-width: 130px;
 }
+.category-new {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  max-width: 34rem;
+  margin-block: 8px 16px;
+}
+.category-new > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.category-item {
+  border-top: 1px solid var(--border);
+}
+.category-item > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: center;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+.category-item > summary::-webkit-details-marker {
+  display: none;
+}
+.category-item > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.category-item strong {
+  overflow-wrap: anywhere;
+}
+.category-types,
+.category-edit {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+.category-edit::after {
+  content: "Editar";
+}
+.category-item[open] .category-edit::after {
+  content: "Fechar";
+}
+.category-item > summary:hover .category-edit {
+  color: var(--foreground);
+}
+.category-options {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 14px;
+}
+.category-checks,
+.category-default,
+.category-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.category-default label > span {
+  display: inline-block;
+  min-width: 11.5rem;
+  color: var(--muted-foreground);
+}
+.category-actions {
+  gap: 8px;
+  margin-inline-start: -16px;
+}
+@media (max-width: 600px) {
+  .category-item > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+  .category-types {
+    grid-row: 2;
+  }
+  .category-edit {
+    grid-area: 1 / 2 / span 2;
+  }
+}
 .entry-dialog button {
   cursor: pointer;
 }

@@ -73,7 +73,7 @@ def scenario(automation, base, update):
 
     def goal(page, value):
         go(page, "/#/configuracoes/financeiro?competencia=2026-12")
-        page.get_by_label("Meta à vista", exact=True).fill(value)
+        page.get_by_label("Teto mensal de parcelas", exact=True).fill(value)
         button(page, "Salvar ajustes").click()
 
     pc = device(viewport={"width": 1440, "height": 900})
@@ -108,11 +108,11 @@ def scenario(automation, base, update):
     goal(pc, "111100")
     pc.wait_for_timeout(3000)
     go(phone, "/#/visao-geral?competencia=2026-12")
-    until(phone, lambda: head(phone)["state"]["settings"]["goal"] == 111100, "PC para celular")
+    until(phone, lambda: head(phone)["state"]["settings"]["installmentCap"] == 111100, "PC para celular")
     goal(phone, "222200")
     phone.wait_for_timeout(3000)
     go(pc, "/#/visao-geral?competencia=2026-12")
-    until(pc, lambda: head(pc)["state"]["settings"]["goal"] == 222200, "celular para PC")
+    until(pc, lambda: head(pc)["state"]["settings"]["installmentCap"] == 222200, "celular para PC")
     for page in (pc, phone):
         names = page.evaluate("indexedDB.databases().then(rows => [...rows.map(row => row.name), ...Object.keys(localStorage)])")
         assert "finly-sync" in names and not [name for name in names if "lab" in name], names

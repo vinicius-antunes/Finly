@@ -7,6 +7,9 @@ assert.equal(searchSettings("LiMiTe de CREDITO")[0].target, "card-limit");
 assert.equal(searchSettings("backup exportar criptografado")[0].target, "backup-encrypted");
 assert.equal(searchSettings("hover")[0].target, "sidebar-hover");
 assert.equal(searchSettings("margem pessoal")[0].target, "cushion");
+assert.equal(searchSettings("margem de segurança")[0].target, "cushion");
+for (const hidden of ["goal", "dueDay", "cardLabel"])
+  assert.ok(!searchSettings("referências financeiras").some(setting => setting.target === hidden), hidden);
 assert.deepEqual(searchSettings(""), []);
 assert.deepEqual(searchSettings("nome de lançamento sintético privado"), []);
 const unique = searchSettings("backup").map(setting => setting.target);

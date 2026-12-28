@@ -2,6 +2,8 @@
 
 Segunda etapa das correções da auditoria de UX (itens 4, 5, 7 e 8). Sem mudança de regra financeira. Nada é criado sem ação da pessoa.
 
+> Desde 28/12, base nova já começa com as categorias cadastradas. Veja [Categorias prontas](CATEGORIAS_PRONTAS.md).
+
 ## O que mudou
 
 | Antes | Agora |

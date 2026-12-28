@@ -1880,3 +1880,15 @@ html { touch-action:manipulation; }
 .sync-questions label span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .sync-questions label small { font-size:13px; color:var(--muted-foreground); }
 .sync-questions input { margin-top:4px; }
+
+/* Bolinha "?" ao lado do nome do campo. A área de toque é maior que o desenho. */
+.field-label { display:flex; align-items:center; gap:8px; min-width:0; }
+.help-tip {
+  position:relative; flex:none; display:inline-grid; place-items:center; width:18px; height:18px; padding:0;
+  border:0; border-radius:50%; background:transparent; color:var(--muted-foreground); cursor:help;
+}
+.help-tip svg { width:18px; height:18px; }
+.help-tip::after { content:""; position:absolute; inset:-14px -12px -7px; }
+.help-tip:hover, .help-tip:not([data-state="closed"]) { color:var(--primary); }
+.help-tip:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.help-tip-content { max-width:min(280px, calc(100vw - 24px)); font-size:13px; line-height:1.5; text-wrap:pretty; }

@@ -1,4 +1,4 @@
-import { authorityEnabled, profileStorage as localStorage } from "../experimental/profile.ts";
+import { authorityEnabled, profileStorage as localStorage, syncEnabled } from "../experimental/profile.ts";
 import type { FinancialEvent } from "./calendar/events";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { PrivacyProvider } from "@/finance/privacy";
@@ -68,6 +68,8 @@ import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
+import { FirstAccess } from "./first-access/FirstAccess";
+import { isNewBase } from "./first-access/setup";
 import { SettingsPage } from "./settings/SettingsPage";
 import { MoreScreen } from "./more/MoreScreen";
 export function FinanceRoot() {
@@ -280,6 +282,25 @@ function FinanceWorkspace({
   const showEntryViews = screen === "entries" || screen === "refunds";
   const views = useMemo(() => showEntryViews ? entryViews(s) : [], [s, showEntryViews]);
   const notificationCenter = useNotifications(s);
+  // Primeiro acesso: abre sozinho só numa base nova. Quem já tem dados recebe os lembretes padrão, sem perguntas.
+  const [legacyBase] = useState(() => {
+    try { return { readable: true, raw: localStorage.getItem("saldoclaro-v1") }; }
+    catch { return { readable: false, raw: null }; }
+  });
+  const newBase = legacyBase.readable && isNewBase(s, legacyBase.raw);
+  const [firstAccess, setFirstAccess] = useState(!notificationCenter.local.onboarded && newBase);
+  function finishFirstAccess() {
+    setFirstAccess(false);
+    if (!notificationCenter.local.onboarded) notificationCenter.configure(notificationCenter.local.preferences);
+  }
+  useEffect(() => {
+    if (!firstAccess && !notificationCenter.local.onboarded) notificationCenter.configure(notificationCenter.local.preferences);
+  }, []);
+  function restoreBackup() {
+    setLegacyImport(undefined);
+    setRecoveryRaw(undefined);
+    setImporting(true);
+  }
   function openNotificationSource(source: Source) {
     setNotifications(false);
     if (source.kind === "operation") { editOperation(source.id); return; }
@@ -370,11 +391,8 @@ function FinanceWorkspace({
               onStart={{
                 newEntry: () => newEntry("out"),
                 importFile: () => setIntelligentImport({ guide: false }),
-                restore: () => {
-                  setLegacyImport(undefined);
-                  setRecoveryRaw(undefined);
-                  setImporting(true);
-                },
+                restore: restoreBackup,
+                setup: newBase ? () => setFirstAccess(true) : undefined,
               }}
               editingDashboard={editingDashboard}
               onCloseDashboard={closeDashboard}
@@ -603,6 +621,12 @@ function FinanceWorkspace({
             }}
             onEntries={() => { setIntelligentImport(undefined); setScreen("entries"); }}
             onReceipt={acceptImportReceipt} />
+          {firstAccess && (
+            <FirstAccess state={s} legacyRaw={legacyBase.raw} commit={commit} onClose={finishFirstAccess}
+              onFirstEntry={() => { finishFirstAccess(); newEntry("out"); }}
+              onRestore={() => { finishFirstAccess(); restoreBackup(); }}
+              onConnect={syncEnabled ? () => { finishFirstAccess(); setTab("sincronizacao"); } : undefined} />
+          )}
           <NotificationDialogs center={notificationCenter} open={notifications}
             onClose={() => setNotifications(false)} onSource={openNotificationSource}
             sourceExists={notificationSourceExists}
