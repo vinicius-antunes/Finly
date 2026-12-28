@@ -11,6 +11,9 @@ Nos dois casos o defeito estava no teste. Nenhum arquivo de `src/` mudou.
 - **Causa:** o aviso de sucesso cobria o botão "Mais ações" da linha. O Playwright rolava a página e clicava no mesmo instante. O menu fecha com qualquer rolagem, então o evento atrasado fechava o menu recém-aberto.
 - **Correção:** `click_uncovered`, em `tests/entries_helpers.py`, espera o aviso sair e a rolagem terminar antes de clicar. `check_receipts_browser.py` usava a mesma espera frágil e passou a usar essa função.
 
+## Verificação no GitHub
+Os dois só rodavam na suíte completa (`run.py all`), por isso a falha não travava nenhum PR. Agora fazem parte da suíte crítica, que o GitHub executa a cada envio.
+
 ## Testes
 | Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
 | --- | --- | --- | --- | --- |
