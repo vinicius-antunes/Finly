@@ -35,6 +35,18 @@ def scenario(automation, control, _video):
     def names(page):
         return sorted(row["name"] for row in (stored(page).get("entryLedger") or {"categories": []})["categories"])
 
+    def common(page):
+        """Names in the last copy this device sent or received."""
+        base = page.evaluate("""() => new Promise((resolve, reject) => {
+            const request = indexedDB.open('finly-lab-v1:finly-sync');
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const read = request.result.transaction('connection').objectStore('connection').get('current');
+                read.onsuccess = () => { request.result.close(); resolve(JSON.parse(read.result.base)); };
+            };
+        })""")
+        return sorted(row["name"] for row in (base.get("entryLedger") or {"categories": []})["categories"])
+
     def until(page, check, what):
         for _ in range(100):
             if check():
@@ -52,13 +64,19 @@ def scenario(automation, control, _video):
         page.get_by_label("Código de conexão").fill(code)
         button(page, "Conectar").click()
 
-    def synced(*pages):
-        """Each one sends and receives until all have the same categories."""
-        for page in (*pages, *pages):
+    def synced(count, *pages):
+        """Waits until every device has the same list here and in its common copy: the status may still show the previous sync."""
+        for page in pages:
             go(page, PANEL)
-            button(page, "Sincronizar agora").click()
-            expect(page.locator("[data-sync=status]")).to_contain_text("Atualizado agora", timeout=SOON)
-        assert len({tuple(names(page)) for page in pages}) == 1, [names(page) for page in pages]
+        for _ in range(40):
+            found = [rows for page in pages for rows in (names(page), common(page))]
+            if all(rows == found[0] and len(rows) == count for rows in found):
+                return
+            for page in pages:
+                if button(page, "Sincronizar agora").is_enabled():
+                    button(page, "Sincronizar agora").click()
+                page.wait_for_timeout(300)
+        raise AssertionError(f"esperado {count}: {found}")
 
     def remove(page, name):
         page.get_by_role("group", name=name, exact=True).locator("summary").click()
@@ -86,16 +104,14 @@ def scenario(automation, control, _video):
         until(page, lambda: len(names(page)) == 24, "base nova")
     for page in (pc, phone):
         page.context.set_offline(False)
-    synced(pc, phone)
-    assert len(names(pc)) == 24, names(pc)
+    synced(24, pc, phone)
     print("Criadas nos dois sem internet: 24, sem duplicar.", flush=True)
 
     # Removed on one device, completed by the button on both without internet.
     go(pc, CATEGORIES)
     remove(pc, "Viagens")
     remove(pc, "Mercado")
-    synced(pc, phone)
-    assert len(names(phone)) == 22
+    synced(22, pc, phone)
     for page in (pc, phone):
         go(page, CATEGORIES)
         expect(button(page, "Adicionar as que faltam")).to_be_visible()
@@ -111,8 +127,8 @@ def scenario(automation, control, _video):
         until(page, lambda: len(names(page)) == 24, "completar")
     for page in (pc, phone):
         page.context.set_offline(False)
-    synced(pc, phone)
-    assert len(names(pc)) == 24 and names(pc).count("Mercado") == 1, names(pc)
+    synced(24, pc, phone)
+    assert names(pc).count("Mercado") == 1, names(pc)
     print("Completadas nos dois sem internet: 24, sem duplicar.", flush=True)
 
     # A device that already had its own ready categories receives the copy instead of adding to it.
@@ -123,8 +139,7 @@ def scenario(automation, control, _video):
     expect(third.get_by_text("Este aparelho já tem dados")).to_be_visible(timeout=SOON)
     button(third, "Substituir e conectar").click()
     expect(third.locator("[data-sync=status]")).to_contain_text("Atualizado agora", timeout=SOON)
-    synced(pc, phone, third)
-    assert len(names(third)) == 24, names(third)
+    synced(24, pc, phone, third)
     assert errors == [], errors
     browser.close()
     print("PASS: categorias prontas em base nova, completar pelo botão e três aparelhos sem duplicar; dados sintéticos.")
