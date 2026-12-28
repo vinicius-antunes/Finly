@@ -1,6 +1,6 @@
 import type { Setting } from "./search";
 
-const controls = 'input:not([type="hidden"]):not([hidden]):not(:disabled), button:not(:disabled), select:not(:disabled), summary, a[href]';
+const controls = 'input:not([type="hidden"]):not([hidden]):not(:disabled), button:not(:disabled):not([data-help]), select:not(:disabled), summary, a[href]';
 
 export function focusSetting(panel: HTMLElement, setting: Setting) {
   const find = (id: string) => panel.querySelector<HTMLElement>(`[data-setting="${id}"]`);

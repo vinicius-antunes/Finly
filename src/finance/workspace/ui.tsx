@@ -1,6 +1,7 @@
 import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { FileSpreadsheet, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/ui/help-tip";
 import { PrivateInput } from "@/finance/privacy";
 
 export function SettingInput({ privateValue, ...props }: React.ComponentProps<"input"> & { privateValue: boolean }) {
@@ -11,15 +12,20 @@ export function Field({
   label,
   children,
   setting,
+  help,
 }: {
   label: string;
+  /** Explicação curta, aberta pelo "?" ao lado do nome. */
+  help?: string;
   setting?: string;
   children: ReactElement<{ id?: string }>;
 }) {
   const id = useId();
   return (
     <div className="finance-field" data-setting={setting}>
-      <label htmlFor={id}>{label}</label>
+      {help
+        ? <div className="field-label"><label htmlFor={id}>{label}</label><HelpTip label={label}>{help}</HelpTip></div>
+        : <label htmlFor={id}>{label}</label>}
       {cloneElement(children, { id })}
     </div>
   );

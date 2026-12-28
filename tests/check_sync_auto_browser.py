@@ -55,14 +55,14 @@ def scenario(automation, control, _video):
         raise AssertionError(f"{what}: {page.evaluate('document.body.innerText')[:1500]}")
 
     def goal(page, value):
-        """A change made on the screen: the money goal in Settings."""
+        """A change made on the screen: the installment cap in Settings."""
         go(page, "/#/configuracoes/financeiro?competencia=2026-12")
-        field = page.get_by_label("Meta à vista", exact=True)
+        field = page.get_by_label("Teto mensal de parcelas", exact=True)
         field.fill(value)
         return field
 
     def has_goal(page, cents):
-        return stored(page)["settings"]["goal"] == cents
+        return stored(page)["settings"]["installmentCap"] == cents
 
     pc = device(viewport={"width": 1440, "height": 900})
     phone = device(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -105,7 +105,7 @@ def scenario(automation, control, _video):
     field = goal(pc, "333300")
     field.blur()
     goal(phone, "222200")
-    phone.get_by_label("Margem pessoal", exact=True).fill("7700")
+    phone.get_by_label("Margem de segurança", exact=True).fill("7700")
     button(phone, "Salvar ajustes").click()
     phone.wait_for_timeout(3500)
     pc.evaluate("window.dispatchEvent(new Event('online'))")
@@ -157,9 +157,9 @@ def scenario(automation, control, _video):
     expect(banner).to_contain_text("Um item mudou", timeout=SOON)
     button(phone, "Escolher").click()
     questions = phone.locator(".sync-questions")
-    expect(questions).to_contain_text("Ajuste: Meta à vista")
-    expect(questions).to_contain_text("Meta à vista: R$ 4.444,00")
-    expect(questions).to_contain_text("Meta à vista: R$ 5.555,00")
+    expect(questions).to_contain_text("Ajuste: Teto mensal de parcelas")
+    expect(questions).to_contain_text("Teto mensal de parcelas: R$ 4.444,00")
+    expect(questions).to_contain_text("Teto mensal de parcelas: R$ 5.555,00")
     expect(button(phone, "Falta 1 escolha")).to_be_disabled()
     shot(phone, "celular-escolha")
     assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth"), "rolagem lateral no celular"

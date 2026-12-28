@@ -19,6 +19,7 @@ CRITICAL = {
     "check_notifications_browser.py",
     "check_catalog_settings_browser.py",
     "check_settings_search_browser.py",
+    "check_settings_help_browser.py",
     "check_date_picker_browser.py",
     "check_installment_payments_browser.py",
     "check_privacy_browser.py",

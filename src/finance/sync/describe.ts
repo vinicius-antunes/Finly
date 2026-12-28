@@ -17,7 +17,7 @@ const kinds: Record<string, string> = {
 /** Records that only repeat what another line already says. */
 const silent = new Set(["member", "occurrence", "correction", "claim", "migration", "ledger"]);
 const settings: Record<string, string> = {
-  salary: "Salário líquido", reserve: "Reserva protegida", cushion: "Margem pessoal", goal: "Meta à vista",
+  salary: "Salário líquido", reserve: "Reserva protegida", cushion: "Margem de segurança", goal: "Meta à vista",
   installmentCap: "Teto mensal de parcelas", dueDay: "Dia de vencimento", cardLabel: "Nome do cartão", includeExpectedRefunds: "Reembolsos previstos",
 };
 const reasons: Record<Conflict["reason"], string> = {
