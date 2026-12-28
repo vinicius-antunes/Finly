@@ -1,4 +1,4 @@
-import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins, syncOrigin } from "./authority-origins.ts";
+import { approvedHostedAuthorityOrigins, approvedStableAuthorityOrigins } from "./authority-origins.ts";
 
 const loopback = ["http://localhost:4174", "http://127.0.0.1:4174"];
 const stableLoopback = ["http://localhost:4175", "http://127.0.0.1:4175"];
@@ -79,10 +79,10 @@ export function experimentBuildPolicy(mode: string, command: string, env: Record
   const syncOption = env.FINLY_EXPERIMENT_SYNC;
   if (syncOption !== undefined && syncOption !== "0" && syncOption !== "1")
     throw Error("Configure FINLY_EXPERIMENT_SYNC como 0 ou 1.");
-  // Among the laboratories, only the sync one has the server. Any other would offer something that never works.
+  // No hosted laboratory has the server, so there it would offer something that never works.
   const labSync = syncOption === "1";
-  if (labSync && !(experiment && authority && (local || origin === syncOrigin)))
-    throw Error("A sincronização só pode ser ligada no laboratório de sincronização.");
+  if (labSync && !(experiment && authority && local))
+    throw Error("No laboratório, a sincronização só pode ser ligada no build local.");
   const sync = labSync || (!!stableOrigin && env.FINLY_STABLE_SYNC === "1");
   const seed = experiment && (seedOption === undefined ? !hostedAuthority : seedOption === "1");
   return { origin, authority, seed, ...(sync ? { sync } : {}), ...(stableOrigin ? { stableOrigin } : {}) };
