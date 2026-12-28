@@ -13,10 +13,17 @@ import { planningTotals, forecast } from "./rules";
 import { GoalForm } from "./GoalForm";
 import { Movements } from "./Movements";
 import { Simulator } from "./Simulator";
+import { SpendingProjection } from "./SpendingProjection";
 import "./planning.css";
 
 type PlanningSection =
   "metas" | "objetivo" | "formulario" | "cofrinho" | "mensal" | "simulacoes";
+
+const planningTabs = [
+  ["goals", "Metas", "Junte dinheiro para algo que você quer, como um celular ou uma viagem."],
+  ["projection", "Projeção de gastos", "Veja quanto seus gastos de hoje somam com o tempo. É só consulta: nada é criado nem alterado."],
+] as const;
+type PlanningTab = (typeof planningTabs)[number][0];
 
 const statuses = {
   active: "Em andamento",
@@ -61,6 +68,7 @@ export function PlanningPage({
     [editing, setEditing] = useState(false),
     [filter, setFilter] = useState("active"),
     [error, setError] = useState(""),
+    [tab, setTab] = useState<PlanningTab>("goals"),
     [destination, setDestination] = useState<PlanningSection | null>(null);
   const goals = state.planning?.goals ?? [],
     g = goals.find((x) => x.id === selected),
@@ -125,8 +133,51 @@ export function PlanningPage({
     setEditing(false);
     if (form || editing) setDestination(g ? "objetivo" : "metas");
   }
+  // Inside a goal or the form, "Voltar" and "Cancelar" lead back to the tabs.
+  const tabs = !g && !form && !editing && (
+    <div className="planning-tabs">
+      <div
+        role="tablist"
+        aria-label="Planejamentos"
+        className="planning-views"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          event.preventDefault();
+          const next = tab === "goals" ? "projection" : "goals";
+          setTab(next);
+          document.getElementById(`planning-tab-${next}`)?.focus();
+        }}
+      >
+        {planningTabs.map(([id, name]) => (
+          <button
+            type="button"
+            key={id}
+            role="tab"
+            id={`planning-tab-${id}`}
+            aria-controls={tab === id ? "planning-tab-panel" : undefined}
+            aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <p className="muted">{planningTabs.find(([id]) => id === tab)![2]}</p>
+    </div>
+  );
+  const panel = tabs ? { role: "tabpanel", id: "planning-tab-panel", "aria-labelledby": `planning-tab-${tab}` } : {};
+  if (tabs && tab === "projection")
+    return (
+      <div className="planning-page">
+        {tabs}
+        <div {...panel}><SpendingProjection state={state} /></div>
+      </div>
+    );
   return (
     <div className="planning-page">
+      {tabs}
+      <div className="planning-content" {...panel}>
       <dl className="planning-summary" aria-label="Resumo dos planejamentos">
         {[
           [
@@ -447,6 +498,7 @@ export function PlanningPage({
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

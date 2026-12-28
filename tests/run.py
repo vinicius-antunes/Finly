@@ -41,7 +41,7 @@ CRITICAL = {
     "check_backup_advanced_browser.py", "check_accessibility.py", "check_backup_browser.py", "check_backup_large_browser.py", "check_integration_browser.py",
     "check_diagnostics_browser.py", "check_navigation_cards.py", "check_receipts_browser.py", "check_security_browser.py",
     "check_startup.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py", "check_sync_auto_browser.py", "check_sync_receipts_browser.py", "check_sync_stable_browser.py",
-    "check_ready_categories_browser.py",
+    "check_ready_categories_browser.py", "check_spending_projection_browser.py",
 }
 
 
