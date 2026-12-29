@@ -2,6 +2,8 @@
 
 Alteração somente em Finly-React, sobre os componentes shadcn/ui MIT existentes. Nenhum fonte Aceternity foi adicionado. Não há nova biblioteca, persistência de navegação ou mudança financeira.
 
+[Desenho atual do menu fechado e da animação (29/12/2026)](../evolution/MENU_LATERAL_ANIMACAO.md).
+
 [Correção posterior da centralização de Planejamentos, com medições e antes/depois](SIDEBAR_ALIGNMENT.md).
 
 O monograma verde com a letra F foi removido. No estado recolhido, cabeçalho e separador superior não ocupam espaço; expandido e no drawer móvel, o botão de início mantém Finly e FINANÇAS COM CLAREZA. Os ícones de navegação permanecem intactos. A regressão de navegação verifica ausência do monograma, cabeçalho recolhido oculto e marca textual visível nos três temas e no mobile. TypeScript, build, testes estáticos, navegação Chromium e validação pública passaram nesta alteração.

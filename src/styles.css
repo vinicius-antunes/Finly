@@ -992,11 +992,6 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
 .planning-status { font-size:10px; color:var(--muted-foreground); padding:8px 10px; line-height:1.7; }
 .finance-sidebar-trigger { flex-shrink:0; width:36px; height:36px; border:1px solid var(--border); border-radius:10px; color:var(--foreground); }
 .mobile-menu-close { display:none; }
-[data-collapsible="icon"] .brand-copy, [data-collapsible="icon"] .planning-chevron { display:none; }
-[data-collapsible="icon"] [data-slot="sidebar-header"] { padding-inline:14px; }
-[data-collapsible="icon"] [data-slot="sidebar-group"] { padding-inline:14px; }
-[data-collapsible="icon"] [data-slot="sidebar-footer"] { padding-inline:14px; }
-[data-collapsible="icon"] [data-slot="sidebar-menu-button"] { min-width:44px; min-height:44px; justify-content:center; }
 [data-slot="sheet-content"] { max-width:min(320px,90vw); }
 .feature-card.magic-feature { background:var(--card); border:1px solid var(--border); padding:0; }
 .magic-feature > div:last-child { padding:30px; min-height:180px; }
@@ -1028,15 +1023,38 @@ html[data-theme="dark"] .finance-brand-mark { background-image: url("/brand/hori
     width:calc(var(--sidebar-width) - 24px);
   }
 }
-[data-collapsible="icon"] [data-slot="sidebar-header"],
-[data-collapsible="icon"] [data-slot="sidebar-group"],
-[data-collapsible="icon"] [data-slot="sidebar-footer"] { padding-inline:8px; }
-[data-collapsible="icon"] [data-slot="sidebar-menu-button"] > span { display:none; }
-/* Keep the text brand on expanded desktop/mobile; no empty brand button in the rail. */
-[data-collapsible="icon"] [data-slot="sidebar-header"],
-[data-collapsible="icon"] [data-slot="sidebar-header"] + [data-slot="sidebar-separator"] { display:none; }
+/* The menu keeps the same layout open or closed, so nothing moves vertically: the
+   container only reveals it. Text has the open width from the start and fades. */
+@media (min-width:769px) {
+  .finance-app > [data-slot="sidebar"] {
+    --sidebar-motion:220ms ease-in-out;
+    --sidebar-label-width:calc(var(--sidebar-width) - 84px);
+  }
+  .finance-app [data-slot="sidebar-inner"] { overflow:hidden; }
+  .finance-app [data-slot="sidebar-content"] { overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; }
+  .finance-app [data-slot="sidebar-header"], .finance-app [data-slot="sidebar-group"] { transition:padding var(--sidebar-motion); }
+  .finance-app [data-slot="sidebar-group-label"] { overflow:hidden; white-space:nowrap; transition:opacity 140ms ease-out; }
+  .finance-app [data-slot="sidebar-menu-button"] { min-width:44px; transition:padding var(--sidebar-motion); }
+  .finance-app [data-slot="sidebar-menu-button"] > span { flex:none; width:var(--sidebar-label-width); transition:opacity 140ms ease-out 40ms; }
+  .finance-app .finance-brand > .brand-copy { width:auto; overflow:visible; opacity:1; }
+  .finance-app .brand-copy small { transition:opacity 140ms ease-out 40ms; }
+
+  .finance-app [data-collapsible="icon"] [data-slot="sidebar-content"] { scrollbar-width:none; }
+  .finance-app [data-collapsible="icon"] [data-slot="sidebar-header"] { padding-inline:0; }
+  .finance-app [data-collapsible="icon"] [data-slot="sidebar-group"] { padding-inline:8px; }
+  .finance-app [data-collapsible="icon"] [data-slot="sidebar-menu-button"] { padding-left:12.5px; }
+  .finance-app [data-collapsible="icon"] .finance-brand { padding-left:5.4px; }
+  .finance-app [data-collapsible="icon"] [data-slot="sidebar-menu-button"] > span:not(.brand-copy),
+  .finance-app [data-collapsible="icon"] .brand-copy small { opacity:0; transition-duration:90ms; transition-delay:0s; }
+}
+/* Low windows: keep every item within reach without scrolling the menu. */
+@media (min-width:769px) and (max-height:620px) {
+  .finance-app [data-slot="sidebar-header"] { padding-block:12px 10px; }
+  .finance-app [data-slot="sidebar-group-label"] { margin-bottom:0; }
+  .finance-app [data-slot="sidebar-menu"] { gap:2px; }
+}
 @media(prefers-reduced-motion:reduce) {
-  [data-slot="sidebar-gap"], [data-slot="sidebar-container"] { transition:none!important; }
+  .finance-app > [data-slot="sidebar"], .finance-app > [data-slot="sidebar"] * { transition:none!important; }
 }
 
 /* Functional v2 forms share the existing theme surfaces. */
@@ -1382,7 +1400,8 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
 .empty-state-action{margin-top:6px}
 .monthly-spending .empty-state{min-height:var(--dashboard-chart-height,130px);align-content:center}
 .app-skeleton{position:fixed;inset:0;display:flex;gap:24px;background:var(--background);overflow:hidden}
-.app-skeleton-rail{display:grid;align-content:start;gap:16px;width:60px;padding:24px 12px;border-right:1px solid var(--border)}
+.app-skeleton-rail{display:grid;align-content:start;gap:18px;width:60px;padding:190px 12px 24px;border-right:1px solid var(--border)}
+@media(max-height:620px){.app-skeleton-rail{gap:12px;padding-top:144px}}
 .app-skeleton-icon{width:36px;height:36px;border-radius:12px}
 .app-skeleton-main{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;padding:28px 48px 28px 24px;max-width:1440px}
 .app-skeleton-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:36px}
