@@ -20,7 +20,7 @@ GEOMETRY = '''() => ['Visão geral','Lançamentos','Planejamentos','Configuraç�
   const text = button.querySelector('span'), arrow = button.querySelector('.planning-chevron');
   return {label, slot:button.dataset.slot, active:button.dataset.active,
     center:icon.x+icon.width/2, buttonCenter:rect.x+rect.width/2, width:rect.width,
-    textHidden:getComputedStyle(text).display==='none', arrowHidden:!arrow || getComputedStyle(arrow).display==='none'};
+    textHidden:getComputedStyle(text).display==='none' || getComputedStyle(text).opacity==='0', arrowHidden:!arrow || getComputedStyle(arrow).display==='none'};
 })'''
 
 
@@ -34,6 +34,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 
 def collapsed(page):
     page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60")
+    page.wait_for_function("[...document.querySelectorAll('.finance-sidebar a > span')].every(e=>['0','1'].includes(getComputedStyle(e).opacity))")
     rows = page.evaluate(GEOMETRY)
     if not BEFORE:
         assert all(abs(row['center'] - 30) < .1 for row in rows), rows
