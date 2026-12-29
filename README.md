@@ -18,19 +18,29 @@ Controle financeiro pessoal que roda no seu navegador. Sem cadastro e sem conta:
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%"><img alt="Tela Cartões com limite, fechamento e vencimento" src="docs/readme/cartoes.png"></td>
+    <td width="50%"><img alt="Porquinhos dentro de Investimentos" src="docs/readme/porquinhos.png"></td>
+  </tr>
+</table>
+
 <sub>Imagens com dados fictícios.</sub>
+
+## Primeiro acesso
+
+Na primeira vez, um tutorial curto ajuda a cadastrar suas contas, um cartão e a renda mensal. Só uma conta é obrigatória. As categorias mais comuns já vêm prontas e podem ser editadas.
 
 ## O que dá para fazer
 
 - **Visão geral** com saldo projetado, fatura do cartão, despesas, entradas, reembolsos e gráfico dos últimos meses. Os blocos podem ser reorganizados.
-- **Lançamentos** de receitas, despesas, compras no cartão, transferências e recorrências, com busca, filtros e exportação em CSV.
-- **Cartões e faturas**: fechamento, vencimento, limite, parcelas e pagamento de fatura sem contar a despesa duas vezes.
+- **Lançamentos** de receitas, despesas, compras no cartão e transferências, com busca, filtros e exportação em CSV. Parcelas, recorrências e reembolsos ficam em abas na mesma tela.
+- **Cartões e faturas**: limite usado e disponível, fechamento, vencimento, parcelas, créditos e estornos, e pagamento de fatura sem contar a despesa duas vezes. Dá para escolher a cor de cada cartão.
 - **Reembolsos** de valores que outras pessoas devem a você, com recebimento parcial.
-- **Planejamentos e Porquinhos** para metas de economia, com projeção de rendimento pelo CDI.
-- **Projeção de gastos** por categoria em 6 meses, 1 ano e 5 anos, dentro de Planejamentos.
-- **Investimentos** com cadastro, rendimento, simulador e resgates.
+- **Planejamentos** com metas de economia e projeção de gastos por categoria em 6 meses, 1 ano e 5 anos.
+- **Investimentos** em duas abas: Porquinhos, para guardar e resgatar dinheiro com ou sem uma meta, e Aplicações (poupança, CDB, LCI/LCA e Tesouro), com rendimento estimado e simulador.
 - **Calendário financeiro**, central de notificações e modo privacidade para esconder valores.
-- **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, ODS, CSV e OFX), reconhece contas, cartões e categorias, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
+- **Importador Inteligente**: lê planilhas e extratos (XLSX, XLS, ODS, CSV e OFX), reconhece contas, cartões, categorias, parcelas e estornos, aponta duplicidades e mostra uma prévia antes de gravar. Uma importação pode ser desfeita.
 
 ## Instalar como aplicativo
 
