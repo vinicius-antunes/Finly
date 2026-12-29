@@ -1,4 +1,5 @@
 """Category suggestions and manual overrides with a synthetic ledger."""
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 import functools,json,subprocess,threading
 from http.server import ThreadingHTTPServer
@@ -41,7 +42,7 @@ try:
   saved=next(c for c in state["entryLedger"]["categories"] if c["name"]=="Aluguel")
   assert saved["defaults"]["expense"]["frequency"]=="annual"
   dialog.get_by_role("button",name="Fechar lançamento").click()
-  page.get_by_role("dialog",name="Alterações não salvas").get_by_role("button",name="Descartar alterações").click()
+  confirm_app(page,True,"Descartar as alterações")
   page.get_by_role("button",name="Novo lançamento",exact=True).click()
   dialog=page.get_by_role("dialog")
   field=dialog.get_by_role("combobox",name="Categoria (opcional)")
@@ -50,7 +51,7 @@ try:
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
   assert [c["id"] for c in state["entryLedger"]["categories"] if c["name"]=="Aluguel"]==[saved["id"]]
   dialog.get_by_role("button",name="Fechar lançamento").click()
-  page.get_by_role("dialog",name="Alterações não salvas").get_by_role("button",name="Descartar alterações").click()
+  confirm_app(page,True,"Descartar as alterações")
   page.get_by_role("button",name="Novo lançamento",exact=True).click()
   dialog=page.get_by_role("dialog")
   dialog.get_by_role("tab",name="Receita",exact=True).click()

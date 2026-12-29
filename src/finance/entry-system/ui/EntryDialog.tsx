@@ -31,7 +31,6 @@ export function EntryDialog({
 }) {
   const opener = useRef(document.activeElement as HTMLElement | null);
   const [maximized, setMaximized] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const dirtyRef = useRef(dirty);
   useEffect(() => {
@@ -41,9 +40,13 @@ export function EntryDialog({
   }, [minimized, !!onMinimize]);
   dirtyRef.current = dirty;
   const requestClose = async () => {
-    if (!dirtyRef.current) onClose();
-    else if (onMinimize) setConfirming(true);
-    else if (await confirmDialog({ title: "Descartar as alterações não salvas?", confirmLabel: "Descartar", destructive: true })) onClose();
+    if (!dirtyRef.current || (await confirmDialog({
+      title: "Descartar as alterações não salvas?",
+      // Com o minimizar disponível, guardar para depois é papel dele, não deste aviso.
+      cancelLabel: onMinimize ? "Continuar editando" : undefined,
+      confirmLabel: "Descartar",
+      destructive: true,
+    }))) onClose();
   };
   if (closeRequest) closeRequest.current = requestClose;
   return (
@@ -111,20 +114,6 @@ export function EntryDialog({
           {children}
         </Dialog.Content>
       </Dialog.Portal>
-      {onMinimize && <Dialog.Root open={confirming} onOpenChange={setConfirming}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="entry-overlay entry-confirm-overlay" />
-          <Dialog.Content className="entry-confirm">
-            <Dialog.Title>Alterações não salvas</Dialog.Title>
-            <Dialog.Description>Deseja manter o rascunho ou descartar as alterações?</Dialog.Description>
-            <div className="finance-actions">
-              <Button variant="outline" onClick={() => setConfirming(false)}>Continuar editando</Button>
-              <Button variant="outline" onClick={() => { setConfirming(false); onMinimize(); }}>Manter rascunho</Button>
-              <Button variant="destructive" onClick={() => { setConfirming(false); onClose(); }}>Descartar alterações</Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>}
       {onMinimize && minimized && <button type="button" className="entry-draft-button" onClick={onRestore} aria-label="Restaurar rascunho de lançamento"><span aria-hidden="true">$</span><span className="entry-draft-count" aria-hidden="true">1</span></button>}
     </Dialog.Root>
   );

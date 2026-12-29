@@ -1,6 +1,7 @@
 // Tela Cartões (etapa A): escolhe um cartão e mostra a fatura do mês, o limite,
 // as próximas faturas e os lançamentos dele. Só reorganiza dados que já existem:
 // nenhum cálculo de saldo ou de fatura é novo aqui.
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { monthLabel } from "@/lib/date-labels";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ export function CardsScreen({
   legacy: ReactNode;
 }) {
   const displayMoney = useDisplayMoney();
+  const slide = useSlidingSelection("fill");
   const [filter, setFilter] = useState<Filter>("all");
   const [paying, setPaying] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -203,7 +205,7 @@ export function CardsScreen({
 
         <div className="cards-list-head">
           <h3>Lançamentos da fatura</h3>
-          <div className="cards-filters" role="group" aria-label="Filtrar lançamentos">
+          <div ref={slide} className="cards-filters" role="group" aria-label="Filtrar lançamentos">
             {filters.map(([id, label]) => (
               <Button
                 key={id}

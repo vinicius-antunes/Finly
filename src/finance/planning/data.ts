@@ -7,6 +7,9 @@ export type Movement = {
   note: string;
   reversalOf?: string;
   purchase?: boolean;
+  /** The reserved money went to this Porquinho (and entered it by this posting, when it left an account). */
+  porquinhoId?: string;
+  postingId?: string;
 };
 export type Goal = {
   ledgerPurchaseId?: string;
@@ -82,7 +85,9 @@ export function validatePlanning(p: unknown): asserts p is Planning {
         !/^20\d\d-\d\d-\d\d$/.test(m.date) ||
         new Date(m.date + "T12:00:00Z").toISOString().slice(0, 10) !== m.date ||
         typeof m.note !== "string" ||
-        (m.purchase !== undefined && typeof m.purchase !== "boolean")
+        (m.purchase !== undefined && typeof m.purchase !== "boolean") ||
+        (m.porquinhoId !== undefined && (typeof m.porquinhoId !== "string" || !m.porquinhoId || !!m.purchase || !!m.reversalOf)) ||
+        (m.postingId !== undefined && (typeof m.postingId !== "string" || !m.postingId || !m.porquinhoId))
       )
         fail();
       if (m.reversalOf) {
@@ -90,6 +95,7 @@ export function validatePlanning(p: unknown): asserts p is Planning {
         if (
           !old ||
           old.purchase ||
+          old.porquinhoId ||
           undone.has(old.id) ||
           old.delta !== -m.delta
         )

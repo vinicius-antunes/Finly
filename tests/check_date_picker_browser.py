@@ -82,7 +82,7 @@ def main():
                 expect(field).to_contain_text("31/12/2027")
                 assert page.evaluate("localStorage.getItem('finly-v2')") == raw
                 composer.get_by_role("button", name="Cancelar", exact=True).click()
-                discard = page.get_by_role("button", name="Descartar alterações", exact=True)
+                discard = page.get_by_role("button", name="Descartar", exact=True)
                 if discard.is_visible():
                     discard.click()
                 expect(composer).to_be_hidden()

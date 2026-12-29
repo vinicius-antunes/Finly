@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
+from entry_views import current_view
 from notification_test_helpers import after_notification_setup
 from pages_headers import PagesHandler
 
@@ -45,37 +46,61 @@ def setup(context, url, fixture=None, available=False, theme="graphite"):
     page = after_notification_setup(context.new_page())
     page.clock.set_fixed_time(FIXED_DATE)
     page.goto(url + ROUTE)
-    expect(page.get_by_role("heading", name="Porquinho", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Investimentos", exact=True)).to_be_visible()
+    current_view(page, "Porquinhos")
     expect(button(page, "Novo porquinho")).to_be_visible()
     return page
 
 
-def create(page, name, cents, percent=None, double=False):
+def create(page, name, cents, percent=None, double=False, target=None):
     button(page, "Novo porquinho").click()
-    modal = page.get_by_role("dialog", name="Novo porquinho")
-    modal.get_by_label("Nome", exact=True).fill(name)
-    modal.get_by_label("Instituição financeira", exact=True).fill("Instituição sintética")
-    modal.get_by_label("Saldo inicial", exact=True).fill(str(cents))
-    if percent is not None:
-        modal.get_by_label("Remunerado pelo CDI").check()
-        modal.get_by_label("Percentual contratado do CDI").fill(str(percent))
+    modal = page.locator(".pig-quick")
+    modal.get_by_label("Nome do porquinho", exact=True).fill(name)
+    # O contorno de foco cabe no formulário (que corta o excesso) e o formulário rola em tela baixa.
+    assert modal.get_by_label("Nome do porquinho", exact=True).evaluate("""e => {
+      const form = e.closest('form'), style = getComputedStyle(e), out = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const field = e.getBoundingClientRect(), box = form.getBoundingClientRect();
+      return style.outlineStyle === 'solid' && field.left - out >= box.left && field.right + out <= box.right
+        && getComputedStyle(form).overflowY === 'auto';
+    }""")
+    button(modal, "Continuar").click()
+    if target:
+        modal.get_by_label("Meta (opcional)", exact=True).fill(str(target))
+        modal.get_by_label("Quanto quer guardar por mês? (opcional)", exact=True).fill("50000")
+    button(modal, "Continuar").click()
+    modal.get_by_label("Banco ou lugar", exact=True).fill("Instituição sintética")
+    modal.get_by_label("Já tem quanto lá? (opcional)", exact=True).fill(str(cents))
+    if percent is None:
+        modal.get_by_label("Rendimento", exact=True).select_option("none")
+    else:
+        modal.get_by_label("Rendimento", exact=True).select_option("other")
+        modal.get_by_label("Percentual do CDI", exact=True).fill(str(percent))
     if double:
         # Two submit events in the same browser turn exercise the synchronous guard.
         modal.locator("form").evaluate("form => { form.requestSubmit(); form.requestSubmit(); }")
     else:
-        button(modal, "Salvar").click()
+        button(modal, "Criar porquinho").click()
     expect(modal).to_be_hidden()
 
 
+def option(page, name):
+    """Ações menos usadas ficam em "Mais opções", no detalhe do porquinho."""
+    if not page.locator(".pig-more").evaluate("e => e.open"):
+        page.locator(".pig-more > summary").click()
+    button(page.locator(".pig-detail"), name).click()
+
+
 def track(page, name):
-    row = page.get_by_test_id("pig-item").filter(has=page.get_by_role("heading", name=name, exact=True))
-    button(row, "Ver histórico").click()
+    row = page.get_by_test_id("pig-item").filter(has=page.get_by_text(name, exact=True))
+    row.get_by_role("button").click()
+    expect(page.locator("#pig-detail-heading")).to_be_focused()
+    option(page, "Histórico completo")
     expect(page.get_by_role("heading", name="Histórico do porquinho")).to_be_focused()
     return row
 
 
 def movement(page, kind, cents, account=None, origin=None):
-    button(page, "Registrar movimentação").click()
+    option(page, "Registrar movimentação")
     modal = page.get_by_role("dialog", name="Registrar movimentação")
     modal.get_by_label("Tipo de movimentação").select_option(kind)
     modal.get_by_label("Valor da movimentação").fill(str(cents))
@@ -116,7 +141,9 @@ def backup_roundtrip(browser, page, url):
 def run(browser, url, fixture):
     with browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce", timezone_id="UTC") as context:
         page = setup(context, url)
+        button(page, "Simular e comparar").click()
         expect(page.get_by_text("Banco Central indisponível", exact=False)).to_be_visible()
+        button(page, "Voltar aos porquinhos").click()
         create(page, "Reserva A", 100000, double=True)
         create(page, "Reserva B", 50000)
         expect(page.get_by_test_id("pig-total")).to_contain_text("1.500,00")
@@ -124,6 +151,7 @@ def run(browser, url, fixture):
 
     with browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce", timezone_id="UTC") as context:
         page = setup(context, url, fixture=fixture, available=True)
+        button(page, "Simular e comparar").click()
         expect(page.get_by_text("0,04% ao dia", exact=False)).to_be_visible()
         pattern = "https://api.bcb.gov.br/**"
         page.route(pattern, lambda route: route.abort())
@@ -135,6 +163,7 @@ def run(browser, url, fixture):
         page.clock.set_fixed_time(FIXED_DATE + timedelta(minutes=4))
         button(page, "Atualizar CDI").click()
         expect(page.get_by_text("Última cotação desatualizada", exact=False)).to_have_count(0)
+        button(page, "Voltar aos porquinhos").click()
         create(page, "Reserva mensal", 250000, 110)
         track(page, "Reserva mensal")
         movement(page, "deposit", 30000, "cash-a")
@@ -144,7 +173,7 @@ def run(browser, url, fixture):
         movement(page, "tax", 500, origin=origin)
         expect(page.get_by_test_id("pig-total")).to_contain_text("2.670,00")
         original = state(page)
-        button(page, "Conciliar saldo").click()
+        option(page, "Conciliar saldo")
         modal = page.get_by_role("dialog", name="Conciliar saldo")
         modal.get_by_label("Saldo informado pela instituição").fill("269000")
         modal.get_by_label("Classificação da diferença").select_option("adjustment-credit")
@@ -158,7 +187,7 @@ def run(browser, url, fixture):
         expect(page.get_by_test_id("pig-total")).to_contain_text("2.690,00")
 
         # Simulate an actual storage event in a second tab and keep the draft.
-        button(page, "Editar cadastro").click()
+        option(page, "Editar cadastro")
         modal = page.get_by_role("dialog", name="Editar porquinho")
         modal.get_by_label("Nome", exact=True).fill("Reserva editada")
         peer = context.new_page()
@@ -174,7 +203,7 @@ def run(browser, url, fixture):
         peer.close()
         expect(page.get_by_test_id("pig-total")).to_contain_text("2.690,00")
 
-        button(page, "Registrar movimentação").click()
+        option(page, "Registrar movimentação")
         modal = page.get_by_role("dialog", name="Registrar movimentação")
         modal.get_by_label("Tipo de movimentação").select_option("withdrawal")
         modal.get_by_label("Conta de destino").select_option("cash-a")
@@ -212,7 +241,7 @@ def run(browser, url, fixture):
         assert not page.locator(".pig-page").evaluate(r"e => /R\$\s*[-−]?\s*\d/.test(e.innerText)")
         button(page, "Modo privacidade").click()
         button(page, "Voltar aos porquinhos").click()
-        button(row, "Arquivar").click()
+        option(page, "Arquivar")
         modal = page.get_by_role("dialog", name="Arquivar porquinho")
         button(modal, "Arquivar porquinho").click()
         expect(modal).to_be_hidden()
@@ -227,17 +256,17 @@ def run(browser, url, fixture):
     with browser.new_context(viewport={"width": 1280, "height": 900}, timezone_id="UTC") as context:
         page = setup(context, url, fixture=saved, available=True)
         row = track(page, "Reserva editada")
-        button(row, "Reativar").click()
+        option(page, "Reativar")
         modal = page.get_by_role("dialog", name="Reativar porquinho")
         button(modal, "Reativar porquinho").click()
         expect(modal).to_be_hidden()
-        button(page, "Alterar remuneração").click()
+        option(page, "Alterar remuneração")
         modal = page.get_by_role("dialog", name="Alterar remuneração")
         modal.get_by_label("Remunerado pelo CDI").check()
         modal.get_by_label("Percentual contratado do CDI").fill("120")
         button(modal, "Salvar").click()
         expect(modal).to_be_hidden()
-        expect(row.get_by_text("120% do CDI", exact=True)).to_be_visible()
+        expect(page.locator(".pig-detail-head").get_by_text("120% do CDI", exact=False)).to_be_visible()
         page.get_by_label("Tipo no histórico").select_option("adjustment-credit")
         button(page.get_by_role("row", name="Ajuste de crédito", exact=False), "Estornar").click()
         modal = page.get_by_role("dialog", name="Estornar movimentação")
@@ -247,6 +276,82 @@ def run(browser, url, fixture):
         page.get_by_label("Tipo no histórico").select_option("reversal")
         expect(page.get_by_role("row", name="Estorno de ajuste de crédito", exact=False)).to_be_visible()
     return saved
+
+
+def goals(browser, url, fixture):
+    """Guardar, resgatar, atualizar saldo, meta em Planejamentos, cofrinho levado e Desfazer."""
+    with browser.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce", timezone_id="UTC") as context:
+        page = setup(context, url, fixture=fixture, available=True)
+        create(page, "Viagem sintética", 100000, target=600000)
+        total, detail = page.get_by_test_id("pig-total"), page.locator(".pig-detail")
+        expect(detail).to_contain_text("Faltam R$ 5.000,00")
+        button(detail, "Guardar").click()
+        modal = page.locator(".pig-quick")
+        button(modal, "Registrar").click()
+        expect(modal.get_by_role("alert")).to_contain_text("maior que zero")
+        button(modal, "+ R$ 100").click()
+        button(modal, "+ R$ 50").click()
+        expect(modal.locator(".pig-effect")).to_contain_text("1.150,00")
+        button(modal, "Registrar").click()
+        expect(modal).to_be_hidden()
+        expect(total).to_contain_text("1.150,00")
+        button(page.locator(".success-toast").filter(has_text="guardados em"), "Desfazer").click()
+        expect(total).to_contain_text("1.000,00")
+        button(detail, "Resgatar").click()
+        modal.get_by_label("Quanto você resgatou?", exact=True).fill("999999")
+        button(modal, "Registrar resgate").click()
+        expect(modal.get_by_role("alert")).to_contain_text("O porquinho tem R$ 1.000,00")
+        modal.get_by_label("Quanto você resgatou?", exact=True).fill("20000")
+        button(modal, "Registrar resgate").click()
+        expect(total).to_contain_text("800,00")
+        button(detail, "Atualizar saldo").click()
+        modal.get_by_label("Quanto o banco mostra agora?", exact=True).fill("81234")
+        expect(modal.locator(".pig-effect")).to_contain_text("12,34")
+        button(modal, "Atualizar").click()
+        expect(detail).to_contain_text("Rendeu R$ 12,34")
+        assert state(page)["porquinhos"]["items"][0]["movements"][-1]["kind"] == "yield-net"
+
+        # A meta aparece em Planejamentos com o mesmo dinheiro; a outra ainda está no cofrinho.
+        page.goto(url + f"/#/planejamentos?competencia={PERIOD}")
+        card = page.locator(".planning-goal").filter(has_text="Viagem sintética")
+        expect(card).to_contain_text("812,34")
+        button(page, "Novo planejamento").click()
+        page.get_by_label("Nome do objetivo").fill("Celular sintético")
+        page.get_by_label("Preço estimado").fill("260000")
+        page.get_by_label("Valor inicial").fill("32000")
+        page.get_by_label("O dinheiro inicial já foi", exact=False).check()
+        button(page, "Salvar planejamento").click()
+        phone = page.locator(".planning-goal").filter(has_text="Celular sintético")
+        free = page.locator(".planning-availability summary strong").inner_text()
+        button(phone, "Levar para um porquinho").click()
+        modal.get_by_label("Banco ou lugar", exact=True).fill("Banco sintético")
+        button(modal, "Levar R$ 320,00").click()
+        expect(modal).to_be_hidden()
+        expect(total).to_contain_text("1.132,34")
+        saved = state(page)
+        moved = next(row for row in saved["planning"]["goals"] if row["name"] == "Celular sintético")
+        assert sum(row["delta"] for row in moved["movements"]) == 0
+        page.goto(url + f"/#/planejamentos?competencia={PERIOD}")
+        expect(phone).to_contain_text("320,00")
+        assert page.locator(".planning-availability summary strong").inner_text() == free
+        button(phone, "Abrir porquinho").click()
+        expect(detail.get_by_role("heading", name="Celular sintético")).to_be_visible()
+        page.goto(url + f"/#/visao-geral?competencia={PERIOD}")
+        expect(page.get_by_test_id("home-porquinhos")).to_contain_text("1.132,34")
+        page.locator(".finance-sidebar").get_by_role("link", name="Investimentos", exact=True).press("Enter")
+        current_view(page, "Porquinhos")
+        page.get_by_role("link", name="Aplicações", exact=True).click()
+        current_view(page, "Aplicações")
+        expect(button(page, "Novo investimento")).to_be_visible()
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(url + ROUTE)
+        expect(detail).to_be_hidden()
+        page.get_by_test_id("pig-item").first.get_by_role("button").click()
+        expect(detail).to_be_visible()
+        expect(total).to_be_hidden()
+        button(page, "Voltar aos porquinhos").click()
+        expect(total).to_be_visible()
 
 
 def matrix(browser, url, state_fixture):
@@ -260,7 +365,6 @@ def matrix(browser, url, state_fixture):
                 expect(page.get_by_test_id("pig-total")).to_contain_text("2.590,00")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 if name := artifacts.get((width, theme)):
-                    expect(page.get_by_text("0,04% ao dia", exact=False)).to_be_visible()
                     if width == 390 and os.environ.get("FINLY_PORQUINHO_EVIDENCE"):
                         page.screenshot(path=str(Path(os.environ["FINLY_PORQUINHO_EVIDENCE"]) / f"{name}.png"), full_page=True, animations="disabled")
                     else:
@@ -270,7 +374,7 @@ def matrix(browser, url, state_fixture):
                     assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
                 opener = button(page, "Novo porquinho")
                 opener.press("Enter")
-                dialog = page.get_by_role("dialog", name="Novo porquinho")
+                dialog = page.get_by_role("dialog", name="Para que você quer guardar?")
                 expect(dialog).to_be_visible()
                 page.keyboard.press("Tab")
                 assert dialog.evaluate("element => element.contains(document.activeElement)")
@@ -290,6 +394,7 @@ def main():
             executable = Path("/usr/bin/chromium")
             browser = p.chromium.launch(executable_path=str(executable) if executable.exists() else None)
             saved = run(browser, url, fixture)
+            goals(browser, url, fixture)
             matrix(browser, url, saved)
             if os.environ.get("FINLY_PORQUINHO_LIVE"):
                 with browser.new_context() as context:

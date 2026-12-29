@@ -75,7 +75,7 @@ function Goals({ data }: { data: WidgetData }) {
   const goals = useMemo(() => goalsReading(state, period), [state, period]);
   return <Panel id="goals" action={() => navigate("planning")} actionLabel="Abrir planejamentos">
     <strong className="widget-value">{money(goals.reserved)}</strong>
-    <p className="muted">Guardado nos cofrinhos · {goals.active.length} metas ativas</p>
+    <p className="muted">Guardado para as metas · {goals.active.length} metas ativas</p>
     <Rows empty="Nenhuma meta ativa." rows={goals.active.map(goal => ({
       id: goal.id, label: hidden ? "Meta ativa" : goal.title,
       detail: <>{money(goal.saved)} de {money(goal.target)}{goal.planned > 0 && (

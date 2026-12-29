@@ -1,6 +1,6 @@
 // Confirmação no visual do Finly, no lugar do confirm() do navegador.
 // Uso: if (!(await confirmDialog({ title: "Excluir X?", ... }))) return;
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
@@ -35,8 +35,9 @@ function topModalDialog() {
 export function ConfirmHost() {
   const [request, setRequest] = useState<Request | null>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    show = (next) => { setContainer(topModalDialog()); setRequest(next); };
+    show = (next) => { opener.current = document.activeElement as HTMLElement | null; setContainer(topModalDialog()); setRequest(next); };
     const pending = waiting.shift();
     if (pending) show(pending);
     return () => { show = null; };
@@ -71,7 +72,10 @@ export function ConfirmHost() {
   return (
     <AlertDialog open={!!request} onOpenChange={(open) => { if (!open) finish(false); }}>
       {request && (
-        <AlertDialogContent container={container}>
+        <AlertDialogContent container={container} onCloseAutoFocus={() => {
+          // Sem botão gatilho, o Radix deixaria o foco solto na página.
+          if (document.activeElement === document.body) opener.current?.focus({ preventScroll: true });
+        }}>
           <AlertDialogTitle>{request.title}</AlertDialogTitle>
           {request.description && <AlertDialogDescription>{request.description}</AlertDialogDescription>}
           {!request.description && <AlertDialogDescription className="sr-only">Confirme para continuar.</AlertDialogDescription>}

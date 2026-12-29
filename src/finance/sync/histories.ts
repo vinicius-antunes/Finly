@@ -59,7 +59,7 @@ function mergePorquinho(base: Porquinho, a: Porquinho, b: Porquinho, accounts: r
   if (!onlyChanged(base, [a, b], ["movements"])) return undefined;
   const movements = appended(base.movements, a.movements, b.movements);
   return movements && accepted({ ...base, movements }, item => validatePorquinhos({ version: 1, items: [item] },
-    ledgerWith(accounts), new Set(item.allocations?.map(row => row.goalId))));
+    ledgerWith(accounts), new Set([...(item.allocations ?? []).map(row => row.goalId), ...(item.goalId ? [item.goalId] : [])])));
 }
 
 function mergeInvestment(base: Investment, a: Investment, b: Investment, accounts: readonly Account[]) {

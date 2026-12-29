@@ -40,7 +40,7 @@ O Finly é um PWA: pode ser instalado e funciona sem internet depois da primeira
 - **iPhone:** abra no Safari, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**.
 - **Computador:** abra no Chrome ou no Edge e clique no ícone de instalar na barra de endereço.
 
-Quando sair uma versão nova, aparece um aviso com o botão **Atualizar**. No iPhone, o app instalado guarda os dados separado do Safari: se já usava pelo navegador, exporte um backup lá e restaure no app.
+Quando sair uma versão nova, aparece uma faixa no topo com o botão **Atualizar agora**. Ao abrir ou recarregar com uma só aba, a versão já baixada entra sozinha. No iPhone, o app instalado guarda os dados separado do Safari: se já usava pelo navegador, exporte um backup lá e restaure no app.
 
 ## Seus dados
 

@@ -7,7 +7,8 @@ import { metrics, offset, type State } from "../model.ts";
 import { overviewDetails } from "../overview.ts";
 import { ledgerChartEntries } from "../entry-system/state.ts";
 import { balance } from "../planning/data.ts";
-import { planningTotals } from "../planning/rules.ts";
+import { linkedSavings } from "../porquinho/integrations.ts";
+import { monthlyLeft, planningTotals } from "../planning/rules.ts";
 
 export function dueReadings(state: State, today: string) {
   const outgoing = new Set(state.entryLedger?.operations.filter(operation =>
@@ -22,10 +23,11 @@ export function dueReadings(state: State, today: string) {
 
 export function goalsReading(state: State, period: string) {
   const active = (state.planning?.goals ?? []).filter(goal => goal.status === "active");
+  const totals = planningTotals(state, period);
   return {
-    active: active.map(goal => ({ id: goal.id, title: goal.name, saved: balance(goal), target: goal.target,
-      planned: !goal.months[period] ? goal.monthly : 0 })),
-    reserved: planningTotals(state, period).reserved,
+    active: active.map(goal => ({ id: goal.id, title: goal.name, saved: balance(goal) + linkedSavings(state, goal.id), target: goal.target,
+      planned: !goal.months[period] ? monthlyLeft(state, goal, period) : 0 })),
+    reserved: totals.reserved + totals.linked,
   };
 }
 

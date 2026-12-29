@@ -405,14 +405,7 @@ html[data-theme="graphite"] .entries-workspace {
 .entries-legacy-editor .finance-form>button { justify-self: end; }
 
 @media (max-width: 480px) {
-  .entries-editor .entry-tabs {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 4px;
-    margin-inline: 12px;
-  }
-  .entries-editor .entry-tabs button { grid-column: span 2; }
-  .entries-editor .entry-tabs button:nth-child(n + 4) { grid-column: span 3; }
+  .entries-editor .entry-tabs { margin-inline: 12px; }
   .entries-editor .entry-dialog-header,
   .entries-editor .entry-body,
   .entries-editor .entry-footer { padding-inline: 16px; }

@@ -27,6 +27,12 @@ export const entryTabs = [
   { id: "recurrences", label: "Recorrências" },
   { id: "refunds", label: "Reembolsos" },
 ] as const satisfies readonly { id: Screen; label: string }[];
+/** Telas que ficam como abas dentro de Investimentos. O endereço antigo do Porquinho continua valendo. */
+export const investmentTabs = [
+  { id: "porquinho", label: "Porquinhos" },
+  { id: "investments", label: "Aplicações" },
+] as const satisfies readonly { id: Screen; label: string }[];
+export const inInvestments = (screen: Screen) => investmentTabs.some((t) => t.id === screen);
 export const inEntries = (screen: Screen) => entryTabs.some((t) => t.id === screen);
 const allTabs = ["financeiro", "categorias", "aparencia", "privacidade", "notificacoes", "backup", "sincronizacao", "diagnostico", "sobre"] as const;
 export type SettingsTab = (typeof allTabs)[number];

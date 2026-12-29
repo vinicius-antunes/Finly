@@ -61,7 +61,7 @@ def main():
                 # New version: the notice fits the screen and its button is usable.
                 publish(site / "sw.js", worker.replace(old, f"versao-celular-{index + 1}b"))
                 page.evaluate("() => navigator.serviceWorker.getRegistration().then(r => r.update())")
-                notice = page.get_by_role("status").filter(has_text="Nova versão disponível")
+                notice = page.get_by_role("status").filter(has_text="Nova versão pronta")
                 expect(notice).to_be_visible(timeout=20000)
                 page.wait_for_timeout(300)
                 box, width = notice.bounding_box(), page.viewport_size["width"]
@@ -70,7 +70,7 @@ def main():
                 if shots := __import__("os").environ.get("FINLY_PWA_EVIDENCE"):
                     page.screenshot(path=f"{shots}/mobile-{index}.png")
                 with page.expect_navigation():
-                    notice.get_by_role("button", name="Atualizar").tap()
+                    notice.get_by_role("button", name="Atualizar agora").tap()
                 expect(page.get_by_role("heading", name="Visão geral", exact=True)).to_be_visible()
 
                 # F5: no navegador comum o zoom continua (acessibilidade); duplo toque não amplia.

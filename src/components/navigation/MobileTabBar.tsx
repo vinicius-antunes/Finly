@@ -1,6 +1,7 @@
 // F6 (facelift do celular): barra de abas fixa embaixo, só até 600 px (CSS).
 // Início, Lançamentos, "+" (Novo lançamento), Cartões e Mais (N1: abre a página "Mais").
 // F7 dá vidro no iPhone e F8 dá o visual Material no Android, só por CSS (html[data-platform]).
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { CreditCard, House, Menu, Plus, ReceiptText } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { inEntries, routeHref, type Screen } from "@/finance/navigation";
@@ -23,6 +24,8 @@ export function MobileTabBar({
   onNewEntry: () => void;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
+  // No Android o destaque fica só atrás do ícone.
+  const slide = useSlidingSelection("fill", 'html[data-platform="android"] .mobile-tabbar-icon');
   // Fora do celular a barra nem é montada (o CSS ainda a limita a 600 px).
   if (!isMobile) return null;
   const inMore = !tabs.some((t) => t.id === screen) && !inEntries(screen);
@@ -49,7 +52,7 @@ export function MobileTabBar({
     );
   };
   return (
-    <nav className="mobile-tabbar" aria-label="Navegação principal">
+    <nav ref={slide} className="mobile-tabbar" aria-label="Navegação principal">
       {tab(tabs[0])}
       {tab(tabs[1])}
       <button type="button" className="mobile-tabbar-add" aria-label="Novo lançamento" onClick={onNewEntry}>

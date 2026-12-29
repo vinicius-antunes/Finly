@@ -228,6 +228,7 @@ export function factsOf(records: Records): Facts {
       }
       case "goal": {
         const row = value as Goal;
+        for (const item of row.movements) need("porquinho", item.porquinhoId);
         if (row.ledgerPurchaseId === undefined) break;
         const proof = `${row.id}:${row.ledgerPurchaseId}:${row.completionKey}`;
         provides.add(`completed:${proof}`);
@@ -238,6 +239,7 @@ export function factsOf(records: Records): Facts {
         const row = value as Porquinho;
         for (const item of row.movements) if ("accountId" in item) need("account", item.accountId);
         for (const item of row.allocations ?? []) need("goal", item.goalId);
+        need("goal", row.goalId);
         break;
       }
       case "investment":

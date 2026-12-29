@@ -76,9 +76,9 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
 
-            # Sidebar item right below Porquinho.
+            # Porquinhos e Aplicações são abas de Investimentos; o menu tem um item só.
             names = page.locator("a[aria-label]").evaluate_all("links => links.map(link => link.getAttribute('aria-label'))")
-            assert names.index("Investimentos") == names.index("Porquinho") + 1, names
+            assert names.count("Investimentos") == 1 and "Porquinho" not in names, names
             expect(page.get_by_text("Cadastre um investimento", exact=False)).to_be_visible()
 
             before = state(page)

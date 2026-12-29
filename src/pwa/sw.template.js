@@ -20,8 +20,22 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "finly-version") event.ports[0]?.postMessage({ version: VERSION });
-  // A waiting version only takes over when the person clicks "Atualizar".
-  if (event.data?.type === "finly-activate") self.skipWaiting();
+  // Asked when Finly opens: with another tab open, the waiting version keeps waiting for the click.
+  if (event.data?.type === "finly-alone") {
+    const port = event.ports[0];
+    event.waitUntil((async () => {
+      const count = async () => (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).length;
+      let open = await count();
+      // On a reload the page that is leaving can still be listed for a moment.
+      for (let i = 0; i < 10 && open > 1; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        open = await count();
+      }
+      port?.postMessage({ alone: open <= 1 });
+    })());
+  }
+  // A waiting version only takes over when the page asks: the click on "Atualizar agora" or the opening of the only tab.
+  if (event.data?.type === "finly-activate") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("fetch", (event) => {
