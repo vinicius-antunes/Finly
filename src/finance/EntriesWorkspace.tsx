@@ -1,3 +1,4 @@
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { PrivateInput } from "@/finance/privacy";
 import { MASKED_MONEY, useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import type { State } from "./model";
@@ -89,6 +90,7 @@ export function EntriesWorkspace({
   const id = useId(),
     update = (patch: Partial<EntryFilters>) =>
       setFilters({ ...filters, ...patch });
+  const slide = useSlidingSelection("fill");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const advancedFilters: { label: string; reset: Partial<EntryFilters> }[] = [];
@@ -380,6 +382,7 @@ export function EntriesWorkspace({
           </Button>
         </div>
         <div
+          ref={slide}
           className="entries-quick"
           role="group"
           aria-label="Filtrar por tipo"

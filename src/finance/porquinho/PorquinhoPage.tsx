@@ -1,5 +1,6 @@
 import { monthLabel } from "@/lib/date-labels";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
 import { MonthPicker } from "@/components/ui/month-picker";
@@ -235,6 +236,8 @@ export default function PorquinhoPage({ state, period, selectedId, bringGoal, sn
   const [quote, setQuote] = useState<Quote>();
   const [loading, setLoading] = useState(true);
   const list = useRef<HTMLUListElement>(null);
+  const slide = useSlidingSelection("fill");
+  const listRef = useCallback((node: HTMLUListElement | null) => { list.current = node; return slide(node); }, [slide]);
   const items = state.porquinhos?.items ?? noItems;
   const sorted = useMemo(() => [...items].sort((a, b) => Number(a.archived) - Number(b.archived)), [items]);
   // On a wide screen the first one is already open; on the phone the list comes first.
@@ -283,7 +286,7 @@ export default function PorquinhoPage({ state, period, selectedId, bringGoal, sn
             {applied > 0 && <p className="muted">{money(totals.saved + applied)} somando as aplicações</p>}</div>
           <Button onClick={() => setQuick({ type: "new" })}><Plus aria-hidden="true" /> Novo porquinho</Button>
         </div>
-        {items.length ? <ul className="pig-cards" ref={list}>
+        {items.length ? <ul className="pig-cards" ref={listRef}>
           {sorted.map((item, index) => {
             const { icon: Icon } = pigKinds[item.icon ?? "other"];
             const goal = goalOf(state, item);

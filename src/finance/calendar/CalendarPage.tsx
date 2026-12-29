@@ -1,3 +1,4 @@
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { State } from "../model";
@@ -16,6 +17,7 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
   const now = today();
   const money = useDisplayMoney();
   const { hidden } = usePrivacy();
+  const slide = useSlidingSelection("ring");
   const [view, setView] = useState("month");
   const [day, setDay] = useState(period === now.slice(0,7) ? now : period + "-01");
   const [type, setType] = useState("all"), [status, setStatus] = useState("all");
@@ -70,7 +72,7 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
       <summary>Como o calendário funciona</summary>
       <p className="muted">Parcelas e assinaturas aparecem na fatura. Pagamentos usam a data efetiva. Datas dos cartões seguem a configuração atual. Registros sem dia definido ficam fora da agenda.</p>
     </details>
-    {view !== "list" && <div className="calendar-days" aria-label="Selecionar dia" data-only-busy={onlyBusy || undefined}>
+    {view !== "list" && <div ref={slide} className="calendar-days" aria-label="Selecionar dia" data-only-busy={onlyBusy || undefined}>
       {view === "month" && !onlyBusy && Array.from({length:offset},(_,i)=><span key={"blank"+i} className="calendar-spacer" aria-hidden="true" />)}
       {dates.filter(date => !onlyBusy || date === selected || date === now || visible.some(e=>e.date===date)).map(date => <button key={date} type="button" aria-pressed={date===selected} onClick={()=>setDay(date)}
         className={date===now ? "calendar-today" : ""}>

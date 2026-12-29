@@ -1915,3 +1915,12 @@ html { touch-action:manipulation; }
   html[data-platform="ios"] .finance-app .update-strip { top:calc(max(8px, env(safe-area-inset-top)) + 58px); }
 }
 @media print { .update-strip { display:none; } }
+
+/* Destaque que desliza entre opções (src/hooks/use-sliding-selection.ts). */
+:where([data-slide]) { position: relative; }
+[data-slide] { isolation: isolate; }
+[data-slide-ghost] {
+  position: absolute; top: 0; left: 0; z-index: -1; box-sizing: border-box;
+  margin: 0; padding: 0; list-style: none; pointer-events: none;
+}
+[data-slide-ghost]:is([data-slide-ghost="ring"], [data-slide-ghost="line"]) { z-index: 1; }

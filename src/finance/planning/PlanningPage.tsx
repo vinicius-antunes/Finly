@@ -1,3 +1,4 @@
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { monthLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
@@ -67,6 +68,7 @@ export function PlanningPage({
 }) {
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
+  const slide = useSlidingSelection("line");
   const [selected, setSelected] = useState<string | null>(null),
     [form, setForm] = useState(false),
     [editing, setEditing] = useState(false),
@@ -141,6 +143,7 @@ export function PlanningPage({
   const tabs = !g && !form && !editing && (
     <div className="planning-tabs">
       <div
+        ref={slide}
         role="tablist"
         aria-label="Planejamentos"
         className="planning-views"

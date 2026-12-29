@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import type { EntryType } from "../contracts";
 export function EntryTabs({
   value,
@@ -17,6 +18,8 @@ export function EntryTabs({
     ["transfer", "Transferência"],
   ];
   const strip = useRef<HTMLDivElement>(null);
+  const slide = useSlidingSelection("fill");
+  const stripRef = useCallback((node: HTMLDivElement | null) => { strip.current = node; return slide(node); }, [slide]);
   // No celular as abas deslizam para o lado; o esmaecido cresce na ponta conforme sobra opção escondida.
   useEffect(() => {
     const el = strip.current;
@@ -44,7 +47,8 @@ export function EntryTabs({
     const start = (item: Element) => item.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft;
     let left = start(tab) - (el.clientWidth - tab.offsetWidth) / 2;
     const later = tab.nextElementSibling?.nextElementSibling;
-    if (later && left > 0) left = Math.min(Math.max(left, start(later) + 56 - el.clientWidth), start(tab) - 28);
+    // No fim da lista pode estar o destaque em movimento, que não é opção.
+    if (later?.matches("button") && left > 0) left = Math.min(Math.max(left, start(later) + 56 - el.clientWidth), start(tab) - 28);
     el.scrollTo({
       left,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -52,7 +56,7 @@ export function EntryTabs({
   }, [value]);
   return (
     <div className="entry-tabs">
-      <div ref={strip} role="tablist" aria-label="Tipo de lançamento" className="entry-tabs-strip">
+      <div ref={stripRef} role="tablist" aria-label="Tipo de lançamento" className="entry-tabs-strip">
         {labels.map(([type, label], i) => (
           <button
             type="button"

@@ -1,3 +1,4 @@
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -78,6 +79,7 @@ function CategoryChart({ category, projection }: { category: ProjectionCategory;
 export function SpendingProjection({ state }: { state: State }) {
   const { hidden } = usePrivacy();
   const money = useDisplayMoney();
+  const slideLength = useSlidingSelection("ring"), slideRow = useSlidingSelection("fill");
   const [length, setLength] = useState<ProjectionLength>(12);
   const [selected, setSelected] = useState<string>();
   const [open, setOpen] = useState(false);
@@ -108,7 +110,7 @@ export function SpendingProjection({ state }: { state: State }) {
   return (
     <div className={"projection" + (open ? " projection-open" : "")}
       onKeyDown={(event) => { if (event.key === "Escape" && open && backButton.current?.offsetParent) back(); }}>
-      <div className="projection-lengths" role="group" aria-label="Período da projeção">
+      <div ref={slideLength} className="projection-lengths" role="group" aria-label="Período da projeção">
         {projectionLengths.map((value) => (
           <Button key={value} type="button" aria-pressed={value === length} variant={value === length ? "default" : "outline"}
             onClick={() => setLength(value)}>{lengthLabels[value]}</Button>
@@ -130,7 +132,7 @@ export function SpendingProjection({ state }: { state: State }) {
         {!projection.partialHistory && projection.historyPeriods.length < 3 && <p className="muted">
           Pouco histórico: a média usa {plural(projection.historyPeriods.length, "mês", "meses")}, e o ideal são 3.
         </p>}
-        <ul className="projection-rows">
+        <ul ref={slideRow} className="projection-rows">
           {categories.map((category) => (
             <li key={category.id}>
               <button type="button" id={`projection-${category.id}`} className="projection-row"

@@ -1,4 +1,5 @@
 // Formulários curtos do Porquinho: guardar, resgatar, atualizar o saldo, criar em 3 passos, editar e levar o cofrinho de uma meta.
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -49,6 +50,7 @@ export default function PorquinhoQuick({ action, state, snapshot, onClose, onSav
       cents: accountVariation(state.entryLedger!, row.id, undefined, state.porquinhos, state.investments) })), [state]);
   const lastAccount = [...item?.movements ?? []].reverse().find(row => row.kind !== "reversal" && row.accountId && accounts.some(account => account.id === row.accountId));
 
+  const slide = useSlidingSelection("ring");
   const [step, setStep] = useState(0);
   const [value, setValue] = useState("");
   const [accountId, setAccountId] = useState((lastAccount && "accountId" in lastAccount && lastAccount.accountId) || accounts[0]?.id || "");
@@ -170,7 +172,7 @@ export default function PorquinhoQuick({ action, state, snapshot, onClose, onSav
       {accounts.map((row, index) => <option key={row.id} value={row.id}>{accountName(row, index)} · {money(row.cents)}</option>)}
       {optional && <option value="">Nenhuma conta do Finly</option>}
     </select></Field>;
-  const kindPicker = <div className="pig-kinds" role="group" aria-label="Objetivo">
+  const kindPicker = <div ref={slide} className="pig-kinds" role="group" aria-label="Objetivo">
     {pigIcons.map(id => { const { icon: Icon, label } = pigKinds[id];
       return <button key={id} type="button" aria-pressed={icon === id} onClick={() => { setIcon(id); setDirty(true); }}><Icon aria-hidden="true" />{label}</button>; })}
   </div>;
@@ -243,7 +245,7 @@ export default function PorquinhoQuick({ action, state, snapshot, onClose, onSav
           {!!item?.goalId && !centsOf(target) && <p className="muted">Sem valor, a meta é arquivada em Planejamentos. O dinheiro continua no porquinho.</p>}
         </>}
         {action.type === "bring" && <>
-          {cofrinho > 0 && <div className="pig-where" role="group" aria-label="Onde esse dinheiro está hoje?">
+          {cofrinho > 0 && <div ref={slide} className="pig-where" role="group" aria-label="Onde esse dinheiro está hoje?">
             <p>Onde esse dinheiro está hoje?</p>
             {!!accounts.length && <button type="button" aria-pressed={where === "account"} onClick={() => setWhere("account")}>Ainda na minha conta<small>Eu só tinha separado no Finly</small></button>}
             <button type="button" aria-pressed={where === "elsewhere"} onClick={() => setWhere("elsewhere")}>Já guardado em outro lugar<small>A saída da conta já foi registrada</small></button>

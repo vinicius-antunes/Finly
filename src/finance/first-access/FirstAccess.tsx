@@ -1,4 +1,5 @@
 // Tutorial de primeiro acesso: boas-vindas, contas, cartão, renda e resumo. Só grava em "Concluir".
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
@@ -43,6 +44,7 @@ export function FirstAccess({ state, legacyRaw, commit, onClose, onFirstEntry, o
   onConnect?: () => void;
 }) {
   const { hidden } = usePrivacy();
+  const slide = useSlidingSelection("ring");
   const [step, setStep] = useState<Step>("welcome");
   const [accounts, setAccounts] = useState<NewAccount[]>([]);
   const [cards, setCards] = useState<NewCard[]>([]);
@@ -167,7 +169,7 @@ export function FirstAccess({ state, legacyRaw, commit, onClose, onFirstEntry, o
                   onClick={() => setAccounts(accounts.filter(row => row.id !== item.id))}>Remover</Button>
               </li>)}
             </ul>}
-            <div className="first-access-types" role="group" aria-label="Tipo de conta">
+            <div ref={slide} className="first-access-types" role="group" aria-label="Tipo de conta">
               {(Object.keys(accountTypes) as NewAccount["type"][]).map(type => (
                 <Button key={type} type="button" variant="outline" aria-pressed={accountType === type}
                   onClick={() => setAccountType(type)}>{accountTypes[type]}</Button>
