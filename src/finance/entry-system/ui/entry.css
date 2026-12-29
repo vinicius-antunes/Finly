@@ -53,13 +53,15 @@
   overscroll-behavior: contain;
 }
 .entry-tabs {
-  display: flex;
-  gap: 4px;
   margin: 0 26px 16px;
   padding: 4px;
   border-radius: 12px;
   background: var(--muted);
   flex-shrink: 0;
+}
+.entry-tabs-strip {
+  display: flex;
+  gap: 4px;
 }
 .entry-tabs button {
   flex: 1;
@@ -352,12 +354,28 @@
   }
   .entry-tabs {
     margin: 0 12px 12px;
-    gap: 0;
   }
-  .entry-tabs button {
-    font-size: 0.75rem;
-    padding: 11px 2px;
+  /* Abas em linha que desliza para o lado, com esmaecido na ponta que ainda tem opções. */
+  .entry-tabs-strip {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    border-radius: 8px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
   }
+  .entry-tabs-strip::-webkit-scrollbar { display: none; }
+  .entry-dialog .entry-tabs .entry-tabs-strip button {
+    flex: 1 0 auto;
+    padding: 10px 12px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  /* O respiro acompanha a largura para a quarta opção ficar cortada na ponta e indicar que há mais. */
+  @media (max-width: 480px) {
+    .entry-dialog .entry-tabs .entry-tabs-strip button { padding-inline: max(12px, calc((100vw - 271px) / 7)); }
+  }
+  .entry-tabs button:focus-visible { outline-offset: -2px; }
   .entry-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
