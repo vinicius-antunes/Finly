@@ -19,9 +19,14 @@ export type ContributionPlan = {
   from: string; enabled: boolean; day: number;
   mode: "fixed" | "declared" | "received"; value: number;
 };
+export const pigIcons = ["travel", "reserve", "home", "car", "device", "study", "gift", "other"] as const;
+export type PigIcon = (typeof pigIcons)[number];
 export type Porquinho = {
   id: string;
   name: string;
+  icon?: PigIcon;
+  /** The whole balance counts towards this goal. Never together with allocations, or the money would count twice. */
+  goalId?: string;
   institution: string;
   openingCents: number;
   referenceDate: string;
@@ -194,6 +199,9 @@ export function validatePorquinhos(value: unknown, ledger?: LedgerDraft, goalIds
         allocated += BigInt(row.amountCents);
       }
     }
+    if (item.icon !== undefined && !pigIcons.includes(item.icon)) fail("ícone inválido");
+    if (item.goalId !== undefined && (!label(item.goalId) || !goalIds.has(item.goalId) || item.allocations?.length))
+      fail("meta indisponível ou já atendida por destinações");
     if (allocated > balance) fail("saldo comprometido. Revise as destinações antes de movimentar");
     if (item.plans !== undefined) {
       if (!Array.isArray(item.plans) || item.plans.length > 1200) fail("contribuições inválidas");

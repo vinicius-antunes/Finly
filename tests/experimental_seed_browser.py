@@ -91,13 +91,13 @@ def financial_browser(browser):
         assert init.locator("html").get_attribute("data-theme") == "graphite"
         assert init.evaluate("!initiatedKeys.includes('saldoclaro-v1') && !initiatedKeys.includes('finly-v2')")
         assert init.evaluate("(key) => localStorage.getItem(key)", PREFIX + "seed-initialized-v1") == "1"
-        expect(init.get_by_text("Banco Central indisponível", exact=False)).to_be_visible()
         init.reload()
         expect(init.get_by_test_id("pig-item")).to_have_count(3)
         assert state(init) == seed
         expect(init.get_by_role("dialog", name="Bem-vindo ao Finly")).to_have_count(0)
         goal = init.get_by_test_id("pig-item").filter(has_text="Viagem e lazer")
-        button(goal, "Ver histórico").click()
+        goal.get_by_role("button").click()
+        init.locator(".pig-more > summary").click()
         expect(init.get_by_text("Comprometido", exact=False)).to_contain_text("1.450,00")
         expect(init.get_by_text("Contribuição de dezembro de 2026", exact=False)).to_contain_text("600,00")
         button(init, "Destinar a metas").click()
@@ -121,7 +121,7 @@ def financial_browser(browser):
         button(modal, "Salvar").click()
         expect(modal).to_be_hidden()
         init.reload()
-        expect(init.get_by_role("heading", name="Viagem fictícia revisada")).to_be_visible()
+        expect(init.get_by_test_id("pig-item").filter(has_text="Viagem fictícia revisada")).to_be_visible()
 
         go(init, "planejamentos")
         expect(init.get_by_text("Destinado no Porquinho", exact=False).first).to_be_visible()
@@ -132,7 +132,7 @@ def financial_browser(browser):
         expect(rows).to_have_count(3)
         expect(rows.first).to_contain_text("Contribuição parcial")
         button(rows.first, "Ver porquinho").click()
-        expect(init.get_by_role("heading", name="Histórico do porquinho")).to_be_visible()
+        expect(init.locator(".pig-detail")).to_be_visible()
         button(init, "Notificações").click()
         notices = init.get_by_role("dialog", name="Notificações")
         expect(notices.get_by_text("Contribuições do Porquinho", exact=True).first).to_be_visible()

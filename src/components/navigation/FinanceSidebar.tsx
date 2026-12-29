@@ -12,7 +12,7 @@ import {
   X,
   Menu,
 } from "lucide-react";
-import { destinations, inEntries, type Screen, routeHref } from "@/finance/navigation";
+import { destinations, inEntries, inInvestments, type Screen, routeHref } from "@/finance/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -78,24 +78,24 @@ export function FinanceSidebar({
         <SidebarGroup>
           <SidebarGroupLabel>SEU ESPAÇO</SidebarGroupLabel>
           <SidebarMenu>
-            {destinations.filter((d) => d.id !== "more" && (d.id === "entries" || !inEntries(d.id))).map((d) => {
+            {destinations.filter((d) => d.id !== "more" && d.id !== "porquinho" && (d.id === "entries" || !inEntries(d.id))).map((d) => {
               const Icon = icons[d.id];
               return (
                 <SidebarMenuItem key={d.id}>
                   <SidebarMenuButton
                     asChild
                     tooltip={d.label}
-                    isActive={screen === d.id || (d.id === "entries" && inEntries(screen))}
+                    isActive={screen === d.id || (d.id === "entries" && inEntries(screen)) || (d.id === "investments" && inInvestments(screen))}
                   >
                     <a
-                      href={routeHref(d.id, period)}
+                      href={routeHref(d.id === "investments" ? "porquinho" : d.id, period)}
                       aria-label={d.label}
-                      aria-current={screen === d.id || (d.id === "entries" && inEntries(screen)) ? "page" : undefined}
+                      aria-current={screen === d.id || (d.id === "entries" && inEntries(screen)) || (d.id === "investments" && inInvestments(screen)) ? "page" : undefined}
                       onClick={(e) => {
                         if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
                           return;
                         e.preventDefault();
-                        onNavigate(d.id);
+                        onNavigate(d.id === "investments" ? "porquinho" : d.id);
                         setOpenMobile(false);
                       }}
                     >

@@ -5,7 +5,7 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import type { Kind } from "../model";
-import { inEntries } from "../navigation";
+import { inEntries, inInvestments } from "../navigation";
 import { Field } from "./ui";
 
 /** Título da tela, mês de referência e ações principais (novo lançamento, importar, dashboard). */
@@ -37,13 +37,13 @@ export function PageHeading({
           <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
         )}
         <h1 tabIndex={-1}>
-          {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : titles[screen]}
+          {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
         </h1>
         {screen !== "overview" && !inEntries(screen) && (
           <p className="muted home-subtitle">
             {screen === "planning"
               ? "Organize suas metas e planeje suas próximas conquistas."
-              : screen === "porquinho" ? "Acompanhe o dinheiro separado em cada instituição."
+              : screen === "porquinho" ? "Guarde dinheiro para cada objetivo."
               : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
               : screen === "more" ? "As outras telas do Finly."
                 : "Organize seus registros e referências financeiras."}
@@ -65,7 +65,7 @@ export function PageHeading({
             />
           </Field>
         </div>
-        {screen !== "porquinho" && screen !== "investments" && (
+        {!inInvestments(screen) && (
           <Button
             onClick={() =>
               onNewEntry(

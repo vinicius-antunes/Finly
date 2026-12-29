@@ -24,7 +24,7 @@ import {
   initialFilters,
 } from "./entries";
 import { BackupImport } from "./BackupImport";
-import { useNavigation, destinations, inEntries, routeHref } from "./navigation";
+import { useNavigation, destinations, inEntries, inInvestments, routeHref } from "./navigation";
 import { HomeOverview } from "./HomeOverview";
 import {
   lazy,
@@ -67,6 +67,8 @@ import { PageHeading } from "./workspace/PageHeading";
 import { MobileTabBar } from "@/components/navigation/MobileTabBar";
 import { CardsScreen } from "./cards/CardsScreen";
 import { InvoicePanel, InvoicePending } from "./workspace/InvoiceScreen";
+import { applyPorquinho } from "./porquinho/commands";
+import type { Undo } from "./porquinho/PorquinhoQuick";
 import { EntryTabs } from "@/components/navigation/EntryTabs";
 import { RefundsSummary } from "./workspace/RefundsSummary";
 import { ImportDialogs } from "./workspace/ImportDialogs";
@@ -312,6 +314,15 @@ function FinanceWorkspace({
       window.location.hash = routeHref("invoice", month, "financeiro", s.entryLedger?.invoices.find(i => i.id === source.id)?.cardId);
     else window.location.hash = routeHref(source.kind, month);
   }
+  const [bringGoal, setBringGoal] = useState<string>();
+  useEffect(() => { if (screen !== "porquinho") setBringGoal(undefined); }, [screen]);
+  const latest = useRef({ s, commit });
+  latest.current = { s, commit };
+  async function undoPorquinho(undo: Undo) {
+    try {
+      if (await latest.current.commit(applyPorquinho(latest.current.s, { type: "restore", ...undo }))) setNotice("Desfeito.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+  }
   function openCalendarEvent(event: FinancialEvent) {
     if (event.source.kind === "operation") editOperation(event.source.id);
     else if (event.source.kind === "porquinho")
@@ -356,7 +367,7 @@ function FinanceWorkspace({
             onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}
             dashboardTrigger={dashboardTrigger} editingDashboard={editingDashboard}
             onToggleDashboard={() => setEditingDashboard(value => !value)} />
-          {inEntries(screen) && <EntryTabs screen={screen} period={period} onNavigate={setScreen} />}
+          {(inEntries(screen) || inInvestments(screen)) && <EntryTabs screen={screen} period={period} onNavigate={setScreen} />}
           {error && (
             <p role="alert" className="warning-banner">
               {error}
@@ -501,11 +512,11 @@ function FinanceWorkspace({
           )}{" "}
           {screen === "porquinho" && (
             <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>
-              <PorquinhoPage state={s} period={period} selectedId={porquinhoId} snapshot={raw.current}
-                onSaved={(next, serialized) => {
+              <PorquinhoPage state={s} period={period} selectedId={porquinhoId} bringGoal={bringGoal} snapshot={raw.current}
+                onSaved={(next, serialized, notice) => {
                   acceptConfirmed(next, serialized);
                   setError("");
-                  setNotice("Porquinho atualizado.");
+                  setNotice(notice ? { text: notice.text, actionLabel: "Desfazer", action: () => void undoPorquinho(notice.undo) } : "Porquinho atualizado.");
                 }} />
             </Suspense>
           )}
@@ -525,6 +536,8 @@ function FinanceWorkspace({
               period={period}
               commit={commit}
               onOpenOperation={editOperation}
+              onOpenPorquinho={(id) => { window.location.hash = routeHref("porquinho", period, "financeiro", id); }}
+              onBringGoal={(id) => { setBringGoal(id); setScreen("porquinho"); }}
               onNotice={setNotice}
             />
           )}

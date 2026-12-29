@@ -126,10 +126,10 @@ def measure(browser, url, fixture, script_sizes):
     viewport_ready(page)
     result["planning"] = elapsed(start)
 
-    if page.get_by_role("link", name="Porquinho", exact=True).count():
+    if page.get_by_role("link", name="Investimentos", exact=True).count():
         page.route("https://api.bcb.gov.br/**", lambda route: route.abort())
         start = perf_counter()
-        page.get_by_role("link", name="Porquinho", exact=True).press("Enter")
+        page.get_by_role("link", name="Investimentos", exact=True).press("Enter")
         page.get_by_role("button", name="Novo porquinho", exact=True).wait_for()
         viewport_ready(page)
         result["piggyOpen"] = elapsed(start)

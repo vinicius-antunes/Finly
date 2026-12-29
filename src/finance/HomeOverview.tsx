@@ -149,6 +149,10 @@ export function HomeOverview({
             <strong data-testid="goal-reserve">
               {displayMoney(details.goalReserve)}
             </strong>
+            {!!s.porquinhos?.items.length && <>
+              {" · "}Porquinhos:{" "}
+              <strong data-testid="home-porquinhos">{displayMoney(details.porquinhos)}</strong>
+            </>}
             {!!s.investments?.items.length && <>
               {" · "}Investimentos:{" "}
               <strong data-testid="home-investments">{displayMoney(details.investments)}</strong>

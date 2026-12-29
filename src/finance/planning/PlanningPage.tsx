@@ -1,7 +1,7 @@
 import { monthLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import { goalAllocation, goalProgress } from "../porquinho/integrations";
+import { goalAllocation, goalProgress, linkedPorquinhos, linkedSavings } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
@@ -53,12 +53,16 @@ export function PlanningPage({
   period,
   commit,
   onOpenOperation,
+  onOpenPorquinho,
+  onBringGoal,
   onNotice,
 }: {
   state: State;
   period: string;
   commit: FinancialCommit;
   onOpenOperation: (id: string) => void;
+  onOpenPorquinho: (id: string) => void;
+  onBringGoal: (goalId: string) => void;
   onNotice?: (message: string) => void;
 }) {
   const { hidden } = usePrivacy();
@@ -184,7 +188,7 @@ export function PlanningPage({
             "Objetivos ativos",
             goals.filter((x) => x.status === "active").length,
           ],
-          ["Total reservado", displayMoney(totals.reserved)],
+          ["Total reservado", displayMoney(totals.reserved + totals.linked)],
           [
             "Falta nas metas ativas",
             displayMoney(
@@ -370,7 +374,7 @@ export function PlanningPage({
               </div>
             )}
           </section>
-          <Movements key={g.id} goal={g} period={period} save={save} />
+          <Movements key={g.id} goal={g} period={period} save={save} porquinho={linkedPorquinhos(state, g.id)[0]} onOpenPorquinho={onOpenPorquinho} />
           <Simulator
             key={g.id + "sim"}
             goal={g}
@@ -414,11 +418,12 @@ export function PlanningPage({
           </div>
           <div className="planning-goals">
             {visibleGoals.map((g) => {
-              const reserved = balance(g),
-                allocated = goalAllocation(state, g.id),
+              const reserved = balance(g) + linkedSavings(state, g.id),
+                linked = linkedPorquinhos(state, g.id)[0],
+                allocated = goalAllocation(state, g.id) - linkedSavings(state, g.id),
                 progress = Number(goalProgress(state, g)),
                 remaining = Math.max(0, g.target - progress),
-                f = forecast(g, period);
+                f = forecast(g, period, linked ? progress : undefined);
               return (
                 <article className="planning-goal" key={g.id}>
                   <header className="planning-goal-heading">
@@ -432,7 +437,7 @@ export function PlanningPage({
                   <h3>{g.name}</h3>
                   <div className="planning-reserved">
                     <strong>{displayValue(displayMoney(reserved))}</strong>
-                    <span>{allocated ? "No cofrinho · Meta de " : "reservados de "}{displayValue(displayMoney(g.target))}</span>
+                    <span>{linked ? "No porquinho · Meta de " : allocated ? "No cofrinho · Meta de " : "reservados de "}{displayValue(displayMoney(g.target))}</span>
                   </div>
                   {allocated > 0 && <p className="muted">Destinado no Porquinho {displayMoney(allocated)}</p>}
                   {!hidden && <ProgressBar
@@ -455,9 +460,12 @@ export function PlanningPage({
                   </p>
                   {linkedPurchase(g)}
                   <div className="planning-actions">
-                    <button onClick={() => openGoal(g.id, "cofrinho")}>
-                      Gerenciar cofrinho
-                    </button>
+                    {linked ? <button onClick={() => onOpenPorquinho(linked.id)}>Abrir porquinho</button> : <>
+                      {["active", "paused"].includes(g.status) && <button onClick={() => onBringGoal(g.id)}>Levar para um porquinho</button>}
+                      <button onClick={() => openGoal(g.id, "cofrinho")}>
+                        Gerenciar cofrinho
+                      </button>
+                    </>}
                     <details>
                       <summary>Mais ações</summary>
                       <button
@@ -472,6 +480,7 @@ export function PlanningPage({
                       <button onClick={() => openGoal(g.id, "simulacoes")}>
                         Simular compra
                       </button>
+                      {linked && <button onClick={() => openGoal(g.id, "cofrinho")}>Ver histórico da meta</button>}
                     </details>
                   </div>
                 </article>

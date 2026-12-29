@@ -1,6 +1,7 @@
 import { financialEvents, shiftDate } from "../calendar/events.ts";
 import { monthOffset } from "../entry-system/credit/dates.ts";
 import { cardCommitted } from "../entry-system/finance.ts";
+import { monthlyLeft } from "../planning/rules.ts";
 import { goalAllocation, goalProgress } from "../porquinho/integrations.ts";
 import { dateOK } from "../entry-system/schema.ts";
 import { overviewDetails } from "../overview.ts";
@@ -103,8 +104,9 @@ export function generateNotices(state: State, today: string, preferences: Prefer
     }
   }
   for (const goal of state.planning?.goals ?? []) {
-    if (goal.status === "active" && goal.monthly > 0 && goalProgress(state, goal) < BigInt(goal.target) && !goal.months[period]) {
-      add("planning", { kind: "planning", id: goal.id, period }, period + "-01", "Aporte previsto · " + goal.name, goal.monthly, "monthly", false, true);
+    if (goal.status === "active" && goal.monthly > 0 && goalProgress(state, goal) < BigInt(goal.target) && !goal.months[period] &&
+      monthlyLeft(state, goal, period) > 0) {
+      add("planning", { kind: "planning", id: goal.id, period }, period + "-01", "Aporte previsto · " + goal.name, monthlyLeft(state, goal, period), "monthly", false, true);
     }
   }
   for (const goal of state.planning?.goals ?? []) {

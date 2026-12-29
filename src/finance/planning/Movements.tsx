@@ -12,10 +12,14 @@ export function Movements({
   goal,
   period,
   save,
+  porquinho,
+  onOpenPorquinho,
 }: {
   goal: Goal;
   period: string;
   save: (g: Goal, message?: string) => Promise<void>;
+  porquinho?: { id: string };
+  onOpenPorquinho: (id: string) => void;
 }) {
   const displayMoney = useDisplayMoney();
   const [kind, setKind] = useState("deposit"),
@@ -73,6 +77,10 @@ export function Movements({
       <h2 id="planning-cofrinho" tabIndex={-1}>
         Gerenciar cofrinho
       </h2>
+      {porquinho && !balance(goal) ? <>
+        <p>O dinheiro desta meta fica no porquinho. Para usar na compra, resgate de lá primeiro.</p>
+        <div className="planning-actions"><button type="button" onClick={() => onOpenPorquinho(porquinho.id)}>Abrir porquinho</button></div>
+      </> : <>
       <p>
         Reservado: {displayMoney(balance(goal))}. Aportes não são despesas. Datas são
         informativas; saldos seguem a ordem de registro.
@@ -122,6 +130,7 @@ export function Movements({
                   (m) =>
                     !m.purchase &&
                     !m.reversalOf &&
+                    !m.porquinhoId &&
                     !goal.movements.some((x) => x.reversalOf === m.id),
                 )
                 .map((m) => (
@@ -145,6 +154,7 @@ export function Movements({
           <button type="submit">Confirmar movimentação</button>
         </div>
       </form>
+      </>}
       <h3>Histórico de aportes e retiradas</h3>
       {goal.movements.length ? (
         <div
@@ -185,6 +195,7 @@ export function Movements({
                     <td>
                       {!m.purchase &&
                         !m.reversalOf &&
+                    !m.porquinhoId &&
                         !goal.movements.some((x) => x.reversalOf === m.id) && (
                           <button
                             onClick={async () => {

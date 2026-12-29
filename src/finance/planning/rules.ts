@@ -1,18 +1,24 @@
+import { linkedContribution, linkedSavings } from "../porquinho/integrations.ts";
 import { metrics, offset, generate, type State } from "../model.ts";
 import { balance, type Goal, type Movement } from "./data.ts";
+/** What is still expected this month: money already put in the goal's Porquinho counts. */
+export const monthlyLeft = (s: State, g: Goal, period: string) =>
+  Math.max(0, g.monthly - Math.max(0, linkedContribution(s, g, period)));
 export function planningTotals(s: State, period: string) {
   const goals = s.planning?.goals ?? [],
     allocation = goals
       .flatMap((g) => g.movements)
-      .filter((m) => m.period === period)
-      .reduce((n, m) => n + m.delta, 0);
+      .filter((m) => m.period === period && !m.porquinhoId)
+      .reduce((n, m) => n + m.delta, 0) +
+      goals.reduce((n, g) => n + linkedContribution(s, g, period), 0);
   return {
     reserved: goals.reduce((n, g) => n + balance(g), 0),
+    linked: goals.reduce((n, g) => n + linkedSavings(s, g.id), 0),
     allocation,
     free: metrics(s, period).available - allocation,
     planned: goals
       .filter((g) => g.status === "active" && !g.months[period])
-      .reduce((n, g) => n + g.monthly, 0),
+      .reduce((n, g) => n + monthlyLeft(s, g, period), 0),
   };
 }
 export function move(
@@ -54,6 +60,7 @@ export function undo(g: Goal, id: string, date: string, period: string) {
     !m ||
     m.purchase ||
     m.reversalOf ||
+    m.porquinhoId ||
     g.movements.some((x) => x.reversalOf === id)
   )
     throw Error("Movimentação já desfeita ou vinculada à compra");
@@ -61,9 +68,9 @@ export function undo(g: Goal, id: string, date: string, period: string) {
     reversalOf: id,
   });
 }
-export function forecast(g: Goal, period: string) {
+export function forecast(g: Goal, period: string, saved = balance(g)) {
   const months = g.monthly
-    ? Math.ceil(Math.max(0, g.target - balance(g)) / g.monthly)
+    ? Math.ceil(Math.max(0, g.target - saved) / g.monthly)
     : null;
   return { months, period: months === null ? null : offset(period, months) };
 }
