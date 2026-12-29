@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import median
 from threading import Thread
 
+from confirm_helpers import confirm_app
 from playwright.sync_api import expect, sync_playwright
 
 from date_picker_helpers import select_date
@@ -293,7 +294,7 @@ def test_adoption_and_writes(browser):
         print("Rascunho obsoleto e pagamento concorrente: um token, 1.000 centavos, nenhum lançamento duplicado", flush=True)
 
         manual.get_by_role("button", name="Fechar lançamento", exact=True).click()
-        page.get_by_role("button", name="Descartar alterações", exact=True).click()
+        confirm_app(page, True, "Descartar as alterações")
         expect(page.get_by_role("button", name="Abrir versão atual")).to_be_visible()
         page.get_by_role("button", name="Abrir versão atual").click()
         expect(page.get_by_role("button", name="Abrir versão atual")).to_have_count(0)

@@ -116,7 +116,7 @@ def main():
             notice.get_by_role("button", name="Abrir lançamento").click()
             expect(first.get_by_label("Descrição", exact=True)).to_have_value("Mercado sintético")
             first.get_by_role("button", name="Fechar lançamento").click()
-            first.get_by_role("button", name="Descartar alterações").click()
+            confirm_app(first, True, "Descartar as alterações")
             expect(notice.get_by_role("button", name="Atualizar agora")).to_be_visible()
 
             # A field typed on the page itself asks before updating.

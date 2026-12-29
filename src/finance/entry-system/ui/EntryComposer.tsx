@@ -84,11 +84,12 @@ export function EntryComposer({
   }));
   const [filesValidating, setFilesValidating] = useState(false);
   const [files, setFiles] = useState<PendingReceipt[]>([]);
-  const original = useRef(draftKey(d));
+  // O formulário como estaria sem nada preenchido: acompanha a troca de tipo e a conta automática.
+  const [untouched, setUntouched] = useState(d);
   const [paymentDirty, setPaymentDirty] = useState(false),
     [catalogDirty, setCatalogDirty] = useState(false);
   const dirty =
-    draftKey(d) !== original.current ||
+    draftKey(d) !== draftKey(untouched) ||
     paymentDirty ||
     catalogDirty ||
     files.length > 0 ||
@@ -142,7 +143,10 @@ export function EntryComposer({
       next.accountId = activeCash[0].id;
     if (d.type === "card" && !activeCards.some((c) => c.id === d.cardId) && activeCards.length === 1)
       next.cardId = activeCards[0].id;
-    if (Object.keys(next).length) setD((x) => ({ ...x, ...next }));
+    if (Object.keys(next).length) {
+      setD((x) => ({ ...x, ...next }));
+      setUntouched((x) => ({ ...x, ...next }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l.accounts, l.cards, d.type]);
   const paid =
@@ -182,7 +186,7 @@ export function EntryComposer({
           destructive: true,
         }))
       )
-        return;
+        return false;
       v = { ...v, customInstallments: [] };
     }
     setD((x) => ({ ...x, ...v }));
@@ -190,6 +194,7 @@ export function EntryComposer({
     setAck(false);
     setPaidAck(false);
     setErrors({});
+    return true;
   }
   useEffect(() => {
     if (preview && preview.source !== JSON.stringify(state)) {
@@ -420,25 +425,27 @@ export function EntryComposer({
     )
       return;
     const base = initialDraft(state, type, d.period);
-    categoryOverrides.current = { paymentMode: false, frequency: false, salary: false };
-    patch({
+    const converted = (x: EntryDraft, generateTo: string): EntryDraft => ({
       ...base,
-      id: d.id,
-      description: d.description,
-      amount: d.amount,
-      date: d.date,
-      period: d.period,
-      generateTo: horizonCustomized.current ? d.generateTo : defaultRecurrenceHorizon(d.date),
-      note: d.note,
-      accountId: cash.some((a) => a.id === d.accountId)
-        ? d.accountId
+      id: x.id,
+      description: x.description,
+      amount: x.amount,
+      date: x.date,
+      period: x.period,
+      generateTo,
+      note: x.note,
+      accountId: cash.some((a) => a.id === x.accountId)
+        ? x.accountId
         : base.accountId,
       categoryId: l.categories
-        .find((c) => c.id === d.categoryId)
+        .find((c) => c.id === x.categoryId)
         ?.types.includes(type)
-        ? d.categoryId
+        ? x.categoryId
         : "",
-    }, true);
+    });
+    categoryOverrides.current = { paymentMode: false, frequency: false, salary: false };
+    if (await patch(converted(d, horizonCustomized.current ? d.generateTo : defaultRecurrenceHorizon(d.date)), true))
+      setUntouched((x) => converted(x, defaultRecurrenceHorizon(x.date)));
   }
   let first = "",
     quote: ReturnType<typeof quoteDraft> | undefined,

@@ -1,4 +1,5 @@
 """Draft and direct-save regression with synthetic data."""
+from confirm_helpers import confirm_app
 from notification_test_helpers import after_notification_setup
 from date_picker_helpers import select_date
 import functools, json, subprocess, threading
@@ -62,9 +63,11 @@ def main():
             page.get_by_role("button",name="Restaurar rascunho de lançamento").click()
             expect(d.get_by_label("Descrição",exact=True)).to_have_value("Rascunho sintético")
             d.get_by_role("button",name="Fechar lançamento").click()
-            confirmation=page.get_by_role("dialog",name="Alterações não salvas")
-            confirmation.get_by_role("button",name="Manter rascunho").click()
-            page.get_by_role("button",name="Restaurar rascunho de lançamento").click()
+            confirmation=page.get_by_role("alertdialog",name="Descartar as alterações não salvas?")
+            expect(confirmation.get_by_role("button")).to_have_text(["Continuar editando","Descartar"])
+            page.screenshot(path="/tmp/finly-aviso-fechar-pc.png")
+            confirm_app(page,False)
+            expect(d.get_by_role("button",name="Fechar lançamento")).to_be_focused()
             expect(d.get_by_label("Descrição",exact=True)).to_have_value("Rascunho sintético")
             select_date(d.get_by_label("Data da operação",exact=True), "2026-11-10")
             d.get_by_role("button",name="Salvar lançamento",exact=True).click()
@@ -73,6 +76,39 @@ def main():
             state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
             assert len([o for o in state["entryLedger"]["operations"] if o["description"]=="Rascunho sintético"])==1
             assert len(state["receipts"])==1
+            # Sem nada preenchido, trocar de tipo não conta como alteração: o X fecha direto.
+            # Com uma conta só, ela entra sozinha e também não conta.
+            for single in (False, True):
+                if single:
+                    state["entryLedger"]["accounts"]=[{**a,"archived":a["id"]!=cash[0]["id"]} if a["type"]!="credit_card" else a for a in state["entryLedger"]["accounts"]]
+                    page.evaluate("(s)=>localStorage.setItem('finly-v2',s)",json.dumps(state))
+                    page.reload()
+                cash=[a for a in state["entryLedger"]["accounts"] if a["type"]!="credit_card" and not a.get("archived")]
+                for kinds in (["Receita"],["Cartão","Reembolso"],["Transferência"]):
+                    page.get_by_role("button",name="Novo lançamento",exact=True).click()
+                    for kind in kinds: d.get_by_role("tab",name=kind,exact=True).click()
+                    expect(d.get_by_role("tab",name=kinds[-1],exact=True)).to_have_attribute("aria-selected","true")
+                    d.get_by_role("button",name="Fechar lançamento").click()
+                    expect(d).to_have_count(0)
+                    expect(page.get_by_role("alertdialog")).to_have_count(0)
+            # Um valor digitado antes da troca continua protegido, e apagar volta a fechar direto.
+            page.set_viewport_size({"width":390,"height":844})
+            page.get_by_role("button",name="Novo lançamento",exact=True).click()
+            d.get_by_label("Descrição",exact=True).fill("Digitado")
+            d.get_by_role("tab",name="Receita",exact=True).click()
+            page.keyboard.press("Escape")
+            page.screenshot(path="/tmp/finly-aviso-fechar-celular.png")
+            confirm_app(page,False)
+            expect(d.get_by_label("Descrição",exact=True)).to_have_value("Digitado")
+            d.get_by_label("Descrição",exact=True).fill("")
+            d.get_by_role("button",name="Cancelar",exact=True).click()
+            expect(d).to_have_count(0)
+            page.get_by_role("button",name="Novo lançamento",exact=True).click()
+            d.get_by_label("Descrição",exact=True).fill("Jogado fora")
+            d.get_by_role("button",name="Fechar lançamento").click()
+            confirm_app(page,True)
+            expect(d).to_have_count(0)
+            assert "Jogado fora" not in page.evaluate("localStorage.getItem('finly-v2')")
             ctx.close(); browser.close()
     finally: server.shutdown(); server.server_close()
     print("PASS: rascunho, arquivo, navegação, maximização, descarte e gravação única")
