@@ -21,3 +21,5 @@ Testes: `check_porquinho_goals.mjs` (regras) e `check_porquinho_browser.py` (tel
 Validação em 29/12: `run.py all` com 133/136. As 3 falhas (`check_finance_browser`, `check_navigation_ux`, `check_settings_help_browser`) foram por tempo de espera com a máquina cheia e passaram em execução isolada.
 
 Observação, já existente antes desta mudança: com o menu do PC recolhido, passar o mouse expande o menu e desloca os itens para baixo, então um clique rápido no ícone pode abrir outra tela.
+
+Ajuste após o teste no lab (29/12): o contorno de foco dos campos aparecia cortado porque o formulário corta o que passa da borda. O respiro foi para dentro do formulário e o contorno encosta no campo. Em tela baixa, o formulário agora rola; antes, o conteúdo de baixo ficava sem acesso por rolagem.

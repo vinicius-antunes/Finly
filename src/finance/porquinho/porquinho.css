@@ -44,8 +44,11 @@
 
 .pig-summary dd small { display: block; font-weight: 400; margin-top: 2px; }
 .pig-dialog > :not(.entry-dialog-header) { margin-inline: 26px; }
-.pig-dialog > .pig-form { padding-bottom: 24px; }
 @media (max-width: 680px) { .pig-dialog > :not(.entry-dialog-header) { margin-inline: 16px; } }
+/* O formulário corta o que passa da borda: o respiro fica por dentro, para o contorno de foco aparecer inteiro. */
+.entry-dialog.pig-dialog > .pig-form { margin-inline: 0; padding: 6px 26px 24px; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 680px) { .entry-dialog.pig-dialog > .pig-form { padding-inline: 16px; } }
+.pig-dialog .pig-field :is(input, select, button):focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 @media (max-width: 680px) {
   .pig-page .pig-panel { padding: 16px; }
   .pig-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px 12px; }

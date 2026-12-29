@@ -56,6 +56,13 @@ def create(page, name, cents, percent=None, double=False, target=None):
     button(page, "Novo porquinho").click()
     modal = page.locator(".pig-quick")
     modal.get_by_label("Nome do porquinho", exact=True).fill(name)
+    # O contorno de foco cabe no formulário (que corta o excesso) e o formulário rola em tela baixa.
+    assert modal.get_by_label("Nome do porquinho", exact=True).evaluate("""e => {
+      const form = e.closest('form'), style = getComputedStyle(e), out = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const field = e.getBoundingClientRect(), box = form.getBoundingClientRect();
+      return style.outlineStyle === 'solid' && field.left - out >= box.left && field.right + out <= box.right
+        && getComputedStyle(form).overflowY === 'auto';
+    }""")
     button(modal, "Continuar").click()
     if target:
         modal.get_by_label("Meta (opcional)", exact=True).fill(str(target))
