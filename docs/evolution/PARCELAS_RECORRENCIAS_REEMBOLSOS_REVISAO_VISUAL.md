@@ -12,3 +12,5 @@ Terceira etapa da revisão aba por aba. Dados gravados e regras de pagamento nã
 `AgreementActivity` virou `AgreementHistory` (só o histórico). `LedgerActivity`, que nenhuma tela usava, foi removido.
 
 Testes: `check_contracts_visual_browser.py` (novo), `check_reimbursements_browser.py`, `check_navigation_ux.py`, `check_entry_ui_management.py` e `check_integration_browser.py`.
+
+Barra do topo: no PC saiu a palavra "Finly" (e a trilha "FINLY / Tela", que repetia o título). O símbolo continua no menu lateral. No celular nada mudou.

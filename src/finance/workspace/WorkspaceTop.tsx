@@ -5,6 +5,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import { inEntries, inInvestments } from "@/finance/navigation";
 import { usePrivacy } from "@/finance/privacy";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const SyncLabel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__
   ? lazy(() => import("../sync/ui/SyncRunner").then(module => ({ default: module.SyncLabel }))) : null;
@@ -24,11 +25,13 @@ export function WorkspaceTop({
   onOpenNotifications: () => void;
 }) {
   const privacy = usePrivacy();
+  const mobile = useIsMobile();
   return (
     <header className="workspace-top">
       <SidebarTrigger className="finance-sidebar-trigger" />
+      {/* No PC o símbolo já está no menu lateral e o título da tela vem logo abaixo: só o espaço fica. */}
       <span className="breadcrumbs">
-        {screen === "overview" || inEntries(screen) ? "Finly" : `FINLY / ${inInvestments(screen) ? titles.investments : titles[screen]}`}
+        {!mobile ? null : screen === "overview" || inEntries(screen) ? "Finly" : `FINLY / ${inInvestments(screen) ? titles.investments : titles[screen]}`}
       </span>
       <span className="home-local-status">
         <i /> {SyncLabel ? <Suspense fallback="Armazenamento local"><SyncLabel /></Suspense> : "Armazenamento local"}
