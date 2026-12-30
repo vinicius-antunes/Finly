@@ -21,7 +21,7 @@ const set = (next: UpdateState) => {
 /** How long to wait for the browser to change versions before reloading anyway. */
 const HELD = 1500;
 const RETRY = "finly-update-retry";
-const HOUR = 60 * 60 * 1000;
+const CHECK_EVERY = 10 * 60 * 1000;
 
 export const standalone = () =>
   matchMedia("(display-mode: standalone)").matches ||
@@ -39,7 +39,8 @@ export async function requestPersistentStorage() {
 
 function track(registration: ServiceWorkerRegistration) {
   const offer = (worker: ServiceWorker | null) => {
-    if (worker && navigator.serviceWorker.controller) {
+    // After Ctrl + Shift + R the page has no controller, but an installed version still means there is a new one.
+    if (worker && registration.active) {
       waiting = worker;
       if (state === "idle") set("ready");
     }
@@ -55,7 +56,9 @@ function track(registration: ServiceWorkerRegistration) {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") check();
   });
-  window.setInterval(check, HOUR);
+  // A window side by side with another one never becomes hidden: coming back to it also checks.
+  window.addEventListener("focus", check);
+  window.setInterval(check, CHECK_EVERY);
 }
 
 const ask = (worker: ServiceWorker, type: string, limit: number) => new Promise<{ alone?: boolean } | null>((resolve) => {
@@ -105,7 +108,7 @@ export function registerServiceWorker() {
   let controlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     // The first installation takes control without a new version: nothing to reload.
-    if (!controlled) {
+    if (!controlled && !requested) {
       controlled = true;
       return;
     }

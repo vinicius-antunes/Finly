@@ -17,3 +17,11 @@ O Finly oficial usa o mesmo service worker e fica sujeito ao problema até receb
 | `check_pwa_mixed_deploy_browser.py` | Página antiga com lista nova, depois página nova sem o arquivo principal | A versão em uso continua abrindo; a nova entra quando completa | Conforme esperado em 6 rodadas | Aprovado |
 | `check_pwa_mixed_deploy_browser.py` | Service worker anterior com o arquivo trocado pela página | Tela vazia reproduzida; a versão corrigida entra e a abertura seguinte funciona | Conforme esperado em 6 rodadas | Aprovado |
 | `check_pwa_open_update`, `update`, `offline`, `install`, `mobile`, `check_security` | Base sintética | Sem regressão | Conforme esperado | Aprovado |
+
+## Faixa de nova versão que não aparecia (30/12)
+
+Depois de Ctrl + Shift + R, a página abre sem o service worker. A versão nova era baixada, mas a faixa só aparecia em páginas controladas por ele. O defeito é anterior à correção acima. Agora basta existir uma versão já instalada. O Finly também procura versão nova ao voltar para a janela e a cada 10 minutos (antes, só ao trocar de aba e a cada hora).
+
+| Teste | Dados sintéticos | Resultado esperado | Resultado obtido | Status |
+|---|---|---|---|---|
+| `check_pwa_hard_reload_browser.py` | Página recarregada sem cache e versão nova publicada | A faixa aparece e o clique troca a versão | Falhava antes da mudança; conforme esperado depois | Aprovado |
