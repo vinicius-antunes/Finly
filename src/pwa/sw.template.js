@@ -5,9 +5,57 @@ const VERSION = "__FINLY_SW_VERSION__";
 const FILES = __FINLY_SW_FILES__;
 const CACHE = "finly-app-" + VERSION;
 
+/** Files under /assets/ that a page asks for and this list does not have: the page belongs to another version. */
+const strangers = (html, files) => [...html.matchAll(/["'](\/assets\/[^"']+)["']/g)].map((match) => match[1])
+  .filter((file) => !files.includes(file));
+
+const isPage = (response) => /text\/html/.test(response.headers.get("Content-Type") ?? "");
+
+/** Loads the page again, once per version and only while the screen is blank. A page in use is never reloaded. */
+const OPEN_AGAIN = `const mark = "finly-open-again";
+if (!document.getElementById("root")?.childElementCount && sessionStorage.getItem(mark) !== "${VERSION}") {
+  sessionStorage.setItem(mark, "${VERSION}");
+  location.reload();
+}`;
+
+/**
+ * While a deploy spreads, the server can answer with the previous page, or with the page in place of a file it does
+ * not have yet. Keeping that mix would open a blank screen until the next version. Refusing it keeps the version in
+ * use, and the browser tries again on the next check.
+ */
+async function download(file) {
+  const response = await fetch(new Request(file, { cache: "reload" }));
+  const html = isPage(response);
+  if (!response.ok || html !== (file.endsWith("/") || file.endsWith(".html")) ||
+    (html && strangers(await response.clone().text(), FILES).length)) throw Error("Finly: arquivo de outra versão em " + file);
+  return response;
+}
+
+/** The installed version kept a mix (versions before this check allowed it) and cannot open. */
+async function brokenVersion() {
+  for (const key of await caches.keys()) {
+    if (!key.startsWith("finly-app-") || key === CACHE) continue;
+    const cache = await caches.open(key);
+    const page = await cache.match("/");
+    if (!page) continue;
+    const kept = await cache.keys();
+    if (strangers(await page.text(), kept.map((request) => new URL(request.url).pathname)).length) return true;
+    for (const request of kept)
+      if (/\.(js|css)$/.test(new URL(request.url).pathname) && isPage(await cache.match(request))) return true;
+  }
+  return false;
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) =>
-    cache.addAll(FILES.map((file) => new Request(file, { cache: "reload" })))));
+  event.waitUntil((async () => {
+    // Everything is checked before anything is kept.
+    const responses = await Promise.all(FILES.map(download));
+    const cache = await caches.open(CACHE);
+    await Promise.all(responses.map((response, i) => cache.put(FILES[i], response)));
+    // A blank screen has no button to accept the update, so the next opening already uses this version. Nothing reloads
+    // by itself: if some page still works, it only gets the usual request to reload.
+    if (await brokenVersion()) await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -57,6 +105,11 @@ self.addEventListener("fetch", (event) => {
         return (await cache.match("/")) ?? Promise.reject(error);
       }
     }
-    return (await cache.match(request, { ignoreSearch: true })) ?? fetch(request);
+    const kept = await cache.match(request, { ignoreSearch: true });
+    if (kept) return kept;
+    const response = await fetch(request);
+    // The browser changed versions while a page of the previous one was still opening, and its main file is gone.
+    return /^\/assets\/.*\.js$/.test(url.pathname) && isPage(response) ? new Response(OPEN_AGAIN,
+      { headers: { "Content-Type": "text/javascript; charset=utf-8" } }) : response;
   })());
 });
