@@ -1822,10 +1822,6 @@ html { touch-action:manipulation; }
   .pig-page .pig-panel { gap:8px; padding:12px 14px; }
   .pig-page .pig-actions { display:flex; flex-wrap:wrap; gap:6px; }
   .pig-page .pig-actions>button { width:auto; flex:0 1 auto; min-height:40px; padding-inline:12px; font-size:13px; }
-  .pig-page .pig-cdi { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-  .pig-page .pig-cdi>div { flex:1 1 200px; }
-  .pig-page .pig-cdi h2 { font-size:15px; }
-  .pig-page .pig-summary dl { gap:8px 18px; }
 }
 
 /* P5 (limpeza visual): Calendário. Explicação recolhida e, no celular, navegação numa

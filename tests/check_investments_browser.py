@@ -1,5 +1,6 @@
 """Investimentos on the production build, with synthetic records only."""
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from functools import partial
@@ -95,24 +96,33 @@ def main():
             assert saved["tax"] == "ir-regressivo" and saved["startDate"] == "2026-12-07"
             expect(page.get_by_test_id("investment-item")).to_have_count(1)
 
-            button(page, "Ver histórico").click()
+            detail = page.locator(".pig-detail")
+            expect(detail.get_by_role("heading", name="CDB sintético")).to_be_visible()
             movement(page, "deposit", 100000)
             expect(page.get_by_test_id("investments-total")).to_have_text("R$ 1.000,00")
-            expect(page.get_by_text("Sem extrato · valor aplicado", exact=False)).to_be_visible()
+            expect(detail.get_by_text("Valor aplicado, ainda sem extrato")).to_be_visible()
 
-            button(page, "Registrar saldo do extrato").click()
-            modal = page.get_by_role("dialog", name="Registrar saldo do extrato")
+            button(page, "Atualizar saldo").click()
+            modal = page.get_by_role("dialog", name="Atualizar saldo")
             modal.get_by_label("Saldo informado pela instituição", exact=True).fill("101234")
             button(modal, "Salvar").click()
             expect(modal).to_be_hidden()
             expect(page.get_by_test_id("investments-total")).to_have_text("R$ 1.012,34")
-            expect(page.get_by_text("Extrato de 07/12/2026", exact=False)).to_be_visible()
+            expect(detail.get_by_text("Pelo extrato de 07/12/2026")).to_be_visible()
 
             movement(page, "withdrawal", 50000, tax=300)
             expect(page.get_by_test_id("investments-total")).to_have_text("R$ 512,34")
-            expect(page.get_by_test_id("investment-estimate")).to_contain_text("Estimado hoje")
-            expect(page.get_by_test_id("investment-estimate")).to_contain_text("índice de 04/12/2026")
-            expect(page.get_by_test_id("investment-breakdown")).to_contain_text("IR 22,5%")
+            breakdown = page.get_by_test_id("investment-breakdown")
+            expect(breakdown).to_contain_text("índice de 04/12/2026")
+            expect(breakdown).to_contain_text("Imposto de renda (22,5%)")
+            # A conta fecha: aplicado + rendimento - descontos = você recebe.
+            cents = breakdown.locator("dl > div").evaluate_all(r"""rows => rows.map(row => {
+              const value = row.querySelector('dd').textContent;
+              return (/^\s*[-−]/.test(value) ? -1 : 1) * Number(value.replace(/\D/g, ''));
+            })""")
+            assert sum(cents[:-1]) == cents[-1] and cents[0] == 50000, cents
+            expect(detail.locator(".pig-latest li")).to_have_count(2)
+            expect(detail.locator(".pig-latest li").first).to_contain_text("Resgate")
             expect(page.get_by_test_id("investments-estimate")).to_be_visible()
             after = state(page)
             # Account leg: -1.000,00 + 497,00; ledger operations untouched (no income or expense created).
@@ -147,10 +157,11 @@ def main():
             rows = sim.get_by_test_id("simulation-row")
             expect(rows).to_have_count(4)
             # CDI 0,05% a.d.: LCI 90% isenta rende mais que CDB 100% com IR 17,5%; poupança fica por último.
-            expect(rows.first).to_contain_text("LCI/LCA 90% do CDI · melhor resultado")
+            expect(rows.first).to_contain_text(re.compile("LCI/LCA 90% do CDI.*Melhor resultado"))
             expect(rows.last).to_contain_text("Poupança")
-            expect(sim.get_by_text("Índices de CDI 04/12/2026", exact=False)).to_be_visible()
-            sim.get_by_label("Tesouro Prefixado (% a.a., opcional)").fill("12,5")
+            expect(sim.get_by_text("Índices de 04/12/2026", exact=False)).to_be_visible()
+            sim.get_by_text("Incluir Tesouro Prefixado e IPCA+").click()
+            sim.get_by_label("Tesouro Prefixado (% ao ano)").fill("12,5")
             button(sim, "Comparar").click()
             expect(rows).to_have_count(5)
             expect(sim.get_by_text("Tesouro Prefixado 12,5% a.a.")).to_be_visible()
@@ -161,7 +172,7 @@ def main():
             assert state(page) == stored
             if shots := __import__("os").environ.get("FINLY_INVESTMENTS_EVIDENCE"):
                 page.screenshot(path=shots + "/simulator.png", full_page=True)
-            button(page, "Voltar aos investimentos").click()
+            page.locator(".pig-return").click()
             expect(page.get_by_test_id("investment-item")).to_have_count(1)
 
             # Visão geral: total informado dos investimentos no cartão da reserva.
@@ -175,10 +186,22 @@ def main():
             mobile = browser.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo", viewport={"width": 390, "height": 844})
             phone = open_page(mobile, url, json.loads(json.dumps(after)), available=False)
             expect(button(phone, "Novo investimento")).to_be_visible()
+            # No celular a lista vem primeiro; abrir e voltar mostra uma parte de cada vez.
+            detail, total = phone.locator(".pig-detail"), phone.get_by_test_id("investments-total")
+            expect(detail).to_be_hidden()
+            phone.get_by_test_id("investment-item").get_by_role("button").click()
+            expect(detail.get_by_role("heading", name="CDB sintético")).to_be_focused()
+            expect(total).to_be_hidden()
+            expect(button(detail, "Estornar")).to_have_count(2)
             # Offline without cache: no invented estimate.
             expect(phone.get_by_text("Estimativa indisponível · CDI indisponível")).to_be_visible()
             expect(phone.get_by_test_id("investments-estimate")).to_have_count(0)
             width = phone.evaluate("document.documentElement.scrollWidth")
+            box = button(detail, "Estornar").first.bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= 390, box
+            button(phone, "Voltar aos investimentos").click()
+            expect(phone.get_by_test_id("investment-item").get_by_role("button")).to_be_focused()
+            expect(total).to_be_visible()
             if shots:
                 phone.screenshot(path=shots + "/mobile.png", full_page=True)
             assert width <= 390, width
@@ -186,11 +209,12 @@ def main():
             button(phone, "Simular e comparar").click()
             sim = phone.get_by_role("region", name="Simular e comparar investimentos")
             sim.get_by_label("Aporte mensal", exact=True).fill("50000")
-            sim.get_by_label("Tesouro Prefixado (% a.a., opcional)").fill("12")
+            sim.get_by_text("Incluir Tesouro Prefixado e IPCA+").click()
+            sim.get_by_label("Tesouro Prefixado (% ao ano)").fill("12")
             button(sim, "Comparar").click()
             expect(sim.get_by_test_id("simulation-row")).to_have_count(5)
             expect(sim.get_by_text("CDI indisponível", exact=True)).to_have_count(2)
-            expect(sim.get_by_test_id("simulation-row").first).to_contain_text("Tesouro Prefixado 12% a.a. · melhor resultado")
+            expect(sim.get_by_test_id("simulation-row").first).to_contain_text(re.compile("Tesouro Prefixado 12% a.a..*Melhor resultado"))
             width = phone.evaluate("document.documentElement.scrollWidth")
             if shots:
                 phone.screenshot(path=shots + "/simulator-mobile.png", full_page=True)

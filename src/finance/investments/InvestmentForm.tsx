@@ -61,7 +61,7 @@ export default function InvestmentForm({ action, state, snapshot, onClose, onSav
   const accounts = state.entryLedger?.accounts.filter(row => !row.archived && row.type !== "credit_card") ?? [];
   const titles = { create: "Novo investimento", edit: "Editar investimento",
     archive: item?.archived ? "Reativar investimento" : "Arquivar investimento",
-    deposit: "Aplicar", withdrawal: "Resgatar", statement: "Registrar saldo do extrato", reverse: "Estornar movimentação" };
+    deposit: "Aplicar", withdrawal: "Resgatar", statement: "Atualizar saldo", reverse: "Estornar movimentação" };
 
   async function save(command: InvestmentCommand) {
     if (inFlight.current || stale || removed) return;

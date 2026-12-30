@@ -9,8 +9,6 @@ import { inEntries, inInvestments } from "../navigation";
 import { Field } from "./ui";
 
 const subtitle: Partial<Record<Screen, string>> = {
-  porquinho: "Guarde dinheiro para cada objetivo.",
-  investments: "Acompanhe suas aplicações e o saldo informado por cada instituição.",
   more: "As outras telas do Finly.",
 };
 

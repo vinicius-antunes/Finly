@@ -1,6 +1,7 @@
 """End-to-end checks of the explicitly built experimental origin and storage."""
 import json
 import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from functools import partial
@@ -98,15 +99,15 @@ def financial_browser(browser):
         goal = init.get_by_test_id("pig-item").filter(has_text="Viagem e lazer")
         goal.get_by_role("button").click()
         init.locator(".pig-more > summary").click()
-        expect(init.get_by_text("Comprometido", exact=False)).to_contain_text("1.450,00")
-        expect(init.get_by_text("Contribuição de dezembro de 2026", exact=False)).to_contain_text("600,00")
+        expect(init.locator(".pig-split")).to_contain_text("1.450,00")
+        expect(init.locator(".pig-goal").filter(has_text="Plano de dezembro")).to_contain_text("600,00")
         button(init, "Destinar a metas").click()
         modal = init.get_by_role("dialog", name="Destinar a uma meta")
         modal.get_by_label("Meta financeira").select_option("seed-travel")
         modal.get_by_label("Total destinado à meta").fill("150000")
         button(modal, "Salvar").click()
         expect(modal).to_be_hidden()
-        expect(init.get_by_text("Comprometido", exact=False)).to_contain_text("1.500,00")
+        expect(init.locator(".pig-split")).to_contain_text("1.500,00")
         button(init, "Planejar contribuição").click()
         modal = init.get_by_role("dialog", name="Planejar contribuição")
         modal.get_by_label("Referência da contribuição").select_option("declared")
@@ -114,7 +115,7 @@ def financial_browser(browser):
         modal.get_by_label("Dia planejado").fill("8")
         button(modal, "Salvar").click()
         expect(modal).to_be_hidden()
-        expect(init.get_by_text("Contribuição de dezembro de 2026", exact=False)).to_contain_text("700,00")
+        expect(init.locator(".pig-goal").filter(has_text="Plano de dezembro")).to_contain_text("700,00")
         button(init, "Editar cadastro").click()
         modal = init.get_by_role("dialog", name="Editar porquinho")
         modal.get_by_label("Nome", exact=True).fill("Viagem fictícia revisada")
@@ -171,8 +172,8 @@ def financial_browser(browser):
         entry = init.locator('[data-entry-id="seed-manual-note"]:visible')
         expect(entry).to_be_visible()
         entry.locator("summary").click()
-        init.once("dialog", lambda confirmation: confirmation.accept())
         button(entry, "Excluir lançamento").click()
+        init.get_by_role("alertdialog").get_by_role("button", name=re.compile("^Excluir")).click()
         expect(entry).to_have_count(0)
         init.reload()
         assert not any(row["id"] == "seed-manual-note" for row in state(init)["transactions"])
@@ -269,8 +270,10 @@ def main():
                     prepare(context, mocked=False)
                     page = page_for(context)
                     go(page, "porquinho")
-                    expect(button(page, "Atualizar CDI")).to_be_enabled(timeout=15000)
-                    print("SGS ao vivo:", page.locator(".pig-cdi [role=status]").inner_text())
+                    button(page, "Simular e comparar").click()
+                    refresh = page.get_by_role("button", name="Atualizar CDI")
+                    expect(refresh).to_be_enabled(timeout=15000)
+                    print("SGS ao vivo:", refresh.inner_text())
             browser.close()
     finally:
         for server in (lab, baseline, wrong):

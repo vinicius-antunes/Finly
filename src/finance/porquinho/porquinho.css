@@ -5,20 +5,11 @@
 .pig-panel h3 { font-size: .9375rem; font-weight: 650; }
 .pig-panel .muted, .pig-panel small, .pig-field > span { font-size: .8125rem; }
 .pig-panel small { color: var(--muted-foreground); }
-.pig-page .pig-summary, .pig-page .pig-cdi, .pig-section-head {
+.pig-section-head {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
 }
-.pig-summary dl { display: flex; flex-wrap: wrap; gap: 12px 28px; min-width: 0; }
-.pig-summary dt { font-size: .875rem; }
-.pig-summary dd { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .pig-actions, .pig-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
 .pig-actions button { white-space: normal; height: auto; min-height: 36px; }
-.pig-list { list-style: none; margin: 0; padding: 0; }
-.pig-list li {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) auto; gap: 8px 16px;
-  align-items: center; padding: 12px 0; border-top: 1px solid var(--border);
-}
-.pig-list strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pig-form, .pig-results, .pig-review { display: grid; gap: 12px; min-width: 0; }
 .pig-results { border-top: 1px solid var(--border); padding-top: 12px; }
 .pig-form fieldset { min-width: 0; border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -37,12 +28,9 @@
 .pig-panel .entries-table :is(td, th) { white-space: normal; }
 .pig-panel .entries-table small { display: block; }
 @media (max-width: 680px) {
-  .pig-list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pig-list li .pig-actions { grid-column: 1 / -1; }
   .pig-form fieldset { grid-template-columns: minmax(0, 1fr); }
 }
 
-.pig-summary dd small { display: block; font-weight: 400; margin-top: 2px; }
 .pig-dialog > :not(.entry-dialog-header) { margin-inline: 26px; }
 @media (max-width: 680px) { .pig-dialog > :not(.entry-dialog-header) { margin-inline: 16px; } }
 /* O formulário corta o que passa da borda: o respiro fica por dentro, para o contorno de foco aparecer inteiro. */
@@ -51,8 +39,6 @@
 .pig-dialog .pig-field :is(input, select, button):focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 @media (max-width: 680px) {
   .pig-page .pig-panel { padding: 16px; }
-  .pig-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px 12px; }
-  .pig-summary dd { font-size: clamp(1rem, 5vw, 1.25rem); }
 }
 
 /* Porquinhos em Investimentos: lista e detalhe lado a lado; em tela estreita, um de cada vez. */
@@ -124,3 +110,37 @@
 .pig-effect strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pig-clear { justify-self: start; }
 .pig-foot button[type="submit"] { flex: 1; min-height: 44px; }
+
+/* Revisão visual de Investimentos */
+.pig-return { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; padding: 0; border: 0; background: none; color: var(--muted-foreground); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.pig-return svg, .inv-index svg { width: 16px; height: 16px; }
+.pig-latest li > span { flex: 1; }
+.pig-latest [data-in] { color: var(--accent-foreground); }
+.pig-latest li button { margin-inline-end: -10px; }
+.inv-sub { display: flex; justify-content: space-between; gap: 12px; }
+.inv-sub .pig-yield { font-size: .8125rem; white-space: nowrap; }
+.inv-lines, .inv-estimate dl { display: grid; gap: 0; }
+:is(.inv-lines, .inv-estimate dl) > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: .875rem; }
+:is(.inv-lines, .inv-estimate) dd { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.inv-lines, .inv-estimate) dt { color: var(--muted-foreground); }
+.inv-lines dd small { margin-inline-end: 8px; font-weight: 400; }
+.inv-estimate { display: grid; gap: 8px; }
+.inv-estimate .inv-net :is(dt, dd) { color: var(--foreground); font-weight: 650; font-size: 1rem; }
+.pig-split { display: grid; gap: 8px; }
+.inv-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.inv-facts dt { color: var(--muted-foreground); font-size: .8125rem; }
+.inv-facts dd { font-size: .875rem; font-weight: 600; }
+.pig-foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.pig-foot-row > button:first-child { margin-inline-start: -10px; }
+.inv-index { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--muted-foreground); font-size: .8125rem; text-align: start; cursor: pointer; }
+.pig-form details fieldset { padding-top: 8px; }
+.inv-ranking { display: grid; margin: 0; padding: 0; list-style: none; }
+.inv-ranking li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.inv-ranking li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.inv-ranking strong { font-variant-numeric: tabular-nums; }
+.inv-ranking small { grid-column: 1 / -1; }
+.inv-ranking .pig-track { margin: 2px 0; }
+.inv-ranking li:not([data-best]) .pig-track i { background: var(--muted-foreground); }
+.inv-best { padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-foreground); font-size: .75rem; font-weight: 600; }
+.sim-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 680px) { .sim-pair { grid-template-columns: minmax(0, 1fr); } }

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { Empty } from "@/components/ui/empty";
 import type { State } from "../model";
 import { useDisplayMoney, usePrivacy } from "../privacy";
@@ -20,74 +21,80 @@ const noItems: Investment[] = [];
 
 type Quotes = { cdi?: Awaited<ReturnType<typeof cdi.get>>; sgs?: Awaited<ReturnType<typeof indicators.get>> };
 
-function EstimateLine({ value }: { value?: Estimate }) {
+/** Conta da estimativa, linha por linha, do bruto ao que cairia na conta. */
+function Breakdown({ item, value }: { item: Investment; value?: Estimate }) {
   const money = useDisplayMoney();
+  if (!informedBalance(item).cents) return null;
   if (!value) return <p className="muted">Consultando índices…</p>;
   if (value.status === "unavailable") return <p className="muted">Estimativa indisponível · {value.reason}</p>;
-  return <p className="muted" data-testid="investment-estimate">Estimado hoje {money(value.grossCents)} · líquido se resgatar {money(value.netCents)}
-    {value.referenceDate ? ` · índice de ${dateLabel(value.referenceDate)}` : ""}</p>;
+  const invested = investedCents(item), gain = value.grossCents - invested;
+  const line = (label: string, cents: number, sign = "") => <div><dt>{label}</dt><dd>{sign}{money(cents)}</dd></div>;
+  return <div className="inv-estimate" data-testid="investment-breakdown">
+    <h3>Se resgatar hoje <small>estimativa</small></h3>
+    <dl>
+      {line(item.movements.some(row => row.kind === "withdrawal") ? "Aplicado, menos resgates" : "Aplicado", invested)}
+      {line("Rendimento", gain, gain > 0 ? "+ " : "")}
+      {value.irPercent ? line(`Imposto de renda (${String(value.irPercent).replace(".", ",")}%)`, value.irCents, "- ") : null}
+      {value.iofCents ? line("IOF", value.iofCents, "- ") : null}
+      {value.custodyCents ? line("Custódia", value.custodyCents, "- ") : null}
+      <div className="inv-net"><dt>Você recebe</dt><dd>{money(value.netCents)}</dd></div>
+    </dl>
+    <p className="muted">Usa o índice{value.referenceDate ? ` de ${dateLabel(value.referenceDate)}` : " mais recente"} para todo o período. O saldo do extrato sempre prevalece.</p>
+  </div>;
 }
 
-function Breakdown({ value }: { value?: Estimate }) {
-  const money = useDisplayMoney();
-  if (!value || value.status === "unavailable") return null;
-  return <p data-testid="investment-breakdown">Estimativa de hoje: bruto <strong>{money(value.grossCents)}</strong> · rendimento {money(value.gainCents)}
-    {value.iofCents ? ` · IOF ${money(value.iofCents)}` : ""}
-    {value.irPercent ? ` · IR ${String(value.irPercent).replace(".", ",")}% ${money(value.irCents)}` : " · Isento de IR"}
-    {value.custodyCents ? ` · custódia ${money(value.custodyCents)}` : ""} · líquido se resgatar <strong>{money(value.netCents)}</strong></p>;
-}
-
-function History({ item, state, open, estimated }: { item: Investment; state: State; open: (action: Action) => void; estimated?: Estimate }) {
+function Detail({ item, state, open, estimated, back }: {
+  item: Investment; state: State; open: (action: Action) => void; estimated?: Estimate; back: () => void;
+}) {
   const { hidden } = usePrivacy();
   const money = useDisplayMoney();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: false }); }, [item.id]);
+  const balance = informedBalance(item);
   const rows = useMemo(() => [...investmentHistory(item)].reverse(), [item]);
   const undone = new Set(item.movements.flatMap(row => row.kind === "reversal" ? [row.reversesId] : []));
-  return <section className="category-panel pig-panel" aria-labelledby="investment-history-heading">
-    <div className="pig-section-head">
-      <div><h2 id="investment-history-heading" ref={heading} tabIndex={-1}>Histórico do investimento</h2>
-        <p className="muted">{hidden ? "Identificação ocultada" : item.name} · Desde {dateLabel(item.startDate)}
-          {item.maturityDate ? ` · Vence em ${dateLabel(item.maturityDate)}` : ""}</p></div>
-      <div className="pig-actions">
-        {!item.archived && <>
-          <Button onClick={() => open({ type: "deposit", item })}>Aplicar</Button>
-          <Button variant="outline" onClick={() => open({ type: "withdrawal", item })}>Resgatar</Button>
-          <Button variant="outline" onClick={() => open({ type: "statement", item })}>Registrar saldo do extrato</Button>
-        </>}
-        <Button variant="outline" onClick={() => open({ type: "edit", item })}>Editar cadastro</Button>
-      </div>
+  const option = (label: string, help: string, action: () => void) => <button type="button" className="pig-line" aria-label={label} onClick={action}>
+    <span>{label}<small>{help}</small></span><ChevronRight aria-hidden="true" /></button>;
+  return <section className="category-panel pig-panel pig-detail" aria-labelledby="investment-detail-heading">
+    <div className="pig-detail-head">
+      <button type="button" className="pig-back" aria-label="Voltar aos investimentos" onClick={back}><ChevronLeft aria-hidden="true" /></button>
+      <span className="pig-icon" aria-hidden="true"><TrendingUp /></span>
+      <div><h2 id="investment-detail-heading" tabIndex={-1}>{hidden ? "Investimento" : item.name}</h2>
+        <p className="muted">{productLabel(item)} · {hidden ? "Instituição ocultada" : <>{item.institution} · {indexLabel(item.index)}</>}{item.archived && " · Arquivado"}</p></div>
     </div>
-    <p>Aplicado líquido <strong>{money(investedCents(item))}</strong> · {hidden ? "Rentabilidade ocultada" : indexLabel(item.index)} ·
-      {item.tax === "isento" ? " Isento de IR" : " IR pela tabela regressiva"} · Liquidez {item.liquidity === "diaria" ? "diária" : "no vencimento"}</p>
-    <Breakdown value={estimated} />
-    <p className="muted">A estimativa aplica o índice mais recente a todo o período e conta só dias úteis sem feriados. O saldo do extrato sempre prevalece.</p>
+    <div><strong className="pig-big">{money(balance.cents)}</strong>
+      <p className="muted">{balance.statementDate ? `Pelo extrato de ${dateLabel(balance.statementDate)}` : "Valor aplicado, ainda sem extrato"}</p></div>
+    {!item.archived ? <>
+      <div className="pig-main">
+        <Button onClick={() => open({ type: "deposit", item })}>Aplicar</Button>
+        <Button variant="outline" onClick={() => open({ type: "withdrawal", item })}>Resgatar</Button>
+      </div>
+      {option("Atualizar saldo", "Informe o saldo que aparece no extrato", () => open({ type: "statement", item }))}
+    </> : <p className="muted">Reative o investimento para voltar a movimentar.</p>}
+    <details className="pig-more"><summary>Mais opções</summary>
+      {option("Editar cadastro", "Nome, instituição, taxa e vencimento", () => open({ type: "edit", item }))}
+      {option(item.archived ? "Reativar" : "Arquivar", item.archived ? "Volta a aceitar movimentações" : "O saldo e o histórico continuam guardados", () => open({ type: "archive", item }))}
+    </details>
+    <Breakdown item={item} value={estimated} />
+    <dl className="inv-facts">
+      <div><dt>Desde</dt><dd>{dateLabel(item.startDate)}</dd></div>
+      <div><dt>Vencimento</dt><dd>{item.maturityDate ? dateLabel(item.maturityDate) : "Sem data"}</dd></div>
+      <div><dt>Resgate</dt><dd>{item.liquidity === "diaria" ? "Qualquer dia" : "No vencimento"}</dd></div>
+    </dl>
     {!!item.statements.length && <details className="pig-details">
       <summary>Saldos informados</summary>
       <ul>{[...item.statements].reverse().map(row => <li key={row.id}>{dateLabel(row.date)} · {money(row.balanceCents)}</li>)}</ul>
     </details>}
-    {rows.length ? <div className="table-scroll" role="region" aria-label="Movimentações do investimento" tabIndex={0}>
-      <table className="entries-table">
-        <thead><tr><th scope="col">Data e tipo</th><th scope="col">Valor</th><th scope="col">Ações</th></tr></thead>
-        <tbody>{rows.map(({ movement, posting, effectCents }) => {
-          const account = state.entryLedger?.accounts.find(row => row.id === posting.accountId);
-          return <tr key={movement.id}>
-            <td>{dateLabel(movement.date)}<small>{movementLabels[movement.kind]}
-              {movement.kind === "reversal" ? ` de ${movementLabels[posting.kind].toLowerCase()}` : undone.has(movement.id) ? " · Estornada" : ""}</small>
-              {account && <small>{hidden ? "Conta vinculada" : account.name}</small>}
-              {movement.note && !hidden && <small>{movement.note}</small>}
-            </td>
-            <td>{money(effectCents)}
-              {posting.withholding && <small>Líquido {money(netWithdrawal(posting))}
-                {posting.withholding.taxCents ? ` · Imposto ${money(posting.withholding.taxCents)}` : ""}
-                {posting.withholding.feeCents ? ` · Taxa ${money(posting.withholding.feeCents)}` : ""}</small>}
-            </td>
-            <td>{movement.kind !== "reversal" && !item.archived && !undone.has(movement.id) &&
-              <Button variant="ghost" onClick={() => open({ type: "reverse", item, original: movement })}>Estornar</Button>}</td>
-          </tr>;
-        })}</tbody>
-      </table>
-    </div> : <p className="muted">Nenhuma aplicação registrada.</p>}
+    <div className="pig-latest">
+      <h3>Movimentações</h3>
+      {rows.length ? <ul>{rows.map(({ movement, posting, effectCents }) => {
+        const account = state.entryLedger?.accounts.find(row => row.id === posting.accountId);
+        return <li key={movement.id}><span>{movementLabels[movement.kind]}{undone.has(movement.id) && " (estornada)"}
+          <small>{dateLabel(movement.date)}{account && !hidden && ` · ${account.name}`}{movement.note && !hidden && ` · ${movement.note}`}</small>
+          {posting.withholding && <small>Líquido {money(netWithdrawal(posting))}</small>}</span>
+          <strong data-in={effectCents > 0 || undefined}>{effectCents > 0 && "+ "}{money(effectCents)}</strong>
+          {movement.kind !== "reversal" && !item.archived && !undone.has(movement.id) &&
+            <Button variant="ghost" onClick={() => open({ type: "reverse", item, original: movement })}>Estornar</Button>}</li>;
+      })}</ul> : <p className="muted">Nenhuma aplicação registrada.</p>}
+    </div>
   </section>;
 }
 
@@ -131,53 +138,69 @@ export default function InvestmentsPage({ state, snapshot, onSaved }: {
     [...estimates.values()].reduce((sum, row) => sum + (row.status === "estimated" ? row.netCents : 0), 0) : undefined;
   const stale = quotes && (quotes.cdi?.status !== "current" || quotes.sgs?.status !== "current");
 
+  const list = useRef<HTMLUListElement>(null);
+  const slide = useSlidingSelection("fill");
+  const listRef = useCallback((node: HTMLUListElement | null) => { list.current = node; return slide(node); }, [slide]);
+  function choose(id: string) {
+    setSelected(id);
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("investment-detail-heading");
+      heading?.focus({ preventScroll: true });
+      if (window.matchMedia("(max-width: 900px)").matches) heading?.scrollIntoView({ block: "center" });
+    });
+  }
+  const saved = (next: State, serialized: string) => {
+    const created = next.investments?.items.find(item => !items.some(old => old.id === item.id));
+    onSaved(next, serialized);
+    if (created) choose(created.id);
+  };
+  const sorted = [...items].sort((a, b) => Number(a.archived) - Number(b.archived));
+  const current = selectedItem ?? sorted[0];
+  const total = totalInvestments(state.investments);
+  const indexDate = quotes?.cdi && quotes.cdi.status !== "unavailable" ? quotes.cdi.snapshot.quotes.daily.referenceDate : undefined;
   return <div className="pig-page">
-    <section className="category-panel pig-panel pig-summary" aria-label="Saldos dos investimentos">
-      <dl>
-        <div><dt>Saldo informado</dt><dd><span data-testid="investments-total">{money(totalInvestments(state.investments))}</span>
-          <small>Pelo último extrato, com as movimentações posteriores</small></dd></div>
-        <div><dt>Aplicado líquido</dt><dd>{money(invested)}<small>Aplicações menos resgates, sem rendimento</small></dd></div>
-        {estimatedTotal !== undefined && <div><dt>Estimado hoje</dt><dd><span data-testid="investments-estimate">{money(estimatedTotal)}</span>
-          <small>Líquido se resgatar hoje, sem IR, IOF e custódia{stale ? " · índices desatualizados" : ""}</small></dd></div>}
-      </dl>
-      <div className="pig-actions">
-        <Button variant="outline" disabled={loading} onClick={() => void load(true)}>
-          <RefreshCw aria-hidden="true" /> {loading ? "Consultando…" : "Atualizar índices"}
-        </Button>
-        <Button variant="outline" aria-pressed={view === "simulator"} onClick={() => setView(value => value === "records" ? "simulator" : "records")}>
-          {view === "records" ? "Simular e comparar" : "Voltar aos investimentos"}
-        </Button>
-        <Button onClick={() => setAction({ type: "create" })}><Plus aria-hidden="true" /> Novo investimento</Button>
-      </div>
-    </section>
-    {view === "simulator" ? <InvestmentSimulator rates={rates} stale={stale} /> : <>
-    {!!byProduct.length && <section className="category-panel pig-panel" aria-label="Saldo por produto">
-      <h2>Por produto</h2>
-      <ul className="pig-links">{byProduct.map(([product, cents]) => <li key={product}>{products[product]} · {money(cents)}</li>)}</ul>
-    </section>}
-    <section className="category-panel pig-panel" aria-label="Investimentos cadastrados">
-      <h2>Investimentos cadastrados</h2>
-      {items.length ? <ul className="pig-list">
-        {[...items].sort((a, b) => Number(a.archived) - Number(b.archived)).map((item, index) => {
-          const balance = informedBalance(item);
-          return <li key={item.id} data-testid="investment-item">
-            <div><h3>{hidden ? `Investimento ${index + 1}` : item.name}</h3>
-              <p className="muted">{productLabel(item)} · {hidden ? "Instituição ocultada" : item.institution} · {item.archived ? "Arquivado" : "Ativo"}</p></div>
-            <div><strong data-testid="investment-balance">{money(balance.cents)}</strong>
-              <p className="muted">{balance.statementDate ? `Extrato de ${dateLabel(balance.statementDate)}` : "Sem extrato · valor aplicado"}
-                {hidden ? "" : ` · ${indexLabel(item.index)}`}</p>
-              {quotes && <EstimateLine value={estimates.get(item.id)} />}</div>
-            <div className="pig-actions">
-              <Button variant="outline" aria-pressed={selected === item.id} onClick={() => setSelected(value => value === item.id ? undefined : item.id)}>Ver histórico</Button>
-              <Button variant="ghost" onClick={() => setAction({ type: "archive", item })}>{item.archived ? "Reativar" : "Arquivar"}</Button>
-            </div>
-          </li>;
-        })}
-      </ul> : <Empty title="Nenhum investimento cadastrado" description="Cadastre um investimento para acompanhar aplicações, resgates e o saldo de cada instituição."
+    {view === "simulator" ? <>
+      <button type="button" className="pig-return" onClick={() => setView("records")}><ChevronLeft aria-hidden="true" /> Aplicações</button>
+      <InvestmentSimulator rates={rates} stale={stale} />
+    </> : <div className="pig-cols" data-open={selectedItem ? true : undefined}>
+      <section className="category-panel pig-panel pig-overview" aria-label="Investimentos cadastrados">
+        <div className="pig-top">
+          <div><p className="muted">Saldo das aplicações</p>
+            <strong className="pig-big" data-testid="investments-total">{money(total)}</strong>
+            {estimatedTotal !== undefined && <p className="pig-yield">Cerca de <span data-testid="investments-estimate">{money(estimatedTotal)}</span> se resgatar tudo hoje</p>}
+            {items.length > 0 && <p className="muted">{money(invested)} aplicados, menos os resgates</p>}</div>
+          <Button onClick={() => setAction({ type: "create" })}><Plus aria-hidden="true" /> Novo investimento</Button>
+        </div>
+        {items.length ? <ul className="pig-cards inv-cards" ref={listRef}>
+          {sorted.map((item, index) => {
+            const value = estimates.get(item.id), balance = informedBalance(item).cents;
+            return <li key={item.id} data-testid="investment-item"><button type="button" aria-pressed={current?.id === item.id} data-chosen={selectedItem ? true : undefined}
+              onClick={() => choose(item.id)}>
+              <span className="pig-icon" aria-hidden="true"><TrendingUp /></span>
+              <span className="pig-name">{hidden ? `Investimento ${index + 1}` : item.name}</span>
+              <strong data-testid="investment-balance">{money(balance)}</strong>
+              <small className="inv-sub"><span>{productLabel(item)}{!hidden && ` · ${indexLabel(item.index)}`}{item.archived && " · Arquivado"}</span>
+                {value?.status === "estimated" && value.gainCents > 0 && <span className="pig-yield">+ {money(value.gainCents)}</span>}</small>
+            </button></li>;
+          })}
+        </ul> : <Empty title="Nenhum investimento cadastrado" description="Cadastre um investimento para acompanhar aplicações, resgates e o saldo de cada instituição."
           action={<Button variant="outline" onClick={() => setAction({ type: "create" })}>Criar primeiro investimento</Button>} />}
-    </section>
-    {selectedItem && <History key={selectedItem.id} item={selectedItem} state={state} open={setAction} estimated={estimates.get(selectedItem.id)} />}
-    </>}
-    {action && <InvestmentForm action={action} state={state} snapshot={snapshot} onClose={() => setAction(undefined)} onSaved={onSaved} />}
+        {byProduct.length > 1 && <details className="pig-details"><summary>Ver por tipo</summary>
+          <dl className="inv-lines">{byProduct.map(([product, cents]) => <div key={product}><dt>{products[product]}</dt>
+            <dd>{!hidden && total > 0 && <small>{Math.round(cents / total * 100)}%</small>} {money(cents)}</dd></div>)}</dl></details>}
+        <div className="pig-foot-row">
+          <Button variant="ghost" onClick={() => setView("simulator")}>Simular e comparar</Button>
+          <button type="button" className="inv-index" disabled={loading} onClick={() => void load(true)}>
+            {loading ? "Consultando índices…" : indexDate ? `Índices de ${dateLabel(indexDate)}` : "Índices indisponíveis"}{!loading && indexDate && stale && " (desatualizados)"}
+            <span className="sr-only">Atualizar índices</span> <RefreshCw aria-hidden="true" /></button>
+        </div>
+      </section>
+      {current && <div className="pig-side"><Detail key={current.id} item={current} state={state} open={setAction} estimated={estimates.get(current.id)} back={() => {
+          const id = current.id;
+          setSelected(undefined);
+          requestAnimationFrame(() => list.current?.querySelectorAll("button")[sorted.findIndex(item => item.id === id)]?.focus());
+        }} /></div>}
+    </div>}
+    {action && <InvestmentForm action={action} state={state} snapshot={snapshot} onClose={() => setAction(undefined)} onSaved={saved} />}
   </div>;
 }
