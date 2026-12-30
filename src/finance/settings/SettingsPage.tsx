@@ -32,6 +32,8 @@ import { legacyCardLabels, settingsHelp, settingsLabels } from "./labels";
 import type { Setting } from "./search";
 
 const SettingsSearch = lazy(() => import("./SettingsSearch"));
+// Só o site de testes carrega este código.
+const DemoButton = typeof __FINLY_DEMO__ === "boolean" && __FINLY_DEMO__ ? lazy(() => import("../../experimental/DemoData")) : null;
 // Only the sync laboratory carries this code.
 const SyncPanel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("../sync/ui/SyncPanel")) : null;
 
@@ -360,6 +362,13 @@ export function SettingsPage({
                 onSelect={(raw) => onBackupImport({ legacy: raw })}
               />
             </section>
+            {DemoButton && (
+              <section className="backup-settings-group">
+                <h3>Dados fictícios</h3>
+                <p>Só no site de testes: troca os dados deste navegador por uma base de exemplo.</p>
+                <Suspense fallback={null}><DemoButton state={s} commit={commit} setError={setError} /></Suspense>
+              </section>
+            )}
             <div className="danger-zone">
               <h3>Zona de cuidado</h3>
               <p>Exporte um backup antes de limpar seus dados.</p>

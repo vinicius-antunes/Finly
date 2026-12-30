@@ -3,7 +3,7 @@ import { overviewDetails } from "./overview";
 import { dueReadings } from "./dashboard/readings";
 import { combinedInvoiceStatus, invoiceBalance, settlementTotals } from "./entry-system/finance";
 import { ledgerChartEntries } from "./entry-system/state";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isOriginal, readDashboard, type Breakpoint } from "./dashboard/layout";
 import type { CoreWidgets, WidgetData } from "./dashboard/types";
 import {
@@ -38,7 +38,7 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
-  onStart: { newEntry: () => void; importFile: () => void; restore: () => void; /** Tutorial de primeiro acesso; só em base nova. */ setup?: () => void };
+  onStart: { newEntry: () => void; importFile: () => void; restore: () => void; /** Tutorial de primeiro acesso; só em base nova. */ setup?: () => void; /** Só no site de testes. */ demo?: ReactNode };
   widgetData: WidgetData;
   editingDashboard: boolean;
   onCloseDashboard: () => void;
@@ -298,6 +298,7 @@ export function HomeOverview({
             <Button variant={onStart.setup ? "outline" : "default"} onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
             <Button variant="outline" onClick={onStart.importFile}>Importar planilha</Button>
             <Button variant="outline" onClick={onStart.restore}>Restaurar backup</Button>
+            {onStart.demo}
           </div>
         </MagicCard>
       )}

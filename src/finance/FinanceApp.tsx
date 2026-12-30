@@ -146,6 +146,8 @@ function LegacyFinanceRoot() {
   );
 }
 // Only the sync laboratory carries this code.
+// Só o site de testes carrega este código.
+const DemoButton = typeof __FINLY_DEMO__ === "boolean" && __FINLY_DEMO__ ? lazy(() => import("../experimental/DemoData")) : null;
 const SyncRunner = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("./sync/ui/SyncRunner")) : null;
 
 export function FinanceApp(props: { initial: State; initialNotice?: string }) {
@@ -406,6 +408,7 @@ function FinanceWorkspace({
                 importFile: () => setIntelligentImport({ guide: false }),
                 restore: restoreBackup,
                 setup: newBase ? () => setFirstAccess(true) : undefined,
+                demo: DemoButton && <Suspense fallback={null}><DemoButton state={s} commit={commit} setError={setError} /></Suspense>,
               }}
               editingDashboard={editingDashboard}
               onCloseDashboard={closeDashboard}

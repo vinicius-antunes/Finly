@@ -660,7 +660,7 @@ def main():
             dist = Path(output) / "lab"
             copytree(os.environ["FINLY_AUTHORITY_DIST"], dist)
         if selected == "empty":
-            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed distribuiu o módulo fictício."
+            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed preencheria a base sozinho. Os dados fictícios só entram pelo botão (DemoData)."
         build_probe(dist / "probe")
         build_probe(dist / "probe-v1", enabled=False)
         build_probe(dist / "probe-legacy", origin=OLD_ORIGIN, enabled=False)
