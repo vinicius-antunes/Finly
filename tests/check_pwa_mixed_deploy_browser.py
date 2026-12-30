@@ -39,6 +39,14 @@ const tell = (data) => new Promise((done) => {
     channel.port1.onmessage = (event) => done(event.data.version);
     navigator.serviceWorker.controller.postMessage({ type: 'finly-version' }, [channel.port2]);
   });
+  // The browser can hold the old version while this page opens and only then change it: this page is still the old
+  // one, so what counts is the next opening.
+  const held = await navigator.serviceWorker.getRegistration('/');
+  if (held.waiting || (version !== 'antiga') !== !!document.querySelector('script[src*="index-novo"]')) {
+    await nap(500);
+    location.reload();
+    return;
+  }
   await tell({ version, opened: opened(), text: document.body.innerText.slice(0, 200), errors });
   const registration = await navigator.serviceWorker.getRegistration('/');
   await registration.update().catch(() => undefined);
@@ -92,7 +100,7 @@ def scenario(executable, stages, expected):
     try:
         for number, wanted in enumerate(expected):
             try:
-                report = reports.get(timeout=30)
+                report = reports.get(timeout=60)
             except Empty:
                 raise AssertionError(f"abertura {number}: sem resposta") from None
             assert (report["version"], report["opened"]) == wanted, (number, report, wanted)

@@ -1,5 +1,5 @@
 """Revisão de Planejamentos: total guardado com o Porquinho, previsão, aviso de prazo, menu e privacidade."""
-import functools, http.server, json, subprocess, threading
+import functools, http.server, json, re, subprocess, threading
 from datetime import datetime
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -71,6 +71,7 @@ try:
         opener.click()
         bring = goal("Viagem de férias").get_by_role("button", name="Levar para um porquinho")
         expect(bring).to_be_visible()
+        expect(goal("Viagem de férias").locator(".entry-menu > div")).to_have_attribute("style", re.compile("top"))
         box = bring.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= 1440
         page.keyboard.press("Escape")

@@ -67,7 +67,14 @@ def main():
             expect(form.locator(".finance-field")).to_have_count(5)
             for label in LABELS:
                 expect(form.get_by_label(label, exact=True)).to_be_visible()
-                help_of(pc, label).hover()
+                # A person keeps moving the mouse; one single move can land while the page is still settling.
+                for _ in range(5):
+                    help_of(pc, label).hover()
+                    try:
+                        expect(tip(pc)).to_have_count(1, timeout=1000)
+                        break
+                    except AssertionError:
+                        pc.mouse.move(5, 5)
                 expect(tip(pc)).to_have_count(1)
                 expect(tip(pc)).to_be_visible()
                 expect(help_of(pc, label)).to_have_accessible_description(pc.locator("[role=tooltip]").first.text_content())

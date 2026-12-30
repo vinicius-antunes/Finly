@@ -86,6 +86,8 @@ def main():
                 card.locator("summary").tap()
                 menu = card.locator(".entry-menu > div")
                 expect(menu).to_be_visible()
+                # O menu ganha a posição logo depois de abrir.
+                expect(menu).to_have_attribute("style", re.compile("top"))
                 assert menu.evaluate("""e => [...e.querySelectorAll('button')].every(b => {
                     const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })""")
                 expect(page.get_by_role("dialog")).to_have_count(0)
