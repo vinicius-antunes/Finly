@@ -50,6 +50,8 @@ def main():
                 expect(cards.first.locator(".contract-summary")).to_have_text(re.compile(r"^2 de 3 pagas · Falta R\$\s98,52 · Próxima em dezembro de 2026$"))
                 search, status = page.get_by_label("Pesquisar compra", exact=True).bounding_box(), page.get_by_label("Situação", exact=True).bounding_box()
                 assert abs(search["y"] - status["y"]) < 6, (search, status)
+                arrow = page.get_by_label("Situação", exact=True).evaluate("e => [getComputedStyle(e).appearance, getComputedStyle(e).backgroundImage.slice(0, 9)]")
+                assert arrow == ["none", 'url("data'], arrow
                 page.get_by_label("Situação", exact=True).select_option("single")
                 expect(cards).to_have_count(9)
                 expect(cards.locator(".contract-summary").filter(has_text="À vista")).to_have_count(9)

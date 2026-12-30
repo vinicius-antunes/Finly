@@ -14,3 +14,5 @@ Terceira etapa da revisão aba por aba. Dados gravados e regras de pagamento nã
 Testes: `check_contracts_visual_browser.py` (novo), `check_reimbursements_browser.py`, `check_navigation_ux.py`, `check_entry_ui_management.py` e `check_integration_browser.py`.
 
 Barra do topo: no PC saiu a palavra "Finly" (e a trilha "FINLY / Tela", que repetia o título). O símbolo continua no menu lateral. No celular nada mudou.
+
+Campos de seleção: todos usam a seta fina do "Mês de referência", a 12 px da borda, em vez da seta do navegador (`--select-arrow` em `styles.css`). Em alto contraste do sistema continua a seta nativa. O Importador mantém a que já desenhava.

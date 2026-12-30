@@ -2016,3 +2016,20 @@ html { touch-action:manipulation; }
   .refund-actions { margin-left:0; flex-wrap:nowrap; gap:4px; }
   .refund-foot>details>summary { padding:8px 0; }
 }
+
+/* Seta dos campos de seleção: a mesma do "Mês de referência" (Chevron fino, a 12 px da
+   borda) no lugar da seta do navegador. !important porque cada tela define o próprio
+   background e padding. O Importador já desenha a sua. */
+:root { --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+html:is([data-theme="graphite"],[data-theme="dark"]) { --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23aaa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+@media not (forced-colors:active) {
+  select:not([multiple],.importer-select select) {
+    appearance:none;
+    padding-right:36px !important;
+    background-image:var(--select-arrow) !important;
+    background-repeat:no-repeat !important;
+    background-position:right 12px center !important;
+    background-size:16px !important;
+    text-overflow:ellipsis;
+  }
+}
