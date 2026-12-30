@@ -25,6 +25,8 @@ export function MonthlySpendingChart({
   const displayMoney = useDisplayMoney();
   const data = useMemo(() => monthlySpending(entries, period), [entries, period]);
   const hidden = usePrivacy().hidden;
+  const current = data.at(-1)?.total ?? 0, before = data.at(-2)?.total ?? 0;
+  const change = before ? Math.round((current / before - 1) * 100) : 0;
   const empty = data.every((month) => !month.total);
   if (hidden || empty)
     return (
@@ -42,8 +44,11 @@ export function MonthlySpendingChart({
   return (
     <MagicCard className="home-panel monthly-spending">
       <h2>Gastos mensais</h2>
-      <strong className="widget-month-total">{displayMoney(data.at(-1)?.total ?? 0)}</strong>
-      <p className="muted">Despesas registradas nos últimos seis meses</p>
+      <div className="spending-now">
+        <strong className="widget-month-total">{displayMoney(current)}</strong>
+        <span className="muted">{!before ? "Sem gastos no mês anterior" : !change ? "Igual ao mês anterior"
+          : `${Math.abs(change)}% ${change < 0 ? "menos" : "mais"} que ${data.at(-2)!.label}`}</span>
+      </div>
       <ChartContainer
         role="region"
         config={config}

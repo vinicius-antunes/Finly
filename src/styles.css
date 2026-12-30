@@ -1386,7 +1386,6 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .overview-page .home-heading .home-header-actions { grid-template-columns: minmax(0, 1fr) 42px; }
   .overview-page .home-toolbar { grid-column: 1 / -1; }
 }
-.widget-month-total { display: none; }
 .dashboard-trigger[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); }
 .home-start{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;margin-bottom:16px}
 .home-start>p{grid-column:1;margin:0}
@@ -1943,3 +1942,27 @@ html { touch-action:manipulation; }
   margin: 0; padding: 0; list-style: none; pointer-events: none;
 }
 [data-slide-ghost]:is([data-slide-ghost="ring"], [data-slide-ghost="line"]) { z-index: 1; }
+
+/* Revisão visual da Visão geral (docs/evolution/VISAO_GERAL_REVISAO_VISUAL.md) */
+.finance-app .executive-dashboard .home-balance{justify-content:flex-start}
+.finance-app .executive-dashboard .home-balance-bottom{margin-top:auto}
+.finance-app .executive-dashboard .home-reserve h2{color:var(--foreground)}
+.finance-app .executive-dashboard .home-reserve button{align-self:flex-start;justify-content:flex-start;padding:0;height:auto;min-height:36px;font-size:13px;gap:4px}
+.home-reserve-rows,.home-budget-parts{margin:0;font-size:13px}
+.home-reserve-rows{display:grid;gap:4px;border-top:1px solid var(--border);padding-top:10px}
+.home-reserve-rows>div{display:flex;justify-content:space-between;gap:12px}
+.home-reserve-rows dt,.home-budget-parts dt{color:var(--muted-foreground)}
+.home-reserve-rows dd,.home-budget-parts dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.home-budget-parts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:4px}
+.spending-now{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.spending-now strong{font-size:22px;letter-spacing:-.5px}
+.spending-now span{font-size:13px}
+.finance-app .executive-dashboard .home-indicator>div{display:flex;flex-direction:column;align-self:stretch;flex:1;min-width:0}
+.finance-app .executive-dashboard .home-indicator button{margin-top:auto;align-self:flex-start}
+.finance-app .home-attention button{padding-inline:0;gap:10px}
+.home-attention-text{flex:1;min-width:0}
+.home-attention-text small{display:block;color:var(--muted-foreground);font-size:12px;margin-top:1px}
+.home-attention-text small[data-late=true]{color:color-mix(in oklab,var(--destructive) 78%,var(--foreground))}
+.home-attention button strong{font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.finance-app .executive-dashboard .home-indicator{display:flex;flex-direction:column}}
+@media(min-width:601px){.home-attention-text{display:flex;align-items:baseline;gap:10px}.home-attention-text small{margin:0}}
