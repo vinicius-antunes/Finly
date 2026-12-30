@@ -122,7 +122,7 @@ def measure(browser, url, fixture, script_sizes):
 
     start = perf_counter()
     page.evaluate("(period) => location.hash = '#/planejamentos?competencia=' + period", PERIOD)
-    page.get_by_label("Resumo dos planejamentos").wait_for()
+    page.get_by_label("Resumo das metas").wait_for()
     viewport_ready(page)
     result["planning"] = elapsed(start)
 

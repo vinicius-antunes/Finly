@@ -1,71 +1,77 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useDisplayMoney, usePrivacy } from "../privacy";
-import { defaults, typeIds, types, type Preferences, type Source } from "./rules";
-import { parseNumbers } from "./storage";
+import { defaults, types, type NoticeType, type Preferences, type Source } from "./rules";
 import type { NotificationCenter } from "./useNotifications";
 import "./notifications.css";
 
+const groups: [string, NoticeType[]][] = [
+  ["Cartões", ["invoice", "closing", "purchase", "limit"]],
+  ["Contas e recebimentos", ["expense", "overdue", "recurring", "income", "refund"]],
+  ["Metas e Porquinho", ["planning", "pig_contribution", "pig_goal", "pig_reconcile"]],
+  ["Geral", ["summary", "backup"]],
+];
+const list = new Intl.ListFormat("pt-BR");
+const union = (...rows: readonly number[][]) => [...new Set(rows.flat())].sort((a, b) => a - b);
+function when(days: number[]) {
+  const before = days.filter(day => day > 0).sort((a, b) => b - a);
+  const text = before.length ? list.format(before.map(String)) + (before.length === 1 && before[0] === 1 ? " dia antes" : " dias antes") : "";
+  return days.includes(0) ? text ? text + " e no dia" : "No dia" : text;
+}
+
+/** Opções que ligam e desligam, com pelo menos uma sempre marcada. */
+function Choices({ label, options, value, name, onChange }: {
+  label: string; options: number[]; value: number[]; name: (option: number) => string; onChange: (value: number[]) => void;
+}) {
+  return <div className="notification-choices" role="group" aria-label={label}>{options.map(option => {
+    const on = value.includes(option);
+    return <button key={option} type="button" aria-pressed={on} disabled={on && value.length === 1}
+      onClick={() => onChange(on ? value.filter(item => item !== option) : [...value, option])}>{name(option)}</button>;
+  })}</div>;
+}
+
 export function NotificationSettings({ center }: { center: NotificationCenter }) {
-  const [draft, setDraft] = useState(center.local.preferences);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [inputs, setInputs] = useState(() => Object.fromEntries(typeIds.map(type =>
-    [type, (draft.days[type] ?? types[type][2]).join(", ")])));
-  const [limits, setLimits] = useState(draft.limits.join(", "));
-  const [backup, setBackup] = useState(String(draft.backupDays));
-  function save(event: FormEvent) {
-    event.preventDefault();
-    const days: Preferences["days"] = {};
-    for (const type of typeIds) {
-      if (!types[type][2].length || type === "purchase") continue;
-      const offsets = parseNumbers(inputs[type], 0, 90);
-      if (!offsets) { setError("Informe antecedências de 0 a 90 dias, separadas por vírgulas."); return; }
-      days[type] = offsets;
-    }
-    const thresholds = parseNumbers(limits, 1, 100);
-    if (!thresholds || !/^\d+$/.test(backup) || Number(backup) > 90) {
-      setError("Use percentuais inteiros de 1 a 100 e uma frequência de backup de 0 a 90 dias.");
-      return;
-    }
-    center.configure({ ...draft, days, limits: thresholds, backupDays: Number(backup) });
-    setError(""); setSaved(true);
-  }
-  return <section className="category-panel">
-    <h2>Notificações</h2>
-    <form className="notification-options" onSubmit={save} onChange={() => setSaved(false)}>
-      <label><input type="checkbox" data-setting="notification-enabled" checked={draft.enabled}
-        onChange={e => setDraft({ ...draft, enabled: e.target.checked })} /> Ativar notificações</label>
-      <p className="muted">Antecedências em dias, separadas por vírgulas. Use 0 para a data do compromisso.</p>
-      {typeIds.map(type => <div className="notification-setting" key={type}>
-        <label><input type="checkbox" data-setting={"notification-" + type} checked={!draft.disabled.includes(type)}
-          onChange={e => setDraft({ ...draft, disabled: e.target.checked
-            ? draft.disabled.filter(item => item !== type) : [...draft.disabled, type] })} />
-          {types[type][0]}</label>
-        {types[type][2].length > 0 && type !== "purchase" && <Input
-          aria-label={"Antecedências de " + types[type][0]} value={inputs[type]} maxLength={50}
-          onChange={e => setInputs({ ...inputs, [type]: e.target.value })} />}
-        {type === "limit" && <label>Percentuais do limite estimado <Input data-setting="notification-limits" value={limits} maxLength={60} onChange={e => setLimits(e.target.value)} /></label>}
-        {type === "backup" && <label>Frequência do lembrete em dias <Input data-setting="notification-backup-days" type="number" min={0} max={90}
-          value={backup} onChange={e => setBackup(e.target.value)} /></label>}
-      </div>)}
-      {error && <p role="alert">{error}</p>}
+  const preferences = center.local.preferences;
+  const [editing, setEditing] = useState<NoticeType>();
+  const save = (change: Partial<Preferences>) => center.configure({ ...preferences, ...change });
+  const toggle = (type: NoticeType, on: boolean) => save({ disabled: on ? preferences.disabled.filter(item => item !== type) : [...preferences.disabled, type] });
+  return <>
+    <section className="category-panel setting-rows">
+      <label className="setting-row"><span>Ativar notificações<small>Aparecem no sino, dentro do Finly</small></span>
+        <input type="checkbox" role="switch" aria-label="Ativar notificações" data-setting="notification-enabled" checked={preferences.enabled} onChange={event => save({ enabled: event.target.checked })} /></label>
       {center.storageError && <p role="alert">O navegador não conseguiu salvar as preferências.</p>}
-      {!center.storageError && saved && <p role="status">Preferências salvas.</p>}
-      <div className="finance-actions">
-        <Button type="submit">Salvar preferências</Button>
-        <Button type="button" variant="outline" onClick={async () => {
-          if (!(await confirmDialog({ title: "Restaurar as preferências padrão de notificações?", confirmLabel: "Restaurar" }))) return;
-          center.configure(defaults); setDraft(defaults);
-          setInputs(Object.fromEntries(typeIds.map(type => [type, types[type][2].join(", ")])));
-          setLimits(defaults.limits.join(", ")); setBackup(String(defaults.backupDays));
-          setSaved(true); setError("");
-        }}>Restaurar padrões</Button>
-      </div>
-    </form>
-  </section>;
+    </section>
+    <div className="notification-groups" data-off={!preferences.enabled || undefined}>
+    {groups.map(([title, ids]) => <section key={title} className="category-panel setting-rows" aria-label={title}>
+      <h2>{title}</h2>
+      {ids.map(type => {
+        const on = !preferences.disabled.includes(type);
+        const timed = types[type][2].length > 0 && type !== "purchase";
+        const days = [...(preferences.days[type] ?? types[type][2])];
+        const summary = timed ? when(days) : type === "limit" ? `Ao chegar em ${list.format(preferences.limits.map(value => value + "%"))}`
+          : type === "backup" ? preferences.backupDays ? `A cada ${preferences.backupDays} dias` : "Todo dia" : "";
+        return <div key={type} className="notification-row">
+          <div className="setting-row"><span>{types[type][0]}
+            {summary && on && <button type="button" className="notification-when" data-setting={type === "limit" ? "notification-limits" : type === "backup" ? "notification-backup-days" : undefined}
+              aria-label={`${types[type][0]}: ${summary}. Alterar`} aria-expanded={editing === type}
+              onClick={() => setEditing(editing === type ? undefined : type)}>{summary}<ChevronDown aria-hidden="true" /></button>}</span>
+            <input type="checkbox" role="switch" aria-label={types[type][0]} data-setting={"notification-" + type} checked={on} onChange={event => toggle(type, event.target.checked)} /></div>
+          {editing === type && on && (timed ? <Choices label={"Quando avisar: " + types[type][0]} options={union([0, 1, 3, 7, 15], days)} value={days}
+              name={day => day ? day + (day === 1 ? " dia antes" : " dias antes") : "No dia"} onChange={value => save({ days: { ...preferences.days, [type]: union(value) } })} />
+            : type === "limit" ? <Choices label="Percentuais do limite" options={union([50, 70, 80, 90, 100], preferences.limits)} value={preferences.limits}
+              name={value => value + "%"} onChange={value => save({ limits: union(value) })} />
+            : <div className="notification-choices" role="group" aria-label="Frequência do lembrete de backup">{union([7, 15, 30, 90], [preferences.backupDays]).map(value =>
+              <button key={value} type="button" aria-pressed={value === preferences.backupDays} onClick={() => save({ backupDays: value })}>{value ? value + " dias" : "Todo dia"}</button>)}</div>)}
+        </div>;
+      })}
+    </section>)}
+    </div>
+    <div><Button type="button" variant="ghost" onClick={async () => {
+      if (await confirmDialog({ title: "Restaurar as preferências padrão de notificações?", confirmLabel: "Restaurar" })) center.configure(defaults);
+    }}>Restaurar padrões</Button></div>
+  </>;
 }
 
 export function NotificationList({ center, onSource, onSettings, sourceExists }: {

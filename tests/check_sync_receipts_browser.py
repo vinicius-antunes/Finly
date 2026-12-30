@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
+from entries_helpers import click_uncovered
 from playwright.sync_api import expect
 
 from backup_helpers import restore_backup
@@ -80,6 +81,11 @@ def scenario(automation, control, _video):
 
     def receipts(page, entry):
         go(page, ENTRIES)
+        # No celular, "Comprovantes" fica no menu "⋯" do card.
+        opener = page.get_by_label(f"Mais ações de {entry}", exact=True).locator("visible=true").first
+        expect(opener).to_be_visible()
+        if page.locator(".entries-mobile").is_visible():
+            click_uncovered(opener)
         page.get_by_role("button", name=f"Comprovantes de {entry}", exact=True).locator("visible=true").first.click()
         return page.get_by_role("dialog")
 

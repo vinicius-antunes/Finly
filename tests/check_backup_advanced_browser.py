@@ -110,7 +110,7 @@ def main():
               });
               db.close(); return count;
             }""") == 1
-            other.get_by_role("button", name="Limpar dados v2").click()
+            other.get_by_role("button", name="Limpar todos os dados").click()
             confirm_app(other)
             other.get_by_role("button", name="Verificar integridade", exact=True).click()
             other.get_by_role("button", name="Limpar arquivos órfãos", exact=True).click()

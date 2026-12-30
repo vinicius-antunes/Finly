@@ -19,7 +19,7 @@ def wide_amounts(browser, url):
         page.goto(url)
         budget = page.locator('.budget-amount')
         expect(budget.locator('strong')).to_have_text('R$ 1.999.999.999.999,98')
-        expect(budget.locator('span')).to_have_text('50%')
+        expect(budget.locator('span')).to_contain_text('50% de R$')
         page.evaluate('document.fonts.ready')
         for width, height in [(1440,900),(1366,768),(768,1024),(390,844)]:
             page.set_viewport_size({'width':width, 'height':height})

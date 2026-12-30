@@ -1,12 +1,14 @@
+import { entryMenuProps, useEntryMenus } from "@/hooks/use-entry-menus";
 import { useSlidingSelection } from "@/hooks/use-sliding-selection";
-import { monthLabel } from "@/lib/date-labels";
+import { monthLabel, shortMonthLabel } from "@/lib/date-labels";
 import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import { goalAllocation, goalProgress, linkedPorquinhos, linkedSavings } from "../porquinho/integrations";
+import { goalAllocation, goalProgress, linkedPorquinhos, monthlyNeeded } from "../porquinho/integrations";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { Button } from "@/components/ui/button";
+import { MoreHorizontal, Plus, ChevronLeft } from "lucide-react";
 import { Empty } from "@/components/ui/empty";
 import { type State } from "../model";
 import { balance, type Goal } from "./data";
@@ -15,16 +17,18 @@ import { GoalForm } from "./GoalForm";
 import { Movements } from "./Movements";
 import { Simulator } from "./Simulator";
 import { SpendingProjection } from "./SpendingProjection";
+import "../entries.css";
 import "./planning.css";
 
-type PlanningSection =
-  "metas" | "objetivo" | "formulario" | "cofrinho" | "mensal" | "simulacoes";
+type PlanningSection = "metas" | "objetivo" | "formulario" | "cofrinho" | "simulacoes";
 
 const planningTabs = [
   ["goals", "Metas", "Junte dinheiro para algo que você quer, como um celular ou uma viagem."],
   ["projection", "Projeção de gastos", "Veja quanto seus gastos de hoje somam com o tempo. É só consulta: nada é criado nem alterado."],
 ] as const;
 type PlanningTab = (typeof planningTabs)[number][0];
+const goalViews = [["cofrinho", "Guardar e retirar"], ["simulacoes", "Simular compra"]] as const;
+type GoalView = (typeof goalViews)[number][0];
 
 const statuses = {
   active: "Em andamento",
@@ -68,16 +72,19 @@ export function PlanningPage({
 }) {
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
-  const slide = useSlidingSelection("line");
+  const slide = useSlidingSelection("line"), slideView = useSlidingSelection("line");
+  useEntryMenus();
   const [selected, setSelected] = useState<string | null>(null),
     [form, setForm] = useState(false),
     [editing, setEditing] = useState(false),
     [filter, setFilter] = useState("active"),
     [error, setError] = useState(""),
     [tab, setTab] = useState<PlanningTab>("goals"),
+    [view, setView] = useState<GoalView>("cofrinho"),
     [destination, setDestination] = useState<PlanningSection | null>(null);
   const goals = state.planning?.goals ?? [],
     g = goals.find((x) => x.id === selected),
+    active = goals.filter((x) => x.status === "active"),
     totals = planningTotals(state, period);
   const visibleGoals = goals.filter(
     (goal) => filter === "all" || goal.status === filter,
@@ -92,6 +99,7 @@ export function PlanningPage({
   function openGoal(id: string, section: PlanningSection) {
     setError("");
     setSelected(id);
+    setView(section === "simulacoes" ? "simulacoes" : "cofrinho");
     setDestination(section);
   }
   function linkedPurchase(goal: Goal) {
@@ -113,6 +121,41 @@ export function PlanningPage({
       </p>
     );
   }
+  /** Quanto já foi guardado, onde está e se o ritmo atual chega no prazo. */
+  function goalStatus(g: Goal) {
+    const progress = Number(goalProgress(state, g)), remaining = Math.max(0, g.target - progress);
+    const own = balance(g), pig = goalAllocation(state, g.id);
+    const f = forecast(g, period, progress), limit = g.deadline.slice(0, 7);
+    const late = g.status === "active" && remaining > 0 && !!limit && (f.period === null || f.period > limit);
+    const needed = late && limit >= period ? monthlyNeeded(remaining, period, limit) : 0;
+    const place = own && pig ? `${displayMoney(own)} no cofrinho · ${displayMoney(pig)} no Porquinho` : own ? "No cofrinho" : pig ? "No Porquinho" : "Nada guardado ainda";
+    // Depois da compra o dinheiro já saiu da meta: sobra o preço, não um progresso zerado.
+    if (g.status === "purchased")
+      return (
+        <div className="planning-progress">
+          <div className="planning-reserved"><p><strong>{displayValue(displayMoney(g.target))}</strong> <span>Compra realizada</span></p></div>
+          {progress > 0 && <p className="muted">Ainda guardado: {displayMoney(progress)}</p>}
+        </div>
+      );
+    return (
+      <div className="planning-progress">
+        <div className="planning-reserved">
+          <p><strong>{displayValue(displayMoney(progress))}</strong> <span>de {displayValue(displayMoney(g.target))}</span></p>
+          {!hidden && <b>{Math.round((progress / g.target) * 100)}%</b>}
+        </div>
+        {!hidden && <ProgressBar value={Math.min(100, (progress / g.target) * 100)} aria-label={`Progresso de ${g.name}`} />}
+        <p className="muted planning-place"><span>{place}</span>{remaining > 0 && <span>Falta {displayMoney(remaining)}</span>}</p>
+        {["active", "paused"].includes(g.status) && <dl className="planning-pace">
+          <div><dt>Por mês</dt><dd>{g.monthly ? displayMoney(g.monthly) : "A definir"}</dd></div>
+          <div><dt>Prazo</dt><dd>{g.deadline ? formatDate(g.deadline) : "Sem prazo"}</dd></div>
+          <div><dt>Previsão</dt><dd data-late={late || undefined}>{!remaining ? "Meta atingida" : f.period ? shortMonthLabel(f.period).replace(".", "").replace(" de ", "/") : "A definir"}</dd></div>
+        </dl>}
+        {late && <p className="planning-late">{limit < period ? "O prazo desta meta já passou."
+          : limit === period ? `Para chegar no prazo, guarde ${displayMoney(needed)} neste mês.`
+            : `Para chegar no prazo, guarde ${displayMoney(needed)} por mês.`}</p>}
+      </div>
+    );
+  }
   async function save(goal: Goal, message?: string) {
     const created = !goals.some((x) => x.id === goal.id);
     if (
@@ -129,11 +172,7 @@ export function PlanningPage({
       throw Error("Não foi possível salvar. Dados preservados.");
     onNotice?.(
       message ??
-        (created
-          ? "Meta criada."
-          : form || editing
-            ? "Meta atualizada."
-            : "Planejamento atualizado."),
+        (created ? "Meta criada." : "Meta atualizada."),
     );
     setForm(false);
     setEditing(false);
@@ -185,43 +224,19 @@ export function PlanningPage({
     <div className="planning-page">
       {tabs}
       <div className="planning-content" {...panel}>
-      <dl className="planning-summary" aria-label="Resumo dos planejamentos">
-        {[
-          [
-            "Objetivos ativos",
-            goals.filter((x) => x.status === "active").length,
-          ],
-          ["Total reservado", displayMoney(totals.reserved + totals.linked)],
-          [
-            "Falta nas metas ativas",
-            displayMoney(
-              goals
-                .filter((x) => x.status === "active")
-                .reduce((n, g) => n + Math.max(0, g.target - Number(goalProgress(state, g))), 0),
-            ),
-          ],
-          ["Contribuições planejadas", displayMoney(totals.planned)],
-        ].map(([name, value]) => (
+      {!g && !form && !editing && <dl className="planning-summary" aria-label="Resumo das metas">
+        {([
+          ["Guardado nas metas", displayMoney(active.reduce((n, x) => n + Number(goalProgress(state, x)), 0))],
+          ["Falta guardar", displayMoney(active.reduce((n, x) => n + Math.max(0, x.target - Number(goalProgress(state, x))), 0))],
+          ["Aportes do mês", displayMoney(totals.planned)],
+          ["Livre no mês", displayMoney(totals.free)],
+        ] as const).map(([name, value]) => (
           <div key={name} className="planning-stat">
             <dt>{name}</dt>
             <dd>{displayValue(value)}</dd>
           </div>
         ))}
-      </dl>
-      <details className="planning-availability">
-        <summary>
-          Disponibilidade livre estimada <strong>{displayMoney(totals.free)}</strong>
-        </summary>
-        <p>
-          Saldo projetado original: {displayMoney(totals.free + totals.allocation)} ·
-          alocação líquida em {monthLabel(period)}: {displayMoney(totals.allocation)}.
-        </p>
-        <p className="muted">
-          A estimativa de planejamento difere do saldo bancário. A reserva
-          protegida exige liberação explícita. O cálculo desconta os saldos
-          históricos uma única vez.
-        </p>
-      </details>
+      </dl>}
       {error && <p role="alert">{error}</p>}
       {form || editing ? (
         <GoalForm
@@ -236,44 +251,16 @@ export function PlanningPage({
         />
       ) : g ? (
         <>
-          <nav
-            className="planning-sections"
-            aria-label="Seções de Planejamentos"
-          >
-            <button
-              onClick={() => {
-                setError("");
-                setSelected(null);
-                setDestination("metas");
-              }}
-            >
-              Voltar aos planejamentos
-            </button>
-            <button onClick={() => setDestination("cofrinho")}>Cofrinho</button>
-            <button onClick={() => setDestination("mensal")}>
-              Plano mensal
-            </button>
-            <button onClick={() => setDestination("simulacoes")}>
-              Simulações
-            </button>
-          </nav>
-          <section className="planning-panel">
-            <h2 id="planning-objetivo" tabIndex={-1}>
-              {g.name}
-            </h2>
-            {g.note && <p>{g.note}</p>}
-            <dl className="planning-facts">
-              <div>
-                <dt>Valor da meta</dt>
-                <dd>{displayMoney(g.target)}</dd>
-              </div>
-              <div>
-                <dt>Data desejada</dt>
-                <dd>
-                  {g.deadline ? formatDate(g.deadline) : "Sem prazo definido"}
-                </dd>
-              </div>
-            </dl>
+          <button className="planning-back" onClick={() => { setError(""); setSelected(null); setDestination("metas"); }}>
+            <ChevronLeft aria-hidden="true" /> Metas
+          </button>
+          <section className="planning-panel planning-detail">
+            <header className="planning-goal-heading">
+              <h2 id="planning-objetivo" tabIndex={-1}>{g.name}</h2>
+              <span>{g.category} · {statuses[g.status]}</span>
+            </header>
+            {g.note && <p className="muted">{g.note}</p>}
+            {goalStatus(g)}
             {linkedPurchase(g)}
             <div className="planning-actions">
               <button
@@ -282,12 +269,12 @@ export function PlanningPage({
                   setDestination("formulario");
                 }}
               >
-                Editar planejamento
+                Editar meta
               </button>
               <label>
-                Situação do objetivo
+                <span className="sr-only">Situação</span>
                 <select
-                  aria-label="Situação do objetivo"
+                  aria-label="Situação"
                   value={g.status}
                   onChange={async (e) => {
                     try {
@@ -325,59 +312,35 @@ export function PlanningPage({
               </label>
             </div>
           </section>
-          <section className="planning-panel" aria-labelledby="planning-mensal">
-            <h2 id="planning-mensal" tabIndex={-1}>
-              Plano mensal
-            </h2>
-            <dl className="planning-facts">
-              <div>
-                <dt>Contribuição de {monthLabel(period)}</dt>
-                <dd>{displayMoney(g.monthly)}</dd>
-              </div>
-              <div>
-                <dt>Situação da contribuição</dt>
-                <dd>
-                  {g.months[period]
-                    ? {
-                        confirmed: "Confirmada",
-                        deferred: "Adiada",
-                        skipped: "Ignorada",
-                      }[g.months[period].status]
-                    : "Aguardando confirmação"}
-                </dd>
-              </div>
-            </dl>
-            <p className="muted">
-              Ao pausar ou arquivar, o valor permanece reservado.
-            </p>
-            {g.status === "active" && !g.months[period] && (
-              <div className="planning-actions">
-                {["deferred", "skipped"].map((status, i) => (
-                  <button
-                    key={status}
-                    onClick={async () => {
-                      try {
-                        await save({
-                          ...g,
-                          months: {
-                            ...g.months,
-                            [period]: {
-                              status: status as "deferred" | "skipped",
-                            },
-                          },
-                        });
-                      } catch (e) {
-                        setError(String(e));
-                      }
-                    }}
-                  >
-                    {i ? "Ignorar neste mês" : "Adiar contribuição"}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
+          <div ref={slideView} role="tablist" aria-label="Detalhes da meta" className="planning-views"
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              event.preventDefault();
+              const next = view === "cofrinho" ? "simulacoes" : "cofrinho";
+              setView(next);
+              document.getElementById(`goal-tab-${next}`)?.focus();
+            }}>
+            {goalViews.map(([id, name]) => (
+              <button type="button" role="tab" key={id} id={`goal-tab-${id}`} aria-controls={`goal-panel-${id}`}
+                aria-selected={view === id} tabIndex={view === id ? 0 : -1} onClick={() => setView(id)}>{name}</button>
+            ))}
+          </div>
+          {/* As duas abas ficam montadas para não perder o que foi digitado ao trocar. */}
+          <div className="planning-content" role="tabpanel" id="goal-panel-cofrinho" aria-labelledby="goal-tab-cofrinho" hidden={view !== "cofrinho"}>
+          {g.status === "active" && g.monthly > 0 && <section className="planning-panel planning-month">
+            <p><strong>Aporte de {monthLabel(period)}: {displayMoney(g.monthly)}</strong>
+              <span className="muted">{g.months[period] ? { confirmed: "Confirmado", deferred: "Adiado", skipped: "Ignorado neste mês" }[g.months[period].status] : "Aguardando confirmação"}</span></p>
+            {!g.months[period] && <div className="planning-actions">
+              {(["deferred", "skipped"] as const).map((status, i) => (
+                <button key={status} onClick={async () => {
+                  try { await save({ ...g, months: { ...g.months, [period]: { status } } }); } catch (e) { setError(String(e)); }
+                }}>{i ? "Ignorar neste mês" : "Adiar"}</button>
+              ))}
+            </div>}
+          </section>}
           <Movements key={g.id} goal={g} period={period} save={save} porquinho={linkedPorquinhos(state, g.id)[0]} onOpenPorquinho={onOpenPorquinho} />
+          </div>
+          <div className="planning-content" role="tabpanel" id="goal-panel-simulacoes" aria-labelledby="goal-tab-simulacoes" hidden={view !== "simulacoes"}>
           <Simulator
             key={g.id + "sim"}
             goal={g}
@@ -385,106 +348,48 @@ export function PlanningPage({
             period={period}
             commit={commit}
           />
+          </div>
         </>
       ) : (
         <>
           <div className="planning-toolbar">
-            <h2 id="planning-metas" tabIndex={-1}>
-              Metas
-            </h2>
-            <button
-              className="planning-primary"
-              onClick={() => {
-                setForm(true);
-                setDestination("formulario");
-              }}
-            >
-              Novo planejamento
+            <h2 id="planning-metas" tabIndex={-1} className="sr-only">Metas</h2>
+            <select aria-label="Situação das metas" value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="active">Em andamento</option>
+              <option value="all">Todas</option>
+              {Object.entries(statuses).filter(([k]) => k !== "active").map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+            <button className="planning-primary" onClick={() => { setForm(true); setDestination("formulario"); }}>
+              <Plus aria-hidden="true" /> Nova meta
             </button>
-            <label>
-              Mostrar objetivos
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="active">Ativos</option>
-                <option value="all">Todos, incluindo históricos</option>
-                {Object.entries(statuses)
-                  .filter(([k]) => k !== "active")
-                  .map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-              </select>
-            </label>
           </div>
           <div className="planning-goals">
             {visibleGoals.map((g) => {
-              const reserved = balance(g) + linkedSavings(state, g.id),
-                linked = linkedPorquinhos(state, g.id)[0],
-                allocated = goalAllocation(state, g.id) - linkedSavings(state, g.id),
-                progress = Number(goalProgress(state, g)),
-                remaining = Math.max(0, g.target - progress),
-                f = forecast(g, period, linked ? progress : undefined);
+              const linked = linkedPorquinhos(state, g.id)[0];
+              const open = ["active", "paused"].includes(g.status);
               return (
                 <article className="planning-goal" key={g.id}>
                   <header className="planning-goal-heading">
-                    <span>{g.category}</span>
-                    <span>
-                      {g.status === "active" && !remaining
-                        ? "Meta atingida"
-                        : statuses[g.status]}
-                    </span>
+                    <h3>{g.name}</h3>
+                    <details className="entry-menu" {...entryMenuProps}>
+                      <summary aria-label={`Mais ações de ${g.name}`} title="Mais ações"><MoreHorizontal aria-hidden="true" /></summary>
+                      <div>
+                        <button onClick={() => { setSelected(g.id); setEditing(true); setDestination("formulario"); }}>Editar meta</button>
+                        {linked
+                          ? <button onClick={() => openGoal(g.id, "cofrinho")}>Ver histórico da meta</button>
+                          : open && <button onClick={() => onBringGoal(g.id)}>Levar para um porquinho</button>}
+                      </div>
+                    </details>
+                    <span>{g.category}{g.status !== "active" && ` · ${statuses[g.status]}`}</span>
                   </header>
-                  <h3>{g.name}</h3>
-                  <div className="planning-reserved">
-                    <strong>{displayValue(displayMoney(reserved))}</strong>
-                    <span>{linked ? "No porquinho · Meta de " : allocated ? "No cofrinho · Meta de " : "reservados de "}{displayValue(displayMoney(g.target))}</span>
-                  </div>
-                  {allocated > 0 && <p className="muted">Destinado no Porquinho {displayMoney(allocated)}</p>}
-                  {!hidden && <ProgressBar
-                    value={Math.min(100, (progress / g.target) * 100)}
-                    aria-label={`Progresso de ${g.name}`}
-                  />}
-                  <p>
-                    {hidden ? "Percentual oculto" : `${Math.round((progress / g.target) * 100)}%`} · falta{" "}
-                    {displayMoney(remaining)}
-                  </p>
-                  {/* P3: aporte, prazo e previsão numa linha só. */}
-                  <p className="muted planning-goal-plan">
-                    {displayMoney(g.monthly)}/mês ·{" "}
-                    {g.deadline ? "prazo " + formatDate(g.deadline) : "sem prazo"} · previsão{" "}
-                    {f.months === null
-                      ? "a definir (informe o aporte mensal)"
-                      : f.months === 0
-                        ? "meta atingida"
-                        : `${monthLabel(f.period ?? "")} (${f.months} ${f.months === 1 ? "mês" : "meses"})`}
-                  </p>
+                  {goalStatus(g)}
                   {linkedPurchase(g)}
                   <div className="planning-actions">
-                    {linked ? <button onClick={() => onOpenPorquinho(linked.id)}>Abrir porquinho</button> : <>
-                      {["active", "paused"].includes(g.status) && <button onClick={() => onBringGoal(g.id)}>Levar para um porquinho</button>}
-                      <button onClick={() => openGoal(g.id, "cofrinho")}>
-                        Gerenciar cofrinho
-                      </button>
-                    </>}
-                    <details>
-                      <summary>Mais ações</summary>
-                      <button
-                        onClick={() => {
-                          setSelected(g.id);
-                          setEditing(true);
-                          setDestination("formulario");
-                        }}
-                      >
-                        Editar objetivo
-                      </button>
-                      <button onClick={() => openGoal(g.id, "simulacoes")}>
-                        Simular compra
-                      </button>
-                      {linked && <button onClick={() => openGoal(g.id, "cofrinho")}>Ver histórico da meta</button>}
-                    </details>
+                    {linked ? <button onClick={() => onOpenPorquinho(linked.id)}>Abrir porquinho</button>
+                      : <button onClick={() => openGoal(g.id, "cofrinho")}>{open ? "Guardar ou retirar" : "Ver detalhes"}</button>}
+                    {open && <button className="planning-quiet" onClick={() => openGoal(g.id, "simulacoes")}>Simular compra</button>}
                   </div>
                 </article>
               );
@@ -495,10 +400,10 @@ export function PlanningPage({
               className="planning-empty"
               role="status"
               heading="strong"
-              title={goals.length ? "Nenhum objetivo nesse filtro" : "Nenhum planejamento"}
+              title={goals.length ? "Nenhuma meta nesse filtro" : "Nenhuma meta ainda"}
               description={
                 goals.length
-                  ? "Escolha outra situação em Mostrar objetivos."
+                  ? "Escolha outra situação no filtro acima."
                   : "Crie uma meta para definir o valor desejado e acompanhar seus aportes."
               }
               action={!goals.length && (

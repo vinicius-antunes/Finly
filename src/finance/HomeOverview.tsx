@@ -1,9 +1,9 @@
-import { monthLabel } from "@/lib/date-labels";
 import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { overviewDetails } from "./overview";
-import { combinedInvoiceStatus, settlementTotals } from "./entry-system/finance";
+import { dueReadings } from "./dashboard/readings";
+import { combinedInvoiceStatus, invoiceBalance, settlementTotals } from "./entry-system/finance";
 import { ledgerChartEntries } from "./entry-system/state";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isOriginal, readDashboard, type Breakpoint } from "./dashboard/layout";
 import type { CoreWidgets, WidgetData } from "./dashboard/types";
 import {
@@ -38,7 +38,7 @@ type Props = {
   onSettings: () => void;
   onInvoicePage: () => void;
   onRefunds: () => void;
-  onStart: { newEntry: () => void; importFile: () => void; restore: () => void; /** Tutorial de primeiro acesso; só em base nova. */ setup?: () => void };
+  onStart: { newEntry: () => void; importFile: () => void; restore: () => void; /** Tutorial de primeiro acesso; só em base nova. */ setup?: () => void; /** Só no site de testes. */ demo?: ReactNode };
   widgetData: WidgetData;
   editingDashboard: boolean;
   onCloseDashboard: () => void;
@@ -84,26 +84,37 @@ export function HomeOverview({
       a.filter(
         (x) => x.legacyKind === "reimbursement" && x.status !== "received",
       ).length;
+  const legacyCredit = a
+    .filter((x) => x.legacyKind === "credit")
+    .reduce((n, x) => n + x.amountCents, 0);
   const status = combinedInvoiceStatus(
     s.entryLedger,
     period,
-    s.transactions
-      .filter((x) => x.period === period && x.legacyKind === "credit")
-      .reduce((n, x) => n + x.amountCents, 0),
+    legacyCredit,
     s.invoiceStatuses[period],
   );
   const empty = !s.transactions.length && !s.entryLedger?.operations.length;
-  const attention = [
-    ...(m.invoice > 0 && status !== "Paga"
+  const { today } = widgetData.notifications;
+  // O que vence no mês aparece com data e valor, antes dos avisos gerais.
+  const due = useMemo(() => dueReadings(s, today).filter(event => event.period === period), [s, today, period]);
+  const shown = due.length > 3 ? 2 : 3;
+  // Fatura sem dia de vencimento, ou fora dos próximos 30 dias, não entra em `due`: o aviso geral cobre.
+  const openInvoices = useMemo(() => ledger?.invoices.filter(invoice =>
+    invoice.period === period && invoiceBalance(ledger, invoice.id).remaining > 0).length ?? 0, [ledger, period]);
+  const uncoveredInvoice = legacyCredit > 0 || openInvoices > due.filter(event => event.type === "invoice").length;
+  const shortDay = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
+  const attention: { id?: string; text: string; detail?: string; value?: number; late?: boolean; action: () => void }[] = [
+    ...due.slice(0, shown).flatMap(event => event.type === "card" || event.type === "porquinho" ? [] : [{
+      id: event.id,
+      text: hidden ? "Compromisso financeiro" : event.type === "invoice" ? event.title.replace(" · ", " ") : event.title,
+      detail: hidden ? undefined : event.date === today ? "Vence hoje"
+        : `${event.status === "overdue" ? "Venceu" : "Vence"} em ${shortDay(event.date)}`,
+      value: event.amountCents, late: event.status === "overdue",
+      action: () => widgetData.openEvent(event),
+    }]),
+    ...(due.length > shown ? [{ text: `Ver mais ${due.length - shown} deste mês`, action: () => widgetData.navigate("calendar") }] : []),
+    ...(uncoveredInvoice && m.invoice > 0 && status !== "Paga"
       ? [{ text: "Fatura em aberto ou a confirmar", action: onInvoicePage }]
-      : []),
-    ...(pending
-      ? [
-          {
-            text: pending === 1 ? "1 reembolso pendente" : `${pending} reembolsos pendentes`,
-            action: onRefunds,
-          },
-        ]
       : []),
     ...(m.unconfirmed > 0
       ? [{ text: "Compras previstas para confirmar", action: onEntries }]
@@ -128,7 +139,7 @@ export function HomeOverview({
             {displayMoney(m.available)}
           </strong>
           <p className="muted">
-            {monthLabel(period)} · Saldos dos registros, não do banco.
+            Entradas do mês menos gastos e margem de segurança.
           </p>
           <div className="home-balance-bottom widget-secondary">
             <div>
@@ -144,22 +155,16 @@ export function HomeOverview({
     reserve: <MagicCard className="home-reserve">
           <h2>Reserva protegida</h2>
           <strong>{displayMoney(s.settings.reserve)}</strong>
-          <p className="muted widget-secondary">
-            Separada da projeção. Cofrinhos:{" "}
-            <strong data-testid="goal-reserve">
-              {displayMoney(details.goalReserve)}
-            </strong>
-            {!!s.porquinhos?.items.length && <>
-              {" · "}Porquinhos:{" "}
-              <strong data-testid="home-porquinhos">{displayMoney(details.porquinhos)}</strong>
-            </>}
-            {!!s.investments?.items.length && <>
-              {" · "}Investimentos:{" "}
-              <strong data-testid="home-investments">{displayMoney(details.investments)}</strong>
-            </>}
-          </p>
+          <dl className="home-reserve-rows widget-secondary">
+            <div><dt>Cofrinhos</dt><dd data-testid="goal-reserve">{displayMoney(details.goalReserve)}</dd></div>
+            {!!s.porquinhos?.items.length &&
+              <div><dt>Porquinhos</dt><dd data-testid="home-porquinhos">{displayMoney(details.porquinhos)}</dd></div>}
+            {!!s.investments?.items.length &&
+              <div><dt>Investimentos</dt><dd data-testid="home-investments">{displayMoney(details.investments)}</dd></div>}
+          </dl>
           <Button variant="ghost" onClick={onSettings}>
-            Ajustar referências →
+            Ajustar referências
+            <ChevronRight aria-hidden="true" />
           </Button>
         </MagicCard>,
     spending: <Suspense fallback={<PanelSkeleton label="Carregando gráfico…" />}>
@@ -171,7 +176,7 @@ export function HomeOverview({
             <strong>{displayMoney(m.commitment)}</strong>
             <span>
               {hidden ? "Percentual oculto" : m.revenue
-                ? `${Math.round((m.commitment / m.revenue) * 100)}%`
+                ? `${Math.round((m.commitment / m.revenue) * 100)}% de ${displayMoney(m.revenue)}`
                 : "Sem referência"}
             </span>
           </div>
@@ -186,18 +191,24 @@ export function HomeOverview({
               m.revenue ? Math.min(100, (m.commitment / m.revenue) * 100) : 0
             }
           /> }
-          <p className="muted">
-            Obrigações e margem. A reserva não participa deste cálculo.
-          </p>
+          <dl className="home-budget-parts">
+            <div><dt>Fatura</dt><dd>{displayMoney(m.invoice)}</dd></div>
+            <div><dt>Fora do cartão</dt><dd>{displayMoney(m.cash)}</dd></div>
+            <div><dt>Margem</dt><dd>{displayMoney(s.settings.cushion)}</dd></div>
+          </dl>
         </MagicCard>,
     attention: <MagicCard className="home-panel home-attention">
           <h2>Atenção do mês</h2>
           {attention.length ? (
             <ul>
               {attention.map((x) => (
-                <li key={x.text}>
+                <li key={x.id ?? x.text}>
                   <Button variant="ghost" onClick={x.action}>
-                    {x.text}
+                    <span className="home-attention-text">
+                      {x.text}
+                      {x.detail && <>{" "}<small data-late={x.late}>{x.detail}</small></>}
+                    </span>
+                    {x.value !== undefined && <strong>{displayMoney(x.value)}</strong>}
                     <ChevronRight aria-hidden="true" />
                   </Button>
                 </li>
@@ -231,18 +242,7 @@ export function HomeOverview({
             id: "income" as const,
             label: "Entradas recebidas",
             value: m.income + m.received,
-            detail:
-              `Receitas previstas ${displayMoney(details.incomeExpected)}. ` +
-              (s.entryLedger?.operations.some(
-                (o) =>
-                  o.type === "income" &&
-                  o.salary &&
-                  o.period === period &&
-                  !o.cancelled &&
-                  (paid?.get(o.id) ?? 0) > 0,
-              )
-                ? "Salário recebido substitui a previsão"
-                : "Além da referência mensal"),
+            detail: `Previsto no mês ${displayMoney(details.incomeExpected)}`,
             Icon: ArrowDownLeft,
             actionLabel: "Conferir entradas",
             action: onEntries,
@@ -251,7 +251,7 @@ export function HomeOverview({
             id: "refunds" as const,
             label: "Reembolsos a receber",
             value: m.pending,
-            detail: `${pending} pendentes`,
+            detail: pending === 1 ? "1 pendente" : `${pending} pendentes`,
             Icon: RefreshCw,
             actionLabel: "Ver reembolsos",
             action: onRefunds,
@@ -272,7 +272,13 @@ export function HomeOverview({
       </MagicCard>
     );
   }
-  const standard = (
+  const standard = breakpoint === "mobile" ? (
+    <>
+      <div className="home-primary-grid">{core.balance}{core.attention}</div>
+      <div className="home-indicators">{core.invoice}{core.expenses}{core.income}{core.refunds}</div>
+      <div className="home-middle-grid">{core.budget}{core.spending}{core.reserve}</div>
+    </>
+  ) : (
     <>
       <div className="home-primary-grid">{core.balance}{core.reserve}{core.spending}</div>
       <div className="home-indicators">{core.invoice}{core.expenses}{core.income}{core.refunds}</div>
@@ -292,6 +298,7 @@ export function HomeOverview({
             <Button variant={onStart.setup ? "outline" : "default"} onClick={onStart.newEntry}>Criar primeiro lançamento</Button>
             <Button variant="outline" onClick={onStart.importFile}>Importar planilha</Button>
             <Button variant="outline" onClick={onStart.restore}>Restaurar backup</Button>
+            {onStart.demo}
           </div>
         </MagicCard>
       )}

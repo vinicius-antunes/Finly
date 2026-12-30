@@ -7,8 +7,8 @@ import { dateOK } from "../entry-system/schema.ts";
 export { shiftDate };
 export const eventTypes = {
   income: "Receita", expense: "Despesa", invoice: "Fatura",
-  installment: "Parcela", subscription: "Assinatura", reimbursement: "Reembolso",
-  planning: "Planejamento", porquinho: "Contribuição do Porquinho", card: "Cartão",
+  installment: "Parcela", subscription: "Recorrência", reimbursement: "Reembolso",
+  planning: "Meta", porquinho: "Porquinho", card: "Cartão",
 } as const;
 export type EventType = keyof typeof eventTypes;
 type EventInfo = { id: string; date: string; title: string; period?: string };
@@ -94,7 +94,8 @@ export function financialEvents(state: State, today: string, cardRange?: DateRan
       r.occurrences.map(o => [o.operationId, o.scheduledOn] as const)));
     for (const operation of ledger.operations) {
       if (operation.cancelled) continue;
-      const type = operation.recurrenceId ? "subscription"
+      // Receita que se repete (salário) continua sendo receita.
+      const type = operation.recurrenceId && operation.type !== "income" ? "subscription"
         : operation.installmentNumber ? "installment"
         : operation.type === "income" ? "income"
         : operation.type === "reimbursement" ? "reimbursement" : "expense";

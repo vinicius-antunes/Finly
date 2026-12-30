@@ -114,7 +114,7 @@ try:
                 assert page.locator('.rays-backdrop').is_hidden()
                 assert page.locator('.light-rays__canvas').count() == 0
                 page.screenshot(path=str(ART / f'{label.split()[0].lower()}-{device}.png'), full_page=True)
-            page.get_by_role('button', name='Graphite Green', exact=True).click()
+            page.get_by_role('button', name='Dark Aurora', exact=True).click()
             viewport_background(page)
             # Background remains below both desktop Sidebar and mobile Sheet/overlay.
             if device == 'desktop':

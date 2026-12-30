@@ -61,7 +61,7 @@ export function OperationsManager({
         />
       )}
       {screen === "entries" && (
-        <section className="category-panel">
+        <section className="category-panel entries-transfers">
           <div className="entry-inline-actions">
             <h2>Transferências entre contas</h2>
             <Button variant="outline" onClick={onNewTransfer}>
@@ -79,7 +79,7 @@ export function OperationsManager({
                   </strong>
                   <p>
                     {displayMoney(t.amountCents)} · {dayLabel(t.date)} ·{" "}
-                    {t.confirmed ? "Efetivada" : "Prevista"} · {t.note}
+                    {t.confirmed ? "Efetivada" : "Prevista"}{t.note && ` · ${t.note}`}
                   </p>
                 </div>
                 <Button

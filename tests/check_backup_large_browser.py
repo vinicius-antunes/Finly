@@ -34,7 +34,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def export(page):
-    page.get_by_role("heading", name="Salvar meus dados").wait_for()
+    page.get_by_role("heading", name="Salvar uma cópia").wait_for()
     with page.expect_download() as download:
         page.get_by_role("button", name="Exportar backup JSON", exact=True).click()
     return download.value

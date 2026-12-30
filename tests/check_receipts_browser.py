@@ -79,8 +79,8 @@ try:
    for width in [1366,1440,390,768]:
     page.set_viewport_size({'width':width,'height':1000});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),page.evaluate("[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>innerWidth).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width})).slice(0,12)");panel.scroll_into_view_if_needed()
     if width in [1440,390]:page.screenshot(path=str(ART/f'{theme}-{width}-armazenamento.png'))
-  page.set_viewport_size({'width':1440,'height':1000});panel.get_by_role('button',name='Conferir backup completo',exact=True).click();panel.get_by_role('button',name='Exportar backup completo ZIP',exact=True).wait_for()
-  with page.expect_download() as dl:panel.get_by_role('button',name='Exportar backup completo ZIP',exact=True).click()
+  page.set_viewport_size({'width':1440,'height':1000});page.get_by_role('button',name='Fazer backup completo',exact=True).click();page.get_by_role('button',name='Exportar backup completo ZIP',exact=True).wait_for()
+  with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup completo ZIP',exact=True).click()
   zipbytes=Path(dl.value.path()).read_bytes();archive=zipfile.ZipFile(io.BytesIO(zipbytes));manifest=json.loads(archive.read('manifest.json'));backup=archive.read('backup.json');assert hashlib.sha256(backup).hexdigest()==manifest['backupSha256'];assert len(manifest['attachments'])==len(state()['receipts'])
   for a in manifest['attachments']:assert hashlib.sha256(archive.read(a['path'])).hexdigest()==a['sha256']
   original=state();ctx2=browser.new_context(viewport={'width':390,'height':844},locale='pt-BR',reduced_motion='reduce');pg=after_notification_setup(ctx2.new_page());pg.goto(url+'/#/configuracoes/backup?competencia=2026-11');restore_backup(pg,zipbytes,'synthetic-full.zip');assert state(pg)==original;pg.get_by_role('region',name='Armazenamento local').get_by_role('button',name='Verificar integridade',exact=True).click();pg.get_by_text('Arquivos físicos',exact=False).wait_for();pg.screenshot(path=str(ART/'zip-restaurado-mobile.png'))

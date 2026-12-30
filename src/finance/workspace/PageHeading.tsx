@@ -1,12 +1,16 @@
 import type { RefObject } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import type { Kind } from "../model";
-import { inEntries, inInvestments } from "../navigation";
+import { inEntries, inInvestments, routeHref, tabLabels, type SettingsView } from "../navigation";
 import { Field } from "./ui";
+
+const subtitle: Partial<Record<Screen, string>> = {
+  more: "As outras telas do Finly.",
+};
 
 /** Título da tela, mês de referência e ações principais (novo lançamento, importar, dashboard). */
 export function PageHeading({
@@ -19,7 +23,11 @@ export function PageHeading({
   dashboardTrigger,
   editingDashboard,
   onToggleDashboard,
+  settingsTab,
+  onSettingsHome,
 }: {
+  settingsTab: SettingsView;
+  onSettingsHome: () => void;
   screen: Screen;
   titles: Record<Screen, string>;
   period: string;
@@ -33,25 +41,15 @@ export function PageHeading({
   return (
     <div className="heading home-heading">
       <div>
-        {screen !== "overview" && !inEntries(screen) && (
-          <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
-        )}
+        {screen === "settings" && settingsTab !== "inicio" && <a className="settings-back" href={routeHref("settings", period)}
+          onClick={event => { event.preventDefault(); onSettingsHome(); }}><ChevronLeft aria-hidden="true" /><span className="sr-only">Voltar para </span>Configurações</a>}
         <h1 tabIndex={-1}>
-          {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
+          {screen === "settings" && settingsTab !== "inicio" ? tabLabels[settingsTab] : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
         </h1>
-        {screen !== "overview" && !inEntries(screen) && (
-          <p className="muted home-subtitle">
-            {screen === "planning"
-              ? "Organize suas metas e planeje suas próximas conquistas."
-              : screen === "porquinho" ? "Guarde dinheiro para cada objetivo."
-              : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
-              : screen === "more" ? "As outras telas do Finly."
-                : "Organize seus registros e referências financeiras."}
-          </p>
-        )}
+        {subtitle[screen] && <p className="muted home-subtitle">{subtitle[screen]}</p>}
       </div>
       {/* N1: a página "Mais" é só uma lista de telas, sem mês nem novo lançamento. */}
-      {screen !== "more" && (
+      {screen !== "more" && screen !== "settings" && (
       <div className={"home-header-actions" + (inEntries(screen) ? " importer-header-actions" : "")}>
         <div className="finance-actions home-toolbar">
           <Field label="Mês de referência">

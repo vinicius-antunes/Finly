@@ -1,6 +1,7 @@
 """Settings tabs and catalogue edits in the production build, with synthetic data."""
 from notification_test_helpers import after_notification_setup
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from functools import partial
@@ -29,7 +30,7 @@ def exercise(page, origin):
     open_settings_section(page, "Categorias")
     expect(body.get_by_text("Gerenciar contas", exact=True)).to_have_count(0)
     open_settings_section(page, "Privacidade")
-    expect(body.get_by_role("checkbox", name="Modo privacidade", exact=True)).to_be_visible()
+    expect(body.get_by_role("switch", name="Modo privacidade", exact=True)).to_be_visible()
     expect(body).to_contain_text("sem criptografia")
     open_settings_section(page, "Financeiro")
     expect(body.get_by_text("Gerenciar categorias", exact=True)).to_have_count(0)
@@ -106,13 +107,14 @@ def exercise(page, origin):
     assert saved["defaults"]["expense"]["frequency"] == "annual"
 
     page.goto(origin + "/#/calendario?competencia=2026-11")
-    page.get_by_label("Visualização", exact=True).select_option("list")
+    page.get_by_role("button", name="Lista", exact=True).click()
+    page.get_by_role("button", name="Filtros").click()
     page.get_by_label("Tipo", exact=True).select_option("card")
     best = page.locator(".calendar-event").filter(has_text="Segundo cartão sintético").filter(
         has_text="Melhor dia estimado de compra"
     )
-    expect(best).to_contain_text("13/11/2026")
-    best.get_by_role("button", name="Ver cartão", exact=True).click()
+    expect(page.locator(".calendar-list>div").filter(has=best).locator("h2")).to_have_text(re.compile("13 de novembro"))
+    best.get_by_role("button").click()
     expect(row).to_be_focused()
     row.get_by_role("button", name="Editar cartão", exact=True).click()
     limit.fill("")

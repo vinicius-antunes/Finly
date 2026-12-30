@@ -37,7 +37,7 @@ export default function InvestmentSimulator({ rates, stale }: { rates?: Rates; s
   const dates = rates ? Object.entries(rates.referenceDates).filter(([, date]) => date) : [];
   return <section className="category-panel pig-panel" aria-label="Simular e comparar investimentos">
     <h2>Simular e comparar</h2>
-    <p className="muted">Usa o índice mais recente durante todo o prazo, com IR, IOF e custódia. Feriados não entram na conta. Nada é salvo.</p>
+    <p className="muted">Compare quanto cada opção rende, já sem os impostos. Nada é salvo.</p>
     <form className="pig-form" onSubmit={run}>
       <fieldset>
         <MoneyField label="Valor inicial" name="initial" initial={0} />
@@ -45,27 +45,25 @@ export default function InvestmentSimulator({ rates, stale }: { rates?: Rates; s
         <Field label="Prazo em meses"><input type="number" name="months" defaultValue={12} min={1} max={600} required /></Field>
         <PercentField label="CDB (% do CDI)" name="cdb" defaultValue={100} required />
         <PercentField label="LCI/LCA (% do CDI)" name="lci" defaultValue={90} required />
-        <PercentField label="Tesouro Prefixado (% a.a., opcional)" name="prefixed" />
-        <PercentField label="Tesouro IPCA+ (taxa acima do IPCA, opcional)" name="ipca" />
       </fieldset>
+      <details className="pig-details"><summary>Incluir Tesouro Prefixado e IPCA+</summary><fieldset>
+        <PercentField label="Tesouro Prefixado (% ao ano)" name="prefixed" />
+        <PercentField label="Tesouro IPCA+ (% acima do IPCA)" name="ipca" />
+      </fieldset></details>
       {error && <p role="alert" className="warning-banner">{error}</p>}
       <div className="pig-actions"><Button type="submit">Comparar</Button></div>
     </form>
     {rows && <section className="pig-results" aria-label="Resultado da comparação">
-      <h3>Resultado estimado</h3>
-      <p className="muted">{dates.length ? `Índices de ${dates.map(([key, date]) => `${key.toUpperCase()} ${dateLabel(date!)}`).join(", ")}` : "Índices indisponíveis"}
-        {stale && dates.length ? " · desatualizados" : ""}</p>
-      <div className="table-scroll" role="region" aria-label="Comparação entre investimentos" tabIndex={0}><table className="entries-table">
-        <thead><tr><th scope="col">Investimento</th><th scope="col">Aplicado</th><th scope="col">Bruto</th><th scope="col">IR e IOF</th>
-          <th scope="col">Custódia</th><th scope="col">Líquido</th><th scope="col">Ganho líquido</th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.label} data-testid="simulation-row">
-          <th scope="row">{row.label}{row === best && <small className="muted"> · melhor resultado</small>}</th>
-          {"netCents" in row ? <>
-            <td>{money(row.investedCents)}</td><td>{money(row.grossCents)}</td><td>{money(row.irCents + row.iofCents)}</td>
-            <td>{money(row.custodyCents)}</td><td><strong>{money(row.netCents)}</strong></td><td>{money(row.netGainCents)}</td>
-          </> : <td colSpan={6} className="muted">{row.unavailable}</td>}
-        </tr>)}</tbody>
-      </table></div>
+      <h3>Quanto você teria no fim</h3>
+      <ol className="inv-ranking">{rows.map(row => <li key={row.label} data-testid="simulation-row" data-best={row === best || undefined}>
+        <div><strong>{row.label}</strong>{row === best && <span className="inv-best">Melhor resultado</span>}</div>
+        {"netCents" in row ? <>
+          <strong>{money(row.netCents)}</strong>
+          <span className="pig-track" aria-hidden="true"><i style={{ width: `${best && "netGainCents" in best && best.netGainCents > 0 ? Math.max(2, row.netGainCents / best.netGainCents * 100) : 0}%` }} /></span>
+          <small>Ganho de {money(row.netGainCents)}{row.irCents + row.iofCents > 0 && ` · já sem ${money(row.irCents + row.iofCents)} de imposto`}{row.custodyCents > 0 && ` · custódia ${money(row.custodyCents)}`}</small>
+        </> : <small>{row.unavailable}</small>}
+      </li>)}</ol>
+      <p className="muted">{dates.length ? `Índices de ${dateLabel(dates[0][1]!)}` : "Índices indisponíveis"}{stale && dates.length ? ", desatualizados" : ""}. Usa a mesma taxa durante todo o prazo, sem contar feriados.</p>
     </section>}
   </section>;
 }

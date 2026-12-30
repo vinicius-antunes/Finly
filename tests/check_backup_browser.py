@@ -15,7 +15,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True)
   ctx=b.new_context(viewport={'width':1440,'height':1000},locale='pt-BR');ctx.add_init_script(f"if(!localStorage.getItem('finly-v2'))localStorage.setItem('finly-v2',{json.dumps(v2)});if(!localStorage.getItem('saldoclaro-v1'))localStorage.setItem('saldoclaro-v1','legado intocado')")
-  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for();baseline=page.evaluate("localStorage.getItem('finly-v2')")
+  page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar uma cópia').wait_for();baseline=page.evaluate("localStorage.getItem('finly-v2')")
   assert page.get_by_text('Recuperação avançada',exact=True).count()==0
   trigger=page.get_by_role('button',name='Importar backup JSON ou ZIP',exact=True);trigger.click();m=page.get_by_role('dialog');assert m.count()==1
   assert m.get_by_role('button',name='Continuar',exact=True).is_disabled();assert m.get_by_role('button',name='Cancelar',exact=True).count()==1
@@ -32,7 +32,7 @@ try:
   assert Path(dl.value.path()).read_text()==baseline;assert page.evaluate("localStorage.getItem('finly-v2')")==baseline
   page.screenshot(path=str(ART/'step-3-desktop.png'),full_page=True);m.get_by_role('button',name='Cancelar',exact=True).click();m.wait_for(state='hidden');assert page.evaluate("localStorage.getItem('finly-v2')")==baseline;assert trigger.evaluate('e=>e===document.activeElement')
   restore_backup(page,raw,'synthetic-v1.json');page.get_by_role('status').filter(has_text='Backup importado!').wait_for();state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));assert len(state['transactions'])==2 and state['transactions'][0]['amountCents']==2500;assert state['transactions'][0]['groupId']==state['transactions'][1]['groupId'];assert state['pending'][0]['amountCents']==1000
-  saved=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Salvar meus dados').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved
+  saved=page.evaluate("localStorage.getItem('finly-v2')");page.reload();page.get_by_role('heading',name='Salvar uma cópia').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved
   restore_backup(page,v2);assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))==json.loads(v2)
   # Concurrent edits after review must never be overwritten by restoration.
   trigger.click()
@@ -59,12 +59,12 @@ try:
   second_tab.close()
   m.get_by_role('button',name='Cancelar',exact=True).click()
   page.reload()
-  page.get_by_role('heading',name='Salvar meus dados').wait_for()
-  for theme in ['Graphite Green','Escuro Padrão','Claro']:
+  page.get_by_role('heading',name='Salvar uma cópia').wait_for()
+  for theme in ['Dark Aurora','Escuro Padrão','Claro']:
    open_settings_section(page,'Aparência');page.get_by_role('button',name=theme,exact=True).click();open_settings_section(page,'Backup e dados');page.set_viewport_size({'width':390,'height':844});trigger.click();choose(raw);m.get_by_text('Arquivo válido. Você pode continuar.',exact=True).wait_for()
    for stage in (1,2,3):
     assert page.get_by_role('dialog').count()==1;assert m.evaluate('e=>{const r=e.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}')
-    if theme=='Graphite Green':page.screenshot(path=str(ART/f'step-{stage}-mobile.png'),full_page=False)
+    if theme=='Dark Aurora':page.screenshot(path=str(ART/f'step-{stage}-mobile.png'),full_page=False)
     if stage<3:m.get_by_role('button',name='Continuar',exact=True).click()
    for _ in range(10):page.keyboard.press('Tab');assert m.evaluate('e=>e.contains(document.activeElement)')
    page.keyboard.press('Escape');m.wait_for(state='hidden');page.set_viewport_size({'width':1440,'height':1000})

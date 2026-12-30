@@ -31,6 +31,10 @@ CRITICAL = {
     "check_cards_screen_browser.py",
     "check_ux_feedback_browser.py",
     "check_ux_first_use_browser.py",
+    "check_home_attention_browser.py",
+    "check_entries_list_browser.py",
+    "check_contracts_visual_browser.py",
+    "check_planning_goals_browser.py",
     "check_first_access_browser.py",
     "check_entry_type_tabs_browser.py",
     "check_ux_empty_states_browser.py",
@@ -38,12 +42,12 @@ CRITICAL = {
     "check_pwa_install_browser.py",
     "check_pwa_offline_browser.py",
     "check_pwa_update_browser.py",
-    "check_pwa_open_update_browser.py",
+    "check_pwa_open_update_browser.py", "check_pwa_mixed_deploy_browser.py", "check_pwa_hard_reload_browser.py",
     "check_pwa_mobile_browser.py",
     "check_backup_advanced_browser.py", "check_accessibility.py", "check_backup_browser.py", "check_backup_large_browser.py", "check_integration_browser.py",
     "check_diagnostics_browser.py", "check_navigation_cards.py", "check_sidebar_motion_browser.py", "check_receipts_browser.py", "check_security_browser.py",
     "check_startup.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py", "check_sync_auto_browser.py", "check_sync_receipts_browser.py", "check_sync_stable_browser.py",
-    "check_ready_categories_browser.py", "check_spending_projection_browser.py",
+    "check_ready_categories_browser.py", "check_demo_data_browser.py", "check_spending_projection_browser.py",
     "check_entries_browser.py", "check_financial_authority_browser.py",
 }
 
@@ -94,7 +98,7 @@ def main():
             with ThreadPoolExecutor(max_workers=3 if scope == "all" else 1) as pool:
                 def run_browser(path):
                     # This suite builds an isolated lab that embeds the actual git identity.
-                    cwd = ROOT if path.name in ("check_financial_authority_browser.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py", "check_sync_auto_browser.py", "check_sync_receipts_browser.py", "check_sync_stable_browser.py", "check_ready_categories_browser.py") else snapshot
+                    cwd = ROOT if path.name in ("check_financial_authority_browser.py", "check_stable_indexeddb_browser.py", "check_sync_browser.py", "check_sync_auto_browser.py", "check_sync_receipts_browser.py", "check_sync_stable_browser.py", "check_ready_categories_browser.py", "check_demo_data_browser.py") else snapshot
                     return run(path.name, ["python3", f"tests/{path.name}"], cwd)
 
                 results.extend(pool.map(run_browser, browser))

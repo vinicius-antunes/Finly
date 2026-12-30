@@ -107,7 +107,7 @@ def test_seed(browser):
         assert page.evaluate("localStorage.getItem('saldoclaro-v1')") == "legado-sintetico"
         for width, height in ((1440, 900), (390, 844)):
             page.set_viewport_size({"width": width, "height": height})
-            for label, theme in (("Graphite Green", "graphite"), ("Escuro Padrão", "dark"), ("Claro", "light")):
+            for label, theme in (("Dark Aurora", "graphite"), ("Escuro Padrão", "dark"), ("Claro", "light")):
                 route(page, "configuracoes/aparencia")
                 page.get_by_role("button", name=label, exact=True).click()
                 expect(page.locator("html")).to_have_attribute("data-theme", theme)
@@ -660,7 +660,7 @@ def main():
             dist = Path(output) / "lab"
             copytree(os.environ["FINLY_AUTHORITY_DIST"], dist)
         if selected == "empty":
-            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed distribuiu o módulo fictício."
+            assert not list((dist / "assets").glob("seed-*.js")), "O build sem Seed preencheria a base sozinho. Os dados fictícios só entram pelo botão (DemoData)."
         build_probe(dist / "probe")
         build_probe(dist / "probe-v1", enabled=False)
         build_probe(dist / "probe-legacy", origin=OLD_ORIGIN, enabled=False)

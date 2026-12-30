@@ -87,7 +87,7 @@ try:
   assert state()['entryLedger']['accounts'][-1]['name']=='Conta criada no modal'
   d.get_by_role('button',name='Salvar lançamento',exact=True).click();d.wait_for(state='hidden')
   category=state()['entryLedger']['categories'][-1];assert next(o for o in state()['entryLedger']['operations'] if o['description']=='Despesa categorizada sintética')['categoryId']==category['id']
-  page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Gerenciar pagamentos da fatura',exact=True).first.click();d=page.get_by_role('dialog')
+  page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Pagar fatura',exact=True).first.click();d=page.get_by_role('dialog')
   refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40,00');page.keyboard.press('Escape');confirm_app(page,False,'Descartar');assert d.is_visible();select_date(d.get_by_label('Data efetiva',exact=True), '2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
   page.wait_for_function("JSON.parse(localStorage.getItem('finly-v2')).entryLedger.invoicePayments.length === 2")
   assert state()['entryLedger']['settlements']==refund_before
@@ -98,7 +98,7 @@ try:
   assert payments[-1]['reversesId']==payments[0]['id']
   d.get_by_role('button',name='Concluir',exact=True).click()
   page.goto(url+'/#/parcelas?competencia=2026-11')
-  entry_view(page,'Recorrências');page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True)).get_by_text('Ocorrências, histórico e ações',exact=True).click()
+  entry_view(page,'Recorrências');page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True)).get_by_text('Ver ocorrências e ações',exact=True).click()
   recurring=page.locator('.entry-subcard').filter(has=page.get_by_role('heading',name='Recorrência sintética mensal',exact=True))
   recurring.get_by_text('Alterar recorrência e consultar ocorrências',exact=True).click()
   for action,date,status in [('Pausar','2026-11-15','paused'),('Retomar','2026-11-16','active'),('Cancelar recorrência','2026-11-17','cancelled')]:

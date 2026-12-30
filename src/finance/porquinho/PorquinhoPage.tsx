@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
 import { MonthPicker } from "@/components/ui/month-picker";
-import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { totalInvestments } from "../investments/model";
 import { cdi } from "../indicators/cdi";
@@ -28,29 +28,6 @@ const noItems: Porquinho[] = [];
 const shortLabels: typeof movementLabels = { ...movementLabels, deposit: "Guardado", withdrawal: "Resgatado",
   "yield-gross": "Rendimento bruto", "yield-net": "Rendimento" };
 type Quote = Awaited<ReturnType<typeof cdi.get>>;
-const failures = { timeout: "Tempo limite da consulta excedido.", unavailable: "Banco Central indisponível no momento.",
-  "invalid-response": "A resposta do Banco Central não pôde ser validada." };
-
-function CdiPanel({ quote, loading, refresh }: { quote?: Quote; loading: boolean; refresh: () => void }) {
-  return <section className="category-panel pig-panel pig-cdi">
-    <div>
-      <h2>Taxa CDI</h2>
-      <div role="status">
-        {!quote ? <p className="muted">Consultando o Banco Central…</p> :
-          quote.status === "unavailable" ? <p className="muted pig-cdi-off">{failures[quote.issue]} A simulação aceita taxa hipotética.</p> : <>
-            <p>{quote.snapshot.quotes.daily.percent.replace(".", ",")}% ao dia · {quote.snapshot.quotes.annualized.percent.replace(".", ",")}% ao ano</p>
-            <p className="muted">{quote.source} · Referências diária {dateLabel(quote.snapshot.quotes.daily.referenceDate)} e anualizada {dateLabel(quote.snapshot.quotes.annualized.referenceDate)}.</p>
-            {quote.status === "stale" ? <p>Última cotação desatualizada. {quote.issue && failures[quote.issue]}</p> :
-              quote.origin === "cache" && <p className="muted">Cotação válida em cache.</p>}
-          </>}
-      </div>
-    </div>
-    <Button type="button" variant="outline" disabled={loading} onClick={refresh}>
-      <RefreshCw aria-hidden="true" /> {loading ? "Consultando…" : "Atualizar CDI"}
-    </Button>
-  </section>;
-}
-
 function History({ item, period, state, open }: {
   item: Porquinho; period: string; state: State; open: (action: Action) => void;
 }) {
@@ -197,25 +174,25 @@ function Detail({ item, period, state, open, quick, back }: {
         {option(item.archived ? "Reativar" : "Arquivar", item.archived ? "Volta a aceitar movimentações" : "O saldo e o histórico continuam guardados",
           () => open({ type: "archive", item }))}
       </details>
-      {!!item.allocations?.length && <div>
-        <p>Comprometido <strong>{money(allocation.committed)}</strong> · Livre <strong>{money(allocation.free)}</strong></p>
-        <ul className="pig-links">
-          {item.allocations.map((row, index) => {
-            const target = state.planning?.goals.find(one => one.id === row.goalId);
-            return <li key={row.goalId}>{hidden ? `Meta ${index + 1}` : target?.name} · {money(row.amountCents)}
-              {target?.status !== "active" ? " · Inativa, destinação mantida" : ""}</li>;
-          })}
-        </ul></div>}
-      {monthly && <p>Contribuição de {monthLabel(period)} · {dateLabel(monthly.date)} ·
-        Prevista {monthly.expected === null ? "sem referência salarial" : money(monthly.expected)} ·
-        Realizada {money(Number(monthly.realized))} ·
-        Restante {monthly.remaining === null ? "indisponível" : money(monthly.remaining)}</p>}
+      {monthly && <div className="pig-goal">
+        <p><strong>Plano de {monthLabel(period).split(" ")[0]}</strong>
+          <span className="muted">{monthly.expected === null ? "Sem referência salarial" : <>{money(Number(monthly.realized))} de {money(monthly.expected)}</>}</span></p>
+        {!hidden && !!monthly.expected && <ProgressBar value={Math.min(100, Number(monthly.realized) / monthly.expected * 100)} aria-label="Plano do mês" />}
+        {!!monthly.remaining && <p className="muted">Faltam {money(monthly.remaining)} · lembrete no dia {Number(monthly.date.slice(8))}</p>}
+      </div>}
+      {!!item.allocations?.length && <div className="pig-split"><h3>Para que serve esse dinheiro</h3><dl className="inv-lines">
+        {item.allocations.map((row, index) => {
+          const target = state.planning?.goals.find(one => one.id === row.goalId);
+          return <div key={row.goalId}><dt>{hidden ? `Meta ${index + 1}` : target?.name}{target?.status !== "active" ? " (inativa)" : ""}</dt><dd>{money(row.amountCents)}</dd></div>;
+        })}
+        <div><dt>Livre</dt><dd>{money(allocation.free)}</dd></div>
+      </dl></div>}
       <div className="pig-latest">
         <h3>Últimas movimentações</h3>
         {item.movements.length ? <ul>{latestMoves(item).map(({ movement, posting, effectCents }) => {
           const account = state.entryLedger?.accounts.find(row => row.id === posting.accountId);
           return <li key={movement.id}><span>{shortLabels[movement.kind]}{undone.has(movement.id) && " (estornado)"}
-            <small>{dateLabel(movement.date)}{account && !hidden && ` · ${account.name}`}</small></span><strong>{effectCents > 0 && "+ "}{money(effectCents)}</strong></li>;
+            <small>{dateLabel(movement.date)}{account && !hidden && ` · ${account.name}`}</small></span><strong data-in={effectCents > 0 || undefined}>{effectCents > 0 && "+ "}{money(effectCents)}</strong></li>;
         })}</ul> : <p className="muted">Nada movimentado ainda.</p>}
       </div>
     </section>
@@ -270,12 +247,9 @@ export default function PorquinhoPage({ state, period, selectedId, bringGoal, sn
 
   return <div className="pig-page">
     {view === "simulator" ? <>
-      <Button variant="outline" className="pig-leave" onClick={() => setView("records")}>Voltar aos porquinhos</Button>
-      <CdiPanel quote={quote} loading={loading} refresh={() => {
-        setLoading(true);
-        void cdi.refresh().then(result => { setQuote(result); setLoading(false); });
-      }} />
-      <PorquinhoSimulator quote={quote} capital={current && porquinhoBalance(current)}
+      <button type="button" className="pig-return" onClick={() => setView("records")}><ChevronLeft aria-hidden="true" /> Porquinhos</button>
+      <PorquinhoSimulator loading={loading} refresh={() => { setLoading(true); void cdi.refresh().then(result => { setQuote(result); setLoading(false); }); }}
+        name={current && !hidden ? current.name : "Este porquinho"} quote={quote} capital={current && porquinhoBalance(current)}
         contracted={current && porquinhoRate(current, current.referenceDate > today() ? current.referenceDate : today())} />
     </> : <div className="pig-cols" data-open={chosen || undefined}>
       <section className="category-panel pig-panel pig-overview" aria-label="Porquinhos cadastrados">

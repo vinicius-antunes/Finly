@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent } from "react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cdiQuoteToDailyPercent, projectMonthlyCdi } from "../indicators/yield";
 import type { cdi } from "../indicators/cdi";
@@ -10,22 +11,23 @@ type Quote = Awaited<ReturnType<typeof cdi.get>>;
 type Projection = ReturnType<typeof projectMonthlyCdi>;
 type Result = { primary: Projection; other: Projection; basis: string; first: number; second: number; data: Record<string, number>[] };
 
-export default function PorquinhoSimulator({ quote, capital, contracted }: {
-  quote?: Quote; capital?: number; contracted?: number | null;
+export default function PorquinhoSimulator({ quote, capital, contracted, name, loading, refresh }: {
+  name: string; loading: boolean; refresh: () => void; quote?: Quote; capital?: number; contracted?: number | null;
 }) {
-  const [source, setSource] = useState(quote?.status !== "unavailable" && quote ? "official" : "hypothetical");
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
   const display = useDisplayMoney();
   const { hidden } = usePrivacy();
   const available = quote && quote.status !== "unavailable";
+  const [picked, setSource] = useState<string>();
+  const source = picked ?? (available || loading ? "official" : "hypothetical");
   function simulate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setResult(undefined);
     const form = new FormData(event.currentTarget);
     try {
-      if (source === "official" && !available) throw Error("Selecione uma taxa hipotética enquanto o CDI estiver indisponível.");
+      if (source === "official" && !available) throw Error("Escolha uma taxa diária em Mais opções enquanto o CDI estiver indisponível.");
       const official = available ? quote.snapshot.quotes.daily : undefined;
       const dailyPercent = source === "official" && official ? cdiQuoteToDailyPercent(official) : percent(form, "daily");
       const months = Number(text(form, "months"));
@@ -38,55 +40,55 @@ export default function PorquinhoSimulator({ quote, capital, contracted }: {
       const run = (months: number, percentOfCdi: number) => projectMonthlyCdi({ ...config, months, percentOfCdi });
       const sample = Math.ceil(months / 24);
       const data = Array.from({ length: Math.floor((months - 1) / sample) + 1 }, (_, i) => i * sample)
-        .concat(months).map(label => ({ label, primary: run(label, first).finalCents, other: run(label, second).finalCents }));
+        .concat(months).map(label => ({ label, primary: run(label, first).earningsCents, other: run(label, second).earningsCents }));
       setResult({ primary: run(months, first), other: run(months, second), data, first, second, basis:
-        source === "official" && official ? `CDI do SGS de ${dateLabel(official.referenceDate)}${quote?.status === "stale" ? " · cotação desatualizada" : ""}`
-          : "Taxa hipotética informada" });
+        source === "official" && official ? `CDI do Banco Central de ${dateLabel(official.referenceDate)}${quote?.status === "stale" ? " · cotação desatualizada" : ""}`
+          : "Taxa diária informada por você" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível calcular.");
     }
   }
-  const metrics = result && [
-    ["Capital inicial", result.primary.initialCents, result.other.initialCents],
-    ["Contribuições", result.primary.contributionsCents, result.other.contributionsCents],
-    ["Rendimento bruto estimado", result.primary.earningsCents, result.other.earningsCents],
-    ["Saldo final estimado", result.primary.finalCents, result.other.finalCents],
-  ] as const;
   return <section className="category-panel pig-panel" aria-label="Simulador e comparador">
-    <h2>Simulador e comparador</h2>
-    <p className="muted">Estimativa bruta com taxa constante e aproximadamente 21 dias úteis por mês.</p>
+    <h2>Simular e comparar</h2>
+    <p className="muted">Veja quanto o dinheiro rende e compare com outra taxa. Valores antes do imposto. Nada é salvo.</p>
     <form className="pig-form" onSubmit={simulate}>
       <fieldset>
         <MoneyField label="Capital inicial" name="capital" initial={capital ?? 0} required />
         <MoneyField label="Aporte mensal" name="deposit" initial={0} />
         <Field label="Prazo em meses"><input type="number" name="months" defaultValue={12} min={1} max={600} required /></Field>
+        <PercentField label="Taxa deste porquinho (% do CDI)" name="contract" defaultValue={contracted ?? 100} required />
+        <PercentField label="Comparar com (% do CDI)" name="comparison" defaultValue={(contracted ?? 100) + 10} required />
+        {source === "hypothetical" && <PercentField label="Taxa diária (%)" name="daily" required />}
+      </fieldset>
+      <details className="pig-details"><summary>Mais opções</summary><fieldset>
         <Field label="Momento dos aportes"><select name="timing"><option value="end">Fim do mês</option><option value="start">Início do mês</option></select></Field>
         <Field label="Fonte da taxa"><select value={source} onChange={event => setSource(event.target.value)}>
           <option value="official" disabled={!available}>CDI oficial do Banco Central</option>
-          <option value="hypothetical">Taxa diária hipotética</option>
+          <option value="hypothetical">Taxa diária que eu escolher</option>
         </select></Field>
-        {source === "hypothetical" && <PercentField label="Taxa diária hipotética (%)" name="daily" required />}
-        <PercentField label="Percentual do CDI · Cenário A" name="contract" defaultValue={contracted ?? 100} required />
-        <PercentField label="Percentual do CDI · Cenário B" name="comparison" defaultValue={(contracted ?? 100) + 10} required />
-      </fieldset>
+      </fieldset></details>
       {error && <p role="alert" className="warning-banner">{error}</p>}
-      <div className="pig-actions"><Button type="submit">Calcular projeção</Button></div>
+      <div className="pig-actions"><Button type="submit">Comparar</Button></div>
     </form>
-    {result && metrics && <section className="pig-results" aria-label="Resultado da simulação">
-      <h3>Resultado estimado</h3><p className="muted">{result.basis}</p>
-      <div className="table-scroll"><table className="entries-table">
-        <thead><tr><th scope="col">Indicador</th><th scope="col">Cenário A{!hidden && ` · ${result.first}% do CDI`}</th><th scope="col">Cenário B{!hidden && ` · ${result.second}% do CDI`}</th></tr></thead>
-        <tbody>{metrics.map(([label, first, second]) => <tr key={label}>
-          <th scope="row">{label}</th><td>{display(first)}</td><td>{display(second)}</td>
-        </tr>)}</tbody>
-      </table></div>
+    {result && <section className="pig-results" aria-label="Resultado da simulação">
+      <h3>Quanto você teria no fim</h3>
+      <div className="sim-pair">
+        {([[name, result.first, result.primary], ["Comparação", result.second, result.other]] as const).map(([label, rate, row], index) =>
+          <div key={index}><p className="muted">{hidden ? label : `${label} · ${rate}% do CDI`}</p><strong className="pig-big">{display(row.finalCents)}</strong>
+            <p className="pig-yield">Rende {display(row.earningsCents)}</p></div>)}
+      </div>
+      <p>{result.other.finalCents === result.primary.finalCents ? "As duas rendem o mesmo." : <>Diferença de <strong>{display(Math.abs(result.other.finalCents - result.primary.finalCents))}</strong> no período.</>}</p>
       {hidden ? <p className="muted">Gráfico oculto pelo modo privacidade.</p> :
         <Suspense fallback={<p role="status">Carregando gráfico…</p>}>
-          <Chart label="Projeção estimada por mês" data={result.data} config={{
-            primary: { label: "Cenário A", color: "var(--primary)" },
-            other: { label: "Cenário B", color: "var(--muted-foreground)" },
+          <Chart label="Rendimento acumulado por mês" data={result.data} config={{
+            primary: { label: name, color: "var(--primary)" },
+            other: { label: "Comparação", color: "var(--muted-foreground)" },
           }} />
         </Suspense>}
+      <p className="muted">{result.basis}. Taxa constante, com cerca de 21 dias úteis por mês.</p>
     </section>}
+    <button type="button" className="inv-index" disabled={loading} onClick={refresh}>
+      {loading ? "Consultando o Banco Central…" : available ? `CDI de ${quote.snapshot.quotes.annualized.percent.replace(".", ",")}% ao ano, em ${dateLabel(quote.snapshot.quotes.annualized.referenceDate)}${quote.status === "stale" ? " (desatualizado)" : ""}` : "CDI indisponível no momento"}
+      <span className="sr-only">Atualizar CDI</span> <RefreshCw aria-hidden="true" /></button>
   </section>;
 }

@@ -1,7 +1,6 @@
-import { Suspense, lazy, useEffect, useRef, useState, type RefObject } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { authorityEnabled } from "../../experimental/profile.ts";
 import { Button } from "@/components/ui/button";
-import { notify } from "@/components/ui/sonner";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { usePrivacy } from "@/finance/privacy";
 import type { Theme } from "@/theme/theme";
@@ -14,11 +13,10 @@ import { activateEntryLedger, isEmptyEntryInstallation } from "../entry-system/s
 import { profileStorage } from "../../experimental/profile.ts";
 import { CatalogSettings } from "../entry-system/ui/CatalogSettings";
 import { entryViews } from "../entry-system/ui/views";
-import { setSkipImportGuide } from "../importer/ui/preferences";
 import { cents, csv, empty, type Settings, type State } from "../model";
 import { tabLabels, type SettingsView } from "../navigation";
 import { SettingsHome } from "./SettingsHome";
-import { ArrowLeft } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { NotificationSettings } from "../notifications/Controls";
 import type { NotificationCenter } from "../notifications/useNotifications";
 import { authorityToken, type FinancialCommit } from "../persistence/runtime";
@@ -30,10 +28,28 @@ import { Field, SettingInput } from "../workspace/ui";
 import { downloadBackup } from "./download-backup";
 import { legacyCardLabels, settingsHelp, settingsLabels } from "./labels";
 import type { Setting } from "./search";
+import { version } from "../../../package.json";
 
 const SettingsSearch = lazy(() => import("./SettingsSearch"));
+// Só o site de testes carrega este código.
+const DemoButton = typeof __FINLY_DEMO__ === "boolean" && __FINLY_DEMO__ ? lazy(() => import("../../experimental/DemoData")) : null;
 // Only the sync laboratory carries this code.
 const SyncPanel = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("../sync/ui/SyncPanel")) : null;
+
+/** Linha com nome, explicação curta e chave de ligar. */
+export function SettingSwitch({ label, note, setting, checked, onChange, className = "" }: {
+  label: string; note?: string; setting: string; checked: boolean; onChange: (value: boolean) => void; className?: string;
+}) {
+  return <label className={"setting-row " + className}><span>{label}{note && <small>{note}</small>}</span>
+    <input type="checkbox" role="switch" aria-label={label} data-setting={setting} checked={checked} onChange={event => onChange(event.target.checked)} /></label>;
+}
+
+function SettingLink({ label, note, setting, icon, onClick }: { label: string; note: string; setting?: string; icon?: boolean; onClick: () => void }) {
+  const id = useId();
+  return <button type="button" className="setting-row" data-setting={setting} aria-labelledby={id} aria-describedby={id + "-note"} onClick={onClick}>
+    <span><span id={id}>{label}</span><small id={id + "-note"}>{note}</small></span>
+    {icon ? <Download aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</button>;
+}
 
 /** Tela de Configurações: abas, aparência, privacidade, cadastros, backup e sobre. */
 export function SettingsPage({
@@ -104,25 +120,16 @@ export function SettingsPage({
   }, [catalogTab, emptyBase, s, commit]);
   return (
     <>
-    <Suspense fallback={null}>
+    {settingsTab === "inicio" ? (
+      <>    <Suspense fallback={null}>
       <SettingsSearch onSelect={setting => {
         onSearchTarget(setting);
         setTab(setting.tab);
       }} />
     </Suspense>
-    {settingsTab === "inicio" ? (
-      <SettingsHome period={period} onOpen={setTab} />
+      <SettingsHome period={period} onOpen={setTab} /></>
     ) : (
     <>
-    <div className="settings-section-bar">
-      <a
-        className="settings-back"
-        href={"#/configuracoes?competencia=" + encodeURIComponent(period)}
-        onClick={(e) => { e.preventDefault(); setTab("inicio"); }}
-      >
-        <ArrowLeft aria-hidden="true" /> Voltar
-      </a>
-    </div>
     <div
       ref={panelRef}
       role="region"
@@ -133,58 +140,31 @@ export function SettingsPage({
       {settingsTab === "aparencia" && (
         <>
           {" "}
-          <section aria-label="Aparência">
-            <h2>Aparência</h2>{" "}
-            <div className="theme-panel">
-              {(["graphite", "dark", "light"] as Theme[]).map(
-                (t, i) => (
-                  <Button
-                    key={t}
-                    data-setting={"theme-" + t}
-                    variant="ghost"
-                    className={t === theme ? "theme-active" : ""}
-                    aria-pressed={t === theme}
-                    onClick={() => setTheme(t)}
-                  >
-                    <span aria-hidden="true" data-theme={t} className="theme-preview" />
-                    {["Graphite Green", "Escuro Padrão", "Claro"][i]}
-                  </Button>
-                ),
-              )}
-              <label className="inline-flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  data-setting="light-rays"
-                  checked={appearance.lightRays}
-                  onChange={e => changeAppearance("lightRays", e.target.checked)}
-                />{" "}
-                Efeitos de luz
-              </label>
-              <label className="inline-flex items-center gap-1">
-                <input type="checkbox" data-setting="sidebar-hover" checked={appearance.sidebarHover}
-                  onChange={e => changeAppearance("sidebarHover", e.target.checked)} />{" "}
-                Expandir menu lateral ao passar o mouse
-              </label>
-              <label className="inline-flex items-center gap-1">
-                <input type="checkbox" data-setting="reduce-motion" checked={appearance.reduceMotion}
-                  aria-describedby={systemReducedMotion ? "system-motion-note" : undefined}
-                  onChange={e => changeAppearance("reduceMotion", e.target.checked)} />{" "}
-                Reduzir animações
-              </label>
-              {systemReducedMotion && <small id="system-motion-note" className="muted">O sistema está reduzindo o movimento.</small>}
+          <section className="category-panel" aria-label="Aparência">
+            <h2>Tema</h2>
+            <div className="theme-cards" role="group" aria-label="Tema">
+              {(["graphite", "dark", "light"] as Theme[]).map((t, i) => <button key={t} type="button" data-setting={"theme-" + t}
+                aria-pressed={t === theme} onClick={() => setTheme(t)}>
+                <span aria-hidden="true" data-theme={t} className="theme-sample"><i /><b /><b /><em /></span>
+                {["Dark Aurora", "Escuro Padrão", "Claro"][i]}</button>)}
             </div>
+          </section>
+          <section className="category-panel setting-rows" aria-label="Efeitos">
+            <h2>Efeitos</h2>
+            <SettingSwitch label="Efeitos de luz" note="Brilho no fundo da tela" setting="light-rays"
+              checked={appearance.lightRays} onChange={value => changeAppearance("lightRays", value)} />
+            <SettingSwitch className="desktop-only" label="Expandir menu lateral ao passar o mouse" note="Mostra o nome das telas" setting="sidebar-hover"
+              checked={appearance.sidebarHover} onChange={value => changeAppearance("sidebarHover", value)} />
+            <SettingSwitch label="Reduzir animações" note={systemReducedMotion ? "O sistema já está reduzindo o movimento" : "Troca de telas sem movimento"} setting="reduce-motion"
+              checked={appearance.reduceMotion} onChange={value => changeAppearance("reduceMotion", value)} />
           </section>
         </>
       )}
       {settingsTab === "privacidade" && (
-        <section className="category-panel">
-          <h2>Privacidade</h2>
-          <label className="inline-flex items-center gap-1">
-            <input type="checkbox" data-setting="privacy" checked={privacy.hidden} onChange={privacy.toggle}
-              aria-describedby="privacy-note" />{" "}
-            Modo privacidade
-          </label>
-          <p id="privacy-note">Oculta valores na tela, com revelação individual nos campos disponíveis. Os dados locais continuam sem criptografia.</p>
+        <section className="category-panel setting-rows">
+          <SettingSwitch label="Modo privacidade" note="Esconde os valores na tela. É o mesmo botão do olho, no topo." setting="privacy"
+            checked={privacy.hidden} onChange={privacy.toggle} />
+          <p className="muted">Os dados ficam neste navegador sem criptografia. Quem usa este aparelho consegue abrir o Finly.</p>
         </section>
       )}
       {(settingsTab === "financeiro" || settingsTab === "categorias") && (
@@ -210,7 +190,7 @@ export function SettingsPage({
         <>
           {" "}
           <section className="category-panel">
-            <h2>Referências financeiras</h2>
+            <h2>Referências do mês</h2>
             <form
               className="finance-form settings-references"
               key={authorityEnabled ? authorityToken(s) : s.revision}
@@ -275,23 +255,17 @@ export function SettingsPage({
                   )}
                 </Field>
               ))}
-              <Button type="submit">Salvar ajustes</Button>
+              <Button type="submit">Salvar</Button>
             </form>
           </section>
           <section className="category-panel finance-stack">
             <h2>Importador Inteligente</h2>
-            <p>Revise movimentações de planilhas e extratos antes de incluí-las no Finly.</p>
-            <div className="finance-actions">
-              <Button data-setting="intelligent-import" onClick={() => setIntelligentImport({ guide: false })}>Iniciar importação</Button>
-              <Button variant="outline" onClick={() => setIntelligentImport({ guide: true })}>Ver orientações</Button>
-              <Button variant="outline" onClick={() => {
-                try {
-                  setSkipImportGuide(false);
-                  notify("As orientações aparecerão na próxima importação.");
-                } catch { setError("Não foi possível salvar a preferência de importação."); }
-              }}>Reativar orientações</Button>
-              <Button variant="outline" onClick={() => setImportManagement("history")}>Histórico de importações</Button>
-              <Button variant="outline" onClick={() => setImportManagement("preferences")}>Modelos e aprendizado</Button>
+            <p className="muted">Traga planilhas e extratos, e confira tudo antes de entrar no Finly.</p>
+            <div><Button data-setting="intelligent-import" onClick={() => setIntelligentImport({ guide: false })}>Iniciar importação</Button></div>
+            <div className="setting-rows">
+              <SettingLink label="Histórico de importações" note="Veja ou desfaça uma importação" onClick={() => setImportManagement("history")} />
+              <SettingLink label="Modelos e aprendizado" note="O que o Finly já sabe sobre seus arquivos" onClick={() => setImportManagement("preferences")} />
+              <SettingLink label="Ver orientações" note="Passo a passo, com opção de mostrar sempre" onClick={() => setIntelligentImport({ guide: true })} />
             </div>
           </section>
         </>
@@ -299,79 +273,41 @@ export function SettingsPage({
       {settingsTab === "backup" && (
         <>
           {" "}
-          <StoragePanel state={s} onCommit={commit} />
+          <StoragePanel state={s} onCommit={commit} copies={<>
+            <SettingLink icon label="Exportar backup JSON" note="Só os dados, sem os comprovantes" setting="backup-json" onClick={() => void downloadBackup(s, setError)} />
+            <SettingLink icon label="Exportar lançamentos CSV" note="Para abrir em planilha" setting="backup-csv"
+              onClick={() => download(csv(entryViews(s)), "Finly-lancamentos.csv", "text/csv;charset=utf-8")} />
+            <SettingLink label="Imprimir" note="A tela atual, em papel ou PDF" setting="backup-print" onClick={() => window.print()} />
+          </>}>
           <section className="category-panel finance-stack">
-            <h2>Backup e importação</h2>
-            <p>
-              O JSON preserva os metadados, mas não os arquivos dos
-              comprovantes: use também o backup completo ZIP. Exporte
-              antes de substituir ou limpar. O JSON contém seus dados
-              privados; não publique. Outro domínio exige importação
-              manual.
-            </p>
-            <section className="backup-settings-group">
-              <h3>Salvar meus dados</h3>
-              <p>
-                Guarde uma cópia privada para recuperar seus registros
-                depois.
-              </p>
-              <div className="finance-actions">
-                <Button
-                  data-setting="backup-json"
-                  onClick={() => void downloadBackup(s, setError)}
-                >
-                  Exportar backup JSON
-                </Button>
-
-                <Button
-                  data-setting="backup-csv"
-                  onClick={() =>
-                    download(
-                      csv(entryViews(s)),
-                      "Finly-lancamentos.csv",
-                      "text/csv;charset=utf-8",
-                    )
-                  }
-                >
-                  Exportar lançamentos CSV
-                </Button>
-                <Button data-setting="backup-print" onClick={() => window.print()}>
-                  Imprimir
-                </Button>
-              </div>
-            </section>
-            <AdvancedBackup
-              state={s}
-              onRecovery={(raw) => onBackupImport({ recovery: raw })}
-            />
-            <section className="backup-settings-group">
-              <h3>Recuperar meus dados</h3>
-              <p>
-                Restaure lançamentos e configurações de um backup
-                Finly em JSON, ZIP ou .finly. A substituição só acontece
-                após sua confirmação.
-              </p>
-              <Button data-setting="backup-import"
-                onClick={() => onBackupImport({})}
-              >
-                Importar backup JSON ou ZIP
-              </Button>
-              <LegacyBackupOption
-                onSelect={(raw) => onBackupImport({ legacy: raw })}
-              />
-            </section>
-            <div className="danger-zone">
-              <h3>Zona de cuidado</h3>
-              <p>Exporte um backup antes de limpar seus dados.</p>
+            <h2>Recuperar meus dados</h2>
+            <p className="muted">Abra um backup em JSON, ZIP ou .finly. Você confere antes de trocar os dados atuais.</p>
+            <div><Button variant="outline" data-setting="backup-import" onClick={() => onBackupImport({})}>Importar backup JSON ou ZIP</Button></div>
+            <LegacyBackupOption onSelect={(raw) => onBackupImport({ legacy: raw })} />
+            <AdvancedBackup state={s} onRecovery={(raw) => onBackupImport({ recovery: raw })} />
+          </section>
+          </StoragePanel>
+          <section className="category-panel finance-stack">
+            {DemoButton && (
+              <section className="backup-settings-group">
+                <h3>Dados fictícios</h3>
+                <p>Só no site de testes: troca os dados deste navegador por uma base de exemplo.</p>
+                <Suspense fallback={null}><DemoButton state={s} commit={commit} setError={setError} /></Suspense>
+              </section>
+            )}
+            <div className="danger-block">
+              <h2>Apagar tudo</h2>
+              <p className="muted">Remove todos os seus registros. Salve uma cópia antes.</p>
               <div className="finance-actions">
                 <Button
                   variant="outline"
+                  className="danger-button"
                   data-setting="backup-clear"
                   onClick={async () => {
                     if (
                       await confirmDialog({
-                        title: "Limpar TODOS os dados v2?",
-                        description: `Exporte um backup antes. ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos ficam recuperáveis até uma limpeza confirmada de órfãos. O legado permanecerá intacto.`,
+                        title: "Limpar todos os dados?",
+                        description: `Salve uma cópia antes. Todos os registros e ${allReceipts(s).length} vínculos de comprovantes serão removidos. Os arquivos dos comprovantes ficam recuperáveis até você usar "Limpar arquivos órfãos".`,
                         confirmLabel: "Limpar dados",
                         destructive: true,
                       })
@@ -386,7 +322,7 @@ export function SettingsPage({
                       }
                   }}
                 >
-                  Limpar dados v2
+                  Limpar todos os dados
                 </Button>
               </div>
             </div>
@@ -402,18 +338,14 @@ export function SettingsPage({
       {settingsTab === "diagnostico" && <Diagnostics />}
       {settingsTab === "sobre" && (
         <section className="category-panel">
-          <h2 data-setting="about" tabIndex={-1}>Sobre o Finly</h2>
-          <p>
-            Finanças pessoais com armazenamento local.{" "}
-            {SyncPanel
-              ? "Os dados ficam neste navegador. Se você ligar a sincronização, uma cópia criptografada fica no servidor."
-              : "Os dados ficam neste navegador; não há sincronização automática."}
-          </p>
-          <p>
-            {s.entryLedger
-              ? "Contas e cartões, parcelas, recorrências, acordos de reembolso e planejamentos. Comprovantes locais e backup completo ZIP disponíveis em Backup e importação."
-              : "Cadastro anterior preservado. Prepare Novo lançamento para usar contas, cartões, reembolsos parciais e transferências."}
-          </p>
+          <h2 data-setting="about" tabIndex={-1}>Finly</h2>
+          <p className="muted">Finanças pessoais que ficam no seu aparelho.</p>
+          <dl className="about-list">
+            <div><dt>Versão</dt><dd>{version}</dd></div>
+            <div><dt>Onde ficam os dados</dt><dd>{SyncPanel ? "Neste navegador. Com a sincronização ligada, uma cópia criptografada fica no servidor." : "Só neste navegador"}</dd></div>
+            <div><dt>Licença</dt><dd>MIT, código aberto</dd></div>
+            <div><dt>Código</dt><dd><a href="https://github.com/vinicius-antunes/Finly" target="_blank" rel="noreferrer">github.com/vinicius-antunes/Finly</a></dd></div>
+          </dl>
         </section>
       )}
     </div>

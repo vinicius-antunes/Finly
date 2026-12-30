@@ -16,7 +16,6 @@ import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import "./entry-system/ui/entry.css";
 import { useNotifications } from "./notifications/useNotifications";
 import type { Source } from "./notifications/rules";
-import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
 import { EntriesWorkspace } from "./EntriesWorkspace";
@@ -146,6 +145,8 @@ function LegacyFinanceRoot() {
   );
 }
 // Only the sync laboratory carries this code.
+// Só o site de testes carrega este código.
+const DemoButton = typeof __FINLY_DEMO__ === "boolean" && __FINLY_DEMO__ ? lazy(() => import("../experimental/DemoData")) : null;
 const SyncRunner = typeof __FINLY_SYNC__ === "boolean" && __FINLY_SYNC__ ? lazy(() => import("./sync/ui/SyncRunner")) : null;
 
 export function FinanceApp(props: { initial: State; initialNotice?: string }) {
@@ -363,7 +364,7 @@ function FinanceWorkspace({
           unread={notificationCenter.unread} onOpenNotifications={() => setNotifications(true)} />
         <UpdateNotice />
         <main className={screen === "overview" ? "overview-page" : inEntries(screen) ? "entries-page" : undefined}>
-          <PageHeading screen={screen} titles={title} period={period} onPeriod={setPeriod}
+          <PageHeading settingsTab={settingsTab} onSettingsHome={() => setTab("inicio")} screen={screen} titles={title} period={period} onPeriod={setPeriod}
             onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}
             dashboardTrigger={dashboardTrigger} editingDashboard={editingDashboard}
             onToggleDashboard={() => setEditingDashboard(value => !value)} />
@@ -406,6 +407,7 @@ function FinanceWorkspace({
                 importFile: () => setIntelligentImport({ guide: false }),
                 restore: restoreBackup,
                 setup: newBase ? () => setFirstAccess(true) : undefined,
+                demo: DemoButton && <Suspense fallback={null}><DemoButton state={s} commit={commit} setError={setError} /></Suspense>,
               }}
               editingDashboard={editingDashboard}
               onCloseDashboard={closeDashboard}
@@ -418,9 +420,6 @@ function FinanceWorkspace({
                 openCard: id => { window.location.hash = routeHref("settings", period, "financeiro", id); },
               }}
             />
-          )}
-          {screen === "refunds" && s.entryLedger && (
-            <AgreementActivity ledger={s.entryLedger} asOf={today()} />
           )}
           {screen === "entries" && (
             <EntriesWorkspace
@@ -469,6 +468,7 @@ function FinanceWorkspace({
                 })
               }
               onNewCard={openNewCard}
+              onPeriod={setPeriod}
               legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
             />
           )}
@@ -508,7 +508,7 @@ function FinanceWorkspace({
             />
           )}
           {screen === "refunds" && (
-            <RefundsSummary s={s} views={views} rows={rows} />
+            <RefundsSummary s={s} views={views} asOf={today()} onEdit={editEntry} onRemove={remove} onToggle={toggle} />
           )}{" "}
           {screen === "porquinho" && (
             <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>

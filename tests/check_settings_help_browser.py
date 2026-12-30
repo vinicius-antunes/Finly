@@ -44,7 +44,7 @@ def main():
                 page = after_notification_setup(context.new_page())
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(url)
-                expect(page.get_by_role("heading", name="Referências financeiras")).to_be_visible()
+                expect(page.get_by_role("heading", name="Referências do mês")).to_be_visible()
                 return page
 
             def tip(page):
@@ -67,7 +67,14 @@ def main():
             expect(form.locator(".finance-field")).to_have_count(5)
             for label in LABELS:
                 expect(form.get_by_label(label, exact=True)).to_be_visible()
-                help_of(pc, label).hover()
+                # A person keeps moving the mouse; one single move can land while the page is still settling.
+                for _ in range(5):
+                    help_of(pc, label).hover()
+                    try:
+                        expect(tip(pc)).to_have_count(1, timeout=1000)
+                        break
+                    except AssertionError:
+                        pc.mouse.move(5, 5)
                 expect(tip(pc)).to_have_count(1)
                 expect(tip(pc)).to_be_visible()
                 expect(help_of(pc, label)).to_have_accessible_description(pc.locator("[role=tooltip]").first.text_content())
@@ -88,11 +95,12 @@ def main():
             # Hidden fields keep what was saved; help buttons never submit the form.
             assert settings(pc)["cushion"] != 20000
             form.get_by_label("Margem de segurança", exact=True).fill("20000")
-            pc.get_by_role("button", name="Salvar ajustes", exact=True).click()
+            pc.get_by_role("button", name="Salvar", exact=True).click()
             pc.wait_for_function("() => JSON.parse(localStorage.getItem('finly-v2')).settings.cushion === 20000")
             saved = settings(pc)
             assert (saved["goal"], saved["dueDay"], saved["cardLabel"]) == (123400, 17, "Cartão sintético"), saved
             # The settings search focuses the field, not its help button.
+            pc.locator(".settings-back").click()
             pc.get_by_role("searchbox", name="Buscar nas configurações").fill("margem pessoal")
             pc.keyboard.press("Enter")
             expect(form.get_by_label("Margem de segurança", exact=True)).to_be_focused()
@@ -118,7 +126,7 @@ def main():
                 help_of(phone, LABELS[1]).tap()
                 expect(tip(phone)).to_have_count(1)
                 expect(tip(phone)).to_contain_text("Dinheiro guardado")
-                phone.get_by_role("heading", name="Referências financeiras").tap()
+                phone.get_by_role("heading", name="Referências do mês").tap()
                 expect(tip(phone)).to_have_count(0)
                 assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 phone.evaluate((ROOT / "node_modules/axe-core/axe.min.js").read_text())
@@ -132,7 +140,7 @@ def main():
             expect(form.locator(".finance-field")).to_have_count(7)
             form.get_by_label("Dia de vencimento", exact=True).fill("12")
             form.get_by_label("Nome do cartão", exact=True).fill("Cartão antigo")
-            old.get_by_role("button", name="Salvar ajustes", exact=True).click()
+            old.get_by_role("button", name="Salvar", exact=True).click()
             old.wait_for_function("() => JSON.parse(localStorage.getItem('finly-v2')).settings.dueDay === 12")
             assert settings(old)["cardLabel"] == "Cartão antigo"
             assert not errors, errors

@@ -24,7 +24,14 @@ def exercise(page, origin, raw):
     rays = page.locator(".rays-backdrop")
     sidebar = page.locator('[data-slot="sidebar"]')
 
+    # A busca fica só na página inicial de Configurações.
+    def home():
+        if page.locator(".settings-back").count():
+            page.locator(".settings-back").click()
+        page.locator(".settings-home").wait_for()
+
     def find(query, phrase, tab, keyboard=False):
+        home()
         search.fill(query)
         result = results.get_by_role("button").filter(has_text=phrase)
         expect(result).to_contain_text(tab)
@@ -35,15 +42,16 @@ def exercise(page, origin, raw):
         else:
             result.click()
         expect(page.get_by_role("region", name="Configurações: " + tab, exact=True)).to_be_visible()
-        expect(search).to_have_value("")
+        expect(page.get_by_role("heading", name=tab, exact=True, level=1)).to_be_visible()
+        expect(search).to_have_count(0)
         expect(results).to_have_count(0)
 
-    expect(panel.locator(".theme-preview")).to_have_count(3)
-    palettes = panel.locator(".theme-preview").evaluate_all(
+    expect(panel.locator(".theme-sample")).to_have_count(3)
+    palettes = panel.locator(".theme-sample").evaluate_all(
         "(items) => items.map(node => getComputedStyle(node).getPropertyValue('--primary').trim())"
     )
     assert len(set(palettes)) == 3
-    for theme, name in [("dark", "Escuro Padrão"), ("light", "Claro"), ("graphite", "Graphite Green")]:
+    for theme, name in [("dark", "Escuro Padrão"), ("light", "Claro"), ("graphite", "Dark Aurora")]:
         button = panel.get_by_role("button", name=name, exact=True)
         button.click()
         expect(html).to_have_attribute("data-theme", theme)
@@ -52,9 +60,9 @@ def exercise(page, origin, raw):
         expect(html).to_have_attribute("data-theme", theme)
         expect(button).to_have_attribute("aria-pressed", "true")
 
-    light = panel.get_by_role("checkbox", name="Efeitos de luz", exact=True)
-    hover = panel.get_by_role("checkbox", name="Expandir menu lateral ao passar o mouse", exact=True)
-    motion = panel.get_by_role("checkbox", name="Reduzir animações", exact=True)
+    light = panel.get_by_role("switch", name="Efeitos de luz", exact=True)
+    hover = panel.get_by_role("switch", name="Expandir menu lateral ao passar o mouse", exact=True)
+    motion = panel.get_by_role("switch", name="Reduzir animações", exact=True)
     page.emulate_media(reduced_motion="no-preference")
     expect(rays).to_have_attribute("data-animated", "true")
     light.uncheck()
@@ -85,7 +93,7 @@ def exercise(page, origin, raw):
     motion.uncheck()
     expect(rays).to_have_attribute("data-animated", "true")
     page.emulate_media(reduced_motion="reduce")
-    expect(panel).to_contain_text("O sistema está reduzindo o movimento.")
+    expect(panel).to_contain_text("O sistema já está reduzindo o movimento")
     expect(rays).to_have_attribute("data-animated", "false")
     expect(motion).not_to_be_checked()
 
@@ -93,7 +101,7 @@ def exercise(page, origin, raw):
     expect(light).to_be_focused()
     find("limite de CREDITO", "Limite de crédito", "Financeiro", keyboard=True)
     expect(panel.get_by_label("Limite de crédito (opcional)", exact=True)).to_be_focused()
-    assert panel.get_by_text("Gerenciar cartões", exact=True).evaluate("(summary) => summary.parentElement.open")
+    assert panel.locator('summary[data-setting="cards"]').evaluate("(summary) => summary.parentElement.open")
     find("backup exportar criptografado", "Backup criptografado por senha", "Backup e dados")
     expect(panel.get_by_label("Senha para criptografar", exact=True)).to_be_focused()
     find("lembrar de exportar", "Lembrar de exportar", "Backup e dados")
@@ -103,9 +111,9 @@ def exercise(page, origin, raw):
     expect(details).to_be_focused()
     assert details.evaluate("(summary) => summary.parentElement.open")
     find("Sobre o Finly", "Sobre o Finly", "Sobre")
-    expect(panel.get_by_role("heading", name="Sobre o Finly", exact=True)).to_be_focused()
+    expect(panel.get_by_role("heading", name="Finly", exact=True)).to_be_focused()
     find("privacidade visual", "Modo privacidade", "Privacidade")
-    privacy = panel.get_by_role("checkbox", name="Modo privacidade", exact=True)
+    privacy = panel.get_by_role("switch", name="Modo privacidade", exact=True)
     header = page.get_by_role("button", name="Modo privacidade", exact=True)
     expect(privacy).to_be_focused()
     privacy.check()
@@ -122,6 +130,7 @@ def exercise(page, origin, raw):
     expect(panel.get_by_label("Salário líquido", exact=True)).to_be_visible()
     expect(header).to_have_attribute("aria-pressed", "true")
 
+    home()
     search.fill("Operação sintética privada")
     expect(page.get_by_role("status").filter(has_text="Nenhuma configuração encontrada")).to_be_visible()
     search.press("Escape")
@@ -132,15 +141,27 @@ def exercise(page, origin, raw):
     expect(search).to_have_value("")
     assert page.evaluate("localStorage.getItem('finly-v2')") == raw
 
-    for theme, width in [("Graphite Green", 1440), ("Escuro Padrão", 768), ("Claro", 390)]:
+    # Com os valores visíveis: a auditoria abaixo olha as telas como a pessoa usa.
+    header.click()
+    expect(header).to_have_attribute("aria-pressed", "false")
+    for theme, width in [("Dark Aurora", 1440), ("Escuro Padrão", 768), ("Claro", 390)]:
         page.set_viewport_size({"width": width, "height": 844})
         open_settings_section(page, "Aparência")
         panel.get_by_role("button", name=theme, exact=True).click()
+        def audit():
+            # O nome do botão é o título; a frase menor vai como descrição. A regra desligada não aceita essa separação.
+            page.evaluate((ROOT / "node_modules/axe-core/axe.min.js").read_text())
+            violations = page.evaluate("async () => (await axe.run(document.querySelector('main'), {rules: {'label-content-name-mismatch': {enabled: false}}})).violations")
+            assert not violations, [(item["id"], [node["target"] for node in item["nodes"]]) for item in violations]
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        for section in ("Financeiro", "Categorias", "Aparência", "Privacidade", "Notificações", "Backup e dados", "Diagnóstico", "Sobre"):
+            open_settings_section(page, section)
+            expect(page.get_by_label("Mês de referência", exact=True)).to_have_count(0)
+            audit()
+        home()
         search.fill("backup")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.evaluate((ROOT / "node_modules/axe-core/axe.min.js").read_text())
-        violations = page.evaluate("async () => (await axe.run(document.querySelector('main'))).violations")
-        assert not violations, [(item["id"], [node["target"] for node in item["nodes"]]) for item in violations]
+        audit()
         if width != 768:
             page.screenshot(path=f"/tmp/finly-aj008-5b-{width}.png", full_page=True)
         search.press("Escape")

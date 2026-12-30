@@ -40,6 +40,8 @@ export default defineConfig(({ command, mode }) => {
       __FINLY_INDEXEDDB__: JSON.stringify(authority),
       __FINLY_SEED__: JSON.stringify(seed),
       __FINLY_SYNC__: JSON.stringify(sync),
+      // Botão "Carregar dados fictícios": só no laboratório que abre vazio, nunca no build de produção.
+      __FINLY_DEMO__: JSON.stringify(!!experimentOrigin && authority && !seed),
       __FINLY_STABLE_AUTHORITY_ORIGIN__: JSON.stringify(stableOrigin),
     },
     worker: { format: "es" },

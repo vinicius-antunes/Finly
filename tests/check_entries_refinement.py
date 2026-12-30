@@ -6,8 +6,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 import json
+import re
 import subprocess
 
+from entries_helpers import filters_button
 from month_picker_helpers import expect_month, select_month
 from playwright.sync_api import expect, sync_playwright
 
@@ -98,7 +100,7 @@ def check_layout(browser, url, theme, w, h, fixture):
         ):
             expect(listing.locator(f'[data-entry-id="{entry_id}"] .entry-status')).to_have_text(label)
         long_entry = listing.locator('[data-entry-id="expense-long-visual"]')
-        expect(long_entry.locator('time')).to_have_text('21/11/2026')
+        expect(long_entry.locator('time')).to_have_text(re.compile(r'^21/11(/2026)?$') if touch else '21/11/2026')
         assert within(long_entry.locator('.entry-value'), long_entry), (theme,w,'valor')
         assert within(long_entry.locator('strong').first, long_entry), (theme,w,'descrição')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (theme,w)
@@ -111,7 +113,7 @@ def check_layout(browser, url, theme, w, h, fixture):
             page.get_by_role('button',name='Ocultar detalhes').tap()
             expect(details).to_be_hidden()
         assert page.locator('.light-rays__canvas').count() == 0
-        filters = page.get_by_role('button', name='Filtros avançados')
+        filters = filters_button(page)
         export = page.get_by_role('button', name='Exportar CSV', exact=True)
         expect(export).to_be_visible()
         if touch:
@@ -123,7 +125,7 @@ def check_layout(browser, url, theme, w, h, fixture):
             page.keyboard.press('Enter')
         category = page.get_by_label('Categoria',exact=True)
         category.select_option('Casa e manutenção')
-        expect(filters).to_have_accessible_name('Filtros avançados (1)')
+        expect(filters).to_have_accessible_name('Filtros (1)')
         filters.click()
         expect(category).to_be_hidden()
         chip = page.get_by_role('button', name='Remover filtro Casa e manutenção', exact=True)
@@ -187,12 +189,12 @@ def check_pagination(browser, url, fixture):
         assert {x['ID'] for x in records} == visible_ids | remaining
         assert all(x['Competência']=='2026-11' for x in records)
         assert {f'refinement-page-{i}' for i in range(55)} <= visible_ids | remaining
-        filters = page.get_by_role('button',name='Filtros avançados')
+        filters = filters_button(page)
         filters.click()
         listing_period = page.get_by_label('Período da listagem')
         listing_period.select_option('all')
-        expect(page.locator('.entries-desktop .entry-group th').filter(has_text='2026-11')).to_have_text(
-            f'Mês de referência 2026-11 · {len(records)} registros'
+        expect(page.locator('.entries-desktop .entry-group th').filter(has_text='novembro de 2026')).to_have_text(
+            f'novembro de 2026 · {len(records)} registros'
         )
         listing_period.select_option('current')
         page.get_by_label('Valor mínimo').fill('20,00')
@@ -208,7 +210,7 @@ def check_pagination(browser, url, fixture):
         expect_month(page.get_by_label('Mês de referência',exact=True),'2026-11')
         select_month(page.get_by_label('Mês de referência',exact=True), '2026-12')
         expect_month(page.get_by_label('Mês de referência',exact=True),'2026-12')
-        expect(page.locator('.entries-context')).to_contain_text('12/2026')
+        expect(page.locator('.entries-context')).to_contain_text('dezembro de 2026')
         unchanged(page, fixture)
     finally:
         context.close()

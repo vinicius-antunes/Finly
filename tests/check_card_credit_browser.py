@@ -46,7 +46,7 @@ def main():
 
             # Tela Cartões: total já abatido e linha marcada como crédito.
             page.goto(url + "/#/fatura?competencia=2026-12&cartao=second-card")
-            expect(page.get_by_text("Estorno loja · Crédito na fatura · -R$ 15,00")).to_be_visible()
+            expect(page.locator(".cards-row").filter(has_text="Estorno loja").locator("strong")).to_have_text("-R$ 15,00")
             expect(page.locator("main")).to_contain_text("R$ 18,33")
 
             # Visão geral: fatura do mês com o crédito abatido.

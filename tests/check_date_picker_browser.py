@@ -87,9 +87,9 @@ def main():
                     discard.click()
                 expect(composer).to_be_hidden()
                 page.goto(origin + "/#/planejamentos?competencia=2027-12")
-                page.get_by_role("button", name="Novo planejamento", exact=True).click()
+                page.get_by_role("button", name="Nova meta", exact=True).click()
                 form = page.locator(".planning-form")
-                form.get_by_label("Nome do objetivo").fill("Meta sintética com data")
+                form.get_by_label("Nome da meta").fill("Meta sintética com data")
                 form.get_by_label("Preço estimado", exact=True).fill("100,00")
                 deadline = form.get_by_label("Data desejada", exact=True)
                 select_date(deadline, "2028-02-29")
@@ -97,20 +97,20 @@ def main():
                 select_date(deadline, "")
                 assert form.evaluate("(node) => new FormData(node).get('deadline')") == ""
                 select_date(deadline, "2028-02-29")
-                form.get_by_role("button", name="Salvar planejamento", exact=True).click()
+                form.get_by_role("button", name="Salvar meta", exact=True).click()
                 state = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
                 assert state["planning"]["goals"][-1]["deadline"] == "2028-02-29"
                 goal = page.get_by_role("article").filter(has_text="Meta sintética com data")
                 # O aviso "Meta criada." pausa com o mouse em cima (Sonner); fecha antes de clicar no que está atrás.
                 page.locator(".success-toast").filter(has_text="Meta criada.").get_by_role("button", name="Fechar aviso").click()
                 expect(page.locator(".success-toast")).to_have_count(0)
-                goal.get_by_role("button", name="Gerenciar cofrinho", exact=True).click()
+                goal.get_by_role("button", name="Guardar ou retirar", exact=True).click()
                 movement = page.locator("form.planning-form")
-                movement.get_by_label("Valor do aporte ou retirada", exact=True).fill("12,34")
+                movement.get_by_label("Valor", exact=True).fill("12,34")
                 select_date(movement.get_by_label("Data", exact=True), "2027-12-28")
                 assert movement.evaluate("(node) => new FormData(node).get('date')") == "2027-12-28"
-                movement.get_by_label("Confirmo que esta movimentação realmente ocorreu").check()
-                movement.get_by_role("button", name="Confirmar movimentação", exact=True).click()
+                movement.get_by_label("Já separei esse dinheiro").check()
+                movement.get_by_role("button", name="Confirmar", exact=True).click()
                 state = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
                 saved = state["planning"]["goals"][-1]["movements"][-1]
                 assert saved["date"] == "2027-12-28" and saved["delta"] == 1234
