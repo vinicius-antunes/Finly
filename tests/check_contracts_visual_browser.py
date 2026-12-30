@@ -45,6 +45,7 @@ def main():
 
                 page.goto(f"{url}/#/parcelas?competencia=2026-12")
                 expect(cards).to_have_count(2)
+                expect(page.locator(".workspace-top .breadcrumbs")).to_have_text("Finly" if width < 769 else "")
                 expect(totals).to_have_text(["2", "4", re.compile(r"^R\$\s420,04$")])
                 expect(cards.first.locator(".contract-summary")).to_have_text(re.compile(r"^2 de 3 pagas · Falta R\$\s98,52 · Próxima em dezembro de 2026$"))
                 search, status = page.get_by_label("Pesquisar compra", exact=True).bounding_box(), page.get_by_label("Situação", exact=True).bounding_box()
