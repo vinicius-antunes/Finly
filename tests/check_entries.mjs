@@ -87,6 +87,11 @@ assert.equal(
   selectEntries(samePeriod, credit.period, { ...initialFilters, query: "  " }).length,
   samePeriod.length,
 );
+// Ordem padrão: data mais recente primeiro; sem data, no fim; empate por descrição.
+const dates = new Map([["a", "2026-11-03"], ["b", "2026-11-20"]]);
+assert.equal(initialFilters.order, "date-desc");
+assert.deepEqual(selectEntries(samePeriod, credit.period, initialFilters, dates).map((entry) => entry.id), ["b", "a", "c"]);
+assert.deepEqual(selectEntries(samePeriod, credit.period, initialFilters).map((entry) => entry.id), ["a", "b", "c"]);
 assert.equal(JSON.stringify(s), original);
 const paid = {
   ...s,

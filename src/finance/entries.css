@@ -305,18 +305,6 @@ html[data-theme="graphite"] .entries-workspace {
     border-radius: 14px;
     overflow-wrap: anywhere;
   }
-  .entry-card-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
-    margin-top: 8px;
-  }
-  .entry-card-classification { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-  .entry-card-classification .entry-kind { color: var(--muted-foreground); }
-  .entry-card-classification small { display: inline; margin-inline-start: 6px; }
-  .entry-card-meta>.entry-value { font-size: 17px; min-width: 0; max-width: 100%; margin-inline-start: auto; }
-  .entry-card .entry-actions { margin-top: 4px; }
   .entries-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 820px) {
@@ -450,3 +438,43 @@ html[data-theme="graphite"] .entries-workspace {
   .finance-app .refund-summary .legacy-entry-table .legacy-entry-actions .finance-actions { display: grid; grid-template-columns: auto 1fr; }
   .refund-summary .legacy-entry-actions button:nth-child(3) { grid-column: 1 / -1; order: -1; }
 }
+
+/* Revisão visual de Lançamentos (docs/evolution/LANCAMENTOS_REVISAO_VISUAL.md) */
+.entry-value [data-incoming="true"] { color: var(--primary); }
+.entry-status.late { color: color-mix(in oklab, var(--destructive) 78%, var(--foreground)); }
+.entry-status.late::before { background: var(--destructive); }
+.entries-results-header .entries-export { margin-inline-start: auto; color: var(--muted-foreground); }
+.finance-app .entries-transfers { padding: 16px; }
+.entries-transfers .entry-inline-actions { justify-content: space-between; }
+.entries-transfers .entry-inline-actions h2 { margin: 0; }
+.entries-transfers .catalog-row { justify-content: space-between; border-top: 1px solid var(--border); border-bottom: 0; padding-bottom: 0; }
+.entries-transfers .catalog-row p { margin: 3px 0 0; color: var(--muted-foreground); font-size: 13px; }
+@media (max-width: 1050px) {
+  /* Card compacto: tocar em qualquer ponto abre a edição; o menu fica por cima dessa área. */
+  .finance-app .entry-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(55%) auto;
+    align-items: center;
+    column-gap: 8px;
+    padding: 8px 4px 8px 12px;
+  }
+  .entry-card-open { padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .entry-card-open::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+  .entries-workspace .entry-card-open:focus-visible { outline: none; }
+  .entry-card-open:focus-visible::after { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .entry-card .entry-details .entry-kind { font-size: inherit; }
+  .entry-card .entry-details .entry-kind small { display: inline; margin: 0; }
+  .entry-card .entry-details .entry-kind small::before { content: " · "; }
+  .entry-card-side { display: grid; justify-items: end; gap: 3px; }
+  .entry-card-side>.entry-value { font-size: 16px; }
+  .entry-card .entry-actions { position: relative; z-index: 1; margin: 0; }
+  .entry-card .entry-actions:has(.entry-menu[open]) { z-index: 40; }
+}
+@media (max-width: 640px) {
+  .entries-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .entries-breakdown + .entries-export { margin-inline-start: 0; }
+  .entries-export-verb,
+  .entries-context-month { display: none; }
+}
+@media print { .entries-export { display: none !important; } }

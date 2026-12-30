@@ -90,7 +90,7 @@ def main():
                 assert installed.evaluate(pinch)
                 installed.close()
                 page.goto(url + "/#/lancamentos?competencia=2026-11")
-                search = page.get_by_placeholder("Descrição, categoria ou observação")
+                search = page.get_by_placeholder("Buscar lançamentos")
                 expect(search).to_be_visible()
                 assert search.evaluate("e => parseFloat(getComputedStyle(e).fontSize)") >= 16
                 page.get_by_role("button", name="Novo lançamento", exact=True).tap()

@@ -17,7 +17,7 @@ export const initialFilters: EntryFilters = {
   min: "",
   max: "",
   category: "",
-  order: "period-desc",
+  order: "date-desc",
 };
 const descriptionOrder = new Intl.Collator("pt-BR");
 export const fold = (v: string) =>
@@ -54,6 +54,8 @@ export function selectEntries(
   entries: Entry[],
   period: string,
   f: EntryFilters,
+  /** Data de cada lançamento, por id. Sem data, vai para o fim. */
+  dates?: ReadonlyMap<string, string | undefined>,
 ) {
   const min = f.min.trim() ? cents(f.min) : null,
     max = f.max.trim() ? cents(f.max) : null;
@@ -104,6 +106,10 @@ export function selectEntries(
           return b.amountCents - a.amountCents || tie;
         case "description":
           return descriptionOrder.compare(a.description, b.description) || tie;
+        case "date-desc": {
+          const x = dates?.get(a.id) ?? "", y = dates?.get(b.id) ?? "";
+          return y.localeCompare(x) || descriptionOrder.compare(a.description, b.description) || tie;
+        }
         case "period-asc":
           return (
             a.period.localeCompare(b.period) ||

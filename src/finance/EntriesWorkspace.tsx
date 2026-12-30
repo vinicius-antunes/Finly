@@ -7,6 +7,8 @@ import { deletableOperation } from "./entry-system/commands";
 import { ChevronDown, Download, MoreHorizontal, Paperclip, Pencil, X } from "lucide-react";
 import { useId, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { monthLabel } from "@/lib/date-labels";
+import { today } from "./entry-system/ui/money";
 import { csv, names, type Entry, type Kind } from "./model";
 import { download } from "./storage";
 import {
@@ -29,7 +31,7 @@ const situations = [
   ["cancelled", "Cancelados"],
 ] as const;
 const ordering = [
-  ["period-desc", "Mês de referência mais recente"],
+  ["date-desc", "Data mais recente"],
   ["period-asc", "Mês de referência mais antigo"],
   ["description", "Descrição A–Z"],
   ["amount-asc", "Menor valor"],
@@ -111,16 +113,27 @@ export function EntriesWorkspace({
     });
   }
   const hasFilters = !!(advancedFilters.length || filters.query.trim() || filters.kind !== "all");
+  const ledgerOperations = state.entryLedger?.operations;
+  const operations = useMemo(
+    () => new Map(ledgerOperations?.map((o) => [o.id, o])),
+    [ledgerOperations],
+  );
+  const dates = useMemo(
+    () => new Map(ledgerOperations?.map((o) => [o.id, o.operationDate ?? o.expectedDate])),
+    [ledgerOperations],
+  );
+  const cardNames = useMemo(() => new Map(state.entryLedger?.cards.map((c) => [c.id, c.name])), [state.entryLedger?.cards]);
+  const now = today();
   const { selected, error } = useMemo(() => {
     try {
-      return { selected: selectEntries(entries, period, filters), error: "" };
+      return { selected: selectEntries(entries, period, filters, dates), error: "" };
     } catch (e) {
       return {
         selected: [],
         error: e instanceof Error ? e.message : "Confira os filtros de valor.",
       };
     }
-  }, [entries, period, filters]);
+  }, [entries, period, filters, dates]);
   const totals = useMemo(() => filteredTotals(selected), [selected]);
   const categories = useMemo(() => categoryOptions(entries), [entries]);
   const recordsPerMonth = useMemo(() => {
@@ -156,28 +169,23 @@ export function EntriesWorkspace({
     { id: "credit", label: "Cartão" },
     { id: "reimbursement", label: "Reembolsos" },
   ];
-  const ledgerOperations = state.entryLedger?.operations;
-  const operations = useMemo(
-    () => new Map(ledgerOperations?.map((o) => [o.id, o])),
-    [ledgerOperations],
-  );
-  function actions(x: Entry) {
+  function actions(x: Entry, compact = false) {
     // Ledger records without links or receipts can be deleted straight from the menu.
     const quick = !!x.ledgerManaged && !!state.entryLedger && x.status !== "cancelled" &&
       deletableOperation(state.entryLedger, x.id) &&
       entryTargets(state, x.id).every((target) => !linked(state, target).length);
     return (
       <div className="entry-actions">
-        <Button
+        {!compact && <Button
           variant="ghost"
           aria-label={"Comprovantes de " + x.description}
           title="Comprovantes"
           onClick={() => onReceipts(x.id)}
         >
           <Paperclip aria-hidden="true" />
-        </Button>
+        </Button>}
         {/* A credit on the invoice is corrected by deleting it and recording it again. */}
-        {!operations.get(x.id)?.credit && <Button
+        {!compact && !operations.get(x.id)?.credit && <Button
           variant="ghost"
           onClick={() => onEdit(x)}
           aria-label={"Editar " + x.description}
@@ -222,6 +230,31 @@ export function EntriesWorkspace({
             <MoreHorizontal aria-hidden="true" />
           </summary>
           <div>
+            {compact && !operations.get(x.id)?.credit && (
+              <button
+                onClick={(e) => {
+                  const menu = e.currentTarget.closest("details");
+                  menu?.removeAttribute("open");
+                  menu?.querySelector("summary")?.focus();
+                  onEdit(x);
+                }}
+              >
+                Editar lançamento
+              </button>
+            )}
+            {compact && (
+              <button
+                aria-label={"Comprovantes de " + x.description}
+                onClick={(e) => {
+                  const menu = e.currentTarget.closest("details");
+                  menu?.removeAttribute("open");
+                  menu?.querySelector("summary")?.focus();
+                  onReceipts(x.id);
+                }}
+              >
+                Comprovantes
+              </button>
+            )}
             <button
               onClick={(e) => {
                 const menu = e.currentTarget.closest("details");
@@ -265,30 +298,37 @@ export function EntriesWorkspace({
   function kindLabel(x: Entry) {
     return (
       <span className="entry-kind">
-        {operations.get(x.id)?.credit ? "Crédito no cartão" : names[x.legacyKind]}
-        {x.legacyKind === "credit" && (
-          <small>{x.owner === "third" ? "Outra pessoa" : x.owner === "unknown" ? "A confirmar" : "Eu"}</small>
+        {operations.get(x.id)?.credit ? "Crédito no cartão" : x.legacyKind === "out" ? "Despesa" : names[x.legacyKind]}
+        {x.legacyKind === "credit" && cardNames.has(operations.get(x.id)?.cardId ?? "") && ` ${cardNames.get(operations.get(x.id)!.cardId!)}`}
+        {x.legacyKind === "credit" && x.owner !== "self" && (
+          <small>{x.owner === "third" ? "Outra pessoa" : "Responsável a confirmar"}</small>
         )}
       </span>
     );
   }
-  function description(x: Entry) {
+  function description(x: Entry, compact = false) {
     const operation = operations.get(x.id);
     const date = operation?.operationDate ?? operation?.expectedDate;
     const receiptCount = entryTargets(state, x.id).reduce((count, target) => count + linked(state, target).length, 0);
     return (
       <>
-        <strong>{x.description}</strong>
+        <strong>
+          {compact && !operation?.credit
+            ? <button type="button" className="entry-card-open" aria-label={"Editar " + x.description}
+                onClick={() => onEdit(x)}>{x.description}</button>
+            : x.description}
+        </strong>
         <small className="entry-details">
-          {x.category || "Sem categoria"}
+          {compact && x.legacyKind !== "out" && <>{kindLabel(x)}{(x.category || date || x.legacyKind === "credit") && " · "}</>}
+          {x.category || (x.legacyKind === "out" || x.legacyKind === "credit" ? "Sem categoria" : "")}
           {date && (
             <>
-              {" · "}
-              {operation?.operationDate ? "" : "Previsão "}
-              <time dateTime={date}>{date.split("-").reverse().join("/")}</time>
+              {(x.category || x.legacyKind === "out" || x.legacyKind === "credit") && " · "}
+              {operation?.operationDate || x.status === "received" ? "" : "Previsão "}
+              <time dateTime={date}>{compact && date.slice(0, 4) === now.slice(0, 4) ? date.slice(8) + "/" + date.slice(5, 7) : date.split("-").reverse().join("/")}</time>
             </>
           )}
-          {x.part && (x.parts ?? 0) > 1 ? ` · Parcela ${x.part}/${x.parts}` : ""}
+          {x.part && (x.parts ?? 0) > 1 ? ` · ${compact ? "" : "Parcela "}${x.part}/${x.parts}` : ""}
         </small>
         {receiptCount > 0 && (
           <span className="receipt-badge">
@@ -306,16 +346,22 @@ export function EntriesWorkspace({
     );
   }
   function status(x: Entry) {
-    const tone = x.ledgerManaged && x.status === "cancelled"
+    const due = operations.get(x.id)?.dueDate ?? operations.get(x.id)?.expectedDate;
+    const late = x.legacyKind === "out" && x.status !== "received" && x.status !== "cancelled" && !!due && due < now;
+    const tone = late ? "late" : x.ledgerManaged && x.status === "cancelled"
       ? "cancelled"
       : x.legacyKind === "credit"
         ? x.confirmed ? "done" : "forecast"
         : x.status === "received" ? "done" : "pending";
     return (
       <span className={`entry-status ${tone}`} data-kind={x.legacyKind}>
-        {entrySituation(x).label}
+        {late && x.status !== "partial" ? "Atrasada" : entrySituation(x).label}
       </span>
     );
+  }
+  function amount(x: Entry) {
+    const incoming = x.legacyKind === "income" || (x.legacyKind === "reimbursement" && x.status === "received") || operations.get(x.id)?.credit;
+    return <span data-incoming={!!incoming && x.status !== "cancelled"}>{incoming ? "+ " : ""}{displayMoney(x.amountCents)}</span>;
   }
   const cards = [
     {
@@ -331,7 +377,7 @@ export function EntriesWorkspace({
     {
       label: "Compras no cartão",
       value: totals.credit,
-      detail: "Previstas e confirmadas · sem pagamentos de fatura",
+      detail: "Não inclui pagamentos de fatura",
     },
     ...(selected.some((x) => x.legacyKind === "reimbursement")
       ? [
@@ -350,11 +396,11 @@ export function EntriesWorkspace({
     >
       <div className="entries-controls">
         <label className="entries-search" htmlFor={id + "-search"}>
-          Buscar lançamentos
+          <span className="sr-only">Buscar lançamentos</span>
           <input
             id={id + "-search"}
             type="search"
-            placeholder="Descrição, categoria ou observação"
+            placeholder="Buscar lançamentos"
             value={filters.query}
             onChange={(e) => update({ query: e.target.value })}
           />
@@ -368,17 +414,8 @@ export function EntriesWorkspace({
             aria-controls={id + "-filters"}
             onClick={() => setFiltersOpen((open) => !open)}
           >
-            Filtros avançados{advancedFilters.length ? ` (${advancedFilters.length})` : ""}
+            Filtros{advancedFilters.length ? ` (${advancedFilters.length})` : ""}
             <ChevronDown aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!!error}
-            onClick={() => download(csv(selected), "Finly-filtrado.csv", "text/csv;charset=utf-8")}
-          >
-            <Download aria-hidden="true" />
-            Exportar CSV
           </Button>
         </div>
         <div
@@ -522,8 +559,8 @@ export function EntriesWorkspace({
       )}
       <div className="entries-results-header">
         <p className="entries-context" role="status">
-          {selected.length} {selected.length === 1 ? "lançamento" : "lançamentos"} ·{" "}
-          {filters.all ? "Todos os meses" : `Mês ${period.slice(5)}/${period.slice(0, 4)}`}
+          {selected.length} {selected.length === 1 ? "lançamento" : "lançamentos"}
+          <span className="entries-context-month"> · {filters.all ? "Todos os meses" : monthLabel(period)}</span>
         </p>
         {selected.length > 0 && (
           <Button
@@ -538,6 +575,18 @@ export function EntriesWorkspace({
             {breakdownOpen ? "Ocultar detalhes" : "Detalhar totais"}
           </Button>
         )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="entries-export"
+            aria-label="Exportar CSV"
+            disabled={!!error}
+            onClick={() => download(csv(selected), "Finly-filtrado.csv", "text/csv;charset=utf-8")}
+          >
+            <Download aria-hidden="true" />
+            <span><span className="entries-export-verb">Exportar </span>CSV</span>
+          </Button>
       </div>
       {error ? (
         <p role="alert" className="entries-error">{error}</p>
@@ -609,7 +658,7 @@ export function EntriesWorkspace({
               <thead>
                 <tr>
                   <th scope="col">Descrição</th>
-                  <th scope="col">Tipo / responsável</th>
+                  <th scope="col">Tipo</th>
                   <th scope="col" className="entry-value-heading">Valor</th>
                   <th scope="col">Situação</th>
                   <th scope="col" className="entry-actions-heading">Ações</th>
@@ -620,7 +669,7 @@ export function EntriesWorkspace({
                   {filters.all && (
                     <tr className="entry-group">
                       <th colSpan={5}>
-                        Mês de referência {p} ·{" "}
+                        {monthLabel(p)} ·{" "}
                         {recordsPerMonth.get(p)}{" "}
                         registros
                       </th>
@@ -632,7 +681,7 @@ export function EntriesWorkspace({
                       <tr key={x.id} className="entry-row" data-entry-id={x.id}>
                         <td>{description(x)}</td>
                         <td>{kindLabel(x)}</td>
-                        <td className="entry-value">{displayMoney(x.amountCents)}</td>
+                        <td className="entry-value">{amount(x)}</td>
                         <td>{status(x)}</td>
                         <td>{actions(x)}</td>
                       </tr>
@@ -644,7 +693,7 @@ export function EntriesWorkspace({
           <div className="entries-mobile">
             {groups.map((p) => (
               <section key={p}>
-                {filters.all && <h2>Mês de referência {p}</h2>}
+                {filters.all && <h2>{monthLabel(p)}</h2>}
                 {pageRows
                   .filter((x) => x.period === p)
                   .map((x) => (
@@ -653,15 +702,12 @@ export function EntriesWorkspace({
                       key={x.id}
                       data-entry-id={x.id}
                     >
-                      <div className="entry-card-head">{description(x)}</div>
-                      <div className="entry-card-meta">
-                        <div className="entry-card-classification">
-                          {kindLabel(x)}
-                          {status(x)}
-                        </div>
-                        <strong className="entry-value">{displayMoney(x.amountCents)}</strong>
+                      <div className="entry-card-head">{description(x, true)}</div>
+                      <div className="entry-card-side">
+                        <strong className="entry-value">{amount(x)}</strong>
+                        {status(x)}
                       </div>
-                      {actions(x)}
+                      {actions(x, true)}
                     </article>
                   ))}
               </section>
