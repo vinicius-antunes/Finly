@@ -1824,19 +1824,6 @@ html { touch-action:manipulation; }
   .pig-page .pig-actions>button { width:auto; flex:0 1 auto; min-height:40px; padding-inline:12px; font-size:13px; }
 }
 
-/* P5 (limpeza visual): Calendário. Explicação recolhida e, no celular, navegação numa
-   linha e os três filtros lado a lado. */
-.calendar-page .calendar-help { font-size:13px; color:var(--muted-foreground); margin:6px 0 10px; }
-.calendar-page .calendar-help>summary { cursor:pointer; width:max-content; max-width:100%; }
-.calendar-page .calendar-help>p { margin:6px 0 0; }
-@media (max-width:600px) {
-  .calendar-page .calendar-controls { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 8px; align-items:end; }
-  .calendar-page .calendar-controls>button { width:100%; min-height:40px; padding-inline:6px; font-size:13px; }
-  .calendar-page .calendar-controls>label:not(.calendar-only-busy) { display:grid; gap:2px; font-size:12px; min-width:0; }
-  .calendar-page .calendar-controls select { width:100%; min-width:0; height:40px; }
-  .calendar-page .calendar-controls>.calendar-only-busy { grid-column:1 / -1; font-size:13px; }
-}
-
 /* P6 (limpeza visual): Configurações > Financeiro. Referências 2 por linha no celular;
    a caixa de seleção e o botão ocupam a linha inteira. */
 @media (max-width:600px) {

@@ -25,6 +25,11 @@ l.operations[0].cancelled=true;
 assert.equal(financialEvents(s,"2026-11-11").length,0);
 assert.equal(shiftDate("2028-02-28",1),"2028-02-29");
 assert.equal(shiftDate("2026-12-31",1),"2027-01-01");
+// Receita recorrente (salário) é receita; as demais recorrências ficam em Recorrência.
+const repeated=financialEvents({...s,entryLedger:{...l,settlements:[],operations:[
+  {id:"salary",type:"income",description:"Salário",amountCents:5000,period:"2026-11",expectedDate:"2026-11-20",recurrenceId:"r1",cancelled:false},
+  {id:"rent",type:"expense",description:"Aluguel",amountCents:3000,period:"2026-11",expectedDate:"2026-11-20",recurrenceId:"r2",cancelled:false}]}},"2026-11-11");
+assert.deepEqual(repeated.map(e=>[e.title,e.type]),[["Aluguel","subscription"],["Salário","income"]]);
 console.log("PASS: calendário, datas explícitas, parciais, estorno, filtros, imutabilidade e calendário civil");
 const cardState=empty(); cardState.entryLedger=emptyLedgerDraft();
 const c=cardState.entryLedger;
