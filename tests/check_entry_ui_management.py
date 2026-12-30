@@ -87,7 +87,7 @@ try:
   assert state()['entryLedger']['accounts'][-1]['name']=='Conta criada no modal'
   d.get_by_role('button',name='Salvar lançamento',exact=True).click();d.wait_for(state='hidden')
   category=state()['entryLedger']['categories'][-1];assert next(o for o in state()['entryLedger']['operations'] if o['description']=='Despesa categorizada sintética')['categoryId']==category['id']
-  page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Gerenciar pagamentos da fatura',exact=True).first.click();d=page.get_by_role('dialog')
+  page.goto(url+'/#/fatura?competencia=2026-11');page.get_by_role('button',name='Pagar fatura',exact=True).first.click();d=page.get_by_role('dialog')
   refund_before=state()['entryLedger']['settlements'];d.get_by_label('Valor do pagamento / recebimento',exact=True).fill('40,00');page.keyboard.press('Escape');confirm_app(page,False,'Descartar');assert d.is_visible();select_date(d.get_by_label('Data efetiva',exact=True), '2026-11-15');d.get_by_role('button',name='Registrar pagamento',exact=True).click()
   page.wait_for_function("JSON.parse(localStorage.getItem('finly-v2')).entryLedger.invoicePayments.length === 2")
   assert state()['entryLedger']['settlements']==refund_before

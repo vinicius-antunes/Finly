@@ -468,6 +468,7 @@ function FinanceWorkspace({
                 })
               }
               onNewCard={openNewCard}
+              onPeriod={setPeriod}
               legacy={<InvoicePanel s={s} period={period} entries={entries} commit={commit} rows={rows} />}
             />
           )}

@@ -1495,8 +1495,6 @@ html[data-finly-reduce-motion] .magic-card[data-active="true"]::after {
   .finance-app .home-reserve>strong { font-size:24px; }
   .finance-app .home-reserve h2 { margin-top:0; }
   .finance-app .home-reserve p { margin-block:4px; }
-  /* Cartões: dados do cartão em 3 colunas (5 itens em 2 linhas em vez de 3). */
-  .finance-app .cards-screen .cards-facts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; }
   /* Listas em cards */
   .finance-app .entry-card { padding:10px 12px; }
 }

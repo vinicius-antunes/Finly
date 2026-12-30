@@ -2,7 +2,7 @@
 // as próximas faturas e os lançamentos dele. Só reorganiza dados que já existem:
 // nenhum cálculo de saldo ou de fatura é novo aqui.
 import { useSlidingSelection } from "@/hooks/use-sliding-selection";
-import { monthLabel } from "@/lib/date-labels";
+import { dayLabel, monthLabel } from "@/lib/date-labels";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
@@ -11,7 +11,7 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import type { State } from "../model";
 import type { Card, InvoicePayment, LedgerDraft, Operation } from "../entry-system/contracts";
 import { cardAmount, cardCommitted, invoiceBalance } from "../entry-system/finance";
-import { monthOffset } from "../entry-system/credit/dates";
+import { dateInMonth, monthOffset } from "../entry-system/credit/dates";
 import { InvoicePayments } from "../entry-system/ui/Payments";
 import { CardStrip } from "./CardStrip";
 import { CardEditDialog } from "./CardEditDialog";
@@ -28,7 +28,6 @@ const filters = [
 type Filter = (typeof filters)[number][0];
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const monthName = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1] + "/" + period.slice(0, 4);
-const shortDate = (iso?: string) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "");
 
 type Option = { id: string; label: string; card?: Card };
 
@@ -61,6 +60,7 @@ export function CardsScreen({
   onCommit,
   onEdit,
   onNewCard,
+  onPeriod,
   legacy,
 }: {
   state: State;
@@ -71,6 +71,8 @@ export function CardsScreen({
   onEdit: (operationId: string) => void;
   /** Abre o cadastro de cartão novo (Configurações > Gerenciar cartões). */
   onNewCard: () => void;
+  /** Troca o mês de referência ao tocar em uma das próximas faturas. */
+  onPeriod: (period: string) => void;
   /** Painel da fatura do formato antigo, mostrado quando esse cartão está selecionado. */
   legacy: ReactNode;
 }) {
@@ -79,6 +81,10 @@ export function CardsScreen({
   const [filter, setFilter] = useState<Filter>("all");
   const [paying, setPaying] = useState<string>();
   const [editing, setEditing] = useState(false);
+  // As quatro faturas não andam ao tocar em uma delas: a lista só muda quando o mês sai da janela.
+  const [first, setFirst] = useState(period);
+  const start = period < first || period > monthOffset(first, 3) ? period : first;
+  if (start !== first) setFirst(start);
   const options = useMemo(() => cardOptions(state, period), [state, period]);
   const selected = options.find((o) => o.id === cardId) ?? options[0];
 
@@ -121,143 +127,155 @@ export function CardsScreen({
   const payments = invoice ? l.invoicePayments.filter((p) => p.invoiceId === invoice.id) : [];
   const committed = cardCommitted(l, card.id);
   const next = [0, 1, 2, 3].map((n) => {
-    const p = monthOffset(period, n);
+    const p = monthOffset(start, n);
     const inv = invoiceOf(l, card.id, p);
-    return { period: p, total: inv ? invoiceBalance(l, inv.id).total : 0 };
+    return { period: p, empty: !inv?.installmentIds.length, total: inv ? invoiceBalance(l, inv.id).total : 0 };
   });
   const top = Math.max(1, ...next.map((x) => x.total));
   const categoryName = (id?: string) => l.categories.find((c) => c.id === id)?.name;
 
-  const rows: Row[] = [
+  const all: Row[] = [
     ...ops.map((op) => ({ kind: "op" as const, op })),
     ...payments.map((pay) => ({ kind: "pay" as const, pay })),
-  ].filter((r) => {
-    if (filter === "all") return true;
-    if (r.kind === "pay") return filter === "credit";
-    const installment = (r.op.installmentCount ?? 1) > 1;
-    if (filter === "credit") return !!r.op.credit;
-    if (filter === "inst") return !r.op.credit && installment;
-    return !r.op.credit && !installment;
-  });
+  ];
+  const kindOf = (r: Row): Filter =>
+    r.kind === "pay" || r.op.credit ? "credit" : (r.op.installmentCount ?? 1) > 1 ? "inst" : "buy";
+  // Só os filtros que têm algo nesta fatura; com um tipo só, não há o que filtrar.
+  const kinds = filters.filter(([id]) => id === "all" || all.some((r) => kindOf(r) === id));
+  const current = kinds.some(([id]) => id === filter) ? filter : "all";
+  const rows = all.filter((r) => current === "all" || kindOf(r) === current);
+  const today = new Date().toLocaleDateString("sv-SE");
+  const total = balance?.total ?? 0, paid = balance?.paid ?? 0, remaining = balance?.remaining ?? 0;
+  const due = card.dueDay ? dateInMonth(period, card.dueDay) : undefined;
+  const late = remaining > 0 && !!due && due < today;
+  const situation = remaining <= 0 ? (total > 0 ? "Paga" : "")
+    : due ? (late ? "Venceu em " : "Vence em ") + dayLabel(due) : "Vencimento a configurar";
+  const usage = card.limitCents ? Math.round((committed / card.limitCents) * 100) : 0;
 
   return (
     <>
       <section className="category-panel cards-screen">
-        {picker}
-        <div className="cards-strip-actions">
-          <Button variant="outline" onClick={onNewCard}>
-            <Plus aria-hidden="true" /> Novo cartão
-          </Button>
-          <Button variant="outline" onClick={() => setEditing(true)}>
-            <Pencil aria-hidden="true" /> Editar cartão
-          </Button>
-        </div>
-        <dl className="credit-facts cards-facts">
-          <div><dt>Fechamento</dt><dd>{card.closingDay ? "Dia " + card.closingDay : "A configurar"}</dd></div>
-          <div><dt>Vencimento</dt><dd>{card.dueDay ? "Dia " + card.dueDay : "A configurar"}</dd></div>
-          {card.limitCents !== undefined ? (
-            <>
-              <div><dt>Limite</dt><dd>{displayMoney(card.limitCents)}</dd></div>
-              <div><dt>Limite usado</dt><dd>{displayMoney(committed)}</dd></div>
-              <div><dt>Disponível</dt><dd>{displayMoney(card.limitCents - committed)}</dd></div>
-            </>
-          ) : (
-            <div><dt>Em aberto nas faturas</dt><dd>{displayMoney(committed)}</dd></div>
-          )}
-        </dl>
-        {card.limitCents ? (
-          <div
-            className="cards-meter"
-            role="img"
-            aria-label={"Limite usado: " + Math.round((committed / card.limitCents) * 100) + "%"}
-          >
-            <i style={{ width: Math.min(100, Math.max(0, (committed / card.limitCents) * 100)) + "%" }} />
+        <div className="cards-top">
+          {picker}
+          <div className="cards-limit">
+            {card.limitCents ? (
+              <>
+                <p><span>Limite usado</span><b>{usage}%</b></p>
+                <div className="cards-meter" role="img" aria-label={"Limite usado: " + usage + "%"}>
+                  <i style={{ width: Math.min(100, Math.max(0, usage)) + "%" }} />
+                </div>
+                <p className="cards-limit-values"><strong>{displayMoney(committed)}</strong> de {displayMoney(card.limitCents)}</p>
+              </>
+            ) : (
+              <>
+                <p><span>Em aberto nas faturas</span></p>
+                <p className="cards-limit-values"><strong>{displayMoney(committed)}</strong></p>
+              </>
+            )}
+            {(!card.closingDay || !card.dueDay) && <p>Fechamento e vencimento a configurar em "Editar cartão".</p>}
+            <div className="cards-strip-actions">
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" /> Editar cartão
+              </Button>
+              <Button variant="outline" onClick={onNewCard}>
+                <Plus aria-hidden="true" /> Novo cartão
+              </Button>
+            </div>
           </div>
-        ) : null}
+        </div>
       </section>
 
       <section className="category-panel invoice-panel">
-        <h2>{card.name} · {monthLabel(period)}</h2>
-        <dl className={"credit-facts invoice-balances" + (credits ? " has-credit" : "")}>
-          <div><dt>Total</dt><dd>{displayMoney(balance?.total ?? 0)}</dd></div>
-          {credits > 0 && <div><dt>Créditos</dt><dd>{displayMoney(-credits)}</dd></div>}
-          <div><dt>Pago</dt><dd>{displayMoney(balance?.paid ?? 0)}</dd></div>
-          <div><dt>Pendente</dt><dd>{displayMoney(balance?.remaining ?? 0)}</dd></div>
-        </dl>
-        {invoice && (
-          <Button variant="outline" onClick={() => setPaying(invoice.id)}>
-            Gerenciar pagamentos da fatura
-          </Button>
-        )}
-
-        <h3>Próximas faturas</h3>
-        <ol className="cards-next">
-          {next.map((x) => (
-            <li key={x.period}>
-              <span>{monthName(x.period)}</span>
-              <span className="cards-next-bar" aria-hidden="true">
-                <i style={{ width: Math.max(0, (x.total / top) * 100) + "%" }} />
-              </span>
-              <strong>{displayMoney(x.total)}</strong>
-            </li>
-          ))}
-        </ol>
+        <header className="cards-invoice-head">
+          <h2>{card.name} · fatura de {monthLabel(period)}</h2>
+          {situation && <span data-late={late || undefined}>{situation}</span>}
+        </header>
+        <div className="cards-invoice">
+          <div className="cards-invoice-now">
+            <span>{remaining > 0 ? "Falta pagar" : total < 0 ? "Saldo a favor" : "Total da fatura"}</span>
+            <strong>{displayMoney(remaining > 0 ? remaining : Math.abs(total))}</strong>
+            {invoice && (paid > 0 || credits > 0) && (
+              <p>
+                {[remaining > 0 ? "Total " + displayMoney(total) : "",
+                  credits > 0 ? "Créditos " + displayMoney(-credits) : "",
+                  paid > 0 ? "Pago " + displayMoney(paid) : ""].filter(Boolean).join(" · ")}
+              </p>
+            )}
+            {invoice && (
+              <Button variant="outline" onClick={() => setPaying(invoice.id)}>
+                {remaining > 0 ? "Pagar fatura" : "Ver pagamentos"}
+              </Button>
+            )}
+          </div>
+          <div>
+            <h3>Próximas faturas</h3>
+            <ol className="cards-next">
+              {next.map((x) => (
+                <li key={x.period}>
+                  <button type="button" aria-current={x.period === period || undefined}
+                    aria-label={`Abrir fatura de ${monthLabel(x.period)}`} onClick={() => onPeriod(x.period)}>
+                    <span>{monthName(x.period)}</span>
+                    <span className="cards-next-bar" aria-hidden="true">
+                      <i style={{ width: Math.max(0, (x.total / top) * 100) + "%" }} />
+                    </span>
+                    {!x.empty ? <strong>{displayMoney(x.total)}</strong> : <small>Sem compras</small>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
 
         <div className="cards-list-head">
           <h3>Lançamentos da fatura</h3>
-          <div ref={slide} className="cards-filters" role="group" aria-label="Filtrar lançamentos">
-            {filters.map(([id, label]) => (
+          {kinds.length > 2 && <div ref={slide} className="cards-filters" role="group" aria-label="Filtrar lançamentos">
+            {kinds.map(([id, label]) => (
               <Button
                 key={id}
                 size="sm"
-                variant={filter === id ? "secondary" : "ghost"}
-                aria-pressed={filter === id}
+                variant={current === id ? "secondary" : "ghost"}
+                aria-pressed={current === id}
                 onClick={() => setFilter(id)}
               >
                 {label}
               </Button>
             ))}
-          </div>
+          </div>}
         </div>
-        {!invoice && <p className="ledger-empty">Nenhum lançamento neste cartão em {monthName(period)}.</p>}
+        {!invoice && <p className="ledger-empty">Nenhum lançamento neste cartão em {monthLabel(period)}.</p>}
         {invoice && !rows.length && <p className="ledger-empty">Nenhum lançamento neste filtro.</p>}
         {rows.map((r) =>
           r.kind === "op" ? (
             <article className="catalog-row cards-row" key={r.op.id}>
               <div>
-                <span>
-                  {r.op.description} ·{" "}
-                  {r.op.credit
-                    ? "Crédito na fatura · " + displayMoney(cardAmount(r.op))
-                    : displayMoney(r.op.amountCents) + " · " + (r.op.confirmed ? "Confirmada" : "Prevista")}
-                  {r.op.cancelled ? " · Cancelada" : ""}
-                </span>
+                <span>{r.op.description}</span>
                 <small>
                   {[
-                    shortDate(r.op.operationDate),
+                    r.op.operationDate ? dayLabel(r.op.operationDate) : "",
                     categoryName(r.op.categoryId),
-                    (r.op.installmentCount ?? 1) > 1 ? `Parcela ${r.op.installmentNumber}/${r.op.installmentCount}` : "",
+                    (r.op.installmentCount ?? 1) > 1 ? `Parcela ${r.op.installmentNumber} de ${r.op.installmentCount}` : "",
+                    r.op.credit ? "Crédito na fatura" : r.op.confirmed ? "" : "Prevista",
+                    r.op.cancelled ? "Cancelada" : "",
                   ].filter(Boolean).join(" · ")}
                 </small>
               </div>
-              {!r.op.credit && (
-                <Button variant="ghost" onClick={() => onEdit(r.op.id)}>
-                  Editar compra
+              <strong data-incoming={r.op.credit || undefined}>{displayMoney(r.op.credit ? cardAmount(r.op) : r.op.amountCents)}</strong>
+              {r.op.credit ? <span className="cards-row-gap" /> : (
+                <Button variant="ghost" className="cards-row-edit" aria-label={"Editar compra " + r.op.description} onClick={() => onEdit(r.op.id)}>
+                  <Pencil aria-hidden="true" /> <span>Editar</span>
                 </Button>
               )}
             </article>
           ) : (
             <article className="catalog-row cards-row" key={r.pay.id}>
               <div>
-                <span>
-                  {r.pay.reversesId ? "Estorno de pagamento" : "Pagamento da fatura"} ·{" "}
-                  {displayMoney(r.pay.reversesId ? r.pay.amountCents : -r.pay.amountCents)}
-                </span>
+                <span>{r.pay.reversesId ? "Estorno de pagamento" : "Pagamento da fatura"}</span>
                 <small>
-                  {[shortDate(r.pay.date), l.accounts.find((a) => a.id === r.pay.accountId)?.name, "não entra no total"]
-                    .filter(Boolean).join(" · ")}
+                  {[dayLabel(r.pay.date), l.accounts.find((a) => a.id === r.pay.accountId)?.name].filter(Boolean).join(" · ")}
                 </small>
               </div>
+              <strong data-incoming={!r.pay.reversesId || undefined}>{displayMoney(r.pay.reversesId ? r.pay.amountCents : -r.pay.amountCents)}</strong>
+              <span className="cards-row-gap" />
             </article>
           ),
         )}

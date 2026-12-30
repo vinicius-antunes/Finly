@@ -8,6 +8,13 @@ import type { Kind } from "../model";
 import { inEntries, inInvestments } from "../navigation";
 import { Field } from "./ui";
 
+const subtitle: Partial<Record<Screen, string>> = {
+  planning: "Organize suas metas e planeje suas próximas conquistas.",
+  porquinho: "Guarde dinheiro para cada objetivo.",
+  investments: "Acompanhe suas aplicações e o saldo informado por cada instituição.",
+  more: "As outras telas do Finly.",
+};
+
 /** Título da tela, mês de referência e ações principais (novo lançamento, importar, dashboard). */
 export function PageHeading({
   screen,
@@ -33,22 +40,10 @@ export function PageHeading({
   return (
     <div className="heading home-heading">
       <div>
-        {screen !== "overview" && !inEntries(screen) && (
-          <p className="eyebrow">SEU ESPAÇO FINANCEIRO · LOCAL</p>
-        )}
         <h1 tabIndex={-1}>
           {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
         </h1>
-        {screen !== "overview" && !inEntries(screen) && (
-          <p className="muted home-subtitle">
-            {screen === "planning"
-              ? "Organize suas metas e planeje suas próximas conquistas."
-              : screen === "porquinho" ? "Guarde dinheiro para cada objetivo."
-              : screen === "investments" ? "Acompanhe suas aplicações e o saldo informado por cada instituição."
-              : screen === "more" ? "As outras telas do Finly."
-                : "Organize seus registros e referências financeiras."}
-          </p>
-        )}
+        {subtitle[screen] && <p className="muted home-subtitle">{subtitle[screen]}</p>}
       </div>
       {/* N1: a página "Mais" é só uma lista de telas, sem mês nem novo lançamento. */}
       {screen !== "more" && (

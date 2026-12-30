@@ -91,26 +91,34 @@ def main():
             page.keyboard.press("ArrowRight")
             expect(chosen).to_have_attribute("aria-pressed", "true")
             panel = page.locator(".invoice-panel")
-            expect(panel.get_by_role("heading", name="Segundo cartão sintético · dezembro de 2026")).to_be_visible()
-            balances = panel.locator(".invoice-balances")
-            for label, value in [("Total", "R$ 18,33"), ("Créditos", "-R$ 15,00"), ("Pago", "R$ 10,00"), ("Pendente", "R$ 8,33")]:
-                expect(balances.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)
-            facts = page.locator(".cards-facts")
-            for label, value in [("Fechamento", "Dia 25"), ("Vencimento", "Dia 5"), ("Limite", "R$ 500,00"),
-                                 ("Limite usado", "R$ 75,00"), ("Disponível", "R$ 425,00")]:
-                expect(facts.locator("div").filter(has=page.get_by_text(label, exact=True))).to_contain_text(value)
+            expect(panel.get_by_role("heading", name="Segundo cartão sintético · fatura de dezembro de 2026")).to_be_visible()
+            # Situação da fatura, o que falta em destaque e o resto em uma linha.
+            expect(panel.locator("[data-late]")).to_have_text("Venceu em 05/12/2026")
+            expect(panel.locator(".cards-invoice-now > strong")).to_have_text("R$ 8,33")
+            expect(panel.locator(".cards-invoice-now > p")).to_have_text("Total R$ 18,33 · Créditos -R$ 15,00 · Pago R$ 10,00")
+            limit = page.locator(".cards-limit")
+            expect(limit).to_contain_text("15%")
+            expect(limit.locator(".cards-limit-values")).to_have_text("R$ 75,00 de R$ 500,00")
             nxt = page.locator(".cards-next li")
             expect(nxt).to_have_count(4)
             expect(nxt.nth(0)).to_contain_text("dez/2026")
             expect(nxt.nth(0)).to_contain_text("R$ 18,33")
             expect(nxt.nth(1)).to_contain_text("R$ 33,34")
-            expect(nxt.nth(2)).to_contain_text("R$ 0,00")
+            expect(nxt.nth(2)).to_contain_text("Sem compras")
+            # Tocar em um mês abre a fatura dele, sem a lista andar.
+            nxt.nth(1).get_by_role("button", name="Abrir fatura de janeiro de 2027").click()
+            expect(page).to_have_url(f"{url}/#/cartoes?competencia=2027-01&cartao=second-card")
+            expect(panel.locator(".cards-invoice-head")).to_contain_text("Vence em 05/01/2027")
+            expect(nxt.nth(0)).to_contain_text("dez/2026")
+            expect(page.get_by_role("group", name="Filtrar lançamentos")).to_have_count(0)
+            nxt.nth(0).get_by_role("button").click()
 
             # Lançamentos e filtros.
             rows = panel.locator(".cards-row")
             expect(rows).to_have_count(3)
-            expect(page.get_by_text("Estorno loja · Crédito na fatura · -R$ 15,00")).to_be_visible()
-            expect(rows.filter(has_text="Contrato sintético com centavos")).to_contain_text("Parcela 2/3")
+            expect(rows.filter(has_text="Estorno loja")).to_contain_text("Crédito na fatura")
+            expect(rows.filter(has_text="Estorno loja").locator("strong")).to_have_text("-R$ 15,00")
+            expect(rows.filter(has_text="Contrato sintético com centavos")).to_contain_text("Parcela 2 de 3")
             expect(rows.filter(has_text="Pagamento da fatura")).to_contain_text("-R$ 10,00")
             filters = page.get_by_role("group", name="Filtrar lançamentos")
             filters.get_by_role("button", name="Parcelas", exact=True).click()
@@ -118,19 +126,17 @@ def main():
             expect(rows).to_contain_text("Contrato sintético com centavos")
             filters.get_by_role("button", name="Créditos e pagamentos", exact=True).click()
             expect(rows).to_have_count(2)
-            filters.get_by_role("button", name="Compras", exact=True).click()
-            expect(rows).to_have_count(0)
-            expect(panel).to_contain_text("Nenhum lançamento neste filtro.")
+            expect(filters.get_by_role("button")).to_have_text(["Todos", "Parcelas", "Créditos e pagamentos"])
             filters.get_by_role("button", name="Todos", exact=True).click()
 
             # Mês sem fatura: o cartão continua escolhido.
             page.goto(url + "/#/cartoes?competencia=2027-03&cartao=second-card")
-            expect(panel).to_contain_text("Nenhum lançamento neste cartão em mar/2027.")
-            expect(panel.get_by_role("button", name="Gerenciar pagamentos da fatura")).to_have_count(0)
+            expect(panel).to_contain_text("Nenhum lançamento neste cartão em março de 2027.")
+            expect(panel.locator(".cards-invoice-now button")).to_have_count(0)
 
             # Pagamentos abrem o mesmo diálogo de antes.
             page.goto(url + "/#/cartoes?competencia=2026-12&cartao=second-card")
-            panel.get_by_role("button", name="Gerenciar pagamentos da fatura", exact=True).click()
+            panel.get_by_role("button", name="Pagar fatura", exact=True).click()
             dialog = page.get_by_role("dialog")
             expect(dialog).to_be_visible()
             dialog.get_by_role("button", name="Concluir", exact=True).click()
@@ -174,6 +180,9 @@ def main():
                 expect(page.locator(".finly-card")).to_have_count(2)
                 page.wait_for_timeout(300)
                 assert page.locator(".finly-card-plate").count() == 0, label
+                if label == "celular":  # Tocar em qualquer ponto do lançamento abre a edição.
+                    page.locator(".cards-row").filter(has_text="Contrato sintético").locator("strong").click(force=True)
+                    expect(page.get_by_role("dialog")).to_be_visible()
                 assert not errors, (label, errors)
 
             # Etapa D: editar cor e dados do cartão pela própria tela.
@@ -188,7 +197,8 @@ def main():
             expect(dialog).to_have_count(0)
             card = page.locator('.card-slot[aria-pressed="true"] .finly-card')
             expect(card).to_have_attribute("style", "--card-tint: #7a3e52;")
-            expect(page.locator(".cards-facts")).to_contain_text("R$ 525,00")
+            expect(card).to_contain_text("R$ 525,00")
+            expect(page.locator(".cards-limit")).to_contain_text("de R$ 600,00")
             stored = json.loads(page.evaluate("localStorage.getItem('finly-v2')"))
             saved_card = next(c for c in stored["entryLedger"]["cards"] if c["id"] == "second-card")
             assert saved_card["color"] == "vinho" and saved_card["limitCents"] == 60000, saved_card
