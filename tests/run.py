@@ -33,6 +33,7 @@ CRITICAL = {
     "check_ux_first_use_browser.py",
     "check_home_attention_browser.py",
     "check_entries_list_browser.py",
+    "check_contracts_visual_browser.py",
     "check_first_access_browser.py",
     "check_entry_type_tabs_browser.py",
     "check_ux_empty_states_browser.py",

@@ -61,7 +61,7 @@ try:
   assert group.get_by_text('Reembolso sintético',exact=True).is_visible()
   assert group.get_by_text('Parcela futura sintética',exact=True).is_visible()
   assert [x['id'] for x in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x.get('groupId')=='synthetic-group']==['synthetic-credit','synthetic-future','synthetic-refund']
-  nav('Reembolsos');page.get_by_role('heading',name='Pendentes',exact=True).wait_for();page.get_by_role('heading',name='Recebidos',exact=True).wait_for()
+  nav('Reembolsos');page.get_by_role('heading',name='A receber',exact=True).wait_for();page.get_by_role('heading',name='Recebidos',exact=True).wait_for()
   nav('Configurações');open_settings_section(page,'Backup e dados')
   with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup JSON',exact=True).click()
   backup=Path(dl.value.path()).read_bytes();baseline=json.loads(backup);restore_backup(page,backup);assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))==baseline

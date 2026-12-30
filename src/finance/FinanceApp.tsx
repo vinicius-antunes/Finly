@@ -16,7 +16,6 @@ import { OperationsManager } from "./entry-system/ui/OperationsManager";
 import "./entry-system/ui/entry.css";
 import { useNotifications } from "./notifications/useNotifications";
 import type { Source } from "./notifications/rules";
-import { AgreementActivity } from "./entry-system/reimbursements/AgreementActivity";
 import { today } from "./entry-system/ui/money";
 import { PlanningPage } from "./planning/PlanningPage";
 import { EntriesWorkspace } from "./EntriesWorkspace";
@@ -422,9 +421,6 @@ function FinanceWorkspace({
               }}
             />
           )}
-          {screen === "refunds" && s.entryLedger && (
-            <AgreementActivity ledger={s.entryLedger} asOf={today()} />
-          )}
           {screen === "entries" && (
             <EntriesWorkspace
               state={s}
@@ -511,7 +507,7 @@ function FinanceWorkspace({
             />
           )}
           {screen === "refunds" && (
-            <RefundsSummary s={s} views={views} rows={rows} />
+            <RefundsSummary s={s} views={views} asOf={today()} onEdit={editEntry} onRemove={remove} onToggle={toggle} />
           )}{" "}
           {screen === "porquinho" && (
             <Suspense fallback={<PanelSkeleton label="Carregando Porquinho…" className="category-panel" />}>

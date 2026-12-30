@@ -1797,16 +1797,7 @@ html { touch-action:manipulation; }
   .installments-workspace .contract-card-actions>details>summary { font-size:13px; padding:6px 12px; min-height:36px; }
 }
 
-/* P2 (limpeza visual): Reembolsos. Acordos como cartões curtos e ações de cada item
-   numa linha só no celular. */
-.agreement-activity .agreement-card { padding:12px 0; border-top:1px solid var(--border); display:grid; gap:4px; }
-.agreement-activity .agreement-card:first-of-type { border-top:0; }
-.agreement-activity .agreement-card header { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
-.agreement-activity .agreement-card h3 { margin:0; font-size:15px; }
-.agreement-activity .agreement-card p { margin:0; font-size:13px; color:var(--muted-foreground); }
-.agreement-activity .agreement-card progress { width:100%; height:4px; accent-color:var(--primary); }
-.agreement-activity .agreement-card details { font-size:13px; }
-.agreement-activity .agreement-card details>summary { cursor:pointer; color:var(--muted-foreground); }
+/* P2 (limpeza visual): ações de cada item da tabela antiga numa linha só no celular. */
 @media (max-width:600px) {
   .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions { display:flex; flex-wrap:wrap; gap:6px; }
   .finance-app .legacy-entry-table .legacy-entry-actions .finance-actions>button { flex:1 1 auto; width:auto; min-height:40px; padding-inline:10px; font-size:13px; }
@@ -1966,3 +1957,62 @@ html { touch-action:manipulation; }
 .home-attention button strong{font-weight:600;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.finance-app .executive-dashboard .home-indicator{display:flex;flex-direction:column}}
 @media(min-width:601px){.home-attention-text{display:flex;align-items:baseline;gap:10px}.home-attention-text small{margin:0}}
+
+/* Revisão visual: busca e situação na mesma linha e cards com resumo e ações numa linha só. */
+.installments-workspace .contract-filters { align-items:center; margin:12px 0; gap:8px 12px; }
+.installments-workspace .contract-filters>label:first-child { flex:1 1 220px; }
+.installments-workspace .contract-filters input[type="search"] { width:100%; }
+.installments-workspace .contract-filters>label:last-child { font-size:14px; color:var(--muted-foreground); }
+.contract-card progress { appearance:none; border:0; height:4px; border-radius:999px; overflow:hidden; background:var(--secondary); }
+.contract-card progress::-webkit-progress-bar { background:var(--secondary); }
+.contract-card progress::-moz-progress-bar { background:var(--primary); }
+.installments-workspace .contract-card, .refund-card { padding:14px 16px; margin-block:8px; }
+.contract-card header p { margin:2px 0 0; font-size:13px; color:var(--muted-foreground); }
+.contract-card header>svg { color:var(--muted-foreground); }
+.contract-card header strong { font-variant-numeric:tabular-nums; text-align:end; }
+.contract-card .contract-income { color:color-mix(in oklab, var(--primary) 78%, var(--foreground)); }
+.installments-workspace .contract-card-actions { align-items:center; gap:4px 16px; margin-top:8px; }
+.installments-workspace .contract-card-actions>.contract-summary { flex:1 1 320px; margin:0; font-size:13px; color:var(--muted-foreground); }
+.contract-summary b { font-weight:600; color:var(--foreground); }
+.installments-workspace .contract-card-actions>details { margin:0; }
+.installments-workspace .contract-card-actions>details>summary { min-height:36px; line-height:36px; margin:0; padding:0; font-size:13px; }
+.installments-workspace .contract-card-actions h3 { margin:12px 0 6px; font-size:14px; }
+.contract-indicators>div { display:flex; flex-direction:column; justify-content:space-between; }
+.refunds-workspace .contract-indicators { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.refunds-group { margin:20px 0 8px; font-size:15px; }
+.refunds-group small { color:var(--muted-foreground); font-weight:500; margin-left:4px; }
+.refund-card h3 { margin:0; font-size:1.05rem; font-weight:600; }
+.refund-foot>details { margin:0; }
+.refund-foot>details>summary { padding:6px 0; }
+.refund-card header strong small { display:block; font-size:12px; font-weight:500; color:var(--muted-foreground); }
+.refund-card progress { margin-top:10px; display:block; }
+.refund-card .refund-values { margin:6px 0 0; font-size:13px; color:var(--muted-foreground); }
+.refund-foot, .refund-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin-top:8px; }
+.refund-foot>details { font-size:13px; color:var(--muted-foreground); }
+.refund-foot>details[open] { flex:1 1 100%; }
+.refund-row { padding-top:8px; border-top:1px solid var(--border); font-size:13px; }
+.refund-actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+.refund-actions button { min-height:36px; height:36px; font-size:13px; padding-inline:14px; }
+@media (max-width:600px) {
+  .installments-workspace .contract-filters { grid-template-columns:minmax(0,1fr) auto; }
+  .installments-workspace .contract-filters>label:first-child { grid-column:1; width:auto; }
+  .installments-workspace .contract-filters>label:nth-child(2) { width:auto; }
+  .installments-workspace .contract-filters select { max-width:176px; }
+  .installments-workspace .contract-card, .refund-card { padding:12px 14px; }
+  .installments-workspace .contract-indicators { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .refund-card header { flex-wrap:nowrap; align-items:flex-start; }
+  .refund-card h3 { font-size:15px; }
+  .contract-indicators>div:last-child:nth-child(3) { grid-column:auto; }
+  .installments-workspace .contract-card-actions { margin-top:6px; gap:2px 16px; }
+  .installments-workspace .contract-card-actions>.contract-summary { flex-basis:100%; font-size:12.5px; }
+  .installments-workspace .contract-card-actions>details>summary { padding:0; }
+  .contract-table tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; padding:10px 12px; }
+  .contract-table td { padding:0; font-size:13px; }
+  .contract-table td:last-child { grid-column:1 / -1; margin-top:4px; }
+  .contract-table td:last-child button { padding-inline:8px; }
+  .contract-table td:nth-child(2)::before { content:"Mês: "; }
+  .refund-actions button { min-height:40px; height:40px; padding-inline:12px; }
+  .refund-foot { flex-direction:row-reverse; justify-content:flex-end; gap:2px 12px; }
+  .refund-actions { margin-left:0; flex-wrap:nowrap; gap:4px; }
+  .refund-foot>details>summary { padding:8px 0; }
+}

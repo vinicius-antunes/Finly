@@ -103,9 +103,11 @@ export function InstallmentsWorkspace({
   const matches = (name: string, status: string) =>
     name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
     (filter === "all" || filter === status || (filter === "open" && (status === "active" || status === "uncertain")));
+  // Compra à vista não tem parcela a acompanhar: fica em Geral e na fatura, e aqui só pelo filtro.
+  const single = (x: (typeof purchases)[number]) => x.ops.length === 1 && !x.p.downPaymentEntryId;
   const shown = purchases.filter(
     (x) =>
-      matches(x.name, x.status) &&
+      (filter === "single" ? single(x) && matches(x.name, "single") : matches(x.name, x.status) && (filter === "all" || !single(x))) &&
       (!monthOnly || x.ops.some((o) => o.period === period)),
   );
   const recs = (l?.recurrences ?? []).map((r) => ({
@@ -127,7 +129,7 @@ export function InstallmentsWorkspace({
             period,
         )),
   );
-  const active = purchases.filter((x) => x.status === "active");
+  const active = purchases.filter((x) => x.status === "active" && !single(x));
   const pending = s.entryLedger
     ? pendingInstallments(
         s,
@@ -160,7 +162,7 @@ export function InstallmentsWorkspace({
         <div className="contract-indicators">
           {(tab === "purchases"
             ? [
-                ["Compras ativas", String(active.length)],
+                ["Compras parceladas", String(active.length)],
                 [
                   "Parcelas restantes",
                   String(
@@ -178,7 +180,7 @@ export function InstallmentsWorkspace({
                   ),
                 ],
                 [
-                  "Total pendente",
+                  "Falta pagar",
                   // Faixa só como nota: o valor principal é o máximo ainda devido.
                   pending.minimum === pending.maximum ? (
                     displayMoney(pending.maximum)
@@ -200,14 +202,21 @@ export function InstallmentsWorkspace({
                   ),
                 ],
                 [
-                  "Despesas previstas no mês",
+                  "Despesas do mês",
                   displayMoney(
                     monthly
                       .filter((o) => o.type === "expense" || o.type === "card")
                       .reduce((n, o) => n + (o.credit ? -o.amountCents : o.amountCents), 0),
                   ),
                 ],
-                ["Ocorrências previstas no mês", String(monthly.length)],
+                [
+                  "Receitas do mês",
+                  displayMoney(
+                    monthly
+                      .filter((o) => o.type === "income" || o.type === "reimbursement")
+                      .reduce((n, o) => n + o.amountCents, 0),
+                  ),
+                ],
               ]
           ).map(([name, value]) => (
             <div key={String(name)}>
@@ -220,41 +229,30 @@ export function InstallmentsWorkspace({
           <summary>{tab === "purchases" ? "Como os totais são calculados" : "Como as recorrências são contadas"}</summary>
           <p className="muted">
           {tab === "purchases"
-            ? "Indicadores contratuais de todos os parcelamentos identificados, sem cancelados; independem dos filtros e do mês. Valores restantes referem-se às parcelas, sem entrada. Intervalos indicam pagamento compartilhado de fatura sem rateio por compra. Registros antigos ficam fora dos totais por não terem pagamento individual verificável. Pagamentos parciais de fatura não são rateados entre parcelas."
+            ? "Somam todas as compras parceladas, sem canceladas e sem compras à vista; independem dos filtros e do mês. Valores restantes referem-se às parcelas, sem entrada. Intervalos indicam pagamento compartilhado de fatura sem rateio por compra. Registros antigos ficam fora dos totais por não terem pagamento individual verificável. Pagamentos parciais de fatura não são rateados entre parcelas."
             : "Ativas: situação atual, independente do mês. Previsões: ocorrências já geradas no mês selecionado, incluindo despesas e receitas separadas; não representam pagamentos."}
           </p>
         </details>
-        {tab === "recurrences" && (
-          <p>
-            Receitas previstas em {monthLabel(period)}:{" "}
-            {displayMoney(
-              monthly
-                .filter(
-                  (o) => o.type === "income" || o.type === "reimbursement",
-                )
-                .reduce((n, o) => n + o.amountCents, 0),
-            )}
-          </p>
-        )}
         <div className="contract-filters">
           <label>
-            Pesquisar {tab === "purchases" ? "compra" : "recorrência"}
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
+            <span className="sr-only">Pesquisar {tab === "purchases" ? "compra" : "recorrência"}</span>
+            <input type="search" placeholder="Buscar" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <label>
-            Situação
+            <span className="sr-only">Situação</span>
             <select
               aria-label="Situação"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              <option value="all">Todas</option>
+              <option value="all">Situação: todas</option>
               {(tab === "purchases"
                 ? [
                     ["open", "Em aberto"],
                     ["active", "Ativos"],
                     ["completed", "Concluídos"],
                     ["cancelled", "Cancelados"],
+                    ["single", "À vista"],
                     ["uncertain", "Classificação incerta"],
                   ]
                 : [
@@ -276,7 +274,7 @@ export function InstallmentsWorkspace({
               checked={monthOnly}
               onChange={(e) => setMonthOnly(e.target.checked)}
             />
-            Só com ocorrência em {monthLabel(period)}
+            {tab === "purchases" ? "Só com parcela em" : "Só de"} {monthLabel(period)}
           </label>
         </div>
         {tab === "purchases" ? (
@@ -306,40 +304,32 @@ export function InstallmentsWorkspace({
                             : p.responsibility === "personal"
                               ? "Pessoal"
                               : undefined,
+                        ops.length > 1 && new Set(ops.map((o) => o.amountCents)).size === 1
+                          ? `${ops.length}x de ${displayMoney(ops[0].amountCents)}`
+                          : undefined,
                       ].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <strong>{displayMoney(p.contractedCents)}</strong>
                 </header>
-                <p className="contract-summary">
-                  {ops.length === 1
-                    ? "À vista"
-                    : `${complete} de ${ops.length} pagas · ` +
-                      (new Set(ops.map((o) => o.amountCents)).size === 1
-                        ? displayMoney(ops[0].amountCents) + " por parcela"
-                        : "Valores personalizados")}{" "}
-                  ·{" "}
-                  {status === "cancelled"
-                    ? "Cancelada"
-                    : status === "completed"
-                      ? "Concluída"
-                      : "Ativa"}
-                  {payments.some((p) => !p.known)
-                    ? " · Pagamento da fatura sem rateio confirmado"
-                    : ""}
-                  {p.goalId ? " · Planejamento vinculado" : ""}
-                  {l?.agreements?.some((a) => a.purchaseId === p.id)
-                    ? " · Reembolsos vinculados"
-                    : ""}
-                </p>
                 {ops.length > 1 && (
-                  <progress
-                    max={ops.length || 1}
-                    value={complete}
-                    aria-label={`Progresso de ${name}`}
-                  />
+                  <progress max={ops.length || 1} value={complete} aria-label={`Progresso de ${name}`} />
                 )}
                 <div className="contract-card-actions">
+                <p className="contract-summary">
+                  {(() => {
+                    const next = ops.find((o, i) => !o.cancelled && (!payments[i].known || payments[i].remaining > 0));
+                    const left = pendingInstallments(s, new Set(p.installmentIds)).maximum;
+                    return [
+                      ops.length === 1 ? "À vista" : `${complete} de ${ops.length} pagas`,
+                      status === "cancelled" ? "Cancelada" : status === "completed" ? "Concluída" : left > 0 ? `Falta ${displayMoney(left)}` : "",
+                      status === "active" && next && ops.length > 1 ? `Próxima em ${monthLabel(next.period)}` : "",
+                      payments.some((x) => !x.known) ? "Pagamento da fatura sem rateio confirmado" : "",
+                      p.goalId ? "Planejamento vinculado" : "",
+                      l?.agreements?.some((x) => x.purchaseId === p.id) ? "Reembolsos vinculados" : "",
+                    ].filter(Boolean).join(" · ");
+                  })()}
+                </p>
                 <details id={`purchase-details-${p.id}`}>
                   <summary>Ver parcelas</summary>
                   <p>
@@ -466,7 +456,7 @@ export function InstallmentsWorkspace({
                       </tbody>
                     </table>
                   </div>
-                  <h3>Reembolsos vinculados</h3>
+                  {l?.agreements?.some((a) => a.purchaseId === p.id) && <h3>Reembolsos vinculados</h3>}
                   {l?.agreements
                     ?.filter((a) => a.purchaseId === p.id)
                     .map((a) => (
@@ -482,17 +472,17 @@ export function InstallmentsWorkspace({
                     Comprovantes da compra (
                     {linked(s, { kind: "purchase", id: p.id }).length})
                   </Button>
-                  <h3>Histórico preservado</h3>
+                  <h3>Histórico</h3>
                   {l?.corrections
                     .filter((c) => p.installmentIds.includes(c.operationId))
                     .map((c) => (
                       <p key={c.id}>
-                        {c.at} · {c.reason}
+                        {dayLabel(c.at.slice(0, 10))} · {c.reason}
                       </p>
                     ))}
                   {p.revisions?.map((r) => (
                     <p key={r.id}>
-                      {r.at} · {r.reason} · anterior {displayMoney(r.previousCents)}
+                      {dayLabel(r.at.slice(0, 10))} · {r.reason} · anterior {displayMoney(r.previousCents)}
                     </p>
                   ))}
                   {l?.invoicePayments
@@ -606,47 +596,44 @@ export function InstallmentsWorkspace({
                           ? "Receita"
                           : r.operationType === "reimbursement"
                             ? "Reembolso"
-                            : "Despesa"}{" "}
+                            : "Despesa"}
                         {(() => {
                           const category = l?.categories.find((c) => c.id === r.categoryId)?.name;
                           return category ? " · " + category : "";
                         })()}
                       </p>
                     </div>
-                    <strong>{displayMoney(r.amountCents)}</strong>
+                    <strong className={r.operationType === "income" || r.operationType === "reimbursement" ? "contract-income" : undefined}>
+                      {r.operationType === "income" || r.operationType === "reimbursement" ? "+ " : ""}{displayMoney(r.amountCents)}
+                    </strong>
                   </header>
-                  <p>
-                    {r.frequency === "annual" ? "Anual" : "Mensal"} ·{" "}
-                    {
-                      {
-                        active: "Ativa",
-                        paused: "Pausada",
-                        cancelled: "Cancelada",
-                        ended: "Encerrada",
-                      }[r.displayStatus]
-                    }{" "}
+                  <div className="contract-card-actions">
+                  <p className="contract-summary">
+                    {next ? <><b>Próxima: {dayLabel(next.scheduledOn)}</b> · </> : ""}
+                    {r.frequency === "annual" ? "Anual" : "Mensal"}
+                    {r.displayStatus === "active" ? "" : " · " + { paused: "Pausada", cancelled: "Cancelada", ended: "Encerrada" }[r.displayStatus]}
                     {(() => {
                       const origin = l?.cards.find((c) => c.id === r.cardId)?.name ??
                         l?.accounts.find((a) => a.id === r.accountId)?.name;
                       return origin ? " · " + origin : "";
                     })()}
-                    {next ? ` · Próxima: ${dayLabel(next.scheduledOn)}` : ""}
                     {r.endsOn ? ` · Término: ${dayLabel(r.endsOn)}` : ""}
                   </p>
                   <details className="contract-actions">
                     <summary>
-                      <MoreHorizontal /> Ocorrências, histórico e ações
+                      <MoreHorizontal /> Ver ocorrências e ações
                     </summary>
                     {manager(undefined, r.id)}
                     {r.events?.map((e) => (
                       <p key={e.id}>
-                        {dayLabel(e.effectiveOn)} · {e.kind}{" "}
+                        {dayLabel(e.effectiveOn)} · {{ pause: "Pausada", resume: "Retomada", cancel: "Cancelada", amount: "Valor alterado", override: "Valor alterado só nesta data" }[e.kind as string] ?? e.kind}{" "}
                         {e.amountCents !== undefined
                           ? displayMoney(e.amountCents)
                           : ""}
                       </p>
                     ))}
                   </details>
+                  </div>
                 </article>
               );
             })}
