@@ -11,9 +11,6 @@ function numbers(value: unknown, min: number, max: number): number[] | undefined
     !value.every(n => Number.isInteger(n) && n >= min && n <= max)) return;
   return [...new Set(value)].sort((a, b) => a - b);
 }
-export const parseNumbers = (text: string, min: number, max: number) =>
-  /^\s*\d+\s*(,\s*\d+\s*)*$/.test(text) ? numbers(text.split(",").map(Number), min, max) : undefined;
-
 export function readLocal(today: string): Local {
   const initial = { started: today, onboarded: false, preferences: defaults, history: [] };
   try {
@@ -51,17 +48,4 @@ export function reconcile(history: StoredNotice[], notices: Notice[], today: str
     return { ...notice, seen: previous?.seen ?? today, read: previous?.read ?? false };
   });
   return [...current, ...saved.values()].slice(0, limit);
-}
-
-export function groupNotices(history: StoredNotice[], notices: Notice[]) {
-  const active = new Map(notices.map(item => [item.id, item]));
-  const groups = new Map<string, { item: StoredNotice; current?: Notice; siblings: StoredNotice[] }>();
-  for (const item of history) {
-    const group = groups.get(item.group);
-    if (group) group.siblings.push(item);
-    else groups.set(item.group, { item, current: active.get(item.id), siblings: [item] });
-  }
-  return [...groups.values()].map(group => ({
-    ...group, unread: group.siblings.some(row => active.has(row.id) && !row.read),
-  }));
 }
