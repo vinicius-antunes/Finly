@@ -83,7 +83,7 @@ try:
             assert opening[0]["tops"][-1] + 19 < height, (where, "último item fora da janela")
 
             # Um clique rápido abre o item que estava sob o mouse antes de o menu abrir.
-            for name, heading in (("Planejamentos", "Meus planejamentos"), ("Cartões", "Cartões")):
+            for name, heading in (("Planejamentos", "Planejamentos"), ("Cartões", "Cartões")):
                 box = page.locator(f'.finance-sidebar a[aria-label="{name}"] svg').bounding_box()
                 page.mouse.move(box["x"] + 9, box["y"] + 9)
                 page.wait_for_timeout(60)

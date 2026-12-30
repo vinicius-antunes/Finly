@@ -58,10 +58,10 @@ export function GoalForm({
   return (
     <form className="planning-form" onSubmit={submit}>
       <h2 id="planning-formulario" tabIndex={-1}>
-        {goal ? "Editar planejamento" : "Novo planejamento"}
+        {goal ? "Editar meta" : "Nova meta"}
       </h2>
       <label>
-        Nome do objetivo
+        Nome da meta
         <input name="name" required maxLength={100} defaultValue={goal?.name} />
       </label>
       <label>
@@ -90,7 +90,7 @@ export function GoalForm({
         />
       </label>
       <label>
-        Contribuição mensal
+        Aporte mensal
         <PrivateInput currency
           name="monthly"
           inputMode="decimal"
@@ -122,7 +122,7 @@ export function GoalForm({
         <button type="button" onClick={cancel}>
           Cancelar
         </button>
-        <button type="submit">Salvar planejamento</button>
+        <button type="submit">Salvar meta</button>
       </div>
     </form>
   );

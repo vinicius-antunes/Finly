@@ -124,7 +124,7 @@ def financial_browser(browser):
         expect(init.get_by_test_id("pig-item").filter(has_text="Viagem fictícia revisada")).to_be_visible()
 
         go(init, "planejamentos")
-        expect(init.get_by_text("Destinado no Porquinho", exact=False).first).to_be_visible()
+        expect(init.get_by_text("no Porquinho", exact=False).first).to_be_visible()
         go(init, "calendario")
         init.get_by_label("Visualização").select_option("list")
         init.get_by_label("Tipo", exact=True).select_option("porquinho")

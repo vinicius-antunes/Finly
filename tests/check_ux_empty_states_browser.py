@@ -51,9 +51,9 @@ def main():
             # Planejamentos: estado vazio com botão que abre o formulário.
             page.goto(url + "/#/planejamentos?competencia=2026-12")
             empty = page.locator(".planning-empty")
-            expect(empty).to_contain_text("Nenhum planejamento")
+            expect(empty).to_contain_text("Nenhuma meta ainda")
             empty.get_by_role("button", name="Criar primeira meta", exact=True).click()
-            expect(page.locator(".planning-form").get_by_label("Nome do objetivo")).to_be_visible()
+            expect(page.locator(".planning-form").get_by_label("Nome da meta")).to_be_visible()
 
             # Porquinho: esqueleto enquanto a tela carrega e estado vazio com ação.
             page.route("**/assets/PorquinhoPage-*.js", slow)

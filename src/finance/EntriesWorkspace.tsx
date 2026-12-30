@@ -19,6 +19,7 @@ import {
   categoryOptions,
   type EntryFilters,
 } from "./entries";
+import { entryMenuProps, useEntryMenus } from "@/hooks/use-entry-menus";
 import "./entries.css";
 
 const situations = [
@@ -67,28 +68,7 @@ export function EntriesWorkspace({
 }) {
   const { hidden } = usePrivacy();
   const displayMoney = useDisplayMoney();
-  useEffect(() => {
-    const close = (event?: Event) =>
-      document
-        .querySelectorAll<HTMLDetailsElement>(".entry-menu[open]")
-        .forEach((e) => {
-          if (
-            !event ||
-            !(event.target instanceof Node) ||
-            !e.contains(event.target)
-          )
-            e.open = false;
-        });
-    const dismiss = () => close();
-    document.addEventListener("pointerdown", close);
-    window.addEventListener("resize", dismiss);
-    window.addEventListener("scroll", dismiss, true);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      window.removeEventListener("resize", dismiss);
-      window.removeEventListener("scroll", dismiss, true);
-    };
-  }, []);
+  useEntryMenus();
   const id = useId(),
     update = (patch: Partial<EntryFilters>) =>
       setFilters({ ...filters, ...patch });
@@ -196,35 +176,7 @@ export function EntriesWorkspace({
         </Button>}
         <details
           className="entry-menu"
-          onToggle={(e) => {
-            if (!e.currentTarget.open) return;
-            const menu =
-                e.currentTarget.querySelector<HTMLElement>(":scope>div"),
-              button = e.currentTarget.querySelector("summary");
-            if (menu && button) {
-              const r = button.getBoundingClientRect(),
-                m = menu.getBoundingClientRect();
-              menu.style.left =
-                Math.max(
-                  12,
-                  Math.min(innerWidth - m.width - 12, r.right - m.width),
-                ) + "px";
-              menu.style.top =
-                Math.max(
-                  12,
-                  r.bottom + m.height + 8 > innerHeight
-                    ? r.top - m.height - 8
-                    : r.bottom + 6,
-                ) + "px";
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.currentTarget.removeAttribute("open");
-              e.currentTarget.querySelector("summary")?.focus();
-            }
-          }}
+          {...entryMenuProps}
         >
           <summary aria-label={"Mais ações de " + x.description} title="Mais ações">
             <MoreHorizontal aria-hidden="true" />

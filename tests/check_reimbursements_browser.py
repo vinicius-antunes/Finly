@@ -14,10 +14,10 @@ try:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);ctx=b.new_context(viewport={'width':1440,'height':1000});ctx.add_init_script("localStorage.setItem('saldoclaro-v1','intocado')");page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url+'/#/configuracoes/backup?competencia=2026-11');restore_backup(page,raw,'synthetic-credit.json');saved=page.evaluate("localStorage.getItem('finly-v2')");page.goto(url+'/#/reembolsos?competencia=2026-11');page.get_by_role('heading',name='A receber',exact=True).wait_for();page.locator('.refund-card').get_by_text('Histórico',exact=True).click();assert page.locator('.refund-card').filter(has=page.get_by_role('heading',name='Acordo sintético compartilhado',exact=True)).get_by_text('Pessoa sintética',exact=False).is_visible();assert page.locator('.refund-card progress').first.is_visible();assert page.get_by_text('Recebimento sintético parcial',exact=False).first.is_visible();summary=page.locator('.refunds-workspace .contract-indicators');assert summary.get_by_text('A receber',exact=True).is_visible();assert summary.locator('strong').first.inner_text().endswith('50,00');page.screenshot(path=str(ART/'agreements.png'),full_page=True)
   for theme in ['graphite','dark','light']:
    page.evaluate('(t)=>document.documentElement.dataset.theme=t',theme);page.goto(url+'/#/reembolsos?competencia=2026-11');page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(ART/(theme+'-mobile.png')),full_page=True);page.set_viewport_size({'width':1440,'height':1000})
-  page.goto(url+'/#/planejamentos?competencia=2026-11');page.get_by_label('Mostrar objetivos').select_option('all')
+  page.goto(url+'/#/planejamentos?competencia=2026-11');page.get_by_label('Situação das metas').select_option('all')
   for in_details in (False, True):
    if in_details:
-    page.get_by_role('button',name='Gerenciar cofrinho',exact=True).click()
+    page.get_by_role('button',name='Ver detalhes',exact=True).click()
    purchase = page.get_by_role('button',name='Compra planejada sintética',exact=True)
    purchase.click()
    dialog = page.get_by_role('dialog')

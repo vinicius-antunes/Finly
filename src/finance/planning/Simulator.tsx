@@ -7,10 +7,11 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { useState, lazy, Suspense } from "react";
 import { cents, type State } from "../model";
 import { balance, type Goal } from "./data";
-import { simulate, purchase, forecast } from "./rules";
+import { simulate, purchase } from "./rules";
 const Impact = lazy(() =>
   import("./SimulationChart").then((m) => ({ default: m.SimulationChart })),
 );
+const modes: Record<string, string> = { cash: "À vista", credit: "Parcelado", down: "Entrada + parcelas" };
 export function Simulator({
   state,
   goal,
@@ -76,9 +77,7 @@ export function Simulator({
       <h2 id="planning-simulacoes" tabIndex={-1}>
         Simular compra
       </h2>
-      <p>
-        Simulação não grava lançamentos nem garante disponibilidade bancária.
-      </p>
+      <p className="muted">É só uma conta: nada é lançado até você confirmar a compra.</p>
       <div className="planning-form">
         <label>
           Modalidade
@@ -141,14 +140,6 @@ export function Simulator({
           />
         </label>
       </div>
-      <p>
-        À vista: reservado {displayMoney(balance(goal))} · falta{" "}
-        {displayMoney(Math.max(0, v.price - balance(goal)))} · contribuição{" "}
-        {displayMoney(goal.monthly)} · prazo{" "}
-        {forecast({ ...goal, target: v.price || goal.target }, period).months ??
-          "indefinido"}{" "}
-        meses. Informe um preço menor para simular desconto.
-      </p>
       <div
         className="planning-table"
         role="region"
@@ -162,7 +153,7 @@ export function Simulator({
               <th>Total</th>
               <th>Entrada</th>
               <th>Parcela</th>
-              <th>Juros e arredondamento</th>
+              <th>Juros</th>
             </tr>
           </thead>
           <tbody>
@@ -182,11 +173,7 @@ export function Simulator({
                 return (
                   <tr key={k}>
                     <td>
-                      {k === "cash"
-                        ? "À vista"
-                        : k === "credit"
-                          ? "Parcelado"
-                          : "Entrada + parcelas"}
+                      {modes[k]}
                     </td>
                     <td>{displayMoney(r.total)}</td>
                     <td>
@@ -205,7 +192,7 @@ export function Simulator({
               } catch {
                 return (
                   <tr key={k}>
-                    <td>{k}</td>
+                    <td>{modes[k]}</td>
                     <td colSpan={4}>Confira os parâmetros</td>
                   </tr>
                 );
@@ -216,22 +203,17 @@ export function Simulator({
       </div>
       {result ? (
         <>
-          <p role="status">
-            Total {displayMoney(result.total)} · entrada {displayMoney(v.down)} · parcela{" "}
-            {displayMoney(result.per)} · juros/arredondamento {displayMoney(result.interest)}
+          <p role="status" className="planning-result">
+            <strong>{mode === "cash" ? displayMoney(result.total) : `${parts}x de ${displayMoney(result.per)}`}</strong>
+            <span className="muted">Total {displayMoney(result.total)}{v.down > 0 && ` · entrada ${displayMoney(v.down)}`}{result.interest > 0 && ` · juros ${displayMoney(result.interest)}`}</span>
           </p>
-          <p>
-            Parcelas iguais, arredondadas para cima em centavos. Juros simples
-            mensais sobre o principal, sem CET. Teto compara todas as compras do
-            cartão já registradas.
-          </p>
+          {mode !== "cash" && <p className="muted">Juros simples, sem CET. Cada parcela é arredondada para cima.</p>}
+          <h3>Efeito no seu mês</h3>
           <Suspense fallback={<p>Carregando impacto…</p>}>
             <Impact data={result.impact} />
           </Suspense>
-          <p>
-            Gráfico: primeiros 12 meses de referência. Tabela: todas as parcelas
-            simuladas.
-          </p>
+          <details className="planning-months"><summary>Ver mês a mês</summary>
+          <p className="muted">O teto compara a fatura do mês, já com esta compra, com o limite das Referências financeiras.</p>
           <div
             className="planning-table"
             role="region"
@@ -242,9 +224,9 @@ export function Simulator({
               <thead>
                 <tr>
                   <th>Mês</th>
-                  <th>Compromissos existentes</th>
-                  <th>Hipótese</th>
-                  <th>Livre estimado</th>
+                  <th>Já comprometido</th>
+                  <th>Esta compra</th>
+                  <th>Sobra estimada</th>
                   <th>Teto do cartão</th>
                 </tr>
               </thead>
@@ -261,13 +243,14 @@ export function Simulator({
               </tbody>
             </table>
           </div>
-          <label>
+          </details>
+          <label className="planning-check">
             <input
               type="checkbox"
               checked={create}
               onChange={(e) => setCreate(e.target.checked)}
             />
-            Autorizo separadamente criar os lançamentos financeiros desta compra
+            Criar também os lançamentos desta compra
           </label>
           <button
             onClick={finish}
@@ -276,7 +259,7 @@ export function Simulator({
               ["purchased", "cancelled", "archived"].includes(goal.status)
             }
           >
-            Compra realizada
+            Já fiz esta compra
           </button>
         </>
       ) : (

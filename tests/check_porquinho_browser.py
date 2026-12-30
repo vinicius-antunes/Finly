@@ -315,14 +315,15 @@ def goals(browser, url, fixture):
         page.goto(url + f"/#/planejamentos?competencia={PERIOD}")
         card = page.locator(".planning-goal").filter(has_text="Viagem sintética")
         expect(card).to_contain_text("812,34")
-        button(page, "Novo planejamento").click()
-        page.get_by_label("Nome do objetivo").fill("Celular sintético")
+        button(page, "Nova meta").click()
+        page.get_by_label("Nome da meta").fill("Celular sintético")
         page.get_by_label("Preço estimado").fill("260000")
         page.get_by_label("Valor inicial").fill("32000")
         page.get_by_label("O dinheiro inicial já foi", exact=False).check()
-        button(page, "Salvar planejamento").click()
+        button(page, "Salvar meta").click()
         phone = page.locator(".planning-goal").filter(has_text="Celular sintético")
-        free = page.locator(".planning-availability summary strong").inner_text()
+        free = page.locator(".planning-stat").filter(has_text="Livre no mês").locator("dd").inner_text()
+        phone.get_by_label("Mais ações de Celular sintético").click()
         button(phone, "Levar para um porquinho").click()
         modal.get_by_label("Banco ou lugar", exact=True).fill("Banco sintético")
         button(modal, "Levar R$ 320,00").click()
@@ -333,7 +334,7 @@ def goals(browser, url, fixture):
         assert sum(row["delta"] for row in moved["movements"]) == 0
         page.goto(url + f"/#/planejamentos?competencia={PERIOD}")
         expect(phone).to_contain_text("320,00")
-        assert page.locator(".planning-availability summary strong").inner_text() == free
+        assert page.locator(".planning-stat").filter(has_text="Livre no mês").locator("dd").inner_text() == free
         button(phone, "Abrir porquinho").click()
         expect(detail.get_by_role("heading", name="Celular sintético")).to_be_visible()
         page.goto(url + f"/#/visao-geral?competencia={PERIOD}")

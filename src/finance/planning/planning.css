@@ -46,35 +46,20 @@
   font-weight: 700;
   line-height: 1.25;
 }
-.planning-availability {
-  padding: 0 0 8px;
-  border-bottom: 1px solid var(--border);
-  font-size: .875rem;
-}
-.planning-availability summary { padding: 4px 0; }
-.planning-availability strong { margin-inline-start: 4px; }
-.planning-availability p { margin-top: 8px; }
-
-.planning-toolbar, .planning-actions, .planning-sections {
+.planning-toolbar, .planning-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 8px;
 }
-.planning-toolbar h2 { margin-inline-end: auto; align-self: center; }
-.planning-actions { align-items: center; }
-.planning-actions label, .planning-toolbar label {
+.planning-actions label {
   display: grid;
   gap: 4px;
   font-size: .875rem;
   min-width: 0;
 }
-.planning-sections {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-}
 .planning-page :is(button, summary) { cursor: pointer; }
-.planning-page button:where(:not(.month-picker button)) {
+.planning-page button:where(:not(.month-picker button, .help-tip)) {
   max-width: 100%;
   min-height: 40px;
   padding: 8px 12px;
@@ -84,7 +69,7 @@
   color: var(--foreground);
   font-size: .875rem;
 }
-.planning-page button:where(:not(.month-picker button)):hover:enabled { border-color: var(--primary); }
+.planning-page button:where(:not(.month-picker button, .help-tip)):hover:enabled { border-color: var(--primary); }
 .planning-page button:disabled { opacity: .55; cursor: default; }
 .planning-page :is(button[type="submit"], .planning-primary) {
   background: var(--primary);
@@ -99,7 +84,7 @@
 .planning-goals {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 }
 .planning-goals:empty { display: none; }
 .planning-goal, .planning-panel {
@@ -115,17 +100,7 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-.planning-reserved { display: grid; gap: 4px; }
-.planning-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
-}
-.planning-facts dd { font-weight: 600; }
-.planning-goal .planning-facts { border-top: 1px solid var(--border); padding-top: 12px; }
 .planning-goal .planning-actions { align-items: start; }
-.planning-goal summary { padding-block: 10px; font-size: .875rem; }
-.planning-goal details[open] button { display: block; margin-bottom: 4px; }
 .planning-purchase { font-size: .875rem; }
 .planning-purchase button { text-align: start; }
 .planning-empty { padding: 16px; }
@@ -176,7 +151,6 @@
   text-align: start;
   overflow-wrap: normal;
 }
-.planning-table small { display: block; max-width: 220px; overflow-wrap: anywhere; }
 .planning-impact { height: 220px !important; aspect-ratio: auto !important; overflow-x: clip; }
 .planning-page [role="alert"] {
   padding: 12px;
@@ -189,16 +163,15 @@
 }
 @media (max-width: 600px) {
   .planning-form { grid-template-columns: minmax(0, 1fr); }
-  .planning-toolbar label { width: 100%; }
   .planning-stat { padding-inline: 12px; }
 }
 
-.planning-content { display: grid; gap: 16px; min-width: 0; }
+.planning-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 /* Mesmo visual das abas de Lançamentos. */
 .planning-views {
   display: flex;
   gap: 4px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
 .planning-page .planning-views button {
@@ -284,3 +257,45 @@
   .projection-split { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .projection-split div { display: flex; justify-content: space-between; gap: 12px; }
 }
+
+/* Metas */
+.planning-stat { align-content: space-between; }
+.planning-stat dt { display: flex; align-items: center; gap: 4px; min-height: 24px; }
+.planning-page .planning-toolbar { flex-wrap: nowrap; justify-content: space-between; }
+.planning-page :is(.planning-toolbar, .planning-detail) select { width: auto; padding-inline-end: 36px; font-size: .875rem; }
+.planning-page :is(.planning-primary, .planning-back) { display: inline-flex; flex: none; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.planning-page :is(.planning-primary, .planning-back) svg { width: 16px; height: 16px; }
+.planning-page .planning-back { justify-self: start; padding-inline: 0 8px; border: 0; background: none; color: var(--muted-foreground); }
+.planning-page .planning-quiet { border-color: transparent; background: none; }
+.planning-goal-heading :is(h2, h3) { color: var(--foreground); font-weight: 600; }
+.planning-goal .planning-goal-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; }
+.planning-goal .planning-goal-heading > span { grid-column: 1; margin-top: -8px; }
+.planning-progress { display: grid; gap: 10px; }
+.planning-reserved { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.planning-reserved p { color: var(--foreground); }
+.planning-place { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.planning-pace { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.planning-pace dd { font-size: .9375rem; font-weight: 600; }
+.planning-pace [data-late], .planning-late { color: color-mix(in oklab, var(--destructive) 78%, var(--foreground)); }
+.planning-late { font-size: .875rem; }
+
+.planning-page .entry-menu button { min-height: 44px; border: 0; background: none; }
+.planning-page .entry-menu button:hover { background: var(--secondary); }
+
+/* Dentro da meta */
+.planning-page .planning-content > .planning-panel { padding: 16px; }
+.planning-content[hidden] { display: none; }
+.planning-month { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.planning-month p { display: grid; gap: 2px; }
+.planning-history { margin: 0; padding: 0; list-style: none; }
+.planning-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto 100px; align-items: center; gap: 12px; padding-block: 10px; border-top: 1px solid var(--border); }
+.planning-history li > span { display: grid; gap: 2px; }
+.planning-history li > span + span { text-align: end; }
+.planning-history small { color: var(--muted-foreground); font-size: .8125rem; }
+.planning-result { display: grid; gap: 2px; padding-top: 12px; border-top: 1px solid var(--border); }
+.planning-result strong { font-size: 1.5rem; }
+.planning-check { display: flex; align-items: center; gap: 8px; }
+.planning-months summary { padding-block: 8px; font-size: .875rem; }
+.planning-page .planning-simulator > button { justify-self: start; }
+.projection-value small { margin-inline-end: 10px; color: var(--muted-foreground); font-size: .8125rem; font-weight: 400; }
+@media (max-width: 600px) { .planning-month { grid-template-columns: minmax(0, 1fr); } }

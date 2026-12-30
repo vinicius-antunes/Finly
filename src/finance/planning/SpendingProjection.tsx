@@ -51,7 +51,8 @@ function CategoryChart({ category, projection }: { category: ProjectionCategory;
       label: shortMonthLabel(period).slice(0, 3), name: capitalize(monthLabel(period)), total: category.months[index],
     }));
   // Equal months say nothing in a chart.
-  if (data.every((row) => row.total === data[0].total)) return null;
+  const highest = Math.max(...data.map((row) => row.total)), lowest = Math.min(...data.map((row) => row.total));
+  if (highest - lowest <= highest * 0.05) return null;
   const title = yearly ? "Ano a ano" : "Mês a mês";
   return <>
     <h3>{title}</h3>
@@ -106,7 +107,7 @@ export function SpendingProjection({ state }: { state: State }) {
     setOpen(false);
     requestAnimationFrame(() => document.getElementById(`projection-${current.id}`)?.focus());
   }
-  const range = `Se nada mudar, de ${monthLabel(periods[0])} a ${monthLabel(periods[length - 1])}`;
+  const range = (cents: number) => `Cerca de ${money(Math.round(cents / length))} por mês, até ${monthLabel(periods[length - 1])}`;
   return (
     <div className={"projection" + (open ? " projection-open" : "")}
       onKeyDown={(event) => { if (event.key === "Escape" && open && backButton.current?.offsetParent) back(); }}>
@@ -119,7 +120,7 @@ export function SpendingProjection({ state }: { state: State }) {
       <section className="planning-panel projection-list" aria-label="Todas as categorias">
         <div>
           <strong className="projection-total" data-testid="projection-total">{money(projection.total)}</strong>
-          <p className="muted">{range}</p>
+          <p className="muted">{range(projection.total)}</p>
         </div>
         <dl className="projection-split">
           <div><dt>Fixos</dt><dd>{money(projection.fixed)}</dd></div>
@@ -139,7 +140,7 @@ export function SpendingProjection({ state }: { state: State }) {
                 aria-current={category.id === current.id ? "true" : undefined}
                 onClick={() => { setSelected(category.id); setOpen(true); }}>
                 <span className="projection-name">{category.name}</span>
-                <span className="projection-value">{money(category.total)}</span>
+                <span className="projection-value">{!hidden && <small>{Math.round((category.total / projection.total) * 100)}%</small>}{money(category.total)}</span>
                 <span className="projection-detail">{summary(category, money)}</span>
                 {!hidden && <span className="projection-track" aria-hidden="true">
                   <span style={{ width: `${(category.total / categories[0].total) * 100}%` }} />
@@ -166,7 +167,7 @@ export function SpendingProjection({ state }: { state: State }) {
         </div>
         <div>
           <strong className="projection-total">{money(current.total)}</strong>
-          <p className="muted">{range}</p>
+          <p className="muted">{range(current.total)}</p>
         </div>
         {!hidden && <CategoryChart category={current} projection={projection} />}
         <h3>De onde vem esse valor</h3>

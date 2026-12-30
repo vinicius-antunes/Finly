@@ -9,7 +9,6 @@ import { inEntries, inInvestments } from "../navigation";
 import { Field } from "./ui";
 
 const subtitle: Partial<Record<Screen, string>> = {
-  planning: "Organize suas metas e planeje suas próximas conquistas.",
   porquinho: "Guarde dinheiro para cada objetivo.",
   investments: "Acompanhe suas aplicações e o saldo informado por cada instituição.",
   more: "As outras telas do Finly.",
@@ -41,7 +40,7 @@ export function PageHeading({
     <div className="heading home-heading">
       <div>
         <h1 tabIndex={-1}>
-          {screen === "planning" ? "Meus planejamentos" : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
+          {inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
         </h1>
         {subtitle[screen] && <p className="muted home-subtitle">{subtitle[screen]}</p>}
       </div>

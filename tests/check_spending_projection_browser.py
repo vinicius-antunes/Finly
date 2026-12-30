@@ -61,7 +61,7 @@ try:
             page.clock.set_fixed_time(datetime(2026, 12, 28, 16))
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
-            page.get_by_role("heading", name="Meus planejamentos").wait_for()
+            page.get_by_role("heading", name="Planejamentos").wait_for()
             return page
 
         page = opened(fixtures["filled"], 1440, 1000)
@@ -72,7 +72,7 @@ try:
         goals.press("ArrowRight")
         expect(tab).to_be_focused()
         expect(tab).to_have_attribute("aria-selected", "true")
-        expect(page.get_by_label("Resumo dos planejamentos")).to_have_count(0)
+        expect(page.get_by_label("Resumo das metas")).to_have_count(0)
 
         total = page.get_by_test_id("projection-total")
         listing, detail = page.get_by_role("region", name="Todas as categorias"), page.locator(".projection-category")
@@ -129,7 +129,7 @@ try:
         blank.get_by_role("tab", name="Projeção de gastos").click()
         expect(blank.get_by_role("status").filter(has_text="Nenhum gasto para projetar")).to_be_visible()
         blank.get_by_role("tab", name="Metas").click()
-        blank.get_by_role("button", name="Novo planejamento", exact=True).click()
+        blank.get_by_role("button", name="Nova meta", exact=True).click()
         expect(blank.get_by_role("tab")).to_have_count(0)
         assert not errors, errors
         browser.close()

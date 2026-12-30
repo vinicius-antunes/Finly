@@ -32,9 +32,9 @@ try:
    if label in views:
     nav('Lançamentos',mobile);entry_view(page,label);return
    if mobile:
-    mobile_nav(page,label);page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for();return
+    mobile_nav(page,label);page.get_by_role('heading',name=label,exact=True).wait_for();return
    else:page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
-   page.get_by_role('link',name=label,exact=True).click();page.mouse.move(1100 if not mobile else 370,100);page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for()
+   page.get_by_role('link',name=label,exact=True).click();page.mouse.move(1100 if not mobile else 370,100);page.get_by_role('heading',name=label,exact=True).wait_for()
   for slug,label in routes:
    nav(label);assert '/'+slug in page.url;expect_month(page.get_by_label('Mês de referência',exact=True), '2026-11');assert page.locator('.finance-sidebar [aria-current=page]').get_attribute('aria-label')==('Lançamentos' if label in views else label)
    page.evaluate('document.fonts.ready');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250);page.screenshot(path=str(ART/(slug+'.png')),full_page=True)
@@ -46,7 +46,7 @@ try:
   page.get_by_role('link',name='Financeiro',exact=True).focus();page.keyboard.press('Enter');page.get_by_role('region',name='Configurações: Financeiro',exact=True).wait_for();page.go_back();page.locator('.settings-home').wait_for()
   nav('Visão geral');select_month(page.get_by_label('Mês de referência',exact=True), '2026-12');nav('Cartões');nav('Reembolsos');page.go_back();current_view(page,'Geral');page.go_back();page.get_by_role('heading',name='Cartões',exact=True).wait_for();page.go_forward();page.go_forward();current_view(page,'Reembolsos');expect_month(page.get_by_label('Mês de referência',exact=True), '2026-12')
   for slug,label in routes:
-   page.goto(url+'/#/'+slug+'?competencia=2026-11');(current_view(page,label) if label in views else page.get_by_role('heading',name='Meus planejamentos' if label=='Planejamentos' else label,exact=True).wait_for());assert page.evaluate("localStorage.getItem('finly-v2')")==raw
+   page.goto(url+'/#/'+slug+'?competencia=2026-11');(current_view(page,label) if label in views else page.get_by_role('heading',name=label,exact=True).wait_for());assert page.evaluate("localStorage.getItem('finly-v2')")==raw
   # Os três viraram abas: não aparecem mais no menu lateral.
   assert page.locator('.finance-sidebar').get_by_role('link',name=re.compile('^(Parcelas|Recorrências|Reembolsos)')).count()==0
   assert page.evaluate('financialWrites')==[]

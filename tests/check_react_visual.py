@@ -22,7 +22,7 @@ try:
    for w,h in [(1440,900),(1366,768),(768,1024),(390,844)]:pg.set_viewport_size({'width':w,'height':h});assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth');pg.screenshot(path=str(ART/f'{token}-{w}.png'))
    pg.set_viewport_size({'width':1440,'height':900});pg.locator('.magic-card').first.hover();assert pg.locator('.magic-card').first.get_attribute('data-active')=='true'
    if token=='graphite':pg.wait_for_selector('.light-rays__canvas');effects(pg,False);assert pg.locator('.light-rays__canvas').count()==0;effects(pg,True)
-   go(pg,'lancamentos');assert pg.locator('.entries-desktop tbody tr').count()==5;go(pg,'planejamentos');expect(pg.get_by_role('button',name='Novo planejamento',exact=True)).to_be_visible();go(pg,'visao-geral');assert pg.evaluate("localStorage.getItem('finly-v2')")==baseline;assert pg.evaluate('financialWrites')==[]
+   go(pg,'lancamentos');assert pg.locator('.entries-desktop tbody tr').count()==5;go(pg,'planejamentos');expect(pg.get_by_role('button',name='Nova meta',exact=True)).to_be_visible();go(pg,'visao-geral');assert pg.evaluate("localStorage.getItem('finly-v2')")==baseline;assert pg.evaluate('financialWrites')==[]
   pg.emulate_media(reduced_motion='reduce');theme(pg,'Graphite Green');assert pg.locator('.light-rays__canvas').count()==0;pg.keyboard.press('Tab');assert pg.evaluate('document.activeElement!==document.body')
   for asset in ['legacy/index.html','legacy/assets/theme.js','legacy/assets/aurora.css']:
    r=pg.request.get(url+'/'+asset);assert r.status!=200 or hashlib.sha256(r.body()).digest()!=hashlib.sha256((ROOT/'public'/asset).read_bytes()).digest(),asset
