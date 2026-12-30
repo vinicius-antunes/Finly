@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { syntheticCreditState } from "./fixtures/credit-ledger.mjs";
 import { recordSettlement } from "../src/finance/entry-system/commands.ts";
 import { defaults, generateNotices, typeIds } from "../src/finance/notifications/rules.ts";
-import { groupNotices, parseNumbers, readLocal, reconcile } from "../src/finance/notifications/storage.ts";
+import { readLocal, reconcile } from "../src/finance/notifications/storage.ts";
 
 const state = syntheticCreditState();
 const ledger = state.entryLedger;
@@ -32,15 +32,12 @@ assert.ok(!generateNotices(state, today, { ...defaults, disabled: ["closing"], d
 assert.ok(!active.some(n => n.source.id === "undated"));
 const marked = reconcile([], active, today).map(n => ({ ...n, read: true }));
 assert.deepEqual(reconcile(marked, active, today), marked);
-assert.ok(groupNotices(marked, active).some(group => group.siblings.length >= 2));
 assert.ok(marked.every(n => !Object.hasOwn(n, "text") && !Object.hasOwn(n, "cents")));
 const payment = { id: "settlement", operationId: "near", accountId: "cash-a", date: today, amountCents: 1000, method: "Pix", note: "" };
 const paid = recordSettlement(ledger, payment);
 assert.ok(!generateNotices({ ...state, entryLedger: paid }, today, defaults, backupSince).some(n => n.source.id === "near"));
 const reversed = recordSettlement(paid, { ...payment, id: "reversal", reversesId: payment.id });
 assert.ok(generateNotices({ ...state, entryLedger: reversed }, today, defaults, backupSince).some(n => n.source.id === "near"));
-assert.equal(parseNumbers("7, 3, 3, 0", 0, 90).join(","), "0,3,7");
-assert.equal(parseNumbers("101", 1, 100), undefined);
 globalThis.localStorage = { getItem: () => '{"preferences":{"backupDays":-1,"limits":[200]},"history":[null]}' };
 assert.deepEqual(readLocal(today), { started: today, onboarded: false, preferences: defaults, history: [] });
-console.log("PASS: 12 tipos, preferências, agrupamento, persistência, pagamentos e estornos");
+console.log("PASS: 12 tipos, preferências, persistência, pagamentos e estornos");

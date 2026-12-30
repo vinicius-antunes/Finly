@@ -57,7 +57,7 @@ function Due({ data }: { data: WidgetData }) {
 function Notices({ data }: { data: WidgetData }) {
   const { hidden } = usePrivacy();
   const { notifications: center, openNotifications } = data;
-  const active = center.groups.flatMap(group => group.current ? [group.current] : []);
+  const active = center.rows.flatMap(row => row.current ? [row.current] : []);
   return <Panel id="notices" action={openNotifications} actionLabel="Abrir notificações">
     <strong className="widget-value">{center.unread} não lidas</strong>
     <p className="muted">Avisos ativos hoje</p>

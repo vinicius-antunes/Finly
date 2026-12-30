@@ -1,8 +1,33 @@
-.notification-options { display: grid; gap: 12px; }
-.notification-options label { display: flex; gap: 8px; align-items: center; }
-.notification-options p { margin: 0; }
-.notification-setting { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.notification-setting input[data-slot="input"] { max-width: 14rem; }
-.notification-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
-.notification-filters label { display: grid; gap: 4px; }
-.notification-item small { display: block; color: var(--muted-foreground); margin-block: 4px; }
+.notification-top { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.notification-tabs { display: flex; gap: 6px; margin-inline-end: auto; }
+.notification-tabs button { min-height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 99px; background: none; color: var(--muted-foreground); font-size: .8125rem; font-weight: 550; cursor: pointer; }
+.notification-tabs [aria-pressed=true] { background: var(--accent); color: var(--accent-foreground); border-color: transparent; }
+.notification-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 99px; background: none; color: var(--muted-foreground); cursor: pointer; }
+.notification-icon svg { width: 18px; height: 18px; }
+.notification-icon:hover:enabled { background: var(--muted); color: var(--foreground); }
+.notification-icon:disabled { opacity: .4; cursor: default; }
+.notifications-panel :is(.notification-tabs button, .notification-icon, .notification-open, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.notification-section h3 { display: flex; gap: 6px; margin: 14px 0 2px; font-size: .8125rem; font-weight: 600; color: var(--muted-foreground); }
+.notification-section h3 span { font-weight: 400; }
+.notifications-panel ul { list-style: none; margin: 0; padding: 0; }
+.notification-item { display: flex; align-items: center; gap: 2px; }
+.notification-item + .notification-item { border-top: 1px solid var(--border); }
+.notification-open { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 0; border: 0; background: none; color: var(--foreground); text-align: start; }
+button.notification-open { cursor: pointer; }
+.notification-open i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-foreground); }
+.notification-open span { display: grid; gap: 1px; min-width: 0; }
+.notification-open strong { overflow: hidden; font-size: .875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.notification-item .notification-open small { margin: 0; font-size: .8125rem; color: var(--muted-foreground); }
+.notification-open b { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-tone=late] .notification-open i { background: var(--destructive); }
+.notification-item[data-tone=late] .notification-open small { color: color-mix(in oklab, var(--destructive) 78%, var(--foreground)); }
+[data-tone=soon] .notification-open i { background: var(--primary); }
+.notification-item[data-income] .notification-open b { color: color-mix(in oklab, var(--primary) 78%, var(--foreground)); }
+.notification-item[data-read] .notification-open i { background: none; }
+.notification-item[data-read] .notification-open strong { font-weight: 450; }
+.notification-item[data-read] .notification-open { padding-inline-end: 38px; }
+.notification-older { margin-top: 14px; border-top: 1px solid var(--border); font-size: .8125rem; color: var(--muted-foreground); }
+.notification-older summary { min-height: 40px; line-height: 40px; cursor: pointer; }
+.notification-older li { display: flex; justify-content: space-between; padding: 6px 0; }
+.notification-empty { margin: 24px 0; text-align: center; color: var(--muted-foreground); }
+.notification-more { width: 100%; min-height: 38px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--accent-foreground); font-size: .8125rem; font-weight: 600; cursor: pointer; }

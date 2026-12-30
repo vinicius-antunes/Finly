@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, Settings2 } from "lucide-react";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { useDisplayMoney, usePrivacy } from "../privacy";
@@ -74,48 +74,80 @@ export function NotificationSettings({ center }: { center: NotificationCenter })
   </>;
 }
 
+type Row = NotificationCenter["rows"][number];
+const short = (date: string) => date.slice(8) + "/" + date.slice(5, 7);
+const prefixes = /^(Aporte previsto|Contribuição pendente|Caixa realizado) · /;
+
+/** "Vence amanhã", "Venceu em 19/12": o que acontece e quando, no lugar do nome do tipo de aviso. */
+function describe({ item, current }: Row, today: string): { title: string; note: string; group: "late" | "soon" | "other"; sign?: string } {
+  const { type, date } = item;
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const near = days === 0 ? "hoje" : days === 1 ? "amanhã" : days > 1 ? `em ${days} dias` : "em " + short(date);
+  const text = current?.text?.replace(prefixes, "") ?? types[type][0];
+  const income = type === "income" || type === "refund";
+  if (days < 0 && !item.referenceOnly && current?.urgent)
+    return { title: text, note: income ? "Era para receber em " + short(date) : "Venceu em " + short(date), group: "late" };
+  switch (type) {
+    case "invoice": case "expense": case "recurring": case "overdue": return { title: text, note: "Vence " + near, group: "soon" };
+    case "income": case "refund": return { title: text, note: "A receber " + near, group: "soon", sign: "+" };
+    case "closing": return { title: text, note: "Fecha " + near, group: "soon" };
+    case "purchase": return { title: text, note: "Hoje é o melhor dia de compra", group: "soon" };
+    case "planning": return item.referenceOnly ? { title: text, note: "Aporte deste mês", group: "other" } : { title: text, note: "Prazo da meta " + near, group: "soon" };
+    case "pig_contribution": return { title: text, note: days < 0 ? "Contribuição pendente" : "Contribuição " + near, group: days < 0 ? "other" : "soon" };
+    case "pig_reconcile": return { title: text, note: "Hora de conferir o saldo", group: "other" };
+    case "pig_goal": return { title: text.split(" · ")[0], note: text.endsWith("meta atingida") ? "Meta atingida" : "Passou da metade da meta", group: "other" };
+    case "limit": return { title: text.replace(" · uso estimado", ""), note: `Passou de ${JSON.parse(item.id)[3]}% do limite`, group: "other" };
+    case "backup": return { title: "Faça uma cópia dos seus dados", note: "Lembrete de backup", group: "other" };
+    case "summary": return { title: "Resumo do mês anterior", note: "Saldo realizado", group: "other" };
+  }
+}
+
 export function NotificationList({ center, onSource, onSettings, sourceExists }: {
   center: NotificationCenter; onSource: (source: Source) => void; onSettings: () => void;
   sourceExists: (source: Source) => boolean;
 }) {
   const money = useDisplayMoney();
   const privacy = usePrivacy();
-  const [filter, setFilter] = useState("all");
-  const [category, setCategory] = useState("");
-  const visible = center.groups.filter(group =>
-    (!category || types[group.item.type][1] === category)
-    && (filter === "all" || filter === "read" && group.siblings.some(row => row.read) || filter === "unread" && group.unread));
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [open, setOpen] = useState<string[]>([]);
+  const active = center.rows.filter(row => row.current).map(row => ({ ...row, ...describe(row, center.today) }));
+  const older = center.rows.filter(row => !row.current);
+  const visible = active.filter(row => !onlyUnread || !row.item.read);
   return <>
-    <div className="notification-filters">
-      <label>Leitura<select value={filter} onChange={e => setFilter(e.target.value)}>
-        <option value="all">Todas</option><option value="unread">Não lidas</option><option value="read">Lidas</option>
-      </select></label>
-      <label>Categoria<select value={category} onChange={e => setCategory(e.target.value)}>
-        <option value="">Todas</option>{["Financeiro", "Cartões", "Planejamentos", "Sistema"].map(value => <option key={value}>{value}</option>)}
-      </select></label>
-    </div>
-    <div className="finance-actions">
-      <Button variant="ghost" onClick={onSettings}>Preferências</Button>
-      <Button variant="outline" disabled={!center.groups.some(g => g.siblings.some(row => !row.read))} onClick={() => center.mark()}>Marcar todas como lidas</Button>
+    <div className="notification-top">
+      <div className="notification-tabs" role="group" aria-label="Mostrar">
+        <button type="button" aria-pressed={!onlyUnread} onClick={() => setOnlyUnread(false)}>Todas</button>
+        <button type="button" aria-pressed={onlyUnread} onClick={() => setOnlyUnread(true)}>Não lidas{center.unread > 0 && " (" + center.unread + ")"}</button>
+      </div>
+      <button type="button" className="notification-icon" aria-label="Marcar todas como lidas" title="Marcar todas como lidas"
+        disabled={!active.some(row => !row.item.read)} onClick={() => center.mark()}><CheckCheck aria-hidden="true" /></button>
+      <button type="button" className="notification-icon" aria-label="Preferências" title="Preferências" onClick={onSettings}><Settings2 aria-hidden="true" /></button>
     </div>
     {center.storageError && <p role="alert">O histórico não pôde ser salvo neste navegador.</p>}
-    {!center.local.preferences.enabled && <p className="muted">Notificações desativadas. Você ainda pode consultar o histórico.</p>}
-    {!visible.length && <p>Nenhuma notificação com estes filtros.</p>}
-    {visible.map(({ item, current, siblings, unread }) => <article key={item.group}
-      className={"notification-item" + (unread ? " unread" : "")}>
-      <strong>{types[item.type][0]}</strong>
-      <small>{item.referenceOnly ? "Mês de referência " + item.date.slice(0, 7).split("-").reverse().join("/") : item.date.split("-").reverse().join("/")} · {current ? item.urgent ? (!item.referenceOnly && item.date < center.today ? "Em atraso" : "Prioridade") : types[item.type][1] : "Histórico"}</small>
-      {current && (!privacy.hidden && current.text || current.cents !== undefined) && <p>{!privacy.hidden && current.text}{current.cents !== undefined && <>{!privacy.hidden && current.text && " · "}{money(current.cents)}</>}</p>}
-      {siblings.length > 1 && <details><summary>Avisos relacionados ({siblings.length})</summary>
-        <ul>{siblings.filter(row => row.id !== item.id).map(row => <li key={row.id}>
-          {types[row.type][0]} · {row.seen.split("-").reverse().join("/")}
-          {!row.read && <Button variant="ghost" size="sm" onClick={() => center.mark([row.id])}>Marcar como lida</Button>}
-        </li>)}</ul>
-      </details>}
-      <div className="finance-actions">
-        {!item.read && <Button variant="ghost" onClick={() => center.mark([item.id])}>Marcar como lida</Button>}
-        {sourceExists(item.source) && <Button variant="ghost" onClick={() => onSource(item.source)}>Abrir origem</Button>}
-      </div>
-    </article>)}
+    {!center.local.preferences.enabled && <p className="muted">Notificações desativadas. Você ainda pode consultar as anteriores.</p>}
+    {!visible.length && <p className="notification-empty">{onlyUnread && active.length ? "Você já leu tudo." : "Nenhum aviso por enquanto."}</p>}
+    {([["late", "Em atraso"], ["soon", "Próximos dias"], ["other", "Outros avisos"]] as const).map(([id, name]) => {
+      const rows = visible.filter(row => row.group === id);
+      return rows.length > 0 && <section key={id} className="notification-section" aria-label={name}>
+        <h3>{name}<span>{rows.length}</span></h3>
+        <ul>{(open.includes(id) ? rows : rows.slice(0, rows.length > 5 ? 4 : 5)).map(({ item, current, title, note, sign }) => {
+          const content = <><i aria-hidden="true" /><span><strong>{privacy.hidden ? types[item.type][0] : title}</strong><small>{note}</small></span>
+            {current?.cents !== undefined && <b>{!privacy.hidden && sign}{money(current.cents)}</b>}</>;
+          return <li key={item.id} className="notification-item" data-tone={id} data-income={sign ? "" : undefined} data-read={item.read || undefined}>
+            {sourceExists(item.source) ? <button type="button" className="notification-open" onClick={() => { center.mark([item.id]); onSource(item.source); }}>{content}</button>
+              : <div className="notification-open">{content}</div>}
+            {!item.read && <button type="button" className="notification-icon" aria-label={"Marcar como lida: " + (privacy.hidden ? types[item.type][0] : title)} title="Marcar como lida"
+              onClick={event => {
+                (event.currentTarget.previousElementSibling as HTMLElement).focus();
+                center.mark([item.id]);
+              }}><Check aria-hidden="true" /></button>}
+          </li>;
+        })}</ul>
+        {rows.length > 5 && <button type="button" className="notification-more" aria-expanded={open.includes(id)}
+          onClick={() => setOpen(open.includes(id) ? open.filter(item => item !== id) : [...open, id])}>{open.includes(id) ? "Mostrar menos" : `Ver mais ${rows.length - 4}`}</button>}
+      </section>;
+    })}
+    {!onlyUnread && older.length > 0 && <details className="notification-older"><summary>Avisos anteriores ({older.length})</summary>
+      <ul>{older.map(({ item }) => <li key={item.id}>{types[item.type][0]}<small>{short(item.date)}</small></li>)}</ul></details>}
   </>;
 }

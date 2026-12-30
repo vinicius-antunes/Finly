@@ -1,5 +1,5 @@
 """Synthetic header/toast/notification regressions in real Chromium."""
-import functools,http.server,json,threading,subprocess
+import functools,http.server,json,threading,subprocess,re
 from datetime import datetime, timezone
 from notification_test_helpers import after_notification_setup
 from pathlib import Path
@@ -28,14 +28,17 @@ try:
   restore_backup(page,raw,'synthetic.json');page.get_by_role('button',name='Fechar aviso').click();page.locator('.success-toast').wait_for(state='hidden')
   ledger=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {syntheticLedgerState} from './tests/fixtures/entry-ledger.mjs'; const l=syntheticLedgerState().entryLedger; l.operations.find(o=>o.id==='e').dueDate='2026-11-13'; console.log(JSON.stringify(l))"],cwd=ROOT,text=True))
   page.evaluate("(ledger)=>{const s=JSON.parse(localStorage.getItem('finly-v2'));s.entryLedger=ledger;localStorage.setItem('finly-v2',JSON.stringify(s))}",ledger);page.reload()
-  before=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));bell=page.get_by_role('button',name='Notificações',exact=True);bell.click();panel=page.get_by_role('dialog',name='Notificações',exact=True);panel.wait_for();assert panel.locator('.unread').count()==int(page.locator('.notification-count').inner_text());page.screenshot(path=str(ART/'notifications-desktop.png'))
-  while panel.get_by_role('button',name='Marcar como lida',exact=True).count():panel.get_by_role('button',name='Marcar como lida',exact=True).first.click()
+  before=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));bell=page.get_by_role('button',name='Notificações',exact=True);bell.click();panel=page.get_by_role('dialog',name='Notificações',exact=True);panel.wait_for();
+  while panel.get_by_role('button',name=re.compile('^Ver mais')).count():panel.get_by_role('button',name=re.compile('^Ver mais')).first.click()
+  assert panel.locator('.notification-item:not([data-read])').count()==int(page.locator('.notification-count').inner_text());page.screenshot(path=str(ART/'notifications-desktop.png'))
+  unread=panel.get_by_role('button',name=re.compile('^Marcar como lida:'))
+  while unread.count():unread.first.click()
   assert page.locator('.notification-count').count()==0;page.keyboard.press('Escape');panel.wait_for(state='hidden');assert bell.evaluate('(e)=>e===document.activeElement')
   bell.click();page.mouse.click(20,500);panel.wait_for(state='hidden');bell.click();page.get_by_role('button',name='Fechar notificações').click();panel.wait_for(state='hidden')
   after=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));assert before['transactions']==after['transactions'];assert before['invoiceStatuses']==after['invoiceStatuses']
   for theme in ['Dark Aurora','Escuro Padrão','Claro']:
    page.goto(url+'/#/configuracoes/aparencia?competencia=2026-11');page.get_by_role('button',name=theme,exact=True).click();bell.click();panel.wait_for();page.screenshot(path=str(ART/(theme.split()[0]+'-panel.png')));page.keyboard.press('Escape');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-  touch=browser.new_context(viewport={'width':700,'height':844},has_touch=True,reduced_motion='reduce');tp=after_notification_setup(touch.new_page());tp.goto(url);toggle=tp.get_by_role('button',name='Alternar menu',exact=True);toggle.tap();tp.get_by_role('dialog').wait_for();tp.keyboard.press('Escape');tp.get_by_role('dialog').wait_for(state='hidden');tp.get_by_role('button',name='Notificações',exact=True).tap();tp.get_by_role('dialog',name='Notificações').wait_for();assert tp.get_by_text('Nenhuma notificação com estes filtros.',exact=True).is_visible();assert tp.locator('.notification-count').count()==0;tp.screenshot(path=str(ART/'mobile.png'));assert tp.evaluate('document.documentElement.scrollWidth<=innerWidth');tp.keyboard.press('Escape')
+  touch=browser.new_context(viewport={'width':700,'height':844},has_touch=True,reduced_motion='reduce');tp=after_notification_setup(touch.new_page());tp.goto(url);toggle=tp.get_by_role('button',name='Alternar menu',exact=True);toggle.tap();tp.get_by_role('dialog').wait_for();tp.keyboard.press('Escape');tp.get_by_role('dialog').wait_for(state='hidden');tp.get_by_role('button',name='Notificações',exact=True).tap();tp.get_by_role('dialog',name='Notificações').wait_for();assert tp.get_by_text('Nenhum aviso por enquanto.',exact=True).is_visible();assert tp.locator('.notification-count').count()==0;tp.screenshot(path=str(ART/'mobile.png'));assert tp.evaluate('document.documentElement.scrollWidth<=innerWidth');tp.keyboard.press('Escape')
   tp.set_viewport_size({'width':1200,'height':900});assert toggle.is_visible();toggle.tap();assert tp.locator('[data-slot=sidebar]').get_attribute('data-state')=='expanded'
   assert not errors,errors;touch.close();ctx.close();browser.close()
  print('PASS: hover/keyboard/shortcut, capability-based trigger, touch, import toast count/timeout/dismiss/reload, notification reads/count/close/focus, three themes, unchanged financial records')

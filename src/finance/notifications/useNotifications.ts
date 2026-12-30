@@ -4,7 +4,7 @@ import { exportHistory } from "../backup-advanced/local";
 import { today as localToday } from "../entry-system/ui/money";
 import type { State } from "../model";
 import { generateNotices, type Preferences } from "./rules";
-import { groupNotices, key, readLocal, reconcile } from "./storage";
+import { key, readLocal, reconcile } from "./storage";
 
 export function useNotifications(state: State) {
   const [today, setToday] = useState(localToday);
@@ -45,9 +45,10 @@ export function useNotifications(state: State) {
   useEffect(() => {
     if (JSON.stringify(local.history) !== JSON.stringify(history)) setLocal(previous => ({ ...previous, history }));
   }, [local.history, history]);
-  const groups = groupNotices(history, active);
+  const current = new Map(active.map(item => [item.id, item]));
+  const rows = history.map(item => ({ item, current: current.get(item.id) }));
   return {
-    local, storageError, groups, today, unread: local.preferences.enabled ? groups.filter(g => g.unread).length : 0,
+    local, storageError, rows, today, unread: rows.filter(row => row.current && !row.item.read).length,
     configure: (preferences: Preferences) => setLocal(previous => ({ ...previous, preferences, onboarded: true })),
     mark: (ids?: string[]) => setLocal(previous => ({
       ...previous, history: reconcile(previous.history, active, today).map(row =>

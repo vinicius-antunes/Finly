@@ -137,7 +137,7 @@ def financial_browser(browser):
         expect(init.locator(".pig-detail")).to_be_visible()
         button(init, "Notificações").click()
         notices = init.get_by_role("dialog", name="Notificações")
-        expect(notices.get_by_text("Contribuições do Porquinho", exact=True).first).to_be_visible()
+        expect(notices.get_by_text("Contribuição", exact=False).first).to_be_visible()
         init.keyboard.press("Escape")
 
         go(init, "visao-geral")

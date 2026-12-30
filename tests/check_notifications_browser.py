@@ -1,5 +1,6 @@
 """Notification onboarding, filters, preferences and privacy on a synthetic installation."""
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from functools import partial
@@ -45,19 +46,30 @@ def main():
                 bell = page.get_by_role("button", name="Notificações", exact=True)
                 bell.click()
                 panel = page.get_by_role("dialog", name="Notificações")
-                expect(panel.get_by_text("Despesas próximas", exact=True).first).to_be_visible()
-                expect(panel.get_by_text("Avisos relacionados", exact=False).first).to_be_visible()
+                rows = panel.locator(".notification-item")
+                count = page.locator(".notification-count")
+                due = rows.filter(has_text="Despesa sintética do teste")
+                expect(due).to_contain_text("Vence em 3 dias")
+                expect(due).to_contain_text("R$ 123,45")
                 page.screenshot(path=f"/tmp/finly-notifications-{width}-panel.png")
-                related = panel.locator(".notification-item").filter(has_text="Avisos relacionados").first
-                related.locator("summary").click()
-                related.locator("details li").first.get_by_role("button", name="Marcar como lida").click()
+                page.evaluate((ROOT / "node_modules/axe-core/axe.min.js").read_text())
+                violations = page.evaluate("async () => (await axe.run(document.querySelector('.notifications-panel'))).violations")
+                assert not violations, [(v["id"], [n["target"] for n in v["nodes"]]) for v in violations]
+                # Grupos longos mostram quatro avisos; o número do sino conta todos.
+                more = panel.get_by_role("button", name=re.compile("^Ver mais"))
+                while more.count():
+                    more.first.click()
+                total = int(count.inner_text())
+                assert rows.count() == total and total > 1, (rows.count(), total)
+                assert set(panel.locator("h3").evaluate_all("nodes => nodes.map(node => node.firstChild.data)")) <= {"Em atraso", "Próximos dias", "Outros avisos"}
+                due.get_by_role("button", name="Marcar como lida: Despesa sintética do teste", exact=True).click()
+                expect(due.locator(".notification-open")).to_be_focused()
+                expect(count).to_have_text(str(total - 1))
                 page.wait_for_function(f"JSON.parse(localStorage.getItem('{KEY}')).history.filter(row => row.read).length === 1")
-                related.locator("summary").click()
-                panel.get_by_role("combobox", name="Categoria").select_option("Financeiro")
-                expect(panel.get_by_text("Despesa sintética do teste", exact=False)).to_be_visible()
-                panel.locator(".notification-item").filter(has_text="Despesa sintética do teste").get_by_role("button", name="Marcar como lida", exact=True).click()
-                panel.get_by_role("combobox", name="Leitura").select_option("read")
-                expect(panel.get_by_text("Despesa sintética do teste", exact=False)).to_be_visible()
+                panel.get_by_role("button", name=re.compile("^Não lidas")).click()
+                expect(due).to_have_count(0)
+                panel.get_by_role("button", name="Todas", exact=True).click()
+                expect(due).to_have_count(1)
                 page.keyboard.press("Escape")
                 expect(bell).to_be_focused()
                 page.get_by_role("button", name="Modo privacidade", exact=True).click()
@@ -67,8 +79,8 @@ def main():
                 expect(panel.get_by_text("Despesa sintética do teste", exact=False)).to_have_count(0)
                 panel.get_by_role("button", name="Marcar todas como lidas", exact=True).click()
                 expect(page.locator(".notification-count")).to_have_count(0)
-                row = panel.locator(".notification-item").filter(has_text="Despesas próximas")
-                row.get_by_role("button", name="Abrir origem").click()
+                # Com os valores ocultos, o aviso mostra só o tipo.
+                panel.locator(".notification-item").filter(has_text="Despesas próximas").locator(".notification-open").click()
                 expect(page.get_by_role("heading", name="Editar lançamento", exact=False)).to_be_visible()
                 page.keyboard.press("Escape")
                 bell.click()
