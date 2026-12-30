@@ -163,13 +163,13 @@ export function CatalogSettings({
     ? `${missing.slice(0, 4).map((c) => c.name).join(", ")} e mais ${missing.length - 4}`
     : new Intl.ListFormat("pt-BR").format(missing.map((c) => c.name));
 
+  const count = (n: number, one: string, many = one + "s") => n ? `${n} ${n === 1 ? one : many}` : "Nenhum cadastro";
   return (
     <section className="entry-catalog">
-      <h2>{creationOnly ? (section === "categories" ? "Nova categoria" : "Nova conta") : section === "categories" ? "Categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
-      {!creationOnly && <p className="entry-hint">Edite os cadastros usados nos lançamentos.</p>}
+      <h2>{creationOnly ? (section === "categories" ? "Nova categoria" : "Nova conta") : section === "categories" ? "Suas categorias" : section === "finance" ? "Contas e cartões" : "Contas, cartões e categorias"}</h2>
       {section !== "categories" && <>
       <details open={creationOnly || noAccountsAtStart || undefined}>
-        <summary data-setting="accounts">Gerenciar contas</summary>
+        <summary data-setting="accounts"><span>Gerenciar contas</span>{!creationOnly && <small>{count(l.accounts.filter(a => !a.archived && a.type !== "credit_card").length, "conta")}</small>}</summary>
         <div className="entry-grid">
           {field("Nome da conta", name, setName, "text", accountNameField)}
           <FormField label="Tipo de conta">
@@ -241,7 +241,7 @@ export function CatalogSettings({
         ))}
       </details>
       {!creationOnly && <details ref={cardsSection}>
-        <summary data-setting="cards">Gerenciar cartões</summary>
+        <summary data-setting="cards"><span>Gerenciar cartões</span><small>{count(l.cards.filter(c => !c.archived).length, "cartão", "cartões")}</small></summary>
         <div className="entry-grid">
           {field("Nome do cartão", cardName, setCardName, "text", cardNameField)}
           <FormField label="Conta do cartão">

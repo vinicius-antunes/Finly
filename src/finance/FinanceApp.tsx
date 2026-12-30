@@ -364,7 +364,7 @@ function FinanceWorkspace({
           unread={notificationCenter.unread} onOpenNotifications={() => setNotifications(true)} />
         <UpdateNotice />
         <main className={screen === "overview" ? "overview-page" : inEntries(screen) ? "entries-page" : undefined}>
-          <PageHeading screen={screen} titles={title} period={period} onPeriod={setPeriod}
+          <PageHeading settingsTab={settingsTab} onSettingsHome={() => setTab("inicio")} screen={screen} titles={title} period={period} onPeriod={setPeriod}
             onNewEntry={newEntry} onImport={() => setIntelligentImport({ guide: false })}
             dashboardTrigger={dashboardTrigger} editingDashboard={editingDashboard}
             onToggleDashboard={() => setEditingDashboard(value => !value)} />

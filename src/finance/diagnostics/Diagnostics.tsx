@@ -78,7 +78,7 @@ export function Diagnostics() {
   const availability = apiAvailability();
   return (
     <section className="category-panel diagnostics" aria-labelledby={heading}>
-      <h2 id={heading}>Diagnóstico</h2>
+      <h2 id={heading}>Saúde do app</h2>
       <p>
         Consulte a instalação e a integridade dos dados locais. O relatório usa
         apenas informações técnicas e contagens.

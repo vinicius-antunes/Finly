@@ -219,7 +219,7 @@ def main():
             # "Novo cartão" na tela Cartões abre o cadastro com o nome em foco.
             page.goto(url + "/#/cartoes?competencia=2026-12")
             page.get_by_role("button", name="Novo cartão", exact=True).click()
-            page.get_by_role("heading", name="Configurações", exact=True).wait_for()
+            page.get_by_role("heading", name="Financeiro", exact=True).wait_for()
             expect(page.locator('summary[data-setting="cards"]').locator("xpath=..")).to_have_attribute("open", "")
             expect(page.locator("details:has(> summary[data-setting=cards])").get_by_label("Nome do cartão", exact=True)).to_be_focused()
             assert "cartao=novo" in page.url
@@ -229,7 +229,7 @@ def main():
             page.goto(url + "/#/cartoes?competencia=2026-12")
             page.get_by_role("heading", name="Nenhum cartão cadastrado").wait_for()
             page.get_by_role("button", name="Cadastrar cartão", exact=True).click()
-            page.get_by_role("heading", name="Configurações", exact=True).wait_for()
+            page.get_by_role("heading", name="Financeiro", exact=True).wait_for()
             expect(page.locator("details:has(> summary[data-setting=cards])").get_by_label("Nome do cartão", exact=True)).to_be_focused()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "tela larga demais no celular"
             assert not errors, errors

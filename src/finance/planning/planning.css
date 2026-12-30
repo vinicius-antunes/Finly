@@ -59,7 +59,7 @@
   min-width: 0;
 }
 .planning-page :is(button, summary) { cursor: pointer; }
-.planning-page button:where(:not(.month-picker button, .help-tip)) {
+.planning-page button:where(:not(.month-picker button)) {
   max-width: 100%;
   min-height: 40px;
   padding: 8px 12px;
@@ -69,7 +69,7 @@
   color: var(--foreground);
   font-size: .875rem;
 }
-.planning-page button:where(:not(.month-picker button, .help-tip)):hover:enabled { border-color: var(--primary); }
+.planning-page button:where(:not(.month-picker button)):hover:enabled { border-color: var(--primary); }
 .planning-page button:disabled { opacity: .55; cursor: default; }
 .planning-page :is(button[type="submit"], .planning-primary) {
   background: var(--primary);

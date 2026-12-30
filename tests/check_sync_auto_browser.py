@@ -86,7 +86,7 @@ def scenario(automation, control, _video):
 
     # Computer to phone and back, without touching anything on the other side.
     goal(pc, "111100")
-    button(pc, "Salvar ajustes").click()
+    button(pc, "Salvar").click()
     expect(pc.locator(".home-local-status")).to_contain_text("Atualizado")
     pc.wait_for_timeout(3000)
     go(phone, "/#/visao-geral?competencia=2026-12")
@@ -94,7 +94,7 @@ def scenario(automation, control, _video):
     until(phone, lambda: has_goal(phone, 111100), "PC para celular")
     expect(phone.get_by_text("Dados recebidos de outro aparelho.")).to_be_visible()
     goal(phone, "222200")
-    button(phone, "Salvar ajustes").click()
+    button(phone, "Salvar").click()
     phone.wait_for_timeout(3000)
     go(pc, PANEL)
     button(pc, "Sincronizar agora").click()
@@ -106,13 +106,13 @@ def scenario(automation, control, _video):
     field.blur()
     goal(phone, "222200")
     phone.get_by_label("Margem de segurança", exact=True).fill("7700")
-    button(phone, "Salvar ajustes").click()
+    button(phone, "Salvar").click()
     phone.wait_for_timeout(3500)
     pc.evaluate("window.dispatchEvent(new Event('online'))")
     expect(pc.locator(".home-local-status")).to_have_text("Novidades de outro aparelho", timeout=SOON)
     assert "3.333,00" in field.input_value()
     assert stored(pc)["settings"]["cushion"] != 7700
-    button(pc, "Salvar ajustes").click()
+    button(pc, "Salvar").click()
     until(pc, lambda: stored(pc)["settings"]["cushion"] == 7700 and has_goal(pc, 333300), "junta depois de salvar")
     print("Quem está digitando não é interrompido.", flush=True)
 
@@ -121,7 +121,7 @@ def scenario(automation, control, _video):
     until(phone, lambda: phone.evaluate("window.dispatchEvent(new Event('online'))") or has_goal(phone, 333300), "celular em dia")
     phone.context.set_offline(True)
     phone.get_by_label("Reserva protegida", exact=True).fill("55500")
-    button(phone, "Salvar ajustes").click()
+    button(phone, "Salvar").click()
     until(phone, lambda: stored(phone)["settings"]["reserve"] == 55500, "grava sem internet")
     phone.wait_for_timeout(3000)
     phone.context.set_offline(False)
@@ -146,10 +146,10 @@ def scenario(automation, control, _video):
     # The same item on both: the question appears, the answer is worth for both.
     phone.context.set_offline(True)
     goal(phone, "444400")
-    button(phone, "Salvar ajustes").click()
+    button(phone, "Salvar").click()
     until(phone, lambda: has_goal(phone, 444400), "muda no celular")
     goal(pc, "555500")
-    button(pc, "Salvar ajustes").click()
+    button(pc, "Salvar").click()
     pc.wait_for_timeout(3500)
     phone.context.set_offline(False)
     phone.evaluate("window.dispatchEvent(new Event('online'))")
@@ -206,7 +206,7 @@ def scenario(automation, control, _video):
     shot(phone, "celular-removido")
     assert has_goal(phone, 444400), "os dados continuam no celular"
     goal(pc, "666600")
-    button(pc, "Salvar ajustes").click()
+    button(pc, "Salvar").click()
     expect(pc.locator(".home-local-status")).to_contain_text("Atualizado")
     until(pc, lambda: has_goal(pc, 666600), "PC continua")
     assert len(json.loads(control("/dump"))[0]) == 1, "só o cofre novo existe"

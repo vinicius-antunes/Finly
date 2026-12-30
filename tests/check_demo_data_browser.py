@@ -51,6 +51,16 @@ def go(page, path):
     expect(page.locator("main h1")).to_be_visible(timeout=20000)
 
 
+def opening(page):
+    """Com a máquina cheia, a tela aparece antes da primeira gravação da base nova."""
+    for _ in range(50):
+        try:
+            return head(page)
+        except TypeError:
+            page.wait_for_timeout(100)
+    raise AssertionError("A base nova não foi gravada.")
+
+
 def main():
     subprocess.run(["node", "--input-type=module", "-e", DATES], cwd=ROOT, check=True, stderr=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory(prefix="finly-demo-") as output:
@@ -70,6 +80,7 @@ def main():
                 for name, options in (("pc", {"viewport": {"width": 1440, "height": 900}}), ("celular", phone)):
                     page = device(browser, errors, clock, **options)
                     go(page, "visao-geral")
+                    opening(page)
                     assert not (head(page)["state"].get("entryLedger") or {}).get("operations"), "O site de testes deve abrir vazio."
                     page.get_by_role("button", name=LOAD, exact=True).click()
                     expect(page.get_by_text("Primeiros passos")).to_have_count(0)

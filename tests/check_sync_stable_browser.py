@@ -74,7 +74,7 @@ def scenario(automation, base, update):
     def goal(page, value):
         go(page, "/#/configuracoes/financeiro?competencia=2026-12")
         page.get_by_label("Teto mensal de parcelas", exact=True).fill(value)
-        button(page, "Salvar ajustes").click()
+        button(page, "Salvar").click()
 
     pc = device(viewport={"width": 1440, "height": 900})
     go(pc, "/#/configuracoes/backup?competencia=2026-12")

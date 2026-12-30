@@ -22,7 +22,7 @@ fixture={'version':1,'settings':{},'entries':[
 try:
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True)
-  for theme,label in [('graphite','Graphite Green'),('dark','Escuro Padrão'),('light','Claro')]:
+  for theme,label in [('graphite','Dark Aurora'),('dark','Escuro Padrão'),('light','Claro')]:
    ctx=browser.new_context(viewport={'width':1440,'height':1000},locale='pt-BR')
    seed(ctx,fixture,'aurora' if theme=='graphite' else theme)
    page=after_notification_setup(ctx.new_page());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))

@@ -8,7 +8,6 @@ import { useDisplayMoney, usePrivacy } from "@/finance/privacy";
 import { Fragment, useEffect, useState } from "react";
 import { ProgressBar } from "@/components/tremor/ProgressBar";
 import { Button } from "@/components/ui/button";
-import { HelpTip } from "@/components/ui/help-tip";
 import { MoreHorizontal, Plus, ChevronLeft } from "lucide-react";
 import { Empty } from "@/components/ui/empty";
 import { type State } from "../model";
@@ -229,11 +228,11 @@ export function PlanningPage({
         {([
           ["Guardado nas metas", displayMoney(active.reduce((n, x) => n + Number(goalProgress(state, x)), 0))],
           ["Falta guardar", displayMoney(active.reduce((n, x) => n + Math.max(0, x.target - Number(goalProgress(state, x))), 0))],
-          ["Aportes do mês", displayMoney(totals.planned), "O que ainda falta guardar neste mês, somando o aporte mensal das metas ativas."],
-          ["Livre no mês", displayMoney(totals.free), `Estimativa do que sobra em ${monthLabel(period)} depois dos compromissos e do que você já guardou nas metas. Não é o saldo do banco.`],
-        ] as [string, string, string?][]).map(([name, value, help]) => (
+          ["Aportes do mês", displayMoney(totals.planned)],
+          ["Livre no mês", displayMoney(totals.free)],
+        ] as const).map(([name, value]) => (
           <div key={name} className="planning-stat">
-            <dt>{name}{help && <HelpTip label={name}>{help}</HelpTip>}</dt>
+            <dt>{name}</dt>
             <dd>{displayValue(value)}</dd>
           </div>
         ))}

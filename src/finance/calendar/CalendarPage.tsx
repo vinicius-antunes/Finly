@@ -2,7 +2,6 @@ import { useSlidingSelection } from "@/hooks/use-sliding-selection";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HelpTip } from "@/components/ui/help-tip";
 import type { State } from "../model";
 import { today } from "../entry-system/ui/money";
 import { usePrivacy, useDisplayMoney } from "../privacy";
@@ -128,8 +127,7 @@ export function CalendarPage({ state, period, onPeriod, onSource }: {
             </button>;
           })}
         </div>
-        <p className="calendar-legend">{(Object.keys(legend) as (keyof typeof legend)[]).filter(id => visible.some(event => tone(event) === id)).map(id => <span key={id} data-tone={id}><i aria-hidden="true" />{legend[id]}</span>)}
-          <HelpTip label="Calendário">Compras no cartão aparecem dentro da fatura. Pagamentos ficam no dia em que foram feitos. Registros sem dia definido não aparecem aqui.</HelpTip></p>
+        <p className="calendar-legend">{(Object.keys(legend) as (keyof typeof legend)[]).filter(id => visible.some(event => tone(event) === id)).map(id => <span key={id} data-tone={id}><i aria-hidden="true" />{legend[id]}</span>)}</p>
       </section>
       <section className="calendar-panel calendar-day" aria-live="polite" aria-labelledby="calendar-day-heading">
         <h2 id="calendar-day-heading">{longDate(selected)}{selected === now && <span className="calendar-now">Hoje</span>}</h2>

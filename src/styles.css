@@ -1740,27 +1740,17 @@ html { touch-action:manipulation; }
 .settings-home-card:hover { border-color:color-mix(in srgb, var(--primary) 45%, var(--border)); }
 .settings-home-card:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
 .settings-home-icon {
-  grid-row:span 3; display:grid; place-items:center; width:44px; height:44px; border-radius:12px;
+  grid-row:span 2; display:grid; place-items:center; width:44px; height:44px; border-radius:12px;
   background:color-mix(in srgb, var(--primary) 16%, transparent); color:var(--primary);
 }
 .settings-home-icon svg { width:22px; height:22px; }
 .settings-home-card strong { font-size:16px; font-weight:600; }
 .settings-home-card small { color:var(--muted-foreground); font-size:13px; line-height:1.4; }
-.settings-home-card em { grid-column:2; font-style:normal; color:var(--muted-foreground); font-size:12px; line-height:1.5; opacity:.85; }
-.settings-home-chevron { grid-row:1 / span 3; grid-column:3; align-self:center; width:18px; height:18px; color:var(--muted-foreground); }
-.settings-section-bar { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
-.settings-back {
-  display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px 0 10px;
-  border:1px solid var(--border); border-radius:999px; color:var(--foreground); text-decoration:none; font-size:14px;
-}
-.settings-back svg { width:18px; height:18px; }
-.settings-back:hover { border-color:color-mix(in srgb, var(--primary) 45%, var(--border)); }
-.settings-back:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.settings-home-chevron { grid-row:1 / span 2; grid-column:3; align-self:center; width:18px; height:18px; color:var(--muted-foreground); }
 @media (max-width:600px) {
   .settings-home { grid-template-columns:1fr; gap:8px; }
   .settings-home-card { padding:12px 14px; grid-template-columns:38px 1fr 16px; }
   .settings-home-icon { width:38px; height:38px; border-radius:10px; }
-  .settings-home-card em { display:none; }
   .settings-home-card strong { font-size:15px; }
 }
 

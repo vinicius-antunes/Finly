@@ -68,7 +68,7 @@ try:
    for w,h in [(1440,1000),(768,1024),(390,844)]:
     page.set_viewport_size({'width':w,'height':h});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     if w==390:page.screenshot(path=str(ART/(theme+'-mobile.png')),full_page=True)
-  page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar meus dados').wait_for()
+  page.goto(url+'/#/configuracoes/backup?competencia=2026-11');page.get_by_role('heading',name='Salvar uma cópia').wait_for()
   saved=state()
   with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup JSON',exact=True).click()
   backup=Path(dl.value.path()).read_text();assert json.loads(backup)['planning']==saved['planning'];restore_backup(page,backup,'synthetic-goals.json');assert state()['planning']==saved['planning']

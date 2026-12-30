@@ -160,7 +160,7 @@ def test_review(browser, origin):
         button(page, "Ver orientações").click()
         expect(page.get_by_role("heading", name="Antes de importar")).to_be_visible()
         page.keyboard.press("Escape")
-        for label, theme in (("Graphite Green", "graphite"), ("Escuro Padrão", "dark"), ("Claro", "light")):
+        for label, theme in (("Dark Aurora", "graphite"), ("Escuro Padrão", "dark"), ("Claro", "light")):
             page.goto(origin + "/#/configuracoes/aparencia?competencia=2026-11")
             button(page, label).click()
             page.goto(origin + "/#/lancamentos?competencia=2026-11")
@@ -177,7 +177,12 @@ def test_review(browser, origin):
         expect(private.get_by_label("Buscar por descrição")).to_have_count(0)
         page.keyboard.press("Escape")
         page.goto(origin + "/#/configuracoes/financeiro?competencia=2026-11")
-        button(page, "Reativar orientações").click()
+        # "Ver orientações" também serve para voltar a mostrar o passo a passo.
+        button(page, "Ver orientações").click()
+        page.get_by_label("Não mostrar novamente").uncheck()
+        button(page, "Continuar para importação").click()
+        expect(page.get_by_role("heading", name="Selecionar arquivos")).to_be_visible()
+        page.keyboard.press("Escape")
         button(page, "Iniciar importação").click()
         expect(page.get_by_role("heading", name="Antes de importar")).to_be_visible()
     print("Entradas, orientação, preferência, mapeamento, edição, filtros, persistência da seleção e bloqueio estável OK", flush=True)
@@ -1011,7 +1016,7 @@ def test_multiple_bulk_associations(browser, origin):
 
 
 def test_bulk_select_layout(browser, origin):
-    for theme, label in (("graphite", "Graphite Green"), ("dark", "Escuro Padrão"), ("light", "Claro")):
+    for theme, label in (("graphite", "Dark Aurora"), ("dark", "Escuro Padrão"), ("light", "Claro")):
         for width, height in ((1440, 900), (390, 844)):
             with synthetic_context(browser, viewport={"width": width, "height": height}, has_touch=width == 390) as context:
                 page = tab(context, origin, "configuracoes/aparencia")

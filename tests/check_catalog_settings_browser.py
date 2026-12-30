@@ -30,7 +30,7 @@ def exercise(page, origin):
     open_settings_section(page, "Categorias")
     expect(body.get_by_text("Gerenciar contas", exact=True)).to_have_count(0)
     open_settings_section(page, "Privacidade")
-    expect(body.get_by_role("checkbox", name="Modo privacidade", exact=True)).to_be_visible()
+    expect(body.get_by_role("switch", name="Modo privacidade", exact=True)).to_be_visible()
     expect(body).to_contain_text("sem criptografia")
     open_settings_section(page, "Financeiro")
     expect(body.get_by_text("Gerenciar categorias", exact=True)).to_have_count(0)

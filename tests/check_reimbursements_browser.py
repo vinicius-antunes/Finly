@@ -30,6 +30,6 @@ try:
    assert page.evaluate("localStorage.getItem('finly-v2')")==saved
   page.goto(url+'/#/configuracoes/backup?competencia=2026-11')
   with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup JSON',exact=True).click()
-  exported=Path(dl.value.path()).read_text();assert json.loads(exported)['entryLedger']==json.loads(raw)['entryLedger'];assert json.loads(exported)['planning']==json.loads(raw)['planning'];page.reload();page.get_by_role('heading',name='Salvar meus dados').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved;assert page.evaluate("localStorage.getItem('saldoclaro-v1')")=='intocado';assert not errors,errors;b.close()
+  exported=Path(dl.value.path()).read_text();assert json.loads(exported)['entryLedger']==json.loads(raw)['entryLedger'];assert json.loads(exported)['planning']==json.loads(raw)['planning'];page.reload();page.get_by_role('heading',name='Salvar uma cópia').wait_for();assert page.evaluate("localStorage.getItem('finly-v2')")==saved;assert page.evaluate("localStorage.getItem('saldoclaro-v1')")=='intocado';assert not errors,errors;b.close()
  print('PASS: partial agreement/person/history, three themes/mobile, full ledger and goal purchase links roundtrip, reload and untouched legacy')
 finally:server.shutdown();server.server_close()

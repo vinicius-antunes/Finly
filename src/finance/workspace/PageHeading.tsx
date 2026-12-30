@@ -1,11 +1,11 @@
 import type { RefObject } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Screen } from "@/components/navigation/FinanceSidebar";
 import type { Kind } from "../model";
-import { inEntries, inInvestments } from "../navigation";
+import { inEntries, inInvestments, routeHref, tabLabels, type SettingsView } from "../navigation";
 import { Field } from "./ui";
 
 const subtitle: Partial<Record<Screen, string>> = {
@@ -23,7 +23,11 @@ export function PageHeading({
   dashboardTrigger,
   editingDashboard,
   onToggleDashboard,
+  settingsTab,
+  onSettingsHome,
 }: {
+  settingsTab: SettingsView;
+  onSettingsHome: () => void;
   screen: Screen;
   titles: Record<Screen, string>;
   period: string;
@@ -37,13 +41,15 @@ export function PageHeading({
   return (
     <div className="heading home-heading">
       <div>
+        {screen === "settings" && settingsTab !== "inicio" && <a className="settings-back" href={routeHref("settings", period)}
+          onClick={event => { event.preventDefault(); onSettingsHome(); }}><ChevronLeft aria-hidden="true" /><span className="sr-only">Voltar para </span>Configurações</a>}
         <h1 tabIndex={-1}>
-          {inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
+          {screen === "settings" && settingsTab !== "inicio" ? tabLabels[settingsTab] : inEntries(screen) ? titles.entries : inInvestments(screen) ? titles.investments : titles[screen]}
         </h1>
         {subtitle[screen] && <p className="muted home-subtitle">{subtitle[screen]}</p>}
       </div>
       {/* N1: a página "Mais" é só uma lista de telas, sem mês nem novo lançamento. */}
-      {screen !== "more" && (
+      {screen !== "more" && screen !== "settings" && (
       <div className={"home-header-actions" + (inEntries(screen) ? " importer-header-actions" : "")}>
         <div className="finance-actions home-toolbar">
           <Field label="Mês de referência">

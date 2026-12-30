@@ -3,7 +3,7 @@ import type { FinancialCommit } from "@/finance/persistence/runtime";
 import { authorityEnabled } from "../../experimental/profile";
 import { confirmedSnapshot } from "../persistence/runtime";
 import { recordExport } from "../backup-advanced/local";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import type { State } from "../model";
@@ -19,7 +19,11 @@ import { ReceiptManager } from "./ReceiptFields";
 export function StoragePanel({
   state,
   onCommit,
+  copies,
+  children,
 }: {
+  copies?: ReactNode;
+  children?: ReactNode;
   state: State;
   onCommit: FinancialCommit;
 }) {
@@ -120,18 +124,114 @@ export function StoragePanel({
     })),
   ];
   return (
+    <>
+    <section className="category-panel finance-stack">
+      <h2>Salvar uma cópia</h2>
+      <div className="finance-stack">
+        <p className="muted">O backup completo leva todos os dados e os comprovantes em um arquivo ZIP. Guarde em um lugar só seu.</p>
+        <Button
+          data-setting="backup-zip"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const { prepareExport } = await import("./zip");
+              const p = await prepareExport(state);
+              setPreview(p);
+              setPreviewSource(JSON.stringify(state));
+            })
+          }
+        >
+          Fazer backup completo
+        </Button>
+        {preview && (
+          <div className="backup-warning">
+            <p>
+              {preview.records} registros · {preview.count} comprovantes ·
+              aproximadamente{" "}
+              {bytesLabel(
+                preview.bytes +
+                  new TextEncoder().encode(JSON.stringify(state)).length,
+              )}
+              .
+            </p>
+            {preview.problems.length > 0 ? (
+              <>
+                <p role="alert">
+                  O backup completo está bloqueado: restaure os arquivos
+                  ausentes ou corrompidos antes de exportar.
+                </p>
+                <ul>
+                  {preview.problems.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    if (
+                      previewSource !== JSON.stringify(state) ||
+                      (authorityEnabled ? (await confirmedSnapshot())?.token !== currentSnapshot(state) :
+                        JSON.stringify(JSON.parse(currentSnapshot(state))) !== previewSource)
+                    )
+                      throw Error(
+                        "Os dados mudaram. Confira o backup novamente.",
+                      );
+                    const { exportZip } = await import("./zip");
+                    const b = await exportZip(state);
+                    const url = URL.createObjectURL(
+                      new Blob([b], { type: "application/zip" }),
+                    );
+                    try {
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "Finly-backup-completo.zip";
+                      a.click();
+                      if (!recordExport("ZIP"))
+                        setError(
+                          "Backup gerado. Histórico local indisponível.",
+                        );
+                      setNotice(
+                        "Backup completo gerado. Guarde o arquivo em local privado.",
+                      );
+                    } finally {
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }
+                  })
+                }
+              >
+                Exportar backup completo ZIP
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="setting-rows">{copies}</div>
+      {busy && <p role="status">Conferindo dados e arquivos…</p>}
+      {error && <p role="alert">{error}</p>}
+      {notice && (
+        <p role="status">
+          {notice}{" "}
+          <Button
+            variant="ghost"
+            aria-label="Fechar aviso de armazenamento"
+            onClick={() => setNotice("")}
+          >
+            ×
+          </Button>
+        </p>
+      )}
+    </section>
+    {children}
     <section
       className="category-panel finance-stack receipt-storage"
       aria-label="Armazenamento local"
     >
-      <h2>Armazenamento local</h2>
-      <p>
-        {syncEnabled
-          ? "Comprovantes ficam neste navegador e, com a sincronização ligada, também criptografados na cópia."
-          : "Comprovantes ficam somente neste navegador."}{" "}
-        Limpar os dados do navegador
-        pode removê-los. Guarde um backup completo ZIP em local privado.
-      </p>
+      <h2>Comprovantes e espaço</h2>
+      <p className="muted">{syncEnabled ? "Ficam neste navegador e, com a sincronização ligada, também na cópia criptografada."
+        : "Ficam só neste navegador. Limpar os dados do navegador apaga os comprovantes."}</p>
       <div className="storage-summary">
         <span>
           Comprovantes<strong>{allReceipts(state).length}</strong>
@@ -254,105 +354,6 @@ export function StoragePanel({
       >
         Gerenciar comprovantes do registro
       </Button>
-      <section className="backup-settings-group">
-        <h3>Backup completo (.zip)</h3>
-        <p>
-          Inclui dados financeiros, manifesto SHA-256 e todos os comprovantes.
-          JSON e CSV não incluem os arquivos binários.
-        </p>
-        <Button
-          data-setting="backup-zip"
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              const { prepareExport } = await import("./zip");
-              const p = await prepareExport(state);
-              setPreview(p);
-              setPreviewSource(JSON.stringify(state));
-            })
-          }
-        >
-          Conferir backup completo
-        </Button>
-        {preview && (
-          <div className="backup-warning">
-            <p>
-              {preview.records} registros · {preview.count} comprovantes ·
-              aproximadamente{" "}
-              {bytesLabel(
-                preview.bytes +
-                  new TextEncoder().encode(JSON.stringify(state)).length,
-              )}
-              .
-            </p>
-            {preview.problems.length > 0 ? (
-              <>
-                <p role="alert">
-                  O backup completo está bloqueado: restaure os arquivos
-                  ausentes ou corrompidos antes de exportar.
-                </p>
-                <ul>
-                  {preview.problems.map((p, i) => (
-                    <li key={i}>{p}</li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    if (
-                      previewSource !== JSON.stringify(state) ||
-                      (authorityEnabled ? (await confirmedSnapshot())?.token !== currentSnapshot(state) :
-                        JSON.stringify(JSON.parse(currentSnapshot(state))) !== previewSource)
-                    )
-                      throw Error(
-                        "Os dados mudaram. Confira o backup novamente.",
-                      );
-                    const { exportZip } = await import("./zip");
-                    const b = await exportZip(state);
-                    const url = URL.createObjectURL(
-                      new Blob([b], { type: "application/zip" }),
-                    );
-                    try {
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = "Finly-backup-completo.zip";
-                      a.click();
-                      if (!recordExport("ZIP"))
-                        setError(
-                          "Backup gerado. Histórico local indisponível.",
-                        );
-                      setNotice(
-                        "Backup completo gerado. Guarde o arquivo em local privado.",
-                      );
-                    } finally {
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    }
-                  })
-                }
-              >
-                Exportar backup completo ZIP
-              </Button>
-            )}
-          </div>
-        )}
-      </section>
-      {busy && <p role="status">Conferindo dados e arquivos…</p>}
-      {error && <p role="alert">{error}</p>}
-      {notice && (
-        <p role="status">
-          {notice}{" "}
-          <Button
-            variant="ghost"
-            aria-label="Fechar aviso de armazenamento"
-            onClick={() => setNotice("")}
-          >
-            ×
-          </Button>
-        </p>
-      )}
       {manager && (
         <ReceiptManager
           state={state}
@@ -362,5 +363,6 @@ export function StoragePanel({
         />
       )}
     </section>
+    </>
   );
 }

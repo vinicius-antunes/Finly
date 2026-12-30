@@ -13,7 +13,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True);c=b.new_context();pg=after_notification_setup(c.new_page());pg.goto(url);expect(pg.locator('.home-indicator')).to_have_count(4);empty=json.loads(pg.evaluate("localStorage.getItem('finly-v2')"));assert empty['transactions']==[] and 'entryLedger' not in empty;pg.screenshot(path=str(ART/'empty.png'));c.close()
   c=b.new_context(viewport={'width':1440,'height':900});seed(c,fixture);pg=after_notification_setup(c.new_page());errors=[];pg.on('pageerror',lambda e:errors.append(str(e)));pg.goto(url);baseline=pg.evaluate("localStorage.getItem('finly-v2')")
-  for token,label in [('graphite','Graphite Green'),('dark','Escuro Padrão'),('light','Claro')]:
+  for token,label in [('graphite','Dark Aurora'),('dark','Escuro Padrão'),('light','Claro')]:
    theme(pg,label);pg.reload();go(pg,'visao-geral');assert pg.locator('html').get_attribute('data-theme')==token;assert pg.locator('.home-indicator strong').all_text_contents()==['R$\xa030,00','R$\xa020,00','R$\xa0105,00','R$\xa099,00']
    colors=pg.evaluate("()=>{const keys=['--foreground','--muted-foreground','--card','--background','--positive','--primary','--primary-foreground'];const c=document.createElement('canvas').getContext('2d');return Object.fromEntries(keys.map(k=>{c.clearRect(0,0,1,1);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue(k).trim();c.fillRect(0,0,1,1);return[k,[...c.getImageData(0,0,1,1).data].slice(0,3)]}))}")
    def lum(rgb):return sum((v/255/12.92 if v/255<=.04045 else ((v/255+.055)/1.055)**2.4)*w for v,w in zip(rgb,[.2126,.7152,.0722]))
@@ -23,7 +23,7 @@ try:
    pg.set_viewport_size({'width':1440,'height':900});pg.locator('.magic-card').first.hover();assert pg.locator('.magic-card').first.get_attribute('data-active')=='true'
    if token=='graphite':pg.wait_for_selector('.light-rays__canvas');effects(pg,False);assert pg.locator('.light-rays__canvas').count()==0;effects(pg,True)
    go(pg,'lancamentos');assert pg.locator('.entries-desktop tbody tr').count()==5;go(pg,'planejamentos');expect(pg.get_by_role('button',name='Nova meta',exact=True)).to_be_visible();go(pg,'visao-geral');assert pg.evaluate("localStorage.getItem('finly-v2')")==baseline;assert pg.evaluate('financialWrites')==[]
-  pg.emulate_media(reduced_motion='reduce');theme(pg,'Graphite Green');assert pg.locator('.light-rays__canvas').count()==0;pg.keyboard.press('Tab');assert pg.evaluate('document.activeElement!==document.body')
+  pg.emulate_media(reduced_motion='reduce');theme(pg,'Dark Aurora');assert pg.locator('.light-rays__canvas').count()==0;pg.keyboard.press('Tab');assert pg.evaluate('document.activeElement!==document.body')
   for asset in ['legacy/index.html','legacy/assets/theme.js','legacy/assets/aurora.css']:
    r=pg.request.get(url+'/'+asset);assert r.status!=200 or hashlib.sha256(r.body()).digest()!=hashlib.sha256((ROOT/'public'/asset).read_bytes()).digest(),asset
   assert not errors;c.close()

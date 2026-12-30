@@ -36,7 +36,9 @@ try:
    else:page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240")
    page.get_by_role('link',name=label,exact=True).click();page.mouse.move(1100 if not mobile else 370,100);page.get_by_role('heading',name=label,exact=True).wait_for()
   for slug,label in routes:
-   nav(label);assert '/'+slug in page.url;expect_month(page.get_by_label('Mês de referência',exact=True), '2026-11');assert page.locator('.finance-sidebar [aria-current=page]').get_attribute('aria-label')==('Lançamentos' if label in views else label)
+   nav(label);assert '/'+slug in page.url
+   if slug=='configuracoes':assert page.get_by_label('Mês de referência',exact=True).count()==0
+   else:expect_month(page.get_by_label('Mês de referência',exact=True), '2026-11');assert page.locator('.finance-sidebar [aria-current=page]').get_attribute('aria-label')==('Lançamentos' if label in views else label)
    page.evaluate('document.fonts.ready');page.evaluate('window.scrollTo(0,0)');page.wait_for_timeout(250);page.screenshot(path=str(ART/(slug+'.png')),full_page=True)
   assert page.get_by_role('link',name='Sobre a migração',exact=True).count()==0
   assert page.locator('.settings-home-card').count()==8
@@ -53,7 +55,7 @@ try:
   # Desktop hover/pin and keyboard remain available with the new links.
   page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60");page.mouse.move(25,350);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===240");page.get_by_role('link',name='Planejamentos',exact=True).hover();page.mouse.move(1100,100);page.wait_for_function("document.querySelector('[data-slot=sidebar-container]').getBoundingClientRect().width===60")
   toggle=page.get_by_role('button',name='Alternar menu',exact=True);page.keyboard.press('Control+b');page.mouse.move(25,350);page.mouse.move(1100,100);assert page.locator('[data-slot=sidebar]').get_attribute('data-state')=='expanded';page.keyboard.press('Control+b')
-  new_entry(page,'income');d=page.get_by_role('dialog');assert d.get_by_label('Tipo',exact=True).input_value()=='income';d.get_by_label('Descrição',exact=True).fill('Receita rápida sintética');d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('50,00');d.get_by_label('Situação',exact=True).select_option('received');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert '/lancamentos?' in page.url
+  nav('Visão geral');new_entry(page,'income');d=page.get_by_role('dialog');assert d.get_by_label('Tipo',exact=True).input_value()=='income';d.get_by_label('Descrição',exact=True).fill('Receita rápida sintética');d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('50,00');d.get_by_label('Situação',exact=True).select_option('received');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();page.get_by_role('heading',name='Lançamentos',exact=True).wait_for();assert '/lancamentos?' in page.url
   state=json.loads(page.evaluate("localStorage.getItem('finly-v2')"));created=next(x for x in state['transactions'] if x['description']=='Receita rápida sintética');assert created['amountCents']==5000;row=page.locator('.entry-row').filter(has_text='Receita rápida sintética');row.get_by_role('button',name=re.compile('^Editar ')).click();d.get_by_label(re.compile(r'^Valor.*\(R\$\)$')).fill('55,00');d.get_by_role('button',name=re.compile('^Salvar (lançamento|alterações)$')).click();assert next(x for x in json.loads(page.evaluate("localStorage.getItem('finly-v2')"))['transactions'] if x['id']==created['id'])['amountCents']==5500
   nav('Cartões');page.get_by_label('Status da fatura',exact=True).select_option('paid');nav('Parcelas')
   group = page.locator('.contract-card').filter(has=page.get_by_role('heading',name='Compra parcelada sintética',exact=True))
@@ -65,7 +67,7 @@ try:
   nav('Configurações');open_settings_section(page,'Backup e dados')
   with page.expect_download() as dl:page.get_by_role('button',name='Exportar backup JSON',exact=True).click()
   backup=Path(dl.value.path()).read_bytes();baseline=json.loads(backup);restore_backup(page,backup);assert json.loads(page.evaluate("localStorage.getItem('finly-v2')"))==baseline
-  for theme in ['Graphite Green','Escuro Padrão','Claro']:
+  for theme in ['Dark Aurora','Escuro Padrão','Claro']:
    nav('Configurações');open_settings_section(page,'Aparência');page.get_by_role('button',name=theme,exact=True).click();nav('Visão geral')
    for w,h in [(1440,1000),(1366,768),(768,1024),(390,844)]:
     page.set_viewport_size({'width':w,'height':h});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
